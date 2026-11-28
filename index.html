@@ -2023,17 +2023,18 @@
        On a reader's own change (owner, Nov 28) that preservation
        alone still lost a PAUSED reader his pankti — the kept line
        is whatever crosses 35%, not his head. So a user change now
-       gets the rotation settle's placement too: the head pankti
-       goes back at the focus anchor, pause or play alike, unless
-       he took the page by hand (manualHold) — then the drift
-       compensation alone keeps his browsed line steady. */
+       goes through the universal lock (settleLayout, at the resize
+       settle): the head pankti goes back at the focus anchor,
+       pause or play alike, unless he took the page by hand
+       (manualHold) — then the drift compensation alone keeps his
+       browsed line steady. */
     var aEl = null, aTop = 0;
     var anchorY = Math.round(window.innerHeight * 0.35);
     var ln = contentEl.querySelectorAll(".line");
     for(var li2 = 0; li2 < ln.length; li2++){ var rr = ln[li2].getBoundingClientRect(); if(rr.bottom >= anchorY){ aEl = ln[li2]; aTop = rr.top; break; } }
     document.documentElement.style.setProperty("--reader-fs", FS[fsIdx] + "px");
     var placed = false;
-    if(user && !manualHold){ placed = placeHeadAtAnchor(); if(placed) updateRecenter(); }
+    if(user && !manualHold){ placed = settleLayout(); }
     if(!placed && aEl){ var drift = aEl.getBoundingClientRect().top - aTop; if(drift) compensateScroll(drift); }
     $("fontDown").disabled = fsIdx <= 0;
     $("fontUp").disabled = fsIdx >= FS.length - 1;
@@ -2071,7 +2072,7 @@
      little after the changes stop; tapping it opens the switcher. */
   var viewAng = null, viewBaniId = null, lastViewKey = null, islandTimer = null, islandHeld = false, popBaseAng = null, lastBumpAt = 0;
   function stateViewKey(){ return state.mode === "ang" ? "a" + state.ang : (state.mode === "bani" ? "b" + state.id : ""); }
-  function resetView(){ viewAng = null; viewBaniId = null; lastViewKey = stateViewKey(); islandHide(); manualHold = false; }
+  function resetView(){ viewAng = null; viewBaniId = null; lastViewKey = stateViewKey(); islandHide(); manualHold = false; viewMark = null; }
   function viewportBani(){
     var secs = contentEl.querySelectorAll("section[data-bani]"), mid = window.innerHeight / 2, best = null, bestD = 1e12;
     secs.forEach(function(s){
@@ -2610,7 +2611,9 @@
      sitting on his pankti gets the same silent placement for the head:
      pause or play makes no difference to where he is. The bars keep
      whatever state they had; fullscreen is the browser's and is never
-     touched. */
+     touched. The placement itself is settleLayout (the universal
+     lock, below) — this settle is one of its callers, not a private
+     copy of the logic. */
   var resizeSettleUntil = 0, resizeTimer = null;
   /* Fullscreen entry/exit resizes the viewport (the browser chrome
      goes or returns) and on a phone that can cross the layout size
@@ -2644,9 +2647,10 @@
     if((paraOn + "/" + printOn) === wasPara) return;   /* settled back into the applied class */
     if(fsChangeAt >= resizeBurstStart - 1500){
       var wp = wasPara.split("/"); paraOn = wp[0] === "true"; printOn = wp[1] === "true";
-      return;   /* fullscreen transition — the layout stays what it was */
+      settleLayout();   /* fullscreen transition — the layout stays what it was, but the viewport DID change (the chrome went or returned): the lock still re-places the head at the new anchor */
+      return;
     }
-    applyLayoutClass(); relayoutStream(!(!audio.paused && autoScrollOn && !manualHold));   /* rotation / window resize crossed the size class — the other class's layout choice applies; a paused/browsing reader keeps his place (see relayoutStream) */
+    applyLayoutClass(); relayoutStream(true); settleLayout();   /* rotation / window resize crossed the size class — the other class's layout choice applies: rebuild preserving the viewed line through the rebuild itself, then the universal lock places the head at the new anchor (a hand-held reader's view is what gets preserved — the lock leaves him) */
   }
   /* Place the head pankti at the focus anchor in one silent jump —
      the placement every reflow settle uses (rotation, font-size
@@ -2662,6 +2666,154 @@
     setTimeout(function(){ if(!trackMoving) autoScrolling = false; }, 60);
     return true;
   }
+  /* ---------- THE UNIVERSAL POSITION LOCK (owner, Nov 28) ----------
+     The rule, stated once and kept in exactly one place: after ANY
+     layout change — rotation, fullscreen, font size, a layout-class
+     flip, a header-style flip, the webfont landing, closing the
+     Book back onto the stream — the active line stays locked to
+     the focus section, unless the reader has taken the page by
+     hand (manualHold). Every geometry-changing path ends at
+     settleLayout(); there is no per-case placement anywhere else.
+     The per-case fixes that came before (rotation-while-paused,
+     font-size-while-paused, the fullscreen guard) each covered the
+     path their bug arrived by and left the class open: a flip
+     decided in flipCheck restored the line under the reader's eye
+     at its pre-flip pixel offset instead of placing the head, a
+     suppressed fullscreen flip placed nothing at all, and — the
+     hole the owner still hit in a Nitnem Bani — a placement made
+     synchronously at the change could be undone a frame later by
+     an async stream mutation: IntersectionObserver rehydrating a
+     spacer whose cached height was measured at the OLD geometry
+     shifts every line below it, head included, after the settle
+     has already run. So the lock is two-part: the settle places,
+     and a short guard window re-checks — late mutations (spacer
+     rehydration, prepends landing, the font landing) call
+     lockRecheck, and two timed re-checks run whether or not
+     anything calls. A re-check acts only on a MEASURED drift of
+     the placed head (or on a placement still owed because the
+     head's element was missing when the settle ran) — and while
+     follow-along is driving, the tracker owns the page and the
+     guard stands down. A hand gesture after the settle, or the
+     hold itself, disarms the guard at once: it only ever defends
+     the position the settle just made. For a hand-held reader
+     the same settle preserves his view mark instead (see
+     viewMark below): locked for him means HIS line stays where
+     his eyes are — the head is never placed over him. */
+  var lockSettleAt = 0, lockGuardTimers = [], headPlaceWanted = false, headPlaceToken = -1;
+  var lockHeadLi = -1, lockHeadTop = 0;
+  /* the hand-held reader's mark: the screen line under his eye
+     (the line at the 35% crosshair — the same sample focusedLine
+     takes) and its offset, recorded continuously while he scrolls
+     by hand. A resize's reflow is already over by the time any
+     handler runs, so "where he was" cannot be captured at the
+     change — it has to be kept, the way the stream keeps spacer
+     heights. The mark is what the lock preserves for a manualHold
+     reader: his line restored to its offset after the settle,
+     never the head placed over him. Sampling stands down while a
+     resize burst is in flight (the drifted geometry mid-burst
+     must not overwrite the good mark) and while the app itself is
+     scrolling. */
+  var viewMark = null, viewMarkTimer = null;
+  function noteViewMark(){
+    if(!manualHold || autoScrolling || pendingRestore) return;
+    if(Date.now() < resizeSettleUntil) return;
+    var el = document.elementFromPoint(Math.round(window.innerWidth / 2), Math.round(window.innerHeight * 0.35));
+    var ln = el && el.closest ? el.closest(".line") : null;
+    if(!ln) return;
+    viewMark = { li: Number(ln.getAttribute("data-li")), top: ln.getBoundingClientRect().top, token: state.loadToken };
+  }
+  window.addEventListener("scroll", function(){
+    if(!manualHold) return;
+    clearTimeout(viewMarkTimer); viewMarkTimer = setTimeout(noteViewMark, 120);
+  }, {passive:true});
+  function restoreViewMark(){
+    if(!viewMark || viewMark.token !== state.loadToken) return;
+    var el = contentEl.querySelector('.line[data-li="' + viewMark.li + '"]');
+    if(!el) return;
+    var want = Math.max(0, Math.min(viewMark.top, window.innerHeight - 80));
+    var drift = el.getBoundingClientRect().top - want;
+    if(Math.abs(drift) <= 2) return;
+    autoScrolling = true;
+    window.scrollTo(0, Math.max(0, window.scrollY + drift));
+    setTimeout(function(){ if(!trackMoving) autoScrolling = false; }, 60);
+  }
+  function noteLockHead(){
+    /* remember exactly where the settle left the head, so a guard
+       re-check can tell a real drift (an async mutation moved it)
+       from the page simply resting where it was placed */
+    var fg = effFocus(), el = fg ? focusLineEl(fg) : null;
+    if(el){ lockHeadLi = Number(el.getAttribute("data-li")); lockHeadTop = anchorTopOf(el); }
+    else lockHeadLi = -1;
+  }
+  function placeActiveAtAnchor(){
+    /* while following, the spoken line — the head's fresher self —
+       is placed, exactly as the resize settle always placed it;
+       otherwise the head pankti itself. One silent jump either way. */
+    if(!audio.paused && autoScrollOn && !manualHold){
+      var found = currentLineEl();
+      if(found){
+        autoScrolling = true;
+        zoneRefresh();
+        window.scrollTo(0, Math.max(0, anchorTopOf(found.el) + window.scrollY - zoneA));
+        setTimeout(function(){ if(!trackMoving) autoScrolling = false; }, 60);
+        return true;
+      }
+    }
+    return placeHeadAtAnchor();
+  }
+  function settleLayout(){
+    zoneRefresh();   /* the focus boundaries are ALWAYS re-derived from live geometry first — never carried over a change */
+    paintNightFalloff();
+    if(pendingRestore){ updateRecenter(); return false; }   /* a load landing owns the page while it is in flight */
+    lockSettleAt = Date.now();
+    lockGuardTimers.forEach(clearTimeout); lockGuardTimers = [];
+    var placed = false;
+    var bookOpen = typeof bookIsOpen !== "undefined" && bookIsOpen;
+    if(!manualHold && !bookOpen){
+      placed = placeActiveAtAnchor();
+      if(placed) headPlaceWanted = false;
+      else { headPlaceWanted = true; headPlaceToken = state.loadToken; }   /* the head's section is not in the DOM (spacer-swapped): the placement stays owed, and lockRecheck pays it the moment the element exists */
+      if(!audio.paused && autoScrollOn){ trackKick(); lockHeadLi = -1; }   /* following: the tracker owns the page between settles — the guard never second-guesses it */
+      else if(placed) noteLockHead();
+    }
+    if(manualHold && !bookOpen) restoreViewMark();   /* the hand-held reader keeps HIS line at its offset — the other half of the lock */
+    updateRecenter();
+    [450, 1100].forEach(function(ms){ lockGuardTimers.push(setTimeout(lockRecheck, ms)); });
+    if(headPlaceWanted) [250, 800, 1800].forEach(function(ms){ lockGuardTimers.push(setTimeout(lockRecheck, ms)); });
+    return placed;
+  }
+  function lockRecheck(){
+    if(manualHold){
+      /* the held page gets the same guard, aimed at his mark: a
+         late mutation that shifted his line inside the window is
+         undone — restoring the mark is idempotent, and his own
+         scrolling keeps re-marking, so this can never fight him */
+      if(!lockSettleAt || Date.now() - lockSettleAt > 2000) return;
+      if(typeof bookIsOpen !== "undefined" && bookIsOpen) return;
+      restoreViewMark();
+      return;
+    }
+    if(typeof bookIsOpen !== "undefined" && bookIsOpen) return;
+    if(pendingRestore || audioSwitching || trackMoving) return;
+    if(Date.now() < navSettleUntil) return;   /* a landing is placing the page — never fight it */
+    if(headPlaceWanted){
+      if(headPlaceToken !== state.loadToken || Date.now() - lockSettleAt > 5000){ headPlaceWanted = false; return; }
+      if(lockSettleAt && lastGestureAt > lockSettleAt){ headPlaceWanted = false; return; }   /* he took the page by hand after the settle — the debt is his to keep or drop */
+      if(placeActiveAtAnchor()){ headPlaceWanted = false; paintNightFalloff(); updateRecenter(); }
+      return;
+    }
+    if(!lockSettleAt || Date.now() - lockSettleAt > 2000) return;
+    if(lastGestureAt > lockSettleAt) return;
+    if(!audio.paused && autoScrollOn) return;   /* following: the tracker owns the page between settles */
+    if(lockHeadLi < 0) return;
+    var el3 = contentEl.querySelector('.line[data-li="' + lockHeadLi + '"]');
+    if(!el3){ headPlaceWanted = true; headPlaceToken = state.loadToken; return; }   /* the placed line left the DOM inside the window (spacer swap) — the placement is owed again */
+    if(Math.abs(anchorTopOf(el3) - lockHeadTop) <= 2) return;   /* resting exactly where the settle left it — nothing drifted */
+    if(placeActiveAtAnchor()){ noteLockHead(); paintNightFalloff(); updateRecenter(); }
+  }
+  /* the webfont landing is a layout change with no event of its
+     own: line heights move under the reader after first paint */
+  if(document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ settleLayout(); });
   window.addEventListener("resize", function(){
     var nowR = Date.now();
     if(nowR - lastResizeAt > 300) resizeBurstStart = nowR;
@@ -2681,27 +2833,12 @@
         flipTimer = setTimeout(flipCheck, 800);
       }
       else { clearTimeout(flipTimer); flipTimer = null; }
-      if(!audio.paused && autoScrollOn && !manualHold){
-        var found = currentLineEl();
-        if(found){
-          autoScrolling = true;
-          zoneRefresh();
-          window.scrollTo(0, Math.max(0, anchorTopOf(found.el) + window.scrollY - zoneA));
-          setTimeout(function(){ if(!trackMoving) autoScrolling = false; }, 60);
-        }
-        trackKick();
-      }
-      else if(audio.paused && !manualHold){
-        /* paused is the same reading, only quieter (owner, Nov 28):
-           a reader sitting on his pankti is placed back at the new
-           anchor exactly as the playing branch places the spoken
-           line — pause or play makes no difference, and no Recenter
-           chase follows. A reader who took the page by hand
-           (manualHold) is left where he is, same as in playback,
-           and a head that lives on another item is not chased. */
-        placeHeadAtAnchor();
-      }
-      updateRecenter();
+      /* every resize settle ends at the universal lock (see
+         settleLayout): the spoken line while following, the head
+         pankti otherwise — pause or play makes no difference, a
+         reader who took the page by hand is left where he is, and
+         a head that lives on another item is not chased */
+      settleLayout();
     }, 170);
   });
   placeRecenter();
@@ -4016,6 +4153,7 @@
          separators and all — not a sum of offsetHeights (which drops
          margins and drifted every landing) */
       compensateScroll(anchorEl.getBoundingClientRect().top - anchorTopBefore);
+      lockRecheck();
       observeTail(); pruneStream();
     })
     .catch(function(){ state.prepending = false; });
@@ -4107,6 +4245,7 @@
       buildLinesInnerAt(lines, a) + '</section>';
     spacer.replaceWith.apply(spacer, Array.prototype.slice.call(wrap.childNodes));
     observeTail();
+    lockRecheck();   /* a rebuilt section can shift everything below it (its cached spacer height was measured at older geometry) — if a layout settle just placed the head, the lock re-checks it (see settleLayout) */
   }
   var spacerObserver = ("IntersectionObserver" in window) ? new IntersectionObserver(function(entries){
     entries.forEach(function(e){ if(e.isIntersecting) rehydrateSpacer(e.target); });
@@ -4253,6 +4392,7 @@
       }
       state.streamBanis.unshift(id);
       compensateScroll(anchorEl.getBoundingClientRect().top - anchorTopBefore);
+      lockRecheck();
       observeBaniTail(); pruneBaniStream();
     })
     .catch(function(){ state.prependingBani = false; });
@@ -4294,6 +4434,7 @@
     wrap.innerHTML = sepBaniHTML(b) + '<section class="section stream-sec" data-bani="' + id + '">' + buildBaniInnerAt(groups, id) + '</section>';
     spacer.replaceWith.apply(spacer, Array.prototype.slice.call(wrap.childNodes));
     observeBaniTail();
+    lockRecheck();   /* same duty as the Ang stream's rehydration: a rebuilt Bani can shift the head after a settle placed it */
   }
   var baniSpacerObserver = ("IntersectionObserver" in window) ? new IntersectionObserver(function(entries){
     entries.forEach(function(e){ if(e.isIntersecting) rehydrateBaniSpacer(e.target); });
@@ -4958,11 +5099,14 @@
     paintLayoutSegs();
   }
   function relayoutStream(keepView){
-    /* keepView (resize-driven rebuilds while paused/browsing): the
-       pankti under the reader's eye is restored to the same screen
-       offset — rebuilding must not glide a browsing reader back to
-       the audio line for a purely cosmetic layout flip. The manual
-       Layout switch keeps the focus-line glide. */
+    /* keepView: the pankti under the reader's eye is restored to
+       the same screen offset through the rebuild itself, so the
+       rebuild never visibly moves the page on its own. Callers
+       (flipCheck, the manual Layout switch) then end at the
+       universal lock (settleLayout): a reader who has not taken
+       the page by hand is placed on his head pankti at the focus
+       anchor; a hand-held reader keeps exactly the view this
+       restore preserved. */
     var viewLi = -1, viewTop = 0;
     if(keepView){
       var flv = focusedLine();
@@ -4973,6 +5117,15 @@
           var el0 = contentEl.querySelector('.line[data-li="' + viewLi + '"]');
           if(el0) viewTop = el0.getBoundingClientRect().top; else viewLi = -1;
         }
+      }
+      /* a hand-held reader's mark outranks the crosshair sample:
+         focusedLine reads the geometry AFTER the change that
+         triggered this rebuild, so the line it names may be one
+         that merely drifted under the crosshair — the mark was
+         recorded while he was actually reading (see viewMark) */
+      if(manualHold && viewMark && viewMark.token === state.loadToken &&
+         contentEl.querySelector('.line[data-li="' + viewMark.li + '"]')){
+        viewLi = viewMark.li; viewTop = viewMark.top;
       }
     }
     contentEl.querySelectorAll("section[data-ang]").forEach(function(sec){
@@ -4996,12 +5149,13 @@
     try{ localStorage.setItem(layoutKey(), mode); }catch(e){}
     var was = paraOn + "/" + printOn;
     applyLayoutClass();
-    if((paraOn + "/" + printOn) !== was) relayoutStream();
+    if((paraOn + "/" + printOn) !== was){ relayoutStream(true); settleLayout(); }
   }
   function setParaHdr(own){
     paraHdrOwn = own;
     try{ localStorage.setItem("gurbani-reader:parahead-v1", own ? "own" : "inline"); }catch(e){}
     applyLayoutClass();   /* pure CSS switch — the hdr class is always emitted */
+    settleLayout();   /* but a CSS switch still reflows every header line — the lock re-places the head */
   }
   var layoutSeg = $("layoutSeg");
   if(layoutSeg) layoutSeg.querySelectorAll("button").forEach(function(b){ b.addEventListener("click", function(){
@@ -6735,6 +6889,7 @@
     paintLayoutSegs();
     document.body.style.overflow = "";
     if(state.mode === "ang" && bookLeft !== state.ang) loadAng(bookLeft);
+    else if(state.mode === "ang") settleLayout();   /* back on the stream: anything that changed while the Book covered it (a font change's placement was a no-op against the hidden body) is settled by the lock */
   }
   if($("bookMenuBtn")) $("bookMenuBtn").addEventListener("click", function(){ openSheet(); });
   if($("bookClose")) $("bookClose").addEventListener("click", closeBook);

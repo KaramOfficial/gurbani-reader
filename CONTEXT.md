@@ -419,13 +419,50 @@ Collections are titled ਸ੍ਰੀ ਗੁਰੂ ਗ੍ਰੰਥ ਸਾਹਿਬ
   from the new orientation's dimensions at the same moment (its cache
   keys on width as well as height, font and layout), so a landscape
   section and a portrait section are each sized for their own screen.
-  A resize that flips the layout class rebuilds the stream in place:
-  a paused or browsing reader keeps the pankti under his eye at the
-  same screen offset — only a playing, following reader is
-  re-anchored to the spoken line.
+  A resize that flips the layout class rebuilds the stream in place
+  (the viewed pankti is preserved through the rebuild itself), and
+  then the universal position lock below places the head at the new
+  section's top — pause or play, either world.
   Fullscreen is the browser's to keep and is never touched. (The pre-fix behaviour — the tracker easing across the whole
   distance at full speed after every rotation — read as a fast,
   wrong-feeling scroll.)
+- **The universal position lock (owner, Nov 28; `settleLayout` /
+  `lockRecheck` in the code).** One mechanism, not per-case patches:
+  EVERY layout-changing path ends at `settleLayout()` — the resize
+  settle, `flipCheck` (both the flip and the suppressed-fullscreen
+  exits), a user font-size change (`applyFs`), the manual Layout
+  switch and the paragraph-header switch, the webfont landing
+  (`document.fonts.ready`), and closing the Book back onto the
+  stream. The settle (1) re-derives the focus section from live
+  geometry (`zoneRefresh` — boundaries are never carried over a
+  change), and (2) unless the reader has taken the page by hand
+  (`manualHold`), places the active line at the focus anchor in one
+  silent jump — the spoken line while following, the head pankti
+  otherwise. A placement whose head element is not in the DOM
+  (spacer-swapped section) stays OWED (`headPlaceWanted`) and is
+  paid by `lockRecheck` the moment the element exists. Because a
+  synchronous placement can still be undone a frame later by an
+  async stream mutation — IntersectionObserver rehydrating a
+  spacer whose cached height was measured at the old geometry
+  shifts every line below it (this was the surviving Nitnem-Bani
+  hole: per-case fixes for rotation and font size each placed the
+  head, and the rehydration then moved it) — the settle also arms
+  a ~2s guard: timed re-checks plus `lockRecheck()` calls from
+  rehydration and prepend completions re-place the head, but only
+  on a MEASURED drift of the placed line, and never while
+  follow-along is driving (the tracker owns the page then) or
+  after a hand gesture. For a `manualHold` reader the lock's other
+  half applies: his view mark (the screen line at the 35%
+  crosshair and its offset, recorded continuously while he
+  scrolls — `viewMark`) is restored to its offset after the
+  settle, through rebuilds (`relayoutStream` prefers the mark
+  over a post-change crosshair sample) and plain reflows alike;
+  the head is never placed over him. Verified by
+  `probe_lock_matrix.py`: {rotation, font ±, fullscreen
+  enter/exit, Paragraph flip, class-crossing rotation} ×
+  {paused, playing} × {free Ang stream, Nitnem Bani} all end with
+  the active line at the anchor and no Recenter pill, and the
+  manual-hold escape keeps the reader's own line on screen.
 
 ## 7. The focus pankti — one source of truth
 
