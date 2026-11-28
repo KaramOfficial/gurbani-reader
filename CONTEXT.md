@@ -891,17 +891,33 @@ Washed twice more on Nov 28 on the owner's word (still too bright
 for a fully dark room): ink down to #39352d in two steps, everything
 under it in proportion, the near-black surfaces taken to full #000
 — and then the FOCUS FALLOFF, the owner's own idea: in Night only,
-lines outside the focus section step down again to --ink-far
-#2b2822, their vishraam colours dimming in the same proportion,
-painted by paintNightFalloff off updateRecenter, so the falloff
-follows hand scrolls, follow-along, Recenter and jumps with no
-machinery of its own. A line is in when it overlaps the section
-band, with a ±14px / ±6px deadband against flutter; the current
-line and the focus mark are exempt, and the spoken word keeps
-accent-strong — the brightest thing on the page. Colour eases over
-.55s so lines breathe between levels instead of snapping. Only the
-section he is reading carries the base ink; the rest of the screen
-gives out as little light as it can.
+the text outside the focus section dims further, so only the
+section he is reading carries the base ink and the rest of the
+screen gives out as little light as it can. First cut painted
+lines outside the section a step darker per line (--ink-far) off
+updateRecenter; in the paragraph/print flow panktis are inline
+and share screen rows, so whole-pankti colours smeared along the
+rows — in landscape it read as a bright side and a dim side
+instead of above/below. The owner's simpler mechanism replaced
+it the same night: two fixed BLACK VEILS (#foTop / #foBot,
+pointer-events none, z-index 30 — over the text, under every bar
+and sheet) bracketing the section, positioned by
+paintNightFalloff from the same live band geometry (zoneT/zoneB)
+everything else uses, re-derived on every call, so the dimming
+is true to the screen in every layout, orientation and device by
+construction, and a rotation re-brackets on the resize settle.
+The veils are asymmetric by his spec: below heavier (alpha .72,
+darkest), above mid (.45), the section itself uncovered, each
+veil's inner edge fading over ~26px so the border reads clearly
+without a harsh cut. Menu > Display > **Dim outside focus** is a
+three-way setting — Full (both veils), Partial (below only),
+None — default Full, persisted as falloff-v1 and synced with the
+other settings. The spoken word keeps accent-strong — the
+brightest thing on the page. probe_night_overlay.py verifies the
+bracketing in portrait and landscape (veil edge lands on the
+head line's top in both), the alpha order, effective pixel
+luminance (head > above > below), re-bracketing after a
+mid-session rotation, and all three setting states.
 
 **Sehaj Paath trackers.** A Sehaj Paath is one whole read of Sri Guru
 Granth Sahib Ji — days to years — and a reader may keep several going

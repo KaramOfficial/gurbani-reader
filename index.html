@@ -74,7 +74,6 @@
     --bg:#000;
     --paper:#000;
     --ink:#39352d;
-    --ink-far:#2b2822;
     --ink-soft:#302e29;
     --muted:#2d2b26;
     --accent:#826226;
@@ -95,19 +94,23 @@
   :root.night .w.medium-pause{color:#3e3928}
   :root.night .w.small-pause{color:#3e3326}
   /* owner, Nov 28 (the design pass): least light for a fully dark
-     room — a FOCUS FALLOFF on top of the washed base: lines outside
-     the focus section step down again to --ink-far, painted by
-     paintNightFalloff (which see), their vishraam colours dimming in
-     the same proportion so they stay hue-legible without glowing.
-     The colour eases over .55s so lines breathe between levels
-     instead of snapping; the spoken word keeps the accent (.w.now
-     is never recoloured) and stays the brightest thing on the page */
-  :root.night .line{transition:background .4s,box-shadow .4s,color .55s ease}
-  :root.night .line.far{color:var(--ink-far)}
-  :root.night .line.far .w.large-pause{color:#322930}
-  :root.night .line.far .w.medium-pause{color:#2f2b1f}
-  :root.night .line.far .w.small-pause{color:#2f281e}
-  :root.night .line.far.hdr{color:var(--ink-far)}
+     room — a FOCUS FALLOFF on top of the washed base. The first
+     cut painted lines outside the focus section a step darker,
+     per line; the owner's simpler mechanism replaced it the same
+     night: two fixed BLACK VEILS bracketing the section (their
+     positioner is paintNightFalloff, which see). The veils are
+     asymmetric by his spec — the one below is heavier (.72) than
+     the one above (.45): below the section is darkest, above it a
+     mid step, the section itself uncovered at base ink, so its
+     border reads against both sides — and each veil's inner edge
+     fades out over its last ~26px, so the border is clear without
+     a harsh cut. z-index 30: over the reading text, under every
+     bar, island and sheet (40+); pointer-events none, always. */
+  :root.night .line{transition:background .4s,box-shadow .4s}
+  .fo-band{position:fixed;left:0;right:0;z-index:30;pointer-events:none;display:none}
+  .fo-band.on{display:block}
+  #foTop{top:0;background:linear-gradient(to bottom,rgba(0,0,0,.45) calc(100% - 26px),rgba(0,0,0,0) 100%)}
+  #foBot{bottom:0;background:linear-gradient(to top,rgba(0,0,0,.72) calc(100% - 26px),rgba(0,0,0,0) 100%)}
   :root.night .seg button.active,
   :root.night .retry-btn,
   :root.night .play-btn{color:#0b0906}
@@ -986,6 +989,8 @@
 
 
 <div class="ang-unit" id="angUnit"><button class="ang-pill-btn" id="angPrevPill" aria-label="Previous Ang"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button><button class="ang-island" id="angIsland" aria-label="Current position — open the switcher"></button><button class="ang-pill-btn" id="angNextPill" aria-label="Next Ang"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 5.5 16 12l-6.5 6.5"/></svg></button></div>
+<div class="fo-band" id="foTop" aria-hidden="true"></div>
+<div class="fo-band" id="foBot" aria-hidden="true"></div>
 <div class="float-pair" id="floatPair"><button class="recenter fp-ico jump-ico" id="jumpUndo" aria-label="Undo jump \u2014 go back to where you were listening" title="Undo jump"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h9a7 7 0 0 1 0 14h-3"/></svg></button><button class="recenter fp-ico" id="paathBtn" title="Sehaj Paaths — switch Paath, or go back to Default reading" aria-label="Sehaj Paaths — switch Paath, or go back to Default reading"><span class="pg-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5.5C10.5 4 8.2 3.2 4.5 3.2c-.6 0-1 .4-1 1v13.6c0 .6.4 1 1 1 3.7 0 6 .8 7.5 2.3 1.5-1.5 3.8-2.3 7.5-2.3.6 0 1-.4 1-1V4.2c0-.6-.4-1-1-1-3.7 0-6 .8-7.5 2.3z"/><path d="M12 5.5v13.3"/></svg></span></button><button class="recenter" id="recenterBtn" aria-label="Recenter on the pankti being read"><span class="rc-arrow" id="rcArrow">↓</span><span>Recenter</span></button><button class="recenter fp-ico" id="saveBtn" title="Set a Sehaj Paath to this pankti" aria-label="Set a Sehaj Paath to this pankti"><span class="pg-ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 3.8h11V20.2L12 16.4l-5.5 3.8z"/></svg></span></button><button class="recenter fp-ico jump-ico" id="jumpRedo" aria-label="Redo jump" title="Redo jump"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9h-9a7 7 0 0 0 0 14h3"/></svg></button></div>
 <div class="pv-toast" id="pvToast" role="status">Normal speed preview · 1×</div>
 <div class="book-view" id="bookView" hidden>
@@ -1066,6 +1071,18 @@
       <div class="seg" id="paraHdrSeg" role="group" aria-label="Paragraph headers">
         <button data-phdr="inline">Inline</button>
         <button data-phdr="own">Own line</button>
+      </div>
+    </div>
+    <div class="menu-row">
+      <div>
+        <span class="menu-label">Dim outside focus</span>
+        <p class="menu-note">Night mode: black veils dim the lines outside the focus section — below it darkest. Partial keeps only the veil below.</p>
+      </div>
+      <span class="menu-spacer"></span>
+      <div class="seg" id="foSeg" role="group" aria-label="Dim outside focus">
+        <button data-fo="full" class="active">Full</button>
+        <button data-fo="partial">Partial</button>
+        <button data-fo="off">None</button>
       </div>
     </div>
     <h3>Reading</h3>
@@ -5007,6 +5024,24 @@
   }
   if(advSeg) advSeg.querySelectorAll("button").forEach(function(b){ b.addEventListener("click", function(){ setAdvanced(b.getAttribute("data-adv") === "on"); }); });
   paintAdvSeg();
+  /* night focus falloff (Menu > Display > Dim outside focus):
+     full = veils above and below the focus section, partial =
+     the veil below only, off = no overlay. Default full. */
+  var falloffMode = "full";
+  try{ var fov = localStorage.getItem("gurbani-reader:falloff-v1"); if(fov === "partial" || fov === "off") falloffMode = fov; }catch(e){}
+  var foSeg = $("foSeg");
+  function paintFoSeg(){ if(!foSeg) return; foSeg.querySelectorAll("button").forEach(function(b){ b.classList.toggle("active", b.getAttribute("data-fo") === falloffMode); }); }
+  function setFalloff(v){
+    falloffMode = (v === "partial" || v === "off") ? v : "full";
+    try{ localStorage.setItem("gurbani-reader:falloff-v1", falloffMode); }catch(e){}
+    paintFoSeg();
+    paintNightFalloff();
+  }
+  if(foSeg) foSeg.addEventListener("click", function(e){
+    var b = e.target.closest("button"); if(!b) return;
+    setFalloff(b.getAttribute("data-fo"));
+  });
+  paintFoSeg();
   var appSeg = $("appSeg");
   function paintAppSeg(){ if(!appSeg) return; appSeg.querySelectorAll("button").forEach(function(b){ b.classList.toggle("active", b.getAttribute("data-app") === appearance); }); }
   function paintAppBtn(){ var nb = $("appBtn"); if(!nb) return;
@@ -5213,49 +5248,56 @@
     if(key !== zoneKey){ zoneKey = key; computeZone(); }
   }
   /* NIGHT FOCUS FALLOFF (owner, Nov 28): in night mode the screen
-     should give out the least light that stays readable — so lines
-     outside the focus section are painted a step darker (--ink-far)
-     than the lines inside it, and only the section he is reading
-     carries the base night ink. A line counts as IN when it overlaps
-     the section band [zoneT, zoneB]; the current line and the focus
-     mark (the landing wash) are exempt — they are the reading
-     pointer, and the spoken word inside them keeps the accent either
-     way. A small deadband (out past ±14px, back in at ±6px) keeps a
-     line resting on the boundary from fluttering. Runs off
-     updateRecenter, so it follows every scroll frame, every
-     follow-along glide, Recenter, jumps and renders with no
-     machinery of its own. Sections more than a screen from the
-     viewport are simply far: once their first line carries the
-     mark the section is skipped until it nears the viewport again,
-     so a long stream costs a handful of rect reads per frame.
-     Colour changes never touch layout, so the reads and the class
-     writes cannot thrash. Night only: the .far rules live under
-     :root.night, so the class is inert in every other theme. */
+     should give out the least light that stays readable. The
+     first design painted lines outside the focus section a step
+     darker, per line — but in the paragraph/print flow panktis
+     are inline and share screen rows, so whole-pankti colours
+     smeared along the rows, and in landscape the dimming read as
+     a bright side and a dim side instead of above/below. The
+     owner's simpler mechanism replaced it the same night: two
+     fixed BLACK VEILS bracketing the focus section — #foTop
+     covers the screen above the section, #foBot below it —
+     positioned from the same live band geometry (zoneT/zoneB)
+     everything else uses, so the dimming is true to the screen
+     in every layout, orientation and device by construction.
+     The veils are asymmetric (his spec): the one below is
+     heavier (.72) than the one above (.45) — below the section
+     is darkest, above it a mid step, the section itself
+     uncovered at base ink, so its border reads against both
+     sides; each veil's inner edge fades out over ~26px (the CSS
+     gradients) so the border is clear without a harsh cut. The
+     veils are pointer-events:none at z-index 30 — over the
+     reading text, under every bar, island and sheet. This
+     painter only moves two divs: it runs off updateRecenter
+     (every scroll frame, follow-along move, Recenter, jump and
+     render) and applyAppearance, and zoneRefresh re-derives the
+     band from the live viewport on every call, so a rotation
+     re-brackets on the resize settle from current geometry,
+     never cached values. Menu > Display > Dim outside focus
+     chooses Full (both veils), Partial (below only) or None;
+     night only — outside night the veils never show. */
+  var foTopEl = null, foBotEl = null, foTopH = -1, foBotH = -1;
   function paintNightFalloff(){
-    if(appearance !== "night") return;
-    zoneRefresh();
-    var H = window.innerHeight;
-    var kids = contentEl.children;
-    for(var s = 0; s < kids.length; s++){
-      var sec = kids[s];
-      if(!sec.querySelectorAll) continue;
-      var lines = sec.querySelectorAll(".line");
-      if(!lines.length) continue;
-      var sr = sec.getBoundingClientRect();
-      var near = sr.bottom > -H && sr.top < H * 2;
-      if(!near && lines[0].classList.contains("far")) continue;
-      for(var i = 0; i < lines.length; i++){
-        var el = lines[i], far;
-        if(el.classList.contains("current") || el.classList.contains("lite")) far = false;
-        else if(!near) far = true;
-        else {
-          var r = el.getBoundingClientRect();
-          if(el.classList.contains("far")) far = (r.bottom < zoneT + 6 || r.top > zoneB - 6);
-          else far = (r.bottom < zoneT - 14 || r.top > zoneB + 14);
-        }
-        if(far) el.classList.add("far"); else el.classList.remove("far");
-      }
+    if(!foTopEl){ foTopEl = $("foTop"); foBotEl = $("foBot"); }
+    if(!foTopEl || !foBotEl) return;
+    var showTop = appearance === "night" && falloffMode === "full";
+    var showBot = appearance === "night" && falloffMode !== "off";
+    if(!showTop && !showBot){
+      if(foTopEl.classList.contains("on")) foTopEl.classList.remove("on");
+      if(foBotEl.classList.contains("on")) foBotEl.classList.remove("on");
+      return;
     }
+    zoneRefresh();
+    if(showTop){
+      foTopEl.classList.add("on");
+      var th = Math.max(0, Math.round(zoneT));
+      if(th !== foTopH){ foTopH = th; foTopEl.style.height = th + "px"; }
+    } else if(foTopEl.classList.contains("on")) foTopEl.classList.remove("on");
+    if(showBot){
+      foBotEl.classList.add("on");
+      var bh = Math.max(0, Math.round(window.innerHeight - zoneB));
+      if(bh !== foBotH){ foBotH = bh; foBotEl.style.height = bh + "px"; }
+    } else if(foBotEl.classList.contains("on")) foBotEl.classList.remove("on");
   }
   function wordElByIndex(wi){
     if(wi < 0 || wi >= state.flatWords.length) return null;
@@ -5985,7 +6027,7 @@
     function syncedNote(){ if(user) setNote("Synced ✓ — signed in as " + (user.email || "")); }
 
     /* ---------- records: identity, local value, doc fields ---------- */
-    var SETTINGS_KEYS = ["gurbani-reader:fontsize-v1", "gurbani-reader:speed-v1", "gurbani-reader:hlmode-v1", "gurbani-reader:appearance-v1", "gurbani-reader:advanced-v1", "gurbani-reader:autoscroll-v1", "gurbani-reader:parahead-v1"];
+    var SETTINGS_KEYS = ["gurbani-reader:fontsize-v1", "gurbani-reader:speed-v1", "gurbani-reader:hlmode-v1", "gurbani-reader:appearance-v1", "gurbani-reader:advanced-v1", "gurbani-reader:autoscroll-v1", "gurbani-reader:parahead-v1", "gurbani-reader:falloff-v1"];
     function fieldOf(recId){ return recId === "paaths" ? "rec_paaths" : recId === "settings" ? "rec_settings" : "rec_ctx_" + recId.slice(4); }
     function recIdOfField(f){ return f === "rec_paaths" ? "paaths" : f === "rec_settings" ? "settings" : "ctx:" + f.slice(8); }
     /* the canonical synced form of a record: a deep copy with the
@@ -6223,6 +6265,7 @@
       try{ var hm = lsGet("gurbani-reader:hlmode-v1"); if((hm === "sentence" || hm === "word" || hm === "off") && hm !== hlMode){ hlMode = hm; paintHlSeg(); } }catch(e){}
       try{ var ap = lsGet("gurbani-reader:appearance-v1"); if((ap === "day" || ap === "night" || ap === "auto") && ap !== appearance){ appearance = ap; applyAppearance(); paintAppSeg(); paintAppBtn(); } }catch(e){}
       try{ var av = lsGet("gurbani-reader:advanced-v1") === "1"; if(av !== advancedMode) setAdvanced(av); }catch(e){}
+      try{ var fo = lsGet("gurbani-reader:falloff-v1"); if((fo === "full" || fo === "partial" || fo === "off") && fo !== falloffMode) setFalloff(fo); }catch(e){}
       try{ var asv = lsGet("gurbani-reader:autoscroll-v1"); if(asv !== null){ var aon = asv === "1"; if(aon !== autoScrollOn){ autoScrollOn = aon; var ab = $("autoScrollBtn"); if(ab){ ab.classList.toggle("active", aon); ab.setAttribute("aria-pressed", aon ? "true" : "false"); } } } }catch(e){}
     }
     function applyCtxRecord(id, data){
