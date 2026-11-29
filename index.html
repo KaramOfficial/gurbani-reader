@@ -1020,7 +1020,7 @@
 </div>
 <div class="pv-toast msg-toast" id="msgToast" role="status"></div>
 <div id="stopFloat" role="status"></div>
-<div id="logOverlay" hidden><div class="log-card"><div class="log-head"><span>App logs</span><span><button class="ang-go" id="logCopy" type="button">Copy</button><button class="ang-go" id="logClear" type="button">Clear</button><button class="ang-go" id="logClose" type="button">Close</button></span></div><pre id="logText"></pre></div></div>
+<div id="logOverlay" hidden><div class="log-card"><div class="log-head"><span>App logs</span><span><button class="ang-go" id="logCopy" type="button">Copy</button><button class="ang-go" id="logDownload" type="button">Download</button><button class="ang-go" id="logClear" type="button">Clear</button><button class="ang-go" id="logClose" type="button">Close</button></span></div><pre id="logText"></pre></div></div>
 <div class="quick" id="quickCtl">
   <button class="orb" id="qcPlay" aria-label="Pause"><svg id="qcPlayIcon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="display:none"><path d="M8 5.5v13l11-6.5z"/></svg><svg id="qcPauseIcon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg></button>
   <button class="qc-speed" id="qcSpeed" aria-label="Playback speed">1×</button>
@@ -2484,6 +2484,18 @@
     var b = $("logBtn"); if(b) b.addEventListener("click", openLogs);
     var c = $("logClose"); if(c) c.addEventListener("click", closeLogs);
     var cp = $("logCopy"); if(cp) cp.addEventListener("click", function(){ var t = logText(); if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function(){ toastMsg("Logs copied"); }, function(){ toastMsg("Copy failed"); }); });
+    var dl = $("logDownload"); if(dl) dl.addEventListener("click", function(){
+      var t = logText(); if(!t){ toastMsg("No logs yet"); return; }
+      try{
+        var now = new Date(), p2 = function(x){ return String(x).padStart(2, "0"); };
+        var fname = "gurbani-reader-log-" + now.getFullYear() + p2(now.getMonth() + 1) + p2(now.getDate()) + "-" + p2(now.getHours()) + p2(now.getMinutes()) + ".txt";
+        var url = URL.createObjectURL(new Blob([t], { type: "text/plain" }));
+        var a = document.createElement("a"); a.href = url; a.download = fname;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+        toastMsg("Log downloaded");
+      }catch(e){ toastMsg("Download failed — use Copy"); }
+    });
     var cl = $("logClear"); if(cl) cl.addEventListener("click", function(){ rlogBuf = []; rlogDirty = true; rlogSave(); var t = $("logText"); if(t) t.textContent = "(no logs yet)"; });
     var o = $("logOverlay"); if(o) o.addEventListener("click", function(e){ if(e.target === o) closeLogs(); });
   })();
