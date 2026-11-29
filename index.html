@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- reader-build:2026-11-29-v3.1 -->
+<!-- reader-build:2026-11-29-v3.1.1 -->
 <html lang="pa">
 <head>
 <meta charset="utf-8" />
@@ -8473,7 +8473,7 @@
        (throttled) the page fetches its own URL bypassing cache and
        compares. A mismatch never forces a reload mid-reading — it
        names itself in the Account note so the reader refreshes. */
-    var BUILD = "2026-11-29-v3.1", buildCheckedAt = 0, updShown = false;
+    var BUILD = "2026-11-29-v3.1.1", buildCheckedAt = 0, updShown = false;
     try{ rlog("info", "app.build", { build: BUILD, sid: RLOG_SID }); }catch(e){}   /* the build token belongs in every session's log: a stale cached build caused losses before and was invisible in exports */
     /* build identity has ONE representation (the token) and ONE
        parser, and a served build is announced at most once, ever
@@ -8482,7 +8482,7 @@
        build check and the service worker's waiting/installed event
        — go through this one latch. The field failure this closes:
        the old parser's character class excluded the dot, so a
-       dotted token (2026-11-29-v3.1) parsed as a different, shorter
+       dotted token (2026-11-29-v3.1.1) parsed as a different, shorter
        string that could never equal BUILD — every check announced
        an update, and tapping refreshed into the same mismatch. */
     var UPD_KEY = "gurbani-reader:upd-notified";
