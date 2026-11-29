@@ -22,3 +22,9 @@
 - In Book mode, a page that fails to load shows a retry button instead of a blank page, and you can drag a zoomed page around.
 - The screen stays awake more reliably while you listen.
 - Refreshing or reopening the app now opens right on your place — the last line you were actually reading — even if you had scrolled somewhere else before closing. Opening the app can never move your place or send the wrong line to your other devices.
+- The whole app was rebuilt cleanly from its design (v3.2): the same Reader you know, with the underneath rebuilt so the place-keeping rules hold everywhere, not just where they were patched.
+- Pop-up cards now take turns properly: only one shows at a time, an important one (your place changed, another screen paused your Paath) goes first, and a new message replaces the one on screen instead of piling up behind it. After 10pm, small info messages wait quietly until you next touch the app.
+- If a speed arrives from another device that this device's speed list doesn't show, it is now added and used exactly — never silently swapped for a different speed.
+- Closing or refreshing the app saves your place as one single ordered step — what's saved is always the exact line you were on, never a line guessed from where the audio happened to be.
+- If an app update ever fails to install properly, the app now notices and says so, instead of running half-updated.
+- The exported log now uses one consistent clock (UTC) with your device's offset noted at the top, so logs from two devices line up side by side.

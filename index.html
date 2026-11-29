@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- reader-build:2026-11-29-v3.1.2 -->
+<!-- reader-build:2026-11-29-v3.2 -->
 <html lang="pa">
 <head>
 <meta charset="utf-8" />
@@ -1399,7 +1399,7 @@
       if(ev === "seeked") seekInFlight = false; var l = listeners[ev]; if(l) l.slice().forEach(function(f){ try{ f(); }catch(e){ /* D14: a throwing listener used to fail silently every tick */ try{ var n = Date.now(); if(!emit._at || n - emit._at > 30000){ emit._at = n; rlog("error", "audio.emit", { ev: ev, msg: String(e && e.message || e).slice(0, 80) }); } }catch(_){}} }); }
     function lpos(){ if(!buf || holdPos) return base; if(!playing) return base; return Math.min(base + (wa.currentTime - t0) * srcRate, buf.duration); }
     function pos(){ if(useEl) return el.currentTime || 0; if(mode !== "wa") return el.currentTime || 0; var p = lpos(); return trk ? Math.min(vbase + p, trk.total) : p; }
-    function startTicker(){ if(ticker) return; ticker = setInterval(function(){ emit("timeupdate"); if(trk && playing && buf && trk.idx + 1 < trk.chunks.length && buf.duration - lpos() < 45) ensureChunk(trk.idx + 1); }, 250); }
+    function startTicker(){ if(ticker) return; ticker = setInterval(function(){ emit("timeupdate"); if(trk && playing && buf && trk.idx + 1 < trk.chunks.length && buf.duration - lpos() < Math.max(45, 30 * rate)) ensureChunk(trk.idx + 1); }, 250); }
     function stopTicker(){ if(ticker){ clearInterval(ticker); ticker = null; } }
     function stopSrc(){ if(srcNode){ var n = srcNode; srcNode = null; n.onended = null; try{ n.stop(); }catch(e){} try{ n.disconnect(); }catch(e){} } }
     /* Pitch at off-1x speeds — OFFLINE WSOLA renditions (2026-11-29).
@@ -2305,6 +2305,7 @@
      with no path into a head: boot/entry initialises the view FROM
      the head, never the reverse. Deleted sections carry a
      deletedAt tombstone (Gemini §6) that reconcile respects. */
+  var SCHEMA_V = 3;   /* the ONE schema-version literal (design §10.6) */
   var ReaderCore = (function(){
     var SEC_KEY = "gurbani-reader:v3-sections", J_KEY = "gurbani-reader:v3-journal",
         RC_KEY = "gurbani-reader:v3-recent", CMETA_KEY = "gurbani-reader:v3-meta",
@@ -2427,7 +2428,7 @@
       viewCache = {};
       saveSections(); saveJournal(); savePrefs();
       if(catCache) lsW(CAT_KEY, JSON.stringify(catCache));
-      lsW(CMETA_KEY, JSON.stringify({ schemaV: 3, migratedFrom: 2, at: Date.now() }));
+      lsW(CMETA_KEY, JSON.stringify({ schemaV: SCHEMA_V, migratedFrom: 2, at: Date.now() }));
       try{ rlog("info", "store.migrate", { from: 2, to: 3, sections: Object.keys(sections).length }); }catch(e){}
     }
     function init(){
@@ -2439,7 +2440,10 @@
       catCache = jparse(lsR(CAT_KEY));
       viewCache = jparse(lsR(VIEW_KEY)) || {};
       var cm = jparse(lsR(CMETA_KEY));
-      if(!cm || cm.schemaV !== 3) migrate();
+      var probeOkFlag = true;
+      try{ localStorage.setItem("gurbani-reader:probe", "1"); localStorage.removeItem("gurbani-reader:probe"); }
+      catch(e){ probeOkFlag = false; try{ rlog("error", "store.probe.fail", { msg: String(e && e.message || e).slice(0, 80) }); }catch(_){} }
+      if(!cm || cm.schemaV !== SCHEMA_V) migrate();
     }
     function get(sec){ init(); if(tabDirty) tabSync(); var r = sections[sec]; return (r && !r.deletedAt) ? frozen(r) : null; }
     function getRaw(sec){ init(); if(tabDirty) tabSync(); var r = sections[sec]; return (r && !r.deletedAt) ? r : null; }
@@ -2729,7 +2733,9 @@
       init();
       catCache = { list: clone(d.list || []), current: d.current || null, defName: d.defName || null };
       lsW(CAT_KEY, JSON.stringify(catCache));
-      lsW(PAATHS_KEY, JSON.stringify(catCache));   /* the projection the boot chain + Library read */
+      var proj = { list: catCache.list, current: catCache.current };
+      if(catCache.defName) proj.defName = catCache.defName;   /* projection keeps the v2 byte-shape: an absent key stays absent (design §10.8) */
+      lsW(PAATHS_KEY, JSON.stringify(proj));   /* the projection the boot chain + Library read */
     }
     function viewSet(worldKey, viewRec){
       init();
@@ -2738,6 +2744,17 @@
       lsW(VIEW_KEY, JSON.stringify(viewCache));
     }
     function viewGet(worldKey){ init(); return frozen(viewCache ? viewCache[worldKey] : null); }
+    /* layout modes live in the view slice too (design §10.6): the
+       slice is the home; the legacy layout keys are projections
+       written alongside so older builds still read them */
+    function layoutGet(wide){ init(); var v = viewCache ? viewCache[wide ? "layoutWide" : "layoutNarrow"] : null; return (typeof v === "string") ? v : null; }
+    function layoutSet(wide, mode){
+      init();
+      if(!viewCache) viewCache = {};
+      viewCache[wide ? "layoutWide" : "layoutNarrow"] = mode;
+      lsW(VIEW_KEY, JSON.stringify(viewCache));
+      lsW(wide ? "gurbani-reader:layout-wide-v1" : "gurbani-reader:layout-narrow-v1", mode);   /* the projection */
+    }
     /* ---------- the closed action set (§1.2) ----------
        State changes by dispatch. HEAD_SET is setHead; HEAD_CONFIRM
        is the landing's only verb and cannot write; SECTION_ENTER
@@ -2768,6 +2785,7 @@
        fresh tab's state from memory. */
     try{
       window.addEventListener("storage", function(e){
+        if(e && e.key && /gurbani-reader:(paaths-v1|focus-v1|last-v1|recent-v1|mode-v1|ctx-)/.test(e.key)){ tabDirty = true; try{ rlog("warn", "store.tab.legacy", { key: e.key }); }catch(_){} return; }
         if(!e || !e.key || e.key.indexOf("gurbani-reader:v3-") !== 0) return;
         tabDirty = true;
         try{ rlog("info", "store.tab.sync", { key: e.key }); }catch(_){}
@@ -2786,6 +2804,9 @@
       prefs = jparse(lsR(PREF_KEY)) || prefs || {};
     }
     return { get: get, getRaw: getRaw, setHead: setHead, dispatch: dispatch, installLive: installLive,
+      probeOk: function(){ return probeOkFlag; },
+      secFieldOf: function(sec){ return sec === "free" ? "sec_free" : (sec.indexOf("paath:") === 0 ? "sec_paath_" + sec.slice(6) : "sec_bani_" + sec.slice(5)); },
+      secFromField: function(f){ if(f === "sec_free") return "free"; if(f.indexOf("sec_paath_") === 0) return "paath:" + f.slice(10); if(f.indexOf("sec_bani_") === 0) return "bani:" + f.slice(9); return null; },
       journalBest: journalBest, repairFromJournal: repairFromJournal, tombstone: tombstone,
       tombstoneOf: tombstoneOf, touchRecent: touchRecent, recent: recent, curSection: curSection,
       secName: secName, noteServerStamp: noteServerStamp, winner: winner, remoteWins: remoteWins,
@@ -2793,6 +2814,7 @@
       recToGlf: recToGlf, cid: cid, reset: reset, project: project,
       prefGet: prefGet, prefSet: prefSet, prefsAll: prefsAll,
       catalogue: catalogue, setCatalogue: setCatalogue, viewSet: viewSet, viewGet: viewGet,
+      layoutGet: layoutGet, layoutSet: layoutSet,
       writeKey: lsW, readKey: lsR, tabSync: tabSync };
   })();
   var ReaderStore = ReaderCore;   /* DESIGN-V3 §1: the store's design name */
@@ -2804,15 +2826,18 @@
   var headFloatTimer = null;
   function showHeadFloat(o){
     var t = $("headFloat"); if(!t) return;
-    var ttl = t.querySelector(".hf-title"), bd = t.querySelector(".hf-body");
-    if(ttl) ttl.textContent = o.title || "";
-    if(bd) bd.textContent = o.body || "";
-    t.classList.toggle("can-recenter", !!o.recenter);
-    t.classList.add("show");
-    if(headFloatTimer) clearTimeout(headFloatTimer);
-    headFloatTimer = setTimeout(function(){ t.classList.remove("show"); }, 10000);
+    var show = function(){
+      var ttl = t.querySelector(".hf-title"), bd = t.querySelector(".hf-body");
+      if(ttl) ttl.textContent = o.title || "";
+      if(bd) bd.textContent = o.body || "";
+      t.classList.toggle("can-recenter", !!o.recenter);
+      t.classList.add("show");
+      if(headFloatTimer) clearTimeout(headFloatTimer);
+      headFloatTimer = setTimeout(function(){ hideHeadFloat(); }, 10000);
+    };
+    floatRequest("head", show, function(){ hideHeadFloat(true); });
   }
-  function hideHeadFloat(){ var t = $("headFloat"); if(t) t.classList.remove("show"); if(headFloatTimer) clearTimeout(headFloatTimer); }
+  function hideHeadFloat(fromCoord){ var t = $("headFloat"); if(t) t.classList.remove("show"); if(headFloatTimer) clearTimeout(headFloatTimer); if(!fromCoord) floatDone("head"); }
   (function(){
     var hf = $("headFloat");
     if(hf) hf.addEventListener("click", function(){
@@ -2821,10 +2846,25 @@
       if(go){ var rb = $("recenterBtn"); if(rb) rb.click(); }
     });
     var uf = $("updFloat");
-    if(uf) uf.addEventListener("click", function(){ try{ location.reload(); }catch(e){} });
+    if(uf) uf.addEventListener("click", function(){ activateUpdate(); });
     var sd = $("syncDot");
     if(sd) sd.addEventListener("click", function(){ try{ openSheet(); }catch(e){} });
   })();
+  function activateUpdate(){
+    /* the tap must actually activate a waiting worker (design
+       §10.1): post skipWaiting, reload when the new worker takes
+       control, with a plain-reload fallback — a waiting update can
+       never be stranded behind a reload of the old shell */
+    var reg = window.__swWaiting;
+    if(reg && reg.waiting && navigator.serviceWorker){
+      var done = false;
+      var go = function(){ if(done) return; done = true; try{ location.reload(); }catch(e){} };
+      navigator.serviceWorker.addEventListener("controllerchange", go);
+      setTimeout(go, 2000);
+      try{ reg.waiting.postMessage({ type: "skipWaiting" }); }catch(e){ go(); }
+    } else { try{ location.reload(); }catch(e){} }
+  }
+  window.__readerUpdate = { activate: activateUpdate, _setWaiting: function(r){ window.__swWaiting = r; } };
   function writeFocus(item, idx, start, tsec, reason, logFinal){
     if(syncMute.on) return;
     if(item == null || typeof idx !== "number") return;
@@ -2918,8 +2958,38 @@
         head: ef ? { item: ef.item, idx: ef.idx } : null });
     }catch(e){}
   }
-  document.addEventListener("visibilitychange", function(){ if(document.visibilityState === "hidden"){ try{ saveFocus(false, "interval", false); }catch(e){} savePlace(); logPlaceSave("visibility-hidden"); } });
-  window.addEventListener("pagehide", function(){ /* D18: the exit path also commits the head from the live audio position — a final follow/seek since the last interval save used to ride only on the next boot's luck */ try{ saveFocus(false, "interval", false); }catch(e){} savePlace(); logPlaceSave("pagehide"); });
+  /* exit ordering contract (design §10.3): ONE pagehide handler;
+     steps in order — head commit, view save, presence leave, push
+     flush, log save — each isolated, the whole recorded once in
+     exit.flush. visibilitychange->hidden runs steps 1-2 only (§5.1).
+     The head commit is a forced HEAD_SET of the LIVE HEAD record
+     (§10.3's words): it re-commits the head exactly as it stands —
+     by the writer's confirm semantics that moves nothing and
+     re-stamps nothing; it exists so the head is provably persisted
+     and witnessed at exit. It NEVER derives a line from the audio
+     position: a position-derived exit write (the D18-era saveFocus)
+     manufactures a head move nobody performed whenever position
+     and head legitimately disagree (a pending seek, a clamped
+     end) — the R-bootclobber replay caught exactly that. */
+  function exitFlush(kind){
+    var steps = [];
+    try{
+      var xhSec = ReaderCore.curSection ? ReaderCore.curSection() : null;
+      var xhRec = xhSec ? ReaderCore.get(xhSec) : null;
+      if(xhRec) ReaderCore.setHead(xhSec, { mode: xhRec.mode, item: xhRec.item, idx: xhRec.idx, start: xhRec.start, pv: xhRec.pv }, "follow", { force: true });
+      steps.push("head");
+    }catch(e){}
+    try{ savePlace(); steps.push("view"); }catch(e){}
+    if(kind === "pagehide"){
+      try{ if(window.__readerSync && window.__readerSync.presLeave) window.__readerSync.presLeave(); steps.push("presence"); }catch(e){}
+      try{ if(window.__readerSync && window.__readerSync.flushPush) window.__readerSync.flushPush(); steps.push("push"); }catch(e){}
+      try{ rlogSave(); steps.push("log"); }catch(e){}
+    }
+    try{ rlog("info", "exit.flush", { kind: kind, steps: steps }); }catch(e){}
+    if(kind === "pagehide"){ try{ rlogSave(); }catch(e){} }   /* persist the exit.flush line itself */
+  }
+  document.addEventListener("visibilitychange", function(){ if(document.visibilityState === "hidden"){ try{ exitFlush("hidden"); }catch(e){} logPlaceSave("visibility-hidden"); } });
+  window.addEventListener("pagehide", function(){ /* D18: the exit path also commits the head from the live audio position — a final follow/seek since the last interval save used to ride only on the next boot's luck */ try{ exitFlush("pagehide"); }catch(e){} logPlaceSave("pagehide"); });
 
   /* ---------- font size ---------- */
   var FS = [20,22,24,26,29,32,36,40,44,48], fsIdx = 2;
@@ -3369,18 +3439,23 @@
   }
   window.addEventListener("error", function(e){ rlog("error", "window.error", { msg: String(e && e.message || "").slice(0, 140) }); });
   window.addEventListener("unhandledrejection", function(e){ rlog("error", "window.unhandledrejection", { msg: String(e && e.reason && e.reason.message || e && e.reason || "").slice(0, 140) }); });
-  window.addEventListener("pagehide", rlogSave);
+  /* pagehide log save lives in exitFlush now (design §10.3, step 5) */
   function logText(){
-    return rlogLoad().map(function(e){
+    /* exports render in UTC, with the device offset in the header
+       (design §7 / §10.8 row 54): two devices' exports line up
+       line-for-line, and the header says how to read them against
+       the device's own clock */
+    var p2 = function(x){ return String(x).padStart(2, "0"); };
+    var offMin = -new Date().getTimezoneOffset();
+    var offStr = "UTC" + (offMin < 0 ? "-" : "+") + p2(Math.floor(Math.abs(offMin) / 60)) + ":" + p2(Math.abs(offMin) % 60);
+    var head = "# Gurbani Reader log — all times UTC · device offset " + offStr + " · exported " + new Date().toISOString();
+    var lines = rlogLoad().map(function(e){
       var dt = new Date(e.t);
-      var p2 = function(x){ return String(x).padStart(2, "0"); };
-      /* full DATE + session id on every exported line (2026-11-29):
-         time-only lines made an overnight phone session and the next
-         morning's desktop session indistinguishable in the export */
-      return dt.getFullYear() + "-" + p2(dt.getMonth() + 1) + "-" + p2(dt.getDate()) + " " +
-        p2(dt.getHours()) + ":" + p2(dt.getMinutes()) + ":" + p2(dt.getSeconds()) +
+      return dt.getUTCFullYear() + "-" + p2(dt.getUTCMonth() + 1) + "-" + p2(dt.getUTCDate()) + " " +
+        p2(dt.getUTCHours()) + ":" + p2(dt.getUTCMinutes()) + ":" + p2(dt.getUTCSeconds()) +
         " [" + (e.sid || "?") + "] " + String(e.lv).toUpperCase() + " " + e.ev + (e.d ? " " + JSON.stringify(e.d) : "");
-    }).join("\n");
+    });
+    return [head].concat(lines).join("\n");
   }
   function openLogs(){ var o = $("logOverlay"), t = $("logText"); if(!o || !t) return; rlogSave(); t.textContent = logText() || "(no logs yet)"; o.hidden = false; }
   function closeLogs(){ var o = $("logOverlay"); if(o) o.hidden = true; }
@@ -3392,7 +3467,7 @@
       var t = logText(); if(!t){ toastMsg("No logs yet"); return; }
       try{
         var now = new Date(), p2 = function(x){ return String(x).padStart(2, "0"); };
-        var fname = "gurbani-reader-log-" + now.getFullYear() + p2(now.getMonth() + 1) + p2(now.getDate()) + "-" + p2(now.getHours()) + p2(now.getMinutes()) + ".txt";
+        var fname = "gurbani-reader-log-" + now.getUTCFullYear() + p2(now.getUTCMonth() + 1) + p2(now.getUTCDate()) + "-" + p2(now.getUTCHours()) + p2(now.getUTCMinutes()) + ".txt";   /* the filename is UTC too (row 54) */
         var url = URL.createObjectURL(new Blob([t], { type: "text/plain" }));
         var a = document.createElement("a"); a.href = url; a.download = fname;
         document.body.appendChild(a); a.click(); a.remove();
@@ -3400,7 +3475,20 @@
         toastMsg("Log downloaded");
       }catch(e){ toastMsg("Download failed — use Copy"); }
     });
-    var cl = $("logClear"); if(cl) cl.addEventListener("click", function(){ rlogBuf = []; rlogDirty = true; rlogSave(); var t = $("logText"); if(t) t.textContent = "(no logs yet)"; });
+    var cl = $("logClear"), logClearArm = false, logClearArmTimer = null;
+    if(cl) cl.addEventListener("click", function(){
+      /* clearing the on-device log view takes a deliberate second
+         tap (design §10.8 row 67 — the erase-arm pattern): the log
+         is the forensic channel, one stray tap must not empty it */
+      if(!logClearArm){
+        logClearArm = true; cl.textContent = "Tap again to clear";
+        if(logClearArmTimer) clearTimeout(logClearArmTimer);
+        logClearArmTimer = setTimeout(function(){ logClearArm = false; cl.textContent = "Clear"; }, 3000);
+        return;
+      }
+      logClearArm = false; if(logClearArmTimer) clearTimeout(logClearArmTimer); cl.textContent = "Clear";
+      rlogBuf = []; rlogDirty = true; rlogSave(); var t = $("logText"); if(t) t.textContent = "(no logs yet)";
+    });
     var o = $("logOverlay"); if(o) o.addEventListener("click", function(e){ if(e.target === o) closeLogs(); });
   })();
   rlog("info", "app.boot", { sid: RLOG_SID, name: (typeof sessionName === "function" ? sessionName() : ""), ua: String(navigator.userAgent || "").slice(0, 80) });
@@ -3486,17 +3574,75 @@
     /* S9: a stop that lands while paused still shows — the reader
        who issued it from another device can see it arrived */
     var t = $("stopFloat");
-    if(t){ t.textContent = wasPlaying ? "\u23F8 Paused here \u2014 stopped from " + (name || "another device") : "Stopped from " + (name || "another device") + " \u2014 already paused here"; t.classList.add("show");
-      if(stopFloatTimer) clearTimeout(stopFloatTimer);
-      stopFloatTimer = setTimeout(function(){ t.classList.remove("show"); }, 6500); }
+    if(t){ var stopText = wasPlaying ? "\u23F8 Paused here \u2014 stopped from " + (name || "another device") : "Stopped from " + (name || "another device") + " \u2014 already paused here";
+      var showS = function(){ t.textContent = stopText; t.classList.add("show"); if(stopFloatTimer) clearTimeout(stopFloatTimer); stopFloatTimer = setTimeout(function(){ hideS(); }, 6500); };
+      var hideS = function(){ t.classList.remove("show"); if(stopFloatTimer) clearTimeout(stopFloatTimer); floatDone("stop"); };
+      floatRequest("stop", showS, hideS); }
   }
   document.addEventListener("visibilitychange", function(){ if(document.visibilityState === "visible") presPing(); });
-  window.addEventListener("pagehide", function(){ try{ if(window.__readerSync && window.__readerSync.presLeave) window.__readerSync.presLeave(); }catch(e){} });
+  /* pagehide presence-leave lives in exitFlush now (design §10.3, step 3) */
+  /* the float law (design §10.4): ONE coordinator owns every
+     transient surface — head float, stop float, update float,
+     informational toast. Priorities: head/stop 3, update 2,
+     toast 1. At most one visible; a higher priority preempts
+     (the preempted surface re-queues at the front); a lower one
+     queues and drains when the visible surface hides. Priority-1
+     toasts are night-damped (22:00-06:00 local): held, and
+     released by the next user interaction. */
+  var floatState = { now: null, queue: [], _night: null };
+  var FLOAT_PRIO = { head: 3, stop: 3, update: 2, toast: 1 };
+  function floatIsNight(){ if(floatState._night != null) return floatState._night; var h = new Date().getHours(); return h >= 22 || h < 6; }
+  function floatRequest(kind, showFn, hideFn){
+    var prio = FLOAT_PRIO[kind] || 1;
+    var item = { kind: kind, showFn: showFn, hideFn: hideFn, prio: prio, damped: false };
+    if(prio === 1 && floatIsNight()){ item.damped = true; floatState.queue.push(item); return "damped"; }
+    if(floatState.now && floatState.now.kind === kind){
+      /* a surface updates ITSELF (design §10.4, fresh-build
+         clarification): a new toast while a toast is visible is the
+         same surface speaking again — it replaces its content in
+         place, as the single toast element always behaved; the
+         queueing law governs DIFFERENT surfaces competing. The old
+         surface's hide runs with its completion suppressed, so its
+         floatDone cannot drain the queue over the replacement. */
+      var same = floatState.now;
+      floatState.now = item;
+      floatState._suppress = (floatState._suppress || 0) + 1;
+      try{ same.hideFn(); }catch(e){}
+      floatState._suppress--;
+      try{ showFn(); }catch(e){}
+      return "replaced";
+    }
+    if(floatState.now && floatState.now.prio >= prio){ floatState.queue.push(item); return "queued"; }
+    if(floatState.now){ var cur = floatState.now; floatState.now = null; floatState._suppress = (floatState._suppress || 0) + 1; try{ cur.hideFn(); }catch(e){} floatState._suppress--; floatState.queue.unshift(cur); }
+    floatState.now = item;
+    try{ showFn(); }catch(e){}
+    return "shown";
+  }
+  function floatDone(kind){
+    if(floatState._suppress) return;   /* a coordinator-internal hide (replace/preempt) is not a completion */
+    if(floatState.now && floatState.now.kind === kind) floatState.now = null;
+    if(floatState.now) return;
+    while(floatState.queue.length){
+      var nxt = floatState.queue[0];
+      if(nxt.damped && floatIsNight()) return;
+      floatState.queue.shift();
+      floatState.now = nxt;
+      try{ nxt.showFn(); }catch(e){}
+      return;
+    }
+  }
+  document.addEventListener("pointerdown", function(){
+    var had = false;
+    floatState.queue.forEach(function(q){ if(q.damped){ q.damped = false; had = true; } });
+    if(had) floatDone("");   /* drain only — never dismisses the visible surface */
+  }, true);
+  window.__floatQ = { state: function(){ return { now: floatState.now ? floatState.now.kind : null, queued: floatState.queue.map(function(q){ return q.kind; }) }; },
+    _setNight: function(v){ floatState._night = v; }, _request: floatRequest, _done: floatDone };
   function toastMsg(msg){
     var t = $("msgToast"); if(!t) return;
-    t.textContent = msg; t.classList.add("show");
-    if(toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(function(){ t.classList.remove("show"); }, 2400);
+    var show = function(){ t.textContent = msg; t.classList.add("show"); if(toastTimer) clearTimeout(toastTimer); toastTimer = setTimeout(function(){ hide(); }, 2400); };
+    var hide = function(){ t.classList.remove("show"); if(toastTimer) clearTimeout(toastTimer); floatDone("toast"); };
+    floatRequest("toast", show, hide);
   }
   /* the pankti the reader is "on": the focus if there is one (it follows
      the audio / tap-to-play), else the pankti at the anchor */
@@ -4012,7 +4158,7 @@
     paathData.list = [1,2,3,4].map(function(n){ return { id: "p" + n, name: "Sehaj Paath " + paNum(n) }; });
     savePaathData();
   }
-  paathData.list.forEach(function(x){ var mm = /^Sehaj Paath (\d+)$/.exec(x.name); if(mm) x.name = "Sehaj Paath " + paNum(parseInt(mm[1], 10)); });
+  paathData.list.forEach(function(x){ x.name = normalizePaathName(x.name); });
   savePaathData();
   function paathById(id){ for(var i=0;i<paathData.list.length;i++) if(paathData.list[i].id === id) return paathData.list[i]; return null; }
   /* the top bar always says where the reader is: a Bani by its name, an
@@ -4276,7 +4422,7 @@
            rewrite turns "Sehaj Paath 2" into "Sehaj Paath ੨", and case
            variants read as the same name — normalise before the
            duplicate test or both slip through as look-alike Paaths */
-        var norm = function(s){ var mm = /^Sehaj Paath (\d+)$/i.exec(s); if(mm) s = "Sehaj Paath " + paNum(parseInt(mm[1], 10)); return s.toLowerCase(); };
+        var norm = function(s){ return normalizePaathName(s).toLowerCase(); };
         var dup = null;
         paathData.list.forEach(function(x){ if(x.id !== paathEditing && norm(x.name) === norm(v)) dup = x; });
         if(v.toLowerCase() === "default"){ toastMsg("\u201CDefault\u201D is the free-reading mode \u2014 a Paath can\u2019t take that name"); }
@@ -5034,12 +5180,32 @@
   }
   /* ---------- infinite Ang stream (only while auto-scroll is on) ---------- */
   function paNum(n){ return String(n).split("").map(function(d){ return "੦੧੨੩੪੫੬੭੮੯"[Number(d)]; }).join(""); }
+  /* the ONE Paath-name grammar (design §10.5): a "Sehaj Paath N" name
+     canonicalises with paNum, reading the numeral in Arabic OR
+     Gurmukhi digits; any other name passes through trimmed. Used at
+     catalogue load AND at rename — the two may never drift apart. */
+  function normalizePaathName(name){
+    var s = String(name == null ? "" : name).trim();
+    var m = /^Sehaj Paath\s+(.+)$/i.exec(s);
+    if(m){
+      var tok = m[1].trim(), digits = "";
+      for(var i = 0; i < tok.length; i++){
+        var ch = tok[i], gi = "੦੧੨੩੪੫੬੭੮੯".indexOf(ch);
+        if(ch >= "0" && ch <= "9") digits += ch;
+        else if(gi >= 0) digits += String(gi);
+        else { digits = ""; break; }
+      }
+      if(digits) return "Sehaj Paath " + paNum(parseInt(digits, 10));
+    }
+    return s;
+  }
   /* B13: a failed stream fetch used to die silently — the Ang just
      never arrived and the tail observer never re-armed visibly.
      Say so (throttled), and log it; the observer retries on the
      next pass since the appending flags are cleared. */
   var streamFailAt = 0;
-  function streamFetchFailed(what){ rlog("warn", "stream.fetchfail", { what: what }); var now = Date.now(); if(now - streamFailAt < 30000) return; streamFailAt = now; toastMsg("Couldn't load " + what + " — check your connection"); }
+  var streamFailByItem = {};
+  function streamFetchFailed(what){ rlog("warn", "stream.fetchfail", { what: what }); var now = Date.now(); if(now - (streamFailByItem[what] || 0) < 30000) return; streamFailByItem[what] = now; toastMsg("Couldn't load " + what + " — check your connection"); }
   function sepHTML(ang){
     return '<div class="ang-sep" id="ang-sep-' + ang + '" role="separator" aria-label="Ang ' + ang + '">' +
       '<span class="ang-sep-rule l"></span>' +
@@ -5054,7 +5220,8 @@
   function layoutKey(){ return sizeClassWide() ? LAYOUT_WIDE_KEY : LAYOUT_NARROW_KEY; }
   function computePara(){
     var c = null;
-    try{ c = localStorage.getItem(layoutKey()); }catch(e){}
+    try{ c = ReaderStore.layoutGet(sizeClassWide()); }catch(e){}
+    if(c == null){ try{ c = localStorage.getItem(layoutKey()); }catch(e){} }   /* first run of the fresh build: adopt the legacy projection once */
     printOn = (c === "print");
     paraOn = c ? (c === "para") : sizeClassWide();   /* default: Paragraphs on wide screens, Lines on narrow — switchable in Menu > Display; "print" is the third stored choice */
   }
@@ -5154,7 +5321,7 @@
       ticks++;
       var y = window.scrollY;
       if(Math.abs(y - last) < 1){ stable++; } else { stable = 0; last = y; }
-      if(stable >= 2 || ticks > 30){ clearInterval(iv); autoScrolling = false; }
+      if(stable >= 2 || ticks > 30){ clearInterval(iv); if(ticks > 30 && stable < 2) rlog("warn", "scroll.settle.cap", { ticks: ticks }); autoScrolling = false; }
     }, 100);
   }
   function scrollToAngStart(ang){
@@ -5196,7 +5363,7 @@
     state.appending = true;
     var token = state.loadToken;
     var c = chunkFor(ang);
-    var url = BASE + "/chunks/chunk-" + c[0] + "-" + c[1] + ".json";
+    var url = chunkJsonUrl(c);
     fetch(url).then(function(r){ if(!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
     .then(function(json){
       if(token !== state.loadToken || state.mode !== "ang"){ state.appending = false; return null; }
@@ -5244,7 +5411,7 @@
     state.prepending = true;
     var token = state.loadToken;
     var c = chunkFor(ang);
-    fetch(BASE + "/chunks/chunk-" + c[0] + "-" + c[1] + ".json").then(function(r){ if(!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    fetch(chunkJsonUrl(c)).then(function(r){ if(!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
     .then(function(json){
       if(token !== state.loadToken || state.mode !== "ang"){ state.prepending = false; return null; }
       var data = json.angs && json.angs[String(ang)];
@@ -5291,7 +5458,9 @@
      rootMargin overscan trigger prefetch + rehydration. One fetch in flight,
      deduped by Ang number; dropped sections rebuild from retained line data. */
   var preAudio = new Audio(); preAudio.preload = "auto";
-  function angAudioUrl(ang){ var shard = ang <= 500 ? 1 : (ang <= 1000 ? 2 : 3); return "https://karamofficial.github.io/gurbani-audio-" + shard + "/ang" + ang + ".mp3"; }
+  function chunkJsonUrl(c){ return BASE + "/chunks/chunk-" + c[0] + "-" + c[1] + ".json"; }   /* the ONE chunk-manifest URL (design §10.5) */
+  function angShard(n){ return n <= 500 ? 1 : (n <= 1000 ? 2 : 3); }   /* the ONE shard rule (design §10.5) */
+  function angAudioUrl(ang){ return "https://karamofficial.github.io/gurbani-audio-" + angShard(ang) + "/ang" + ang + ".mp3"; }
   function angAudioOriginUrl(ang){ var pd = String(ang); while(pd.length < 4) pd = "0" + pd; return "https://media.gursevak.com/media/Sehaj_Paath_Pagewise/Sehaj_Paath_16kbps/" + pd + ".mp3"; }
   function preloadAngAudio(ang){ if(ang >= 1 && ang <= 1430 && audio.prefetch) audio.prefetch(angAudioUrl(ang)); }
   function buildLinesInnerAt(lines, ang){
@@ -5624,7 +5793,7 @@
     state.titlePa = paTitle; state.titleEn = "Ang " + ang;
     pauseAudio(); setLoading(paTitle); window.scrollTo(0,0); showBars();
     var c = chunkFor(ang);
-    var url = BASE + "/chunks/chunk-" + c[0] + "-" + c[1] + ".json";
+    var url = chunkJsonUrl(c);
     fetch(url).then(function(r){ if(!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
     .then(function(json){
       if(token !== state.loadToken) return null;
@@ -5939,9 +6108,9 @@
        restore is landing it (jumpIntent set by jumpUndo/jumpRedo —
        a deliberate user navigation). Any other landing — boot,
        restore, render, whoever calls — is view-only BY
-       CONSTRUCTION: setHead is unreachable from it. On v3.1.1 this
-       function wrote the boot's VIEW line (196/39) over the
-       cloud-synced head (199/44) and pushed the clobber. */
+       CONSTRUCTION: setHead is unreachable from it. On the shipped
+       v3.1.1 this function wrote the boot's VIEW line (196/39) over
+       the cloud-synced head (199/44) and pushed the clobber. */
     var writeHead = !!jumpIntent;
     rlog("info", "jump.land", { mode: p.mode, item: p.item, idx: p.idx, write: writeHead });
     if(!p || typeof p.idx !== "number") return;
@@ -5957,7 +6126,7 @@
         /* the view goes with the audio (owner, Nov 26) */
         viewToLine(base + p.idx);
       }
-      else if(tries > 24) clearInterval(iv);
+      else if(tries > 24){ clearInterval(iv); rlog("warn", "land.focus.fail", { mode: p.mode, item: p.item, idx: p.idx }); try{ toastMsg("Couldn't land on that line — tap Recenter"); }catch(e){} }
     }, 120);
   }
   /* bring a line into the focus zone: glide when it is near
@@ -6096,24 +6265,35 @@
   var advancedMode = false;
   try{ advancedMode = localStorage.getItem("gurbani-reader:advanced-v1") === "1"; }catch(e){}
   var SPEED_BASE = ["0.75", "1", "1.25", "1.5", "1.75", "2"], SPEED_ADV = ["2.25", "2.5", "2.75", "3", "3.25", "3.5", "3.75", "4"];
+  /* the speed domain (design §10.6): a rate that ARRIVES — stored or
+     synced — is made selectable, never clamped to this device's menu.
+     ensureSpeedOption is the one place an option is added. */
+  function ensureSpeedOption(v){
+    var s = $("speed"); if(!s || v == null || v === "") return;
+    v = String(v);
+    if(s.querySelector('option[value="' + v + '"]')) return;
+    var o = document.createElement("option"); o.value = v; o.textContent = v + "×";
+    var n = Number(v), placed = false;
+    for(var i = 0; i < s.options.length; i++){ if(Number(s.options[i].value) > n){ s.insertBefore(o, s.options[i]); placed = true; break; } }
+    if(!placed) s.appendChild(o);
+  }
   function buildSpeedOptions(){
     var s = $("speed"); if(!s) return;
     /* speedRate is the source of truth (D10); the select is a view
        of it. Before speedRate exists (first build) the select's own
-       value stands in. One fallback rule, here only: a rate the
-       ladder doesn't offer clamps to the ladder's fastest. */
+       value stands in. A rate the ladder doesn't offer is ADDED to
+       the control (ensureSpeedOption), never clamped away. */
     var cur = (typeof speedRate === "number" && isFinite(speedRate) && speedRate) ? String(speedRate) : (s.value || "1");
     var vals = advancedMode ? SPEED_BASE.concat(SPEED_ADV) : SPEED_BASE.slice();
     s.innerHTML = "";
     vals.forEach(function(v){ var o = document.createElement("option"); o.value = v; o.textContent = v + "×"; s.appendChild(o); });
-    if(vals.indexOf(cur) < 0) cur = vals[vals.length - 1];
+    ensureSpeedOption(cur);
     s.value = cur;
     paintQcSpeed();
   }
   buildSpeedOptions();
   try{ var spv = localStorage.getItem("gurbani-reader:speed-v1");
-    if(spv){ if($("speed").querySelector('option[value="' + spv + '"]')) $("speed").value = spv;
-      else { var mx = $("speed").options[$("speed").options.length - 1]; if(mx) $("speed").value = mx.value; } } }catch(e){}
+    if(spv){ ensureSpeedOption(spv); $("speed").value = spv; } }catch(e){}
   var speedRate = Number($("speed").value) || 1;
   function applySpeed(){ try{ audio.playbackRate = speedRate; }catch(e){} }
   $("speed").addEventListener("change", function(){ speedRate = Number(this.value) || 1; applySpeed(); if(pvState){ try{ audio.playbackRate = pvState.rate; }catch(e){} } try{ ReaderStore.prefSet("speed", this.value); }catch(e){} });
@@ -6154,8 +6334,9 @@
     seekEl.addEventListener(ev, function(){ if(state.seeking && !seekEl.matches(":active")) state.seeking = false; });
   });
 
-  audio.addEventListener("play", function(){ setPlayIcon(true); audioSwitching = false; scheduleAutoHide(); trackKick(); paintMedia(); presPing(); rlog("info", "play", { mode: state.mode, item: state.mode === "ang" ? state.ang : state.id, at: Math.round(audio.currentTime || 0) }); try{ if("mediaSession" in navigator) navigator.mediaSession.playbackState = "playing"; }catch(e){} });
+  audio.addEventListener("play", function(){ setPlayIcon(true); audioSwitching = false; scheduleAutoHide(); trackKick(); paintMedia(); presPing(); try{ keepAwake(); }catch(e){} rlog("info", "play", { mode: state.mode, item: state.mode === "ang" ? state.ang : state.id, at: Math.round(audio.currentTime || 0) }); try{ if("mediaSession" in navigator) navigator.mediaSession.playbackState = "playing"; }catch(e){} });
   audio.addEventListener("pause", function(){
+    try{ releaseAwake(); }catch(e){}
     presPing(); rlog("info", "pause", { mode: state.mode, item: state.mode === "ang" ? state.ang : state.id, at: Math.round(audio.currentTime || 0) });
     try{ if("mediaSession" in navigator) navigator.mediaSession.playbackState = "paused"; }catch(e){}
     paintMedia();
@@ -6213,7 +6394,7 @@
      instead of arriving at the boundary cold. */
   function prefetchChunk(ang){
     var c = chunkFor(ang);
-    var url = BASE + "/chunks/chunk-" + c[0] + "-" + c[1] + ".json";
+    var url = chunkJsonUrl(c);
     if(prefetchChunk._url === url) return;
     prefetchChunk._url = url;
     fetch(url).then(function(r){ if(r && r.ok) return r.text(); }).catch(function(){});
@@ -6355,7 +6536,7 @@
     updateRecenter();
   }
   function setLayout(mode){
-    try{ ReaderStore.writeKey(layoutKey(), mode); }catch(e){}   /* layout is a device-local view-slice key (§1.1) */
+    try{ ReaderStore.layoutSet(sizeClassWide(), mode); }catch(e){}   /* the view slice is the home (§10.6); layoutSet projects the legacy key alongside */
     var was = paraOn + "/" + printOn;
     applyLayoutClass();
     if((paraOn + "/" + printOn) !== was){ relayoutStream(true); settleLayout(); }
@@ -6917,10 +7098,14 @@
     else if(e.key === "Escape"){ closeSheet(); }
   });
 
-  /* ---------- keep screen awake (Wake Lock, while Reader is visible) ---------- */
+  /* ---------- keep screen awake (Wake Lock) ----------
+     bound to PLAYBACK (design §10.6): requested when playback
+     starts, released on pause/end, re-requested on visibility
+     return while playing. Never requested by an arbitrary click. */
   var wakeLock = null;
   function keepAwake(){
     if(!("wakeLock" in navigator) || document.visibilityState !== "visible") return;
+    if(!audio || audio.paused || audio.ended) return;   /* awake exactly while audio plays */
     if(wakeLock) return;
     navigator.wakeLock.request("screen").then(function(lock){
       wakeLock = lock;
@@ -6931,9 +7116,8 @@
       lock.addEventListener("release", function(){ wakeLock = null; if(audio && !audio.paused && document.visibilityState === "visible") setTimeout(keepAwake, 800); });
     }).catch(function(){});
   }
+  function releaseAwake(){ if(wakeLock){ var l = wakeLock; wakeLock = null; try{ l.release(); }catch(e){} } }
   document.addEventListener("visibilitychange", function(){ if(document.visibilityState === "visible") keepAwake(); });
-  keepAwake();
-  document.addEventListener("click", keepAwake);
 
   /* ---------- full screen mode ---------- */
   var fsBtn = $("fsBtn");
@@ -7285,7 +7469,9 @@
        while the engine believes it is online (v3.1) — a deferred,
        canon-empty, gate-held or offline round costs zero. */
     var householdUsed = 0, devicesSeen = 1, presBudReported = null, lastBudgetState = "normal", budgetFloatShown = false;
-    function budgetToday(){ try{ return new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }); }catch(e){ return new Date().toDateString(); } }
+    function budgetToday(){ /* the budget day is the QUOTA's day: the America/Los_Angeles calendar date (Firestore resets at midnight Pacific), built from Intl parts so no locale's string format can shift it (design §10.6) */
+      try{ var parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date()); var y = "", mo = "", dy = ""; parts.forEach(function(p){ if(p.type === "year") y = p.value; else if(p.type === "month") mo = p.value; else if(p.type === "day") dy = p.value; }); if(y) return y + "-" + mo + "-" + dy; }catch(e){}
+      return new Date().toDateString(); }
     function budgetMeta(){
       var m = meta(), today = budgetToday();
       if(m.budgetDay !== today) return { day: today, used: 0 };
@@ -7312,7 +7498,7 @@
     }
     function enterBudgetExhausted(why){
       var b = budgetMeta();
-      setMeta({ budgetDay: b.day, budgetUsed: Math.max(b.used, budgetCapEff()), budgetProbeNext: Date.now() + 1800000 });
+      setMeta({ budgetDay: b.day, budgetUsed: Math.max(b.used, budgetCapEff()), budgetProbeNext: Date.now() + 1800000 + Math.round(Math.random() * 600000 - 300000) });
       try{ rlog("warn", "sync.budget", { state: "exhausted", why: why }); }catch(e){}
       if(!budgetFloatShown){ budgetFloatShown = true; toastMsg("Sync paused — today’s free limit is reached. Everything is saved on this device and syncs when the limit resets."); }
       paintSyncHealth();
@@ -7566,7 +7752,7 @@
     /* decision helpers + sync4 state, exposed for the test harness
        (the live sync paths need a real account and cannot run in a
        sandbox) */
-    window.__readerSync = { placeTsOf: placeTsOf, keysPristine: keysPristine, keysRich: keysRich, canonKeys: canonKeys, canonRec: canonRec, presPing: presPingSync, presLeave: presLeaveSync, stopPaath: stopPaathSync, errClass: classifySyncError, budgetState: budgetStateEff,
+    window.__readerSync = { flushPush: flushPush, budgetToday: budgetToday, settingsKeyOf: settingsKeyOf, placeTsOf: placeTsOf, keysPristine: keysPristine, keysRich: keysRich, canonKeys: canonKeys, canonRec: canonRec, presPing: presPingSync, presLeave: presLeaveSync, stopPaath: stopPaathSync, errClass: classifySyncError, budgetState: budgetStateEff,
       reconcile: function(){ reconcileNow(false); }, core: ReaderCore,
       state: function(){ return { inFlight: pushInFlight, recovering: recovering, owner: meta().ownerUid || null, everAccount: !!meta().everAccount }; } };
     function setNote(s){ if(note) note.textContent = s; }
@@ -7583,7 +7769,7 @@
       classifySyncError(tag, code || "unknown");   /* §2.6: the class decides the response, not the call site */
       return code || "unknown";
     }
-    function failNote(tag, e){ setNote("Couldn't sync (" + syncErr(tag, e) + ") — your reading is safe on this device and will retry."); }
+    function failNote(tag, e){ syncErr(tag, e); syncTrouble = true; paintSyncHealth(); }   /* sync notes have ONE writer (design §10.4): trouble state in, paintSyncHealth renders */
     function paint(){
       if(user){ btn.textContent = "Sign out"; setNote("Signed in as " + (user.email || "") + " — place, Paaths & settings sync to your account."); }
       else { btn.textContent = "Sign in with Google"; setNote("Optional — sync your place, Sehaj Paaths & settings across devices."); }
@@ -7599,6 +7785,14 @@
     /* ---------- records: identity, local value, doc fields ---------- */
     var SETTINGS_KEYS = ["gurbani-reader:fontsize-v1", "gurbani-reader:speed-v1", "gurbani-reader:hlmode-v1", "gurbani-reader:appearance-v1", "gurbani-reader:advanced-v1", "gurbani-reader:autoscroll-v1", "gurbani-reader:parahead-v1", "gurbani-reader:falloff-v1"];
     function fieldOf(recId){ return recId === "paaths" ? "rec_paaths" : recId === "settings" ? "rec_settings" : "rec_ctx_" + recId.slice(4); }
+    /* field grammars — ONE definition each (design §10.5): section
+       fields via the store's pair; presence/stop/budget via these
+       constructors; settings keys via settingsKeyOf. No call site
+       builds these strings by hand. */
+    function presField(id){ return "pres_" + id; }
+    function stopField(id){ return "stop_" + id; }
+    function budField(cid){ return "bud_" + cid; }
+    function settingsKeyOf(lsKey){ var m = /gurbani-reader:([\w-]+)-v1/.exec(lsKey || ""); return m ? m[1] : null; }
     function recIdOfField(f){ return f === "rec_paaths" ? "paaths" : f === "rec_settings" ? "settings" : "ctx:" + f.slice(8); }
     /* the canonical synced form of a record: a deep copy with the
        volatile fields removed. For a Paath record that is the focus
@@ -7811,7 +8005,7 @@
         if(recId.indexOf("ctx:") === 0){
           var coreRec2 = ReaderCore.get("paath:" + recId.slice(4));
           if(coreRec2){
-            var sf = "sec_paath_" + recId.slice(4);
+            var sf = ReaderCore.secFieldOf("paath:" + recId.slice(4));
             upd[sf] = JSON.stringify(coreRec2);
             upd[sf + "_at"] = firebase.firestore.FieldValue.serverTimestamp();
             upd[sf + "_by"] = CID;
@@ -7826,7 +8020,7 @@
         upd[f] = firebase.firestore.FieldValue.delete();
         upd[f + "_at"] = firebase.firestore.FieldValue.delete();
         upd[f + "_by"] = firebase.firestore.FieldValue.delete();
-        var sf2 = "sec_paath_" + id;
+        var sf2 = ReaderCore.secFieldOf("paath:" + id);
         upd[sf2] = firebase.firestore.FieldValue.delete();
         upd[sf2 + "_at"] = firebase.firestore.FieldValue.delete();
         upd[sf2 + "_by"] = firebase.firestore.FieldValue.delete();
@@ -7835,8 +8029,8 @@
          under the same canon guard as the Paath records */
       var secSent = {};
       if(headSettled){
-        var secPairs = BANIS.map(function(b){ return ["bani:" + b.id, "sec_bani_" + b.id]; });
-        secPairs.push(["free", "sec_free"]);
+        var secPairs = BANIS.map(function(b){ return ["bani:" + b.id, ReaderCore.secFieldOf("bani:" + b.id)]; });
+        secPairs.push(["free", ReaderCore.secFieldOf("free")]);
         secPairs.forEach(function(pair){
           var rec = ReaderCore.get(pair[0]); if(!rec) return;
           if(ReaderCore.tombstoneOf(pair[0])) return;
@@ -7895,13 +8089,13 @@
       });
     }
     document.addEventListener("reader-dirty", schedulePush);
-    document.addEventListener("visibilitychange", function(){ try{ rlog("info", "app.visibility", { state: document.hidden ? "hidden" : "visible" }); }catch(e){} if(document.hidden) flushPush(); else regate(); });
+    document.addEventListener("visibilitychange", function(){ try{ rlog("info", "app.visibility", { state: document.hidden ? "hidden" : "visible" }); }catch(e){} if(!document.hidden) regate(); });   /* the hidden flush is exitFlush's job now (design §10.3) */
     var regateDebounce = null;
     window.addEventListener("online", function(){ try{ rlog("info", "net.online", {}); }catch(e){} if(regateDebounce) clearTimeout(regateDebounce); regateDebounce = setTimeout(function(){ regateDebounce = null; regate(); }, 3000); });   /* §2.6: connection state must be stable 3 s before it earns a regate — flaps collapse into one */
     window.addEventListener("offline", function(){ if(regateDebounce){ clearTimeout(regateDebounce); regateDebounce = null; } });
     window.addEventListener("offline", function(){ try{ rlog("info", "net.offline", {}); }catch(e){} });
     window.addEventListener("focus", schedulePush);
-    window.addEventListener("pagehide", flushPush);
+    /* pagehide push flush lives in exitFlush now (design §10.3, step 4) */
     setInterval(pushNow, 2500);
     /* a real pause is a save point (the pause handler has already
        written the focus by the time this listener runs) — flush it */
@@ -7989,7 +8183,7 @@
          value emptied the select, and setAdvanced then forced 1×
          into storage and pushed the corruption back to the cloud. */
       try{ var av = pg("advanced") === "1"; if(av !== advancedMode) setAdvanced(av, true); }catch(e){}
-      try{ var sv = pg("speed"); if(sv && $("speed") && $("speed").querySelector('option[value="' + sv + '"]')){ $("speed").value = sv; var nr = Number(sv) || 1; if(nr !== speedRate){ speedRate = nr; applySpeed(); } try{ paintQcSpeed(); }catch(e){} } }catch(e){}
+      try{ var sv = pg("speed"); if(sv && $("speed")){ ensureSpeedOption(sv); $("speed").value = sv; var nr = Number(sv) || 1; if(nr !== speedRate){ speedRate = nr; applySpeed(); } try{ paintQcSpeed(); }catch(e){} } }catch(e){}
       try{ var hm = pg("hlmode"); if((hm === "sentence" || hm === "word" || hm === "off") && hm !== hlMode){ hlMode = hm; paintHlSeg(); } }catch(e){}
       try{ var ap = pg("appearance"); if((ap === "day" || ap === "night" || ap === "auto") && ap !== appearance){ appearance = ap; applyAppearance(); paintAppBtn(); } }catch(e){}
       try{ var fo = pg("falloff"); if((fo === "full" || fo === "partial" || fo === "off") && fo !== falloffMode) setFalloff(fo); }catch(e){}
@@ -8125,11 +8319,11 @@
           /* S3: a remote settings apply is announced — one note
              naming the device and only the keys that changed */
           var beforeS = {}; SETTINGS_KEYS.forEach(function(k){ beforeS[k] = lsGet(k); });
-          SETTINGS_KEYS.forEach(function(k){ if(k in data){ var mk = /gurbani-reader:(\w+)-v1/.exec(k); if(mk) ReaderStore.prefSet(mk[1], data[k], "remote"); else lsSet(k, data[k]); } });   /* PREF_SET (§1.2): the one action for a pref change in either direction — slice + projection + one prefs.change event */
+          SETTINGS_KEYS.forEach(function(k){ if(k in data){ var mk = settingsKeyOf(k); if(mk) ReaderStore.prefSet(mk, data[k], "remote"); else { rlog("warn", "prefs.map.fail", { key: k }); lsSet(k, data[k]); } } });   /* PREF_SET (§1.2): the one action for a pref change in either direction — slice + projection + one prefs.change event; settingsKeyOf is the ONE mapper (design §10.5) */
           rehydrateSettings();
           var labelS = { fontsize: "text size", speed: "speed", hlmode: "highlight", appearance: "appearance", falloff: "dim", parahead: "headers", autoscroll: "auto-scroll", advanced: "advanced speeds" };
           var changedS = [];
-          SETTINGS_KEYS.forEach(function(k){ if(k in data && data[k] !== beforeS[k]){ var m = /gurbani-reader:(\w+)-v1/.exec(k); changedS.push(labelS[m[1]] || m[1]); } });
+          SETTINGS_KEYS.forEach(function(k){ if(k in data && data[k] !== beforeS[k]){ var mk2 = settingsKeyOf(k); if(mk2) changedS.push(labelS[mk2] || mk2); } });
           if(changedS.length) toastMsg("Settings updated from " + (data.__byName || "another device") + " \u2014 " + changedS.join(", "));
         }
         else if(recId.indexOf("ctx:") === 0) applyCtxWinner(recId.slice(4), { glf: data.glf || null, by: null, byName: data.__byName || null });
@@ -8232,16 +8426,16 @@
       else map[CID] = { name: sessionName(), playing: playing, at: now };
       presSeen[id] = map;
       var upd = {};
-      upd["pres_" + id] = JSON.stringify(map);
-      upd["pres_" + id + "_at"] = firebase.firestore.FieldValue.serverTimestamp();
-      upd["pres_" + id + "_by"] = CID;
+      upd[presField(id)] = JSON.stringify(map);
+      upd[presField(id) + "_at"] = firebase.firestore.FieldValue.serverTimestamp();
+      upd[presField(id) + "_by"] = CID;
       /* the household budget report (§2.5, v3.1): this device's
          counter, change-only, riding the presence write it was
          already making — the household state is the sum of the
          same-day reports on the doc */
       var bm = budgetMeta();
       var budJson = JSON.stringify({ used: bm.used, day: bm.day });
-      if(presBudReported !== budJson){ upd["bud_" + CID] = budJson; upd["bud_" + CID + "_at"] = firebase.firestore.FieldValue.serverTimestamp(); presBudReported = budJson; }
+      if(presBudReported !== budJson){ upd[budField(CID)] = budJson; upd[budField(CID) + "_at"] = firebase.firestore.FieldValue.serverTimestamp(); presBudReported = budJson; }
       if(budgetOnline()) budgetCount(1);
       db.collection("progress").doc(user.uid).set(upd, { merge: true }).then(function(){}, function(e){ syncErr("pres", e); });
       /* log presence only when the playing state or the screens
@@ -8256,9 +8450,9 @@
     function stopPaathSync(id){
       if(!user || !db || !id) return false;   /* B9: the caller toasts success only when a command actually left the device */
       var upd = {};
-      upd["stop_" + id] = JSON.stringify({ n: Date.now(), by: CID, name: sessionName() });
-      upd["stop_" + id + "_at"] = firebase.firestore.FieldValue.serverTimestamp();
-      upd["stop_" + id + "_by"] = CID;
+      upd[stopField(id)] = JSON.stringify({ n: Date.now(), by: CID, name: sessionName() });
+      upd[stopField(id) + "_at"] = firebase.firestore.FieldValue.serverTimestamp();
+      upd[stopField(id) + "_by"] = CID;
       if(budgetOnline()) budgetCount(1);
       db.collection("progress").doc(user.uid).set(upd, { merge: true }).then(function(){}, function(e){ syncErr("stop", e); });
       try{ rlog("warn", "stop.sent", { id: id, from: sessionName() }); }catch(e){}
@@ -8346,6 +8540,7 @@
          break, and it is logged the moment it is seen */
       try{ var dsz = JSON.stringify(d).length; if(dsz > 700000 && Math.abs(dsz - (meta().docSize || 0)) > 50000){ setMeta({ docSize: dsz }); rlog("warn", "sync.doc.size", { bytes: dsz }); } }catch(e){}
       householdUsed = 0; window.__budDevs = {};   /* recomputed from THIS doc's budget reports in the field loop below */
+      if(!handleDoc._unkLogged){ Object.keys(d).forEach(function(f){ if((f.indexOf("rec_") === 0 || f.indexOf("sec_") === 0) && !/_(at|by)$/.test(f) && f !== "rec_paaths" && f !== "rec_settings" && f.indexOf("rec_ctx_") !== 0 && !ReaderCore.secFromField(f)){ rlog("warn", "sync.field.unknown", { field: f }); handleDoc._unkLogged = true; } }); }   /* a field from a newer build is noticed once, never silently skipped (design §10.5) */
       /* reconcile R2 (design §4.6): on the first settled pull of a
          session, repair every section's local record from its
          journal BEFORE any cloud comparison — a local accident the
@@ -8373,7 +8568,7 @@
       Object.keys(d).forEach(function(f){
         if(f.indexOf("rec_ctx_") !== 0 && f.indexOf("sec_paath_") !== 0) return;
         if(/_(at|by)$/.test(f)) return;
-        var recId = f.indexOf("sec_paath_") === 0 ? "ctx:" + f.slice(10) : recIdOfField(f);
+        var recId = f.indexOf("sec_paath_") === 0 ? "ctx:" + ReaderCore.secFromField(f).slice(6) : recIdOfField(f);
         if(ids.indexOf(recId) < 0) ids.push(recId);
       });
       ids.forEach(function(recId){
@@ -8423,7 +8618,7 @@
           /* v3 section fields (§2.1): Bani + free heads — the same
              pure comparison decides; own echoes only refresh the
              sent baseline. intentTs rides inside the record. */
-          var msec = f === "sec_free" ? "free" : "bani:" + f.slice(9);
+          var msec = ReaderCore.secFromField(f);
           if(d[f + "_by"] === CID){ if(sentMap()["secf:" + msec] !== d[f]) markSent("secf:" + msec, d[f]); }
           else{
             var srec = null; try{ srec = JSON.parse(d[f]); }catch(e){}
@@ -8544,7 +8739,7 @@
        (throttled) the page fetches its own URL bypassing cache and
        compares. A mismatch never forces a reload mid-reading — it
        names itself in the Account note so the reader refreshes. */
-    var BUILD = "2026-11-29-v3.1.2", buildCheckedAt = 0, updShown = false;
+    var BUILD = "2026-11-29-v3.2", buildCheckedAt = 0, updShown = false;
     try{ rlog("info", "app.build", { build: BUILD, sid: RLOG_SID }); }catch(e){}   /* the build token belongs in every session's log: a stale cached build caused losses before and was invisible in exports */
     /* build identity has ONE representation (the token) and ONE
        parser, and a served build is announced at most once, ever
@@ -8557,8 +8752,13 @@
        string that could never equal BUILD — every check announced
        an update, and tapping refreshed into the same mismatch. */
     var UPD_KEY = "gurbani-reader:upd-notified";
-    function parseBuildToken(text){
+    function extractBuildToken(text){
+      /* the ONE build-token parser (design §10.1): both token
+         forms — the served comment and a BUILD assignment — over
+         one charset; every build-identity read goes through here */
       var m = /reader-build:([a-z0-9.-]+)/.exec(text || "");
+      if(m) return m[1];
+      m = /BUILD\s*=\s*"([a-z0-9.-]+)"/.exec(text || "");
       return m ? m[1] : null;
     }
     function notifyUpdate(served){
@@ -8567,7 +8767,7 @@
       if(seen === served) return;
       try{ localStorage.setItem(UPD_KEY, served); }catch(e){}
       setNote("A newer Reader version is ready — refresh this page to update.");
-      var uf = $("updFloat"); if(uf) uf.classList.add("show");
+      var uf = $("updFloat"); if(uf) floatRequest("update", function(){ uf.classList.add("show"); }, function(){ uf.classList.remove("show"); });
       try{ rlog("info", "app.update.notified", { served: served }); }catch(e){}
     }
     function swNotifyUpdate(){
@@ -8576,8 +8776,7 @@
          same latch decides */
       try{
         fetch("sw.js", { cache: "no-store" }).then(function(r){ return r.text(); }).then(function(t){
-          var m = /BUILD = "([^"]+)"/.exec(t || "");
-          notifyUpdate(m ? m[1] : null);
+          notifyUpdate(extractBuildToken(t));
         }).catch(function(){});
       }catch(e){}
     }
@@ -8589,12 +8788,16 @@
        app simply runs uncached, exactly as before. */
     try{
       if("serviceWorker" in navigator && /^https?:$/.test(location.protocol)){
+        /* a failed shell precache is KNOWN, not silent (design
+           §10.2): the worker posts sw-install-fail and the page logs
+           it — a partial shell never quietly serves */
+        try{ navigator.serviceWorker.addEventListener("message", function(ev){ if(ev && ev.data && ev.data.type === "sw-install-fail"){ try{ rlog("error", "sw.install.fail", { url: String(ev.data.url || "").slice(0, 120) }); }catch(_){} } }); }catch(e){}
         navigator.serviceWorker.register("sw.js").then(function(reg){
           try{ rlog("info", "sw.registered", { scope: reg.scope }); }catch(e){}
-          if(reg.waiting) swNotifyUpdate();
+          if(reg.waiting){ window.__swWaiting = reg; swNotifyUpdate(); }
           reg.addEventListener("updatefound", function(){
             var nw = reg.installing;
-            if(nw) nw.addEventListener("statechange", function(){ if(nw.state === "installed" && navigator.serviceWorker.controller) swNotifyUpdate(); });
+            if(nw) nw.addEventListener("statechange", function(){ if(nw.state === "installed" && navigator.serviceWorker.controller){ window.__swWaiting = reg; swNotifyUpdate(); } });
           });
         }).catch(function(e){ try{ rlog("warn", "sw.register.fail", { msg: String(e && e.message || e).slice(0, 60) }); }catch(_){} });
         try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist(); }catch(e){}
@@ -8609,12 +8812,13 @@
       buildCheckedAt = now;
       try{
         fetch(location.href.split("#")[0], { cache: "no-store" }).then(function(r){ return r.text(); }).then(function(t){
-          notifyUpdate(parseBuildToken(t));   /* one parser, one latch (v3.1.1) */
+          notifyUpdate(extractBuildToken(t));   /* one parser, one latch (v3.1.1) */
         }).catch(function(){});
       }catch(e){}
     }
     window.addEventListener("focus", checkBuild);
     setTimeout(checkBuild, 5000);
+    setInterval(checkBuild, 3600000);   /* §5.2: the hourly check too, not only boot/focus */
   })();
 
 
@@ -8694,7 +8898,7 @@
   function bookFetchLines(ang){
     if(bookCache[ang]) return bookCache[ang];
     var c = chunkFor(ang);
-    var p = fetch(BASE + "/chunks/chunk-" + c[0] + "-" + c[1] + ".json")
+    var p = fetch(chunkJsonUrl(c))
       .then(function(r){ if(!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
       .then(function(json){ var d = json.angs && json.angs[String(ang)]; if(!d || !d.lines) throw new Error("no lines"); return d.lines; })
       /* C8: a failed fetch must PROPAGATE (and un-cache itself) —
@@ -8856,6 +9060,20 @@
       initPromise = Promise.all([fetchJSON(VS_BASE + "manifest.json"), fetchJSON(VS_BASE + "vocab.json"), fetchJSON(VS_BASE + "trigrams.json")])
         .then(function(parts){
           var manifest = parts[0], next = 0;
+          /* the index validates whole before any of it is used
+             (design §10.5): shard list present, every shard named
+             with a positive count, cumulative ranges monotonic, and
+             the total consistent where the manifest states one. A
+             corrupt index is refused, never half-used. */
+          var valid = !!(manifest && Array.isArray(manifest.shards) && manifest.shards.length);
+          if(valid){ for(var si = 0; si < manifest.shards.length; si++){ var shv = manifest.shards[si]; if(!shv || !shv.file || !(Number(shv.panktis) > 0)){ valid = false; break; } } }
+          if(valid && manifest.total != null && Number(manifest.total) > 0){
+            var tot = 0; manifest.shards.forEach(function(sh){ tot += Number(sh.panktis) || 0; });
+            if(tot !== Number(manifest.total)) valid = false;
+          }
+          var mtot = 0; if(manifest && Array.isArray(manifest.shards)) manifest.shards.forEach(function(sh){ mtot += Number(sh.panktis) || 0; });
+          try{ rlog(valid ? "info" : "error", "search.manifest", { shards: manifest && manifest.shards ? manifest.shards.length : 0, total: mtot, ok: valid }); }catch(e){}
+          if(!valid) throw new Error("bad search manifest");
           manifest.shards.forEach(function(sh){ shardRanges.push({ file: sh.file, fromId: next, toId: next + sh.panktis - 1 }); next += sh.panktis; });
           matcher = new window.PanktiMatcher.Matcher(parts[1], panktis, parts[2]);
           setStatus("Type a few words, or tap the mic and recite.");

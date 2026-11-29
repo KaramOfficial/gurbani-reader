@@ -1,19 +1,24 @@
-/* Gurbani Reader service worker (DESIGN-V3 §4).
+/* Gurbani Reader service worker (DESIGN-V3 §4.1, §10.1, §10.2).
    Version = the app's BUILD token: bump it with the app's BUILD and
-   the old shell cache is retired on activate. Three caches:
+   the old shell cache is retired on activate. The token's charset is
+   [a-z0-9.-] — the same single grammar the page's extractBuildToken
+   parses (design §10.1); the three physical copies (this file, the
+   page's BUILD, the page's reader-build comment) are asserted
+   byte-identical by the ship gate (R-buildidentity).
+   Three caches:
      reader-shell-<BUILD>  the app shell — network-first online,
                            cache-first offline (the shell must open
                            with no network at all)
      reader-data-v1        timing/chunk JSON — stale-while-revalidate,
-                           ~50 MB LRU
-     reader-audio-v1       audio — cache-first, ~400 MB LRU with the
-                           §4.1 pinning order approximated by recency
-                           (pinned = most recent: current + next Ang
-                           are always the freshest writes)
+                           50 MB cap
+     reader-audio-v1       audio — cache-first, 400 MB cap and at
+                           most 80 entries, §4.1 pinning approximated
+                           by recency (pinned = most recent: current
+                           + next items are the freshest writes)
    NO durable app state lives in Cache Storage — heads, journal and
    settings are localStorage/ReaderStore only; these caches hold
    bytes, never truth. */
-var BUILD = "2026-11-29-v3.1.2";
+var BUILD = "2026-11-29-v3.2";
 var SHELL = "reader-shell-" + BUILD;
 var DATA = "reader-data-v1";
 var AUDIO = "reader-audio-v1";
@@ -27,15 +32,24 @@ var SHELL_FILES = [
   "./firebasejs/10.12.5/firebase-auth-compat.js?v=10.12.5",
   "./firebasejs/10.12.5/firebase-firestore-compat.js?v=10.12.5"
 ];
+var OPAQUE_ESTIMATE = 6 * 1024 * 1024;   /* §10.2: a response whose size cannot be read counts a conservative 6 MB — a cap must over-count, never under-count */
 
 self.addEventListener("install", function(e){
   e.waitUntil(
     caches.open(SHELL).then(function(c){
-      /* addAll is atomic — a partial shell is worse than none;
-         individual failures fall back to runtime caching below */
-      return Promise.all(SHELL_FILES.map(function(u){
-        return c.add(u).catch(function(){});
-      }));
+      /* §10.2: install is ATOMIC — cache.addAll or nothing. A partial
+         shell never activates: on failure the shell cache is deleted
+         and every waiting client is told, so the page can log
+         sw.install.fail instead of discovering a broken shell
+         offline. Runtime caching still fills the shell
+         opportunistically afterwards. */
+      return c.addAll(SHELL_FILES).catch(function(err){
+        return caches.delete(SHELL).then(function(){
+          return self.clients.matchAll({ type: "window", includeUncontrolled: true });
+        }).then(function(cls){
+          cls.forEach(function(cl){ try{ cl.postMessage({ type: "sw-install-fail", url: String(err && err.message || err).slice(0, 120) }); }catch(_){} });
+        });
+      });
     })
   );
 });
@@ -65,20 +79,27 @@ function isShell(url){
   return u.origin === self.location.origin;
 }
 
-/* bounded LRU trim: oldest entries (insertion order) go first */
-function trimCache(name, maxBytes){
+/* bounded trim (§10.2): sizes come from content-length where readable;
+   an opaque response counts OPAQUE_ESTIMATE. Oldest entries
+   (insertion order) go first; maxEntries caps the count as well. */
+function trimCache(name, maxBytes, maxEntries){
   return caches.open(name).then(function(c){
     return c.keys().then(function(keys){
       var total = 0, sizes = [];
       return Promise.all(keys.map(function(req){
         return c.match(req).then(function(res){
-          var n = 0;
-          if(res){ var h = res.headers.get("content-length"); n = h ? parseInt(h, 10) || 0 : 0; }
+          var n = OPAQUE_ESTIMATE;
+          if(res){
+            if(res.type !== "opaque"){
+              var h = res.headers.get("content-length");
+              n = h ? (parseInt(h, 10) || 0) : 0;
+            }
+          }
           sizes.push({ req: req, n: n }); total += n;
         });
       })).then(function(){
         var i = 0;
-        while(total > maxBytes && i < sizes.length){
+        while((total > maxBytes || (maxEntries && sizes.length - i > maxEntries)) && i < sizes.length){
           total -= sizes[i].n;
           c.delete(sizes[i].req);
           i++;
@@ -103,7 +124,7 @@ self.addEventListener("fetch", function(e){
           return fetch(e.request).then(function(res){
             if(res && (res.status === 200 || res.type === "opaque")){
               var cl = res.clone();
-              c.put(e.request, cl).then(function(){ trimCache(AUDIO, 400 * 1024 * 1024); });
+              c.put(e.request, cl).then(function(){ trimCache(AUDIO, 400 * 1024 * 1024, 80); });
             }
             return res;
           });
@@ -122,7 +143,7 @@ self.addEventListener("fetch", function(e){
           var net = fetch(e.request).then(function(res){
             if(res && res.status === 200){
               var cl = res.clone();
-              c.put(e.request, cl).then(function(){ trimCache(DATA, 50 * 1024 * 1024); });
+              c.put(e.request, cl).then(function(){ trimCache(DATA, 50 * 1024 * 1024, 0); });
             }
             return res;
           }).catch(function(){ return hit; });
@@ -135,12 +156,13 @@ self.addEventListener("fetch", function(e){
 
   if(isShell(url)){
     /* the shell: network-first online (a new build lands without a
-       fight), cache-first offline (the app must open at all) */
+       fight), cache-first offline (the app must open at all). The
+       shell cache is trimmed to 20 MB like every other cache (§10.2). */
     e.respondWith(
       fetch(e.request).then(function(res){
         if(res && res.status === 200){
           var cl = res.clone();
-          caches.open(SHELL).then(function(c){ c.put(e.request, cl); });
+          caches.open(SHELL).then(function(c){ c.put(e.request, cl).then(function(){ trimCache(SHELL, 20 * 1024 * 1024, 0); }); });
         }
         return res;
       }).catch(function(){
