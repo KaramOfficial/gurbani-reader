@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- reader-build:2026-11-29-v3.1.1 -->
+<!-- reader-build:2026-11-29-v3.1.2 -->
 <html lang="pa">
 <head>
 <meta charset="utf-8" />
@@ -1921,6 +1921,7 @@
 
   /* ---------- remember last opened page (localStorage, device-only) ---------- */
   var LAST_KEY = "gurbani-reader:last-v1", pendingRestore = null, pendingSeek = 0;
+  var bootLandingOpen = false;   /* true only while the boot IIFE runs: boot restores land at the head (design §10.9); in-session restores keep their own semantics */
   var pendingSeekFor = null;   /* D7: the item pendingSeek belongs to — a seek is applied only to ITS track, never to whichever metadata lands first */
   var pendingRecenterLine = null;   /* set by Recenter's cross-item jump: the head's own line, which the load's landing must honour exactly */
   try{ if("scrollRestoration" in history) history.scrollRestoration = "manual"; }catch(e){}
@@ -4186,6 +4187,18 @@
     }
   }
   function restoreFromPlace(pl){
+    if(bootLandingOpen){
+      /* BOOT LANDS AT THE HEAD (design §10.9): while the boot is
+         running, a restore whose place is not the section's head
+         is replaced by a head-based restore — the view record
+         never decides the boot screen, in any boot branch. */
+      var bhR = effFocus();
+      if(bhR && pl && !(pl.fl && pl.fl.item === bhR.item && pl.fl.idx === bhR.idx)){
+        pendingRecenterLine = { mode: bhR.mode, item: bhR.item, idx: bhR.idx };
+        try{ rlog("info", "land.head", { decision: "boot-at-head", head: { item: bhR.item, idx: bhR.idx }, view: pl.fl ? { item: pl.fl.item, idx: pl.fl.idx } : null }); }catch(e){}
+        pl = { mode: bhR.mode, ang: bhR.mode === "ang" ? bhR.item : null, id: bhR.mode === "bani" ? bhR.item : null, y: 0, t: bhR.t || bhR.start || 0, ts: Date.now(), fl: { item: bhR.item, idx: bhR.idx, start: bhR.start, src: "audio" } };
+      }
+    }
     if(pl && pl.mode === "ang" && pl.fl && pl.fl.src === "view" && pl.fl.item >= 1 && pl.fl.item <= 1430){ pendingRestore = pl; loadAng(pl.fl.item); }
     else if(pl && pl.mode === "bani" && pl.fl && pl.fl.src === "view" && pl.fl.item){
       var fb = baniById(pl.fl.item);
@@ -4720,14 +4733,23 @@
              record. */
           var efL = effFocus();
           var efIsHead = !!(efL && efL.mode === state.mode && efL.item === rit && efL.idx === focusLi - focusBase);
-          if(rit != null && (!efL || efIsHead)){
-            /* the gate's decision is logged either way (2026-11-29):
-               this exact decision once destroyed a night's reading
-               invisibly — a landing that writes the head, and one
-               that refuses to because a head stands elsewhere, must
-               both be reconstructable from the app log */
-            try{ rlog("info", "land.head", { decision: "write", why: efL ? "confirm" : "seed", mode: state.mode, item: rit, idx: focusLi - focusBase, head: efL ? { item: efL.item, idx: efL.idx } : null }); }catch(e){}
-            writeFocus(rit, focusLi - focusBase, state.flatLines[focusLi].start, pendingSeek || state.flatLines[focusLi].start, efL ? "landing" : "seed", false);
+          if(rit != null && efIsHead){
+            /* a landing ON the head's own line is a pure CONFIRM
+               (design §10.9): render + mark + park, and NO write —
+               setHead is unreachable from a landing. The old
+               confirm-WRITE re-stamped the head and, worse, its
+               side effects dissolved the intent-anchor protection
+               a deliberate undo relies on (replay R-e). The
+               decision is still logged: it must stay
+               reconstructable from the app log. */
+            try{ rlog("info", "land.head", { decision: "confirm", why: "is-head", mode: state.mode, item: rit, idx: focusLi - focusBase, head: { item: efL.item, idx: efL.idx } }); }catch(e){}
+          }
+          else if(rit != null && !efL){
+            /* no head exists in this world yet: the landing SEEDS
+               it — a genuine first write, the one write a landing
+               may make */
+            try{ rlog("info", "land.head", { decision: "write", why: "seed", mode: state.mode, item: rit, idx: focusLi - focusBase, head: null }); }catch(e){}
+            writeFocus(rit, focusLi - focusBase, state.flatLines[focusLi].start, pendingSeek || state.flatLines[focusLi].start, "seed", false);
           }
           else if(rit != null && efL){
             try{ rlog("info", "land.head", { decision: "skip", why: "head-elsewhere", mode: state.mode, item: rit, idx: focusLi - focusBase, head: { item: efL.item, idx: efL.idx } }); }catch(e){}
@@ -5911,7 +5933,17 @@
      the stored focus would stay on the line that was left. Waits
      out an async load (a cross-Ang restore) before writing. */
   function landJumpFocus(p){
-    rlog("info", "jump.land", { mode: p.mode, item: p.item, idx: p.idx });
+    /* ONE LANDING LAW (design §10.9, from the 2026-11-29 evening
+       incident): a landing is a CONFIRM — it renders, marks and
+       scrolls, and it writes the head ONLY when a genuine undo/redo
+       restore is landing it (jumpIntent set by jumpUndo/jumpRedo —
+       a deliberate user navigation). Any other landing — boot,
+       restore, render, whoever calls — is view-only BY
+       CONSTRUCTION: setHead is unreachable from it. On v3.1.1 this
+       function wrote the boot's VIEW line (196/39) over the
+       cloud-synced head (199/44) and pushed the clobber. */
+    var writeHead = !!jumpIntent;
+    rlog("info", "jump.land", { mode: p.mode, item: p.item, idx: p.idx, write: writeHead });
     if(!p || typeof p.idx !== "number") return;
     var tries = 0;
     var iv = setInterval(function(){
@@ -5919,7 +5951,7 @@
       var base = p.mode === "ang" ? state.angFirstLine[p.item] : state.baniFirstLine[p.item];
       if(typeof base === "number" && state.flatLines[base + p.idx]){
         clearInterval(iv);
-        saveFocusLine(base + p.idx, "jump");
+        if(writeHead) saveFocusLine(base + p.idx, "jump");
         markFocus(base + p.idx);
         updateRecenter();
         /* the view goes with the audio (owner, Nov 26) */
@@ -6942,6 +6974,7 @@
   /* ---------- start: ?ang=N deep link (e.g. from Pankti Voice Search) wins
      over the saved place; then reopen last opened page if saved ---------- */
   (function(){
+    bootLandingOpen = true;
     var linkAng = null, linkLine = null;
     try{
       var qs = new URLSearchParams(window.location.search);
@@ -7009,6 +7042,25 @@
     if(rcBoot && rcBoot.world === "free" && rcBoot.mode === "ang") frB = null;   /* recent says the free Ang — the top-level place chain below is its resume */
     if(frB && frB.baniId){ var bb = baniById(frB.baniId); if(bb){ detour = { resumed: true }; detourGlf = frB.glf || null; pendingRestore = null; loadBani(bb); return; } }
     if(dstore && dstore.place && modeIsFree()){ detour = { resumed: true }; detourGlf = dstore.glf || (dstore.place.fl ? { mode: dstore.place.mode, item: dstore.place.fl.item, idx: dstore.place.fl.idx, start: dstore.place.fl.start, t: dstore.place.t || 0 } : null); pendingRestore = null; var saved = dstore.place;
+      /* BOOT LANDS AT THE HEAD (owner model, 2026-11-29 evening):
+         a fresh boot has no live reading to protect — the Kindle
+         rule guards live remote applies during a session, never a
+         boot. When the resumed section's head is not the restored
+         view line, the boot renders AT THE HEAD (the switchPaath
+         pattern: head-based restore + the head's line overriding
+         the landing); the view record never decides the boot
+         screen. The render's head gate then sees its own line and
+         confirms — nothing is written, nothing is yanked. */
+      var bhBoot = effFocus();
+      if(bhBoot && saved && !(saved.fl && saved.fl.item === bhBoot.item && saved.fl.idx === bhBoot.idx)){
+        pendingRestore = { mode: bhBoot.mode, ang: bhBoot.mode === "ang" ? bhBoot.item : null, id: bhBoot.mode === "bani" ? bhBoot.item : null, y: 0, t: bhBoot.t || bhBoot.start || 0, fl: { item: bhBoot.item, idx: bhBoot.idx, start: bhBoot.start, src: "audio" } };
+        pendingRecenterLine = { mode: bhBoot.mode, item: bhBoot.item, idx: bhBoot.idx };
+        try{ rlog("info", "land.head", { decision: "boot-at-head", head: { item: bhBoot.item, idx: bhBoot.idx }, view: saved.fl ? { item: saved.fl.item, idx: saved.fl.idx } : null }); }catch(e){}
+        if(bhBoot.mode === "ang") loadAng(bhBoot.item);
+        else { var bbh = baniById(bhBoot.item); if(bbh) loadBani(bbh); else loadBani(BANIS[0]); }
+        return;
+      }
+
       if(saved.mode === "ang" && saved.fl && saved.fl.src === "view" && saved.fl.item >= 1 && saved.fl.item <= 1430){ pendingRestore = saved; loadAng(saved.fl.item); }
       else if(saved.mode === "bani" && saved.fl && saved.fl.src === "view" && saved.fl.item){ var dfb = null; BANIS.forEach(function(x){ if(x.id === saved.fl.item) dfb = x; }); if(dfb){ pendingRestore = saved; loadBani(dfb); } else loadBani(BANIS[0]); }
       else if(saved.mode === "ang" && saved.ang >= 1 && saved.ang <= 1430){ pendingRestore = saved; loadAng(saved.ang); }
@@ -7028,6 +7080,24 @@
     }
     /* (a Bani-only free resume is handled by frB above) */
     var saved = readPlace();
+      /* BOOT LANDS AT THE HEAD (owner model, 2026-11-29 evening):
+         a fresh boot has no live reading to protect — the Kindle
+         rule guards live remote applies during a session, never a
+         boot. When the resumed section's head is not the restored
+         view line, the boot renders AT THE HEAD (the switchPaath
+         pattern: head-based restore + the head's line overriding
+         the landing); the view record never decides the boot
+         screen. The render's head gate then sees its own line and
+         confirms — nothing is written, nothing is yanked. */
+      var bhBoot = effFocus();
+      if(bhBoot && saved && !(saved.fl && saved.fl.item === bhBoot.item && saved.fl.idx === bhBoot.idx)){
+        pendingRestore = { mode: bhBoot.mode, ang: bhBoot.mode === "ang" ? bhBoot.item : null, id: bhBoot.mode === "bani" ? bhBoot.item : null, y: 0, t: bhBoot.t || bhBoot.start || 0, fl: { item: bhBoot.item, idx: bhBoot.idx, start: bhBoot.start, src: "audio" } };
+        pendingRecenterLine = { mode: bhBoot.mode, item: bhBoot.item, idx: bhBoot.idx };
+        try{ rlog("info", "land.head", { decision: "boot-at-head", head: { item: bhBoot.item, idx: bhBoot.idx }, view: saved.fl ? { item: saved.fl.item, idx: saved.fl.idx } : null }); }catch(e){}
+        if(bhBoot.mode === "ang") loadAng(bhBoot.item);
+        else { var bbh = baniById(bhBoot.item); if(bbh) loadBani(bbh); else loadBani(BANIS[0]); }
+        return;
+      }
     if(saved && saved.mode === "ang" && saved.fl && saved.fl.src === "view" && saved.fl.item >= 1 && saved.fl.item <= 1430){
       pendingRestore = saved; loadAng(saved.fl.item);
     } else if(saved && saved.mode === "bani" && saved.fl && saved.fl.src === "view" && saved.fl.item){
@@ -7065,6 +7135,7 @@
       paath: detour ? null : (paathData.current || null)
     });
   }catch(e){}
+  bootLandingOpen = false;
   /* the Paath lists were first built before this boot decided which
      world the reader is in — rebuild them now so the DOM agrees with
      the booted world even before any surface opens */
@@ -8473,7 +8544,7 @@
        (throttled) the page fetches its own URL bypassing cache and
        compares. A mismatch never forces a reload mid-reading — it
        names itself in the Account note so the reader refreshes. */
-    var BUILD = "2026-11-29-v3.1.1", buildCheckedAt = 0, updShown = false;
+    var BUILD = "2026-11-29-v3.1.2", buildCheckedAt = 0, updShown = false;
     try{ rlog("info", "app.build", { build: BUILD, sid: RLOG_SID }); }catch(e){}   /* the build token belongs in every session's log: a stale cached build caused losses before and was invisible in exports */
     /* build identity has ONE representation (the token) and ONE
        parser, and a served build is announced at most once, ever
