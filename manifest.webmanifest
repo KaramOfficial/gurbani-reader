@@ -1,0 +1,14 @@
+{
+  "name": "Gurbani Reader",
+  "short_name": "Reader",
+  "description": "Read and listen to Sri Guru Granth Sahib Ji and Nitnem Banis, with your place kept across devices.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7f2e9",
+  "theme_color": "#f7f2e9",
+  "icons": [
+    { "src": "art-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "art-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

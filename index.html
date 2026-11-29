@@ -1,11 +1,18 @@
 <!doctype html>
-<!-- reader-build:2026-11-29-sync4-headfix -->
+<!-- reader-build:2026-11-29-v2-rewrite -->
 <html lang="pa">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="light dark" />
+<meta name="theme-color" content="#f7f2e9" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-title" content="Gurbani Reader" />
+<link rel="manifest" href="manifest.webmanifest" />
 <link rel="icon" type="image/png" href="art-192.png" />
+<link rel="apple-touch-icon" href="art-192.png" />
 <title>Gurbani Reader</title>
 <script>try{ var ap = localStorage.getItem("gurbani-reader:appearance-v1"); if(ap === "night" || ap === "day") document.documentElement.classList.add(ap); }catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -337,6 +344,15 @@
   .paath-stop svg{width:11px;height:11px}
   #stopFloat{position:fixed;top:calc(env(safe-area-inset-top,0px) + 12px);left:50%;transform:translate(-50%,-18px);opacity:0;pointer-events:none;transition:transform .28s ease,opacity .28s ease;z-index:120;background:var(--bg);color:var(--ink);border:1px solid var(--hairline);border-radius:999px;padding:9px 16px;font-size:13.5px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.18);max-width:92vw;text-align:center}
   #stopFloat.show{transform:translate(-50%,0);opacity:1}
+  #headFloat{position:fixed;top:calc(env(safe-area-inset-top,0px) + 12px);left:50%;transform:translate(-50%,-18px);opacity:0;pointer-events:none;transition:transform .28s ease,opacity .28s ease;z-index:121;background:var(--bg);color:var(--ink);border:1px solid var(--hairline);border-radius:16px;padding:10px 16px;font-size:13.5px;box-shadow:0 8px 24px rgba(0,0,0,.18);max-width:92vw;text-align:center;cursor:pointer}
+  #headFloat.show{transform:translate(-50%,0);opacity:1;pointer-events:auto}
+  #headFloat .hf-title{font-weight:700;display:block}
+  #headFloat .hf-body{font-weight:500;opacity:.85;display:block;margin-top:2px}
+  #headFloat.can-recenter .hf-body::after{content:" · Tap to go there";font-weight:700;opacity:1}
+  #updFloat{position:fixed;top:calc(env(safe-area-inset-top,0px) + 12px);left:50%;transform:translate(-50%,-18px);opacity:0;pointer-events:none;transition:transform .28s ease,opacity .28s ease;z-index:121;background:var(--bg);color:var(--ink);border:1px solid var(--hairline);border-radius:999px;padding:9px 16px;font-size:13.5px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.18);max-width:92vw;text-align:center;cursor:pointer}
+  #updFloat.show{transform:translate(-50%,0);opacity:1;pointer-events:auto}
+  #syncDot{position:fixed;top:calc(env(safe-area-inset-top,0px) + 54px);right:10px;z-index:119;width:26px;height:26px;border-radius:50%;border:1px solid var(--hairline);background:var(--bg);color:var(--ink);font-size:13px;line-height:1;display:none;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.15)}
+  #syncDot.show{display:flex}
   #logOverlay{position:fixed;inset:0;z-index:130;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:14px}
   #logOverlay[hidden]{display:none}
   .log-card{background:var(--bg);color:var(--ink);border-radius:16px;max-width:640px;width:100%;max-height:82vh;display:flex;flex-direction:column;padding:12px;border:1px solid var(--hairline)}
@@ -482,18 +498,10 @@
     main{max-width:800px}
     .topbar-in{max-width:800px}
     .pager{max-width:800px}
-    /* desktop dock (owner, Nov 25): the sheets are a full-height
-       panel docked to the right edge — not a floating corner card —
-       and the dock is non-modal: no dim, the reading underneath
-       stays live — and the reading column NEVER moves or resizes
-       for it (owner: a side panel must not shove the Bani). */
-    .sheet{left:auto;right:0;top:0;bottom:0;width:400px;height:100dvh;max-height:none;
-      transform:translateX(106%);opacity:1;pointer-events:none;
-      border:0;border-left:1px solid var(--hairline);border-radius:0;
-      transition:transform .32s cubic-bezier(.32,.72,.24,1)}
-    .sheet.open{transform:none;pointer-events:auto}
-    .sheet-in{max-width:none}
-    .scrim.open{opacity:0;pointer-events:none}
+    /* the sheet's desktop form lives in the rail block below (the
+       280px panel growing out of the rail) — an earlier 400px dock
+       block here was fully overridden by it and has been removed
+       (C6) so the cascade has one author */
     .quick{right:calc(50% - 462px)}
     #angPop .ang-pop-card{max-width:560px}
     #paathPop{place-items:end end;padding:14px calc(50% - 462px) 104px 14px}
@@ -567,7 +575,7 @@
   .line.mool{display:block;text-align:center;
     margin:1.15em 0 1.25em;font-size:calc(var(--reader-fs) * 1.12);line-height:1.9}
   body.para .line.mool{display:block;text-align:center}
-  .line.mool .w:first-child{font-size:1.45em;font-weight:700;color:var(--accent-strong);vertical-align:-.06em;margin-right:.1em}
+  .line.mool .w.ik{font-size:1.45em;font-weight:700;color:var(--accent-strong);vertical-align:-.06em;margin-right:.1em}
   /* paragraph mode — print flow (readgurbani-style): panktis run inline and
      wrap at the column edge instead of stacking; .pbrk spacers open the
      paragraph gaps; every wash (lite / current / sentence / focus) paints
@@ -591,13 +599,13 @@
      book sets its own type size from the page box, the reader zooms */
   .book-view{position:fixed;inset:0;z-index:200;background:var(--bg);display:flex;flex-direction:column}
   .book-view[hidden]{display:none}
-  .book-bar{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--border)}
+  .book-bar{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--hairline)}
   .book-title{font-weight:700;font-size:16px}
   .book-range{color:var(--muted);font-size:14px}
   .book-zoomval{min-width:52px;text-align:center;color:var(--muted);font-size:14px}
   .book-stage{position:relative;flex:1;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:18px 64px}
   .book-spread{display:flex;align-items:stretch;width:100%;max-width:1280px;height:100%;transform-origin:center center}
-  .book-page{background:var(--surface);border:1px solid var(--border);flex:1;min-width:0;padding:34px 38px 26px;display:flex;flex-direction:column;box-shadow:0 12px 34px rgba(0,0,0,.16)}
+  .book-page{background:var(--paper);border:1px solid var(--hairline);flex:1;min-width:0;padding:34px 38px 26px;display:flex;flex-direction:column;box-shadow:0 12px 34px rgba(0,0,0,.16)}
   #bookPageL{border-radius:10px 3px 3px 10px;border-right:none}
   #bookPageR{border-radius:3px 10px 10px 3px;border-left:none}
   .book-spine{flex:0 0 26px;background:linear-gradient(90deg, rgba(0,0,0,.15), rgba(0,0,0,.03) 45%, rgba(0,0,0,.03) 55%, rgba(0,0,0,.15))}
@@ -607,7 +615,7 @@
   .book-text .line.mool{display:block;text-align:center;font-size:1.12em;margin:.3em 0 .7em}
   .book-text .line.hdr{font-weight:700;color:var(--accent-strong)}
   .book-pagenum{text-align:center;color:var(--muted);font-size:13.5px;padding-top:10px;font-family:"Noto Serif Gurmukhi",serif}
-  .book-nav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:64px;border-radius:12px;border:1px solid var(--border);background:var(--surface);color:var(--ink);display:grid;place-items:center;cursor:pointer;opacity:.9;z-index:2}
+  .book-nav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:64px;border-radius:12px;border:1px solid var(--hairline);background:var(--paper);color:var(--ink);display:grid;place-items:center;cursor:pointer;opacity:.9;z-index:2}
   .book-nav.prev{left:10px}
   .book-nav.next{right:10px}
   .book-nav:disabled{opacity:.3;cursor:default}
@@ -845,7 +853,7 @@
      the Ang pill travelling top centre with its own switchers.
      Functional and minimal. Same controls, same behaviour; only
      the arrangement is designed for the shape. */
-  @media (orientation:landscape) and (min-width:1024px){
+  @media (orientation:landscape) and (min-width:1024px) and (min-height:501px){
     /* the desktop speaks the phone landscape's language: a slim
        ICON RAIL down the right edge \u2014 \u0a74, Search, Library,
        Menu, text size, Appearance, fullscreen \u2014 functional and
@@ -910,6 +918,27 @@
   @media (orientation:landscape) and (min-width:1024px) and (max-width:1399px){
     main{max-width:592px}
   }
+  /* C5: mid-tier landscape (small laptop / large tablet, taller
+     than a phone) matched NEITHER rail block and fell back to
+     portrait chrome in a landscape window. It gets the desktop's
+     side language at its own measure: right rail, no pager, the
+     Ang pill carries the switchers. */
+  @media (orientation:landscape) and (min-width:761px) and (max-width:1023px) and (min-height:501px){
+    .topbar{left:auto;right:0;top:0;bottom:0;width:56px;border-bottom:0;border-left:1px solid var(--hairline);padding-top:0;display:flex;flex-direction:column;background:var(--bg)}
+    body.bars-hidden .topbar{transform:translateX(110%)}
+    .topbar-in{flex:none;flex-direction:column;gap:8px;padding:12px 0 4px;align-items:center;max-width:none;width:56px;overflow:hidden}
+    .brand{flex:none}
+    .brand > div:not(.ik){display:none}
+    .pager{display:none}
+    .rail-x{display:grid}
+    .rail-sep{display:block;width:26px;height:1px;background:var(--hairline);margin:3px 0;flex:none}
+    #prevBtn,#nextBtn{display:none}
+    .ang-pill-btn{display:grid}
+    main{max-width:700px;padding-top:14px}
+    .player{left:0;right:0;top:auto;bottom:0;width:auto;padding:0 12px calc(10px + env(safe-area-inset-bottom));transform:none}
+    .player-in{max-width:700px}
+    .quick{right:72px;bottom:118px}
+  }
   @media (orientation:landscape) and (min-width:1200px) and (max-width:1399px){
     main{max-width:648px}
   }
@@ -924,7 +953,7 @@
   /* short landscape windows: the whole side system scales down \u2014
      smaller rail, smaller buttons, tighter panel \u2014 so it always
      fits the height it is given */
-  @media (orientation:landscape) and (min-width:1024px) and (max-height:760px){
+  @media (orientation:landscape) and (min-width:1024px) and (min-height:501px) and (max-height:760px){
     .topbar{width:52px}
     .topbar-in{width:52px;gap:5px;padding-top:8px}
     .topbar .fbtn{width:32px;height:32px}
@@ -1020,6 +1049,9 @@
 </div>
 <div class="pv-toast msg-toast" id="msgToast" role="status"></div>
 <div id="stopFloat" role="status"></div>
+<div id="headFloat" role="status"><span class="hf-title"></span><span class="hf-body"></span></div>
+<div id="updFloat" role="status">A newer Reader is ready — tap to refresh</div>
+<button id="syncDot" aria-label="Sync paused — tap for details" title="Sync paused">⟳</button>
 <div id="logOverlay" hidden><div class="log-card"><div class="log-head"><span>App logs</span><span><button class="ang-go" id="logCopy" type="button">Copy</button><button class="ang-go" id="logDownload" type="button">Download</button><button class="ang-go" id="logClear" type="button">Clear</button><button class="ang-go" id="logClose" type="button">Close</button></span></div><pre id="logText"></pre></div></div>
 <div class="quick" id="quickCtl">
   <button class="orb" id="qcPlay" aria-label="Pause"><svg id="qcPlayIcon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="display:none"><path d="M8 5.5v13l11-6.5z"/></svg><svg id="qcPauseIcon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg></button>
@@ -1113,7 +1145,7 @@
       <div>
         <span class="menu-label">Sync</span>
         <p class="menu-note" id="syncNote">Optional — sync your place, Sehaj Paaths &amp; settings across devices.</p>
-        <p class="menu-note"><button class="ang-go" id="logBtn" type="button" style="flex:none">View app logs</button></p>
+        <p class="menu-note"><button class="ang-go" id="logBtn" type="button" style="flex:none">View app logs</button> <button class="ang-go" id="syncNowBtn" type="button" style="flex:none">Sync now</button></p>
       </div>
       <span class="menu-spacer"></span>
       <button class="ang-go" id="syncBtn" style="flex:none">Sign in with Google</button>
@@ -1134,7 +1166,7 @@
     <div class="nitnem">
       <button class="nitnem-head" data-nitnem-head aria-expanded="false">
         <span class="nitnem-title">ਨਿਤਨੇਮ</span>
-        <span class="nitnem-note">Nitnem Banis · 8</span>
+        <span class="nitnem-note" data-bani-count>Nitnem Banis · 8</span>
         <span class="nitnem-chev" aria-hidden="true">▾</span>
       </button>
       <div class="nitnem-body" data-nitnem-body hidden>
@@ -1210,7 +1242,7 @@
     <div class="nitnem">
       <button class="nitnem-head" data-nitnem-head aria-expanded="false">
         <span class="nitnem-title">ਨਿਤਨੇਮ</span>
-        <span class="nitnem-note">Nitnem Banis · 8</span>
+        <span class="nitnem-note" data-bani-count>Nitnem Banis · 8</span>
         <span class="nitnem-chev" aria-hidden="true">▾</span>
       </button>
       <div class="nitnem-body" data-nitnem-body hidden>
@@ -1279,9 +1311,9 @@
 
 <audio id="audio" preload="metadata"></audio>
 
-<script src="firebasejs/10.12.5/firebase-app-compat.js"></script>
-<script src="firebasejs/10.12.5/firebase-auth-compat.js"></script>
-<script src="firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+<script src="firebasejs/10.12.5/firebase-app-compat.js?v=10.12.5"></script>
+<script src="firebasejs/10.12.5/firebase-auth-compat.js?v=10.12.5"></script>
+<script src="firebasejs/10.12.5/firebase-firestore-compat.js?v=10.12.5"></script>
 <script src="search-transliterate.js?v=20251125-2"></script>
 <script src="search-matcher.js?v=20251125-2"></script>
 <script>
@@ -1351,7 +1383,8 @@
     var trk = null;      /* active chunked track: {src, chunks:[{url,dur,start}], total, idx, bufs, busy, pendingAdvance, wantSeek, adopting} */
     var vbase = 0;       /* global start time of the current chunk within the track */
     var holdPos = false; /* a cross-chunk seek is decoding: freeze the clock at the seek origin instead of free-running on the stopped source's stale start time */
-    function emit(ev){ var l = listeners[ev]; if(l) l.slice().forEach(function(f){ try{ f(); }catch(e){} }); }
+    var seekInFlight = false;   /* D12: a REAL seeking state for WA mode (the getter used to hard-return false, disarming the tracker's mid-seek guard) */
+    function emit(ev){ if(ev === "seeked") seekInFlight = false; var l = listeners[ev]; if(l) l.slice().forEach(function(f){ try{ f(); }catch(e){ /* D14: a throwing listener used to fail silently every tick */ try{ var n = Date.now(); if(!emit._at || n - emit._at > 30000){ emit._at = n; rlog("error", "audio.emit", { ev: ev, msg: String(e && e.message || e).slice(0, 80) }); } }catch(_){}} }); }
     function lpos(){ if(!buf || holdPos) return base; if(!playing) return base; return Math.min(base + (wa.currentTime - t0) * srcRate, buf.duration); }
     function pos(){ if(useEl) return el.currentTime || 0; if(mode !== "wa") return el.currentTime || 0; var p = lpos(); return trk ? Math.min(vbase + p, trk.total) : p; }
     function startTicker(){ if(ticker) return; ticker = setInterval(function(){ emit("timeupdate"); if(trk && playing && buf && trk.idx + 1 < trk.chunks.length && buf.duration - lpos() < 45) ensureChunk(trk.idx + 1); }, 250); }
@@ -1397,17 +1430,16 @@
     function startSrc(){
       holdPos = false;
       stopSrc();
-      var useStretch = rate !== 1 && stState === "ready" && stNode;
-      var r = useStretch ? rate : 1;
+      /* D1 (owner's accepted trade): TRUE VARISPEED — the buffer
+         source runs at the reader's rate at every speed, pitch
+         shifting with it, in exchange for sample-exact seeks. The
+         old code silently did the opposite trade: any non-1× rate
+         handed the track to the native element (pitch preserved,
+         seeks approximate). The pitch stretcher is retired. */
+      var r = rate;
       srcRate = r;
       srcNode = wa.createBufferSource(); srcNode.buffer = buf; srcNode.playbackRate.value = r;
-      if(useStretch){
-        try{ stNode.parameters.get("playbackRate").value = rate; }catch(e){}
-        linkStretch(true); srcNode.connect(stNode);
-      } else {
-        srcNode.connect(gain);
-        if(rate !== 1 && stState !== "dead") ensureStretch();
-      }
+      srcNode.connect(gain);
       var off = Math.max(0, Math.min(base, buf.duration - 0.03));
       srcNode.onended = function(){
         if(!playing) return;
@@ -1442,10 +1474,14 @@
       return new Promise(function(res){
         try{
           var p = new Audio(); p.preload = "metadata";
-          p.onloadedmetadata = function(){ var d = p.duration; try{ p.src = ""; }catch(e){} res(isFinite(d) ? d : 0); };
-          p.onerror = function(){ res(0); };
+          p.onloadedmetadata = function(){ var d = p.duration; try{ p.src = ""; }catch(e){} res(isFinite(d) ? d : Infinity); };
+          /* D4: a failed probe FAILS CLOSED — unknown duration means
+             "treat as long" (element), never "short" (whole-decode):
+             the old res(0) proceeded to fetch + decode the very
+             200 MB+ file the guard exists to keep off the decoder */
+          p.onerror = function(){ res(Infinity); };
           p.src = url;
-        }catch(e){ res(0); }
+        }catch(e){ res(Infinity); }
       });
     }
     function fallbackFor(url){
@@ -1522,6 +1558,15 @@
       fetchAB(t.chunks[i].url).then(function(ab){ return decodeAB(ab.slice(0)); }).then(function(b){
         if(myGen !== gen || trk !== t) return;
         t.bufs[i] = b; t.busy[i] = false;
+        /* D5: the DECODED duration is the truth — manifest durations
+           are a pre-decode estimate. Overwrite and recompute starts/
+           total so pos(), the seek bar and the follow searches all
+           read ONE clock instead of drifting apart late in a track */
+        if(Math.abs((t.chunks[i].dur || 0) - b.duration) > 0.01){
+          t.chunks[i].dur = b.duration;
+          var acc2 = 0; t.chunks.forEach(function(c){ c.start = acc2; acc2 += c.dur || 0; }); t.total = acc2;
+          if(buf === b) vbase = t.chunks[i].start;
+        }
         if(t.pendingAdvance && playing && t.idx === i - 1){ t.pendingAdvance = false; advanceChunk(); return; }
         if(t.wantSeek && t.wantSeek.idx === i){ var ws = t.wantSeek; t.wantSeek = null; landSeek(i, ws.local); }
         if(i === t.idx && !buf && (t.adopting || wantPlay)){
@@ -1529,7 +1574,16 @@
           emit("loadedmetadata"); emit("timeupdate");
           if(wantPlay){ wantPlay = false; api.play(); }
         }
-      }, function(){ if(myGen === gen && trk === t){ t.busy[i] = false; toEl(t.src); } });
+      }, function(){ if(myGen === gen && trk === t){ t.busy[i] = false;
+        /* D6: a mid-playback chunk failure must not dump the reader
+           at 0:00 paused — capture the position + play state and
+           restore them on the element, like handToEl does */
+        var p0 = pos(), wp0 = playing || wantPlay;
+        toEl(t.src);
+        var onM = function(){ el.removeEventListener("loadedmetadata", onM); try{ el.currentTime = p0; }catch(e){} if(wp0){ var pr = el.play(); if(pr && pr.catch) pr.catch(function(){}); } };
+        el.addEventListener("loadedmetadata", onM);
+        try{ rlog("warn", "audio.chunkfail", { at: Math.round(p0) }); }catch(e){}
+      } });
     }
     function loadTrack(url, myGen){
       fetch(chunkReg[url]).then(function(r){ if(!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).then(function(man){
@@ -1606,13 +1660,13 @@
         stopTicker();
         if(mode === "el" || useEl){ try{ el.pause(); }catch(e){} mode = "wa"; useEl = false; }
         if(!window.fetch || !ensureCtx()){ toEl(url); return; }
-        if(rate !== 1 && stState === "dead"){ toEl(url); return; }   /* off-speed + dead stretcher: element from the start, no wasted decode */
+        /* D1: non-1× rates stay on the buffer engine (varispeed) —
+           no element hand-off at any speed */
         if(chunkReg[url]){ loadTrack(url, myGen); return; }
         loadWhole(url, myGen);
       },
       play: function(){
         if(mode !== "wa" || useEl) return el.play();
-        if(rate !== 1 && stState === "dead" && (buf || trk)){ wantPlay = true; handToEl(); return Promise.resolve(); }
         if(trk && pos() >= trk.total - 0.02){
           if(trk.bufs[0]){ trk.wantSeek = null; landSeek(0, 0); }
           else { trk.wantSeek = { idx: 0, local: 0 }; wantPlay = true; ensureChunk(0); return Promise.resolve(); }
@@ -1645,11 +1699,12 @@
     Object.defineProperties(api, {
       paused: { get: function(){ return (mode !== "wa" || useEl) ? el.paused : !playing; } },
       ended: { get: function(){ return (mode !== "wa" || useEl) ? el.ended : endedFlag; } },
-      seeking: { get: function(){ return (mode !== "wa" || useEl) ? el.seeking : false; } },
+      seeking: { get: function(){ return (mode !== "wa" || useEl) ? el.seeking : seekInFlight; } },
       currentTime: {
         get: function(){ return mode === "wa" ? pos() : (el.currentTime || 0); },
         set: function(v){
           if(mode !== "wa" || useEl){ try{ el.currentTime = v; }catch(e){} return; }
+          seekInFlight = true;
           if(trk){
             v = Math.max(0, Math.min(v, trk.total)); endedFlag = false;
             var ci = chunkIndexAt(v), cl = v - trk.chunks[ci].start;
@@ -1671,14 +1726,15 @@
         }
       },
       duration: { get: function(){ return (mode !== "wa" || useEl) ? el.duration : (trk ? trk.total : (buf ? buf.duration : NaN)); } },
+      transport: { get: function(){ return (mode !== "wa" || useEl) ? "el" : "wa"; } },
       readyState: { get: function(){ return (mode !== "wa" || useEl) ? el.readyState : (buf ? 4 : 0); } },
       playbackRate: {
         get: function(){ return (mode !== "wa" || useEl) ? el.playbackRate : rate; },
         set: function(v){ v = Number(v) || 1; if(mode !== "wa"){ rate = v; try{ el.playbackRate = v; }catch(e){} return; }
           if(useEl){ rate = v; if(v === 1) handToWa(); else { try{ el.playbackRate = v; }catch(e){} } return; }
+          /* D1: varispeed — the running source restarts at the new
+             rate from the exact position; no engine switch */
           var p = playing ? lpos() : null; rate = v;
-          if(v !== 1 && stState === "dead"){ if(buf || trk) handToEl(); return; }
-          if(v !== 1) ensureStretch();
           if(playing){ base = p; startSrc(); } }
       },
       volume: {
@@ -1705,23 +1761,36 @@
 
   /* ---------- remember last opened page (localStorage, device-only) ---------- */
   var LAST_KEY = "gurbani-reader:last-v1", pendingRestore = null, pendingSeek = 0;
+  var pendingSeekFor = null;   /* D7: the item pendingSeek belongs to — a seek is applied only to ITS track, never to whichever metadata lands first */
   var pendingRecenterLine = null;   /* set by Recenter's cross-item jump: the head's own line, which the load's landing must honour exactly */
   try{ if("scrollRestoration" in history) history.scrollRestoration = "manual"; }catch(e){}
   state.streamAngs = []; state.lineAng = {}; state.angLines = {};
   state.angFirstLine = {}; state.angFirstWord = {}; state.angHeight = {};
   state.angDur = {}; state.appending = false; state.prepending = false;
   /* Bani chain stream (Nitnem 5, then Sukhmani Sahib) — mirrors the Ang stream */
+  /* B16 — DECISION, recorded: the pager steps through the Library
+     order (BANIS: all eight, Rehraas and Sohila included) because
+     stepping is NAVIGATION; rollover follows BANI_CHAIN (the six
+     Nitnem-flow Banis) because rolling over is CONTINUATION of the
+     Nitnem stream. The two orders differing is deliberate, not a
+     bug — do not "unify" them. */
   var BANI_CHAIN = ["japji","jaap","tav","chaupai","anand","sukhmani"];
   state.streamBanis = []; state.baniGroups = {}; state.baniFirstLine = {}; state.baniFirstWord = {};
   state.sectionStarts = [];   /* flat-line indices where a titled section / shabad begins (shabad skip) */
   state.baniLineCount = {}; state.baniDur = {}; state.baniHeight = {}; state.appendingBani = false; state.prependingBani = false;
   function baniById(id){ return BANIS.find(function(b){ return b.id === id; }) || null; }
+  try{ document.querySelectorAll("[data-bani-count]").forEach(function(el){ el.textContent = "Nitnem Banis · " + BANIS.length; }); }catch(e){}   /* B5: the label derives from the catalogue, never a hand-typed number */
   function chainNext(id){ var i = BANI_CHAIN.indexOf(id); return (i >= 0 && i < BANI_CHAIN.length - 1) ? BANI_CHAIN[i + 1] : null; }
   function chainPrev(id){ var i = BANI_CHAIN.indexOf(id); return i > 0 ? BANI_CHAIN[i - 1] : null; }
   function baniAudioUrl(b){ return BASE + "/data/" + b.folder + "/" + b.file + ".mp3"; }
   /* Anand Sahib's original recording is chunked (pankti-boundary cuts in
      silences + a manifest, in the Checker data repo): register it so the
-     engine plays it as one virtual buffer track instead of streaming */
+     engine plays it as one virtual buffer track instead of streaming.
+     POLICY (D4, stated once, here): the five long Banis below are
+     CHUNKED virtual tracks — that registration list IS the >25-minute
+     rule's implementation; they do not stream. "Stay streaming" applies
+     only when a manifest fails to load, and the whole-file duration
+     guard fails CLOSED (an unprobeable file goes to the element). */
   if(audio.registerChunks){ ["japji", "jaap", "anand", "rehraas", "sukhmani"].forEach(function(id){ var b = baniById(id); if(b) audio.registerChunks(baniAudioUrl(b), BASE + "/data/" + b.folder + "/chunks/chunks.json"); }); }
   function baniDataUrl(b){ return BASE + "/data/" + b.folder + "/" + b.file + ".json"; }
   function preloadBaniAudio(id){ if(!id) return; var b = baniById(id); if(!b) return; if(audio.prefetch) audio.prefetch(baniAudioUrl(b)); }
@@ -1959,7 +2028,18 @@
         if(inBani){ var dspB = baniSlot(activeBaniId) || {}; dspB.place = placeRec; writeBaniSlot(activeBaniId, dspB); }
         else { var dsp = readDetourStore() || {}; dsp.place = placeRec; dsp.lastFree = { kind: "ang" }; writeDetourStore(dsp); }
       }
-      else localStorage.setItem(LAST_KEY, JSON.stringify(placeRec));
+      else {
+        /* a live place re-derived from the head (a remote apply for
+           the current Paath) is not displaced by a view sample from
+           another Ang: the screen sitting elsewhere is the Kindle
+           split working as designed, and the place follows the head
+           until the reader himself navigates or recentres (T14 —
+           the boot restore's own post-landing save used to re-plant
+           the restored view over the applied head's place) */
+        var storedP = readPlace();
+        var headDerived = !!(glf && glf.mode === "ang" && placeRec.ang !== glf.item && storedP && storedP.ang === glf.item && storedP.fl && storedP.fl.idx === glf.idx);
+        if(!headDerived) localStorage.setItem(LAST_KEY, JSON.stringify(placeRec));
+      }
       markRecentSection();
       if(audio && !audio.paused) saveFocus();
       syncDirty();
@@ -2013,29 +2093,425 @@
     }
     return null;
   }
+  /* ================= ReaderCore (2026-11-29 rewrite) =================
+     The state/sync core designed in reader-sync-review/DESIGN-REVIEW.md
+     as amended by GEMINI-REVIEW.md. Four pieces, one door:
+
+       SectionStore — the ONLY owner of per-section head records
+         (v2-sections). A section is "paath:<id>", "bani:<id>" or
+         "free". A head record is { v:2, mode, item, idx, start, pv,
+         actTs, dev, reason, intentTs } — actTs is ACTIVITY time (when
+         the line was actually read) and is the ONLY win/lose input;
+         server stamps are a transport cursor and never decide a win.
+       HeadWriter — setHead(section, line, reason): the only function
+         that changes a head. Reasons are a closed enum; it archives
+         the displaced head into the section's persisted undo stack,
+         journals genuine activity, clamps actTs to the server-
+         anchored clock (Gemini §2), stamps lastUserIntentTs on local
+         intent actions so a deliberate backward move can never be
+         "recovered" away (Gemini §3), and mirrors the record into
+         the legacy stores (ctx-*, focus-v1, detour slots) that the
+         rest of the app reads — the mirrors are projections, written
+         only from here and from installSection.
+       Journal — per-section genuine-activity history (v2-journal),
+         the recovery source: reconcile() repairs a damaged local
+         record from the journal best before comparing with the cloud.
+       v2-recent — the last section THIS device's user acted in;
+         updated only by local user actions, never by remote applies
+         (Gemini §4), so boot landing is never "whichever device
+         pushed last".
+
+     View state (last-v1 place, detour places) is a separate store
+     with no path into a head: boot/entry initialises the view FROM
+     the head, never the reverse. Deleted sections carry a
+     deletedAt tombstone (Gemini §6) that reconcile respects. */
+  var ReaderCore = (function(){
+    var SEC_KEY = "gurbani-reader:v2-sections", J_KEY = "gurbani-reader:v2-journal",
+        RC_KEY = "gurbani-reader:v2-recent", CMETA_KEY = "gurbani-reader:v2-meta",
+        SYNC_META = "gurbani-reader:sync-v1";
+    var REASONS = { follow: 1, tap: 1, assign: 1, nav: 1, seed: 1, jump: 1, undo: 1, redo: 1, remote: 1 };
+    var INTENT = { tap: 1, assign: 1, nav: 1, jump: 1, undo: 1, redo: 1 };
+    var ARCHIVE = { tap: 1, assign: 1, nav: 1, jump: 1, remote: 1 };
+    var sections = null, journal = null, inited = false, skewLoggedAt = 0;
+    function lsR(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+    function lsW(k, v){ try{ if(v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); }catch(e){ try{ rlog("error", "store.write", { key: k, msg: String(e && e.message || e).slice(0, 80) }); }catch(_){} } }
+    function jparse(s){ try{ var v = JSON.parse(s || "null"); return v && typeof v === "object" ? v : null; }catch(e){ return null; } }
+    function cid(){
+      var m = jparse(lsR(SYNC_META)) || {};
+      if(m.cid) return m.cid;
+      var c = "d" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+      m.cid = c; lsW(SYNC_META, JSON.stringify(m));
+      return c;
+    }
+    function estServerNow(){
+      var off = 0;
+      try{ off = Number(window.__readerServerOffsetMs) || 0; }catch(e){}
+      return Date.now() + off;
+    }
+    function saveSections(){ lsW(SEC_KEY, JSON.stringify(sections)); }
+    function saveJournal(){ lsW(J_KEY, JSON.stringify(journal)); }
+    /* legacy glf <-> v2 record */
+    function glfToRec(g, reason){
+      if(!g) return null;
+      return { v: 2, mode: g.mode, item: g.item, idx: g.idx, start: g.start, pv: g.pv || null,
+        actTs: g.ts || 0, dev: cid(), reason: reason || "seed", intentTs: g.ts || 0 };
+    }
+    function recToGlf(rec, prev){
+      if(!rec) return null;
+      var same = !!(prev && prev.mode === rec.mode && prev.item === rec.item && prev.idx === rec.idx);
+      return { mode: rec.mode, item: rec.item, idx: rec.idx, start: rec.start,
+        t: same ? (prev.t || 0) : (rec.start || 0), ts: rec.actTs, pv: rec.pv || null };
+    }
+    function legacyHead(sec){
+      if(sec.indexOf("paath:") === 0){
+        var id = sec.slice(6);
+        if(!detour && paathData.current === id){
+          var f = jparse(lsR(FOCUS_KEY));
+          if(f && f.mode !== "bani") return f;
+          if(glf && glf.mode !== "bani") return glf;
+        }
+        var s = readCtx(id);
+        return s ? s.glf : null;
+      }
+      if(sec.indexOf("bani:") === 0){ var sl = baniSlot(sec.slice(5)); return sl ? sl.glf : null; }
+      if(sec === "free"){ var ds = readDetourStore(); return ds ? ds.glf : null; }
+      return null;
+    }
+    function migrate(){
+      var out = {}, jr = {};
+      var seedFrom = function(sec, g){
+        if(!g || typeof g.idx !== "number") return;
+        var rec = glfToRec(g, g.ts ? "remote" : "seed");
+        if(!g.ts) rec.actTs = Date.now();
+        var cur = out[sec];
+        if(!cur || rec.actTs > cur.actTs) out[sec] = rec;
+        jr[sec] = [{ item: g.item, mode: g.mode, idx: g.idx, start: g.start, actTs: rec.actTs, dev: rec.dev, reason: rec.reason, origin: "remote" }];
+      };
+      try{
+        (paathData.list || []).forEach(function(p){ var s = readCtx(p.id); if(s) seedFrom("paath:" + p.id, s.glf); });
+        var f = jparse(lsR(FOCUS_KEY));
+        if(f && f.mode !== "bani" && paathData.current) seedFrom("paath:" + paathData.current, f);
+        var ds = readDetourStore();
+        if(ds){
+          seedFrom("free", ds.glf);
+          if(ds.banis) for(var bid in ds.banis) seedFrom("bani:" + bid, ds.banis[bid] && ds.banis[bid].glf);
+        }
+      }catch(e){ try{ rlog("error", "core.migrate", { msg: String(e && e.message || e).slice(0, 80) }); }catch(_){} }
+      sections = out; journal = jr;
+      saveSections(); saveJournal();
+      var rc = readRecent();
+      if(rc && rc.world){
+        var sec = rc.world === "paath" ? "paath:" + rc.id : (rc.mode === "bani" && rc.id ? "bani:" + rc.id : "free");
+        lsW(RC_KEY, JSON.stringify({ section: sec, actTs: rc.ts || Date.now() }));
+      }
+      lsW(CMETA_KEY, JSON.stringify({ migrated: 1, at: Date.now() }));
+      try{ rlog("info", "core.migrate", { sections: Object.keys(out).length }); }catch(e){}
+    }
+    function init(){
+      if(inited) return; inited = true;
+      sections = jparse(lsR(SEC_KEY)) || {};
+      journal = jparse(lsR(J_KEY)) || {};
+      var cm = jparse(lsR(CMETA_KEY));
+      if(!cm || !cm.migrated) migrate();
+    }
+    function get(sec){ init(); var r = sections[sec]; return (r && !r.deletedAt) ? r : null; }
+    function tombstoneOf(sec){ init(); var r = sections[sec]; return (r && r.deletedAt) ? r : null; }
+    function journalAppend(sec, rec, origin){
+      var arr = journal[sec] || (journal[sec] = []);
+      arr.push({ item: rec.item, mode: rec.mode, idx: rec.idx, start: rec.start, actTs: rec.actTs, dev: rec.dev, reason: rec.reason, origin: origin });
+      /* bounds: newest 50 per section, and the max-actTs entry is
+         never pruned — it is the recovery value */
+      if(arr.length > 50){
+        var best = arr[0]; arr.forEach(function(e){ if(e.actTs > best.actTs) best = e; });
+        arr = arr.slice(-50); if(arr.indexOf(best) < 0) arr.unshift(best);
+        journal[sec] = arr;
+      }
+      var total = 0; for(var k in journal) total += journal[k].length;
+      if(total > 400){
+        var secs = Object.keys(journal).sort(function(a, b){ var ma = 0, mb = 0; journal[a].forEach(function(e){ ma = Math.max(ma, e.actTs); }); journal[b].forEach(function(e){ mb = Math.max(mb, e.actTs); }); return ma - mb; });
+        for(var i = 0; i < secs.length && total > 400; i++){
+          var a2 = journal[secs[i]]; if(a2.length > 1){ total -= a2.length - 1; journal[secs[i]] = [a2[a2.length - 1]]; }
+        }
+      }
+      saveJournal();
+    }
+    function journalBest(sec){
+      init();
+      var arr = journal[sec] || [], best = null;
+      arr.forEach(function(e){ if(!e.dead && (!best || e.actTs > best.actTs)) best = e; });
+      return best;
+    }
+    /* project a section record into the legacy stores the app reads.
+       installLive=false writes only the parked snapshot (a remote
+       apply while playing, or for a non-current section). */
+    function mirror(sec, rec, installLive, forceProject){
+      var prev = legacyHead(sec);
+      var g = recToGlf(rec, prev);
+      if(sec.indexOf("paath:") === 0){
+        var id = sec.slice(6);
+        /* a SEED is provisional — a landing planted the head, the
+           reader has not read here yet. It must not mint the ctx
+           snapshot (the "started" record) for a Paath that has
+           none: the Default-journey fold relies on an untouched
+           Paath staying ctx-less (P9). Any genuine write, a remote
+           apply, or the snapshot projects it. */
+        if(forceProject || rec.reason !== "seed" || readCtx(id)) writeCtx(id, { glf: g });
+        if(installLive && !detour && paathData.current === id){
+          glf = g; lsW(FOCUS_KEY, JSON.stringify(g));
+        }
+      } else if(sec.indexOf("bani:") === 0){
+        var bid = sec.slice(5), sl = baniSlot(bid) || {};
+        sl.glf = g; writeBaniSlot(bid, sl);
+        if(installLive && detour) detourGlf = g;
+      } else if(sec === "free"){
+        var ds = readDetourStore() || {}; ds.glf = g; ds.lastFree = { kind: "ang" }; writeDetourStore(ds);
+        if(installLive && detour) detourGlf = g;
+      }
+      return g;
+    }
+    function archiveDisplaced(sec, oldRec){
+      try{
+        if(typeof jumpStacks === "undefined" || !oldRec) return;
+        /* a departure the reader just made himself was already
+           recorded by noteJump — from the AUDIO line, the fresher
+           position. Archiving the stored head as well would stack
+           a staler entry on top of it and undo would land on the
+           wrong line (T21). The archive is the net for displacements
+           with no gesture site: remote applies, recovery, assign. */
+        if(typeof noteJumpMark !== "undefined" && noteJumpMark && noteJumpMark.sec === sec && Date.now() - noteJumpMark.at < 3000) return;
+        var st = jumpStacks[sec] || (jumpStacks[sec] = { u: [], r: [] });
+        var top = st.u[st.u.length - 1];
+        if(top && top.mode === oldRec.mode && top.item === oldRec.item && top.idx === oldRec.idx) return;
+        st.u.push({ mode: oldRec.mode, item: oldRec.item, idx: oldRec.idx, t: oldRec.start || 0, playing: false });
+        while(st.u.length > 3) st.u.shift();
+        if(typeof jumpSave === "function") jumpSave();
+        try{ rlog("info", "undo.archive", { section: sec, item: oldRec.item, idx: oldRec.idx, depth: st.u.length }); }catch(e){}
+      }catch(e){}
+    }
+    function setHead(sec, line, reason, opts){
+      init();
+      opts = opts || {};
+      if(!REASONS[reason]){ try{ rlog("error", "core.sethead", { why: "bad-reason", reason: String(reason) }); }catch(e){} return false; }
+      if(!sec || !line || typeof line.idx !== "number" || line.item == null) return false;
+      if(sec.indexOf("paath:") === 0 && line.mode === "bani") return false;   /* a Bani line is never a Paath head */
+      if(reason === "seed" && !opts.userOpen){ try{ rlog("warn", "core.sethead", { why: "seed-not-user-open", section: sec }); }catch(e){} return false; }
+      var cur = get(sec);
+      var sameLine = !!(cur && cur.mode === line.mode && cur.item === line.item && cur.idx === line.idx);
+      /* a CONFIRM is not activity: writing the head to the line it
+         already names (a boot landing on the head's own Ang, a
+         follow re-save) must not re-stamp actTs — otherwise every
+         reboot makes a stale head the "newest" and beats genuinely
+         newer records from other devices (the T11b lesson, and the
+         same shape as the 2026-11-29 incident). Only a DIFFERENT
+         line, or a remote record carrying a newer stamp, moves
+         actTs. */
+      if(sameLine && reason !== "remote"){
+        mirror(sec, cur, opts.installLive !== false);
+        return false;
+      }
+      if(sameLine && reason === "remote"){
+        var rStamp = opts.actTs || (line.ts) || 0;
+        if(rStamp <= cur.actTs && (opts.dev || cur.dev) === cur.dev){ mirror(sec, cur, opts.installLive !== false); return false; }
+        var bumped = { v: 2, mode: cur.mode, item: cur.item, idx: cur.idx, start: cur.start, pv: cur.pv,
+          actTs: Math.max(rStamp, cur.actTs), dev: opts.dev || cur.dev, reason: "remote", intentTs: cur.intentTs || 0 };
+        sections[sec] = bumped; saveSections();
+        mirror(sec, bumped, opts.installLive !== false);
+        syncDirty();
+        return true;
+      }
+      var stamp, dev = cid();
+      if(reason === "remote"){
+        stamp = opts.actTs || (line.ts) || Date.now();
+        dev = opts.dev || dev;
+      } else {
+        var now = Date.now(), est = estServerNow();
+        if(Math.abs(now - est) > 5000 && now - skewLoggedAt > 60000){
+          skewLoggedAt = now;
+          try{ rlog("warn", "clock.skew", { skewMs: now - est }); }catch(e){}
+        }
+        stamp = Math.min(now, est + 30000);   /* Gemini §2: never mint a head more than 30 s into the server's future */
+        if(cur && stamp <= cur.actTs) stamp = cur.actTs + 1;
+        if(cur && stamp > est + 30000 && cur.actTs > est + 30000) stamp = cur.actTs + 1;   /* a future-stamped record already exists: stay monotonic above it */
+      }
+      var rec = { v: 2, mode: line.mode, item: line.item, idx: line.idx,
+        start: (typeof line.start === "number" ? line.start : (cur && sameLine ? cur.start : 0)),
+        pv: line.pv || (sameLine && cur ? cur.pv : null), actTs: stamp, dev: dev, reason: reason,
+        intentTs: INTENT[reason] ? stamp : (cur ? (cur.intentTs || 0) : 0) };
+      /* Gemini §3 anchor: a deliberate local move supersedes older
+         journal candidates for any OTHER position — recovery may
+         never resurrect what the reader deliberately left */
+      if(INTENT[reason] && journal[sec]){
+        var dirty = false;
+        journal[sec].forEach(function(e){ if(!e.dead && e.actTs < stamp && (e.item !== line.item || e.idx !== line.idx)){ e.dead = 1; dirty = true; } });
+        if(dirty) saveJournal();
+      }
+      if(cur && !sameLine && ARCHIVE[reason]) archiveDisplaced(sec, cur);
+      if(INTENT[reason]){
+        var st2 = (typeof jumpStacks !== "undefined") ? jumpStacks[sec] : null;
+        if(st2 && reason !== "undo" && reason !== "redo" && st2.r.length){ st2.r = []; if(typeof jumpSave === "function") jumpSave(); }
+      }
+      sections[sec] = rec; saveSections();
+      if(!opts.noJournal && reason !== "undo" && reason !== "redo")
+        journalAppend(sec, rec, reason === "remote" ? "remote" : "local");
+      if(reason !== "remote") lsW(RC_KEY, JSON.stringify({ section: sec, actTs: stamp }));   /* Gemini §4: recent is local-action only */
+      var oldGlf = legacyHead(sec);
+      var newGlf = mirror(sec, rec, opts.installLive !== false);
+      var logReason = reason === "remote" ? "remote-apply" : reason;
+      logHeadMove(sec, oldGlf, newGlf, logReason, !!(opts.logFinal || INTENT[reason] || reason === "remote"));
+      if(reason === "remote" && !opts.silent) notifyRemote(sec, rec, opts);
+      syncDirty();
+      return true;
+    }
+    function notifyRemote(sec, rec, opts){
+      try{
+        var isCur = (sec === curSection());
+        var name = secName(sec);
+        var where = rec.mode === "bani" ? name : ("\u0A05\u0A70\u0A17 " + paNum(rec.item));
+        var from = opts.byName || "another device";
+        if(isCur){
+          showHeadFloat({ section: sec, title: (opts.healed ? "Place restored" : "Place updated") + " \u2014 " + name,
+            body: where + (rec.pv ? " \u00B7 " + rec.pv : "") + " \u2014 from " + from, recenter: true });
+          try{ updateRecenter(); }catch(e){}
+        } else if(sec.indexOf("paath:") === 0){
+          toastMsg(name + " updated from " + from);
+        }
+      }catch(e){}
+    }
+    function secName(sec){
+      if(sec.indexOf("paath:") === 0){ var p = paathById(sec.slice(6)); return p ? p.name : "Sehaj Paath"; }
+      if(sec.indexOf("bani:") === 0){ var b = baniById(sec.slice(5)); return b ? b.pa : "Nitnem Bani"; }
+      return "Free reading";
+    }
+    function curSection(){
+      if(detour) return (state.mode === "bani" && state.id) ? "bani:" + state.id : "free";
+      return "paath:" + (paathData.current || "");
+    }
+    function touchRecent(sec){ lsW(RC_KEY, JSON.stringify({ section: sec, actTs: Date.now() })); }
+    function recent(){ return jparse(lsR(RC_KEY)); }
+    /* adopt a legacy-store head that is newer than the section
+       record (compat: pre-rewrite writers and the test harness write
+       the legacy keys directly; in production every write already
+       flows through setHead, so this is a no-op safety net) */
+    function importLegacy(sec){
+      init();
+      var g = legacyHead(sec); if(!g || typeof g.idx !== "number") return get(sec);
+      var cur = get(sec);
+      if(cur && (g.ts || 0) <= cur.actTs && cur.item === g.item && cur.idx === g.idx) return cur;
+      if(cur && (g.ts || 0) <= cur.actTs){
+        /* the Core record is newer than the legacy projection and
+           they DISAGREE: the projection was written directly (a
+           rogue writer, an old build) — repair it from the Core.
+           This is the already-seen heal: a cloud record that wins
+           no comparison still re-plants its projections, so a
+           locally clobbered ctx/focus cannot survive a sync pass */
+        mirror(sec, cur, true);
+        try{ rlog("info", "core.repair", { section: sec, item: cur.item, idx: cur.idx, legacyItem: g.item, legacyIdx: g.idx }); }catch(e){}
+        return cur;
+      }
+      var rec = glfToRec(g, "follow"); rec.actTs = g.ts || Date.now();
+      sections[sec] = rec; saveSections();
+      return rec;
+    }
+    /* install a section's record as the live head (world switches,
+       dataset re-entry): a view-side install, not a head move */
+    function installLive(sec){
+      init();
+      var rec = importLegacy(sec);
+      if(!rec){ if(sec.indexOf("paath:") === 0 && !detour && paathData.current === sec.slice(6)){ glf = null; lsW(FOCUS_KEY, null); } return null; }
+      return mirror(sec, rec, true);
+    }
+    function repairFromJournal(sec){
+      init();
+      var jb = journalBest(sec); if(!jb) return false;
+      var cur = get(sec);
+      if(cur && jb.actTs <= cur.actTs) return false;
+      return setHead(sec, { mode: jb.mode, item: jb.item, idx: jb.idx, start: jb.start }, "remote",
+        { actTs: jb.actTs, dev: jb.dev, noJournal: true, silent: true, fromJournal: true });
+    }
+    function tombstone(sec){
+      init();
+      sections[sec] = { deletedAt: Date.now(), actTs: Date.now() };
+      saveSections();
+      try{ rlog("info", "core.tombstone", { section: sec }); }catch(e){}
+    }
+    function noteServerStamp(atMs){
+      if(typeof atMs !== "number" || !isFinite(atMs)) return;
+      var off = atMs - Date.now();
+      if(Math.abs(off) > 86400000) return;
+      try{ window.__readerServerOffsetMs = off; }catch(e){}
+    }
+    function winner(local, remote){
+      if(!remote) return local;
+      if(!local) return remote;
+      if(remote.actTs !== local.actTs) return remote.actTs > local.actTs ? remote : local;
+      return String(remote.dev || "") > String(local.dev || "") ? remote : local;
+    }
+    /* a dataset swap (account switch) replaces localStorage under
+       the Core — the in-memory sections/journal must be dropped or
+       the OUTGOING account's heads keep being served (and pushed)
+       under the incoming account (Gemini §1, observed in test) */
+    function reset(){ inited = false; sections = null; journal = null; }
+    /* project a section's record into the legacy stores on demand
+       (the snapshot of record — bypasses the seed-provisional rule) */
+    function project(sec){ init(); var rec = get(sec); if(rec) mirror(sec, rec, false, true); }
+    return { get: get, setHead: setHead, importLegacy: importLegacy, installLive: installLive,
+      journalBest: journalBest, repairFromJournal: repairFromJournal, tombstone: tombstone,
+      tombstoneOf: tombstoneOf, touchRecent: touchRecent, recent: recent, curSection: curSection,
+      secName: secName, noteServerStamp: noteServerStamp, winner: winner, glfToRec: glfToRec,
+      recToGlf: recToGlf, cid: cid, reset: reset, project: project };
+  })();
+  /* the heal / remote-apply float (owner, 2026-11-29): a head that
+     changes without the reader's own hand is NEVER silent — this
+     float names what happened, from which device, and to which
+     pankti, and carries the Recenter action on itself. It never
+     moves the view on its own (the Kindle rule stands). */
+  var headFloatTimer = null;
+  function showHeadFloat(o){
+    var t = $("headFloat"); if(!t) return;
+    var ttl = t.querySelector(".hf-title"), bd = t.querySelector(".hf-body");
+    if(ttl) ttl.textContent = o.title || "";
+    if(bd) bd.textContent = o.body || "";
+    t.classList.toggle("can-recenter", !!o.recenter);
+    t.classList.add("show");
+    if(headFloatTimer) clearTimeout(headFloatTimer);
+    headFloatTimer = setTimeout(function(){ t.classList.remove("show"); }, 10000);
+  }
+  function hideHeadFloat(){ var t = $("headFloat"); if(t) t.classList.remove("show"); if(headFloatTimer) clearTimeout(headFloatTimer); }
+  (function(){
+    var hf = $("headFloat");
+    if(hf) hf.addEventListener("click", function(){
+      var go = hf.classList.contains("can-recenter");
+      hideHeadFloat();
+      if(go){ var rb = $("recenterBtn"); if(rb) rb.click(); }
+    });
+    var uf = $("updFloat");
+    if(uf) uf.addEventListener("click", function(){ try{ location.reload(); }catch(e){} });
+    var sd = $("syncDot");
+    if(sd) sd.addEventListener("click", function(){ try{ openSheet(); }catch(e){} });
+  })();
   function writeFocus(item, idx, start, tsec, reason, logFinal){
     if(syncMute.on) return;
     if(item == null || typeof idx !== "number") return;
     var pv = previewText(lineTextAt(item, idx));
     if(!pv && glf && glf.item === item && glf.idx === idx) pv = glf.pv || null;
-    var prevF = detour ? detourGlf : glf;
-    var sameF = !!(prevF && prevF.mode === state.mode && prevF.item === item && prevF.idx === idx);
-    var frec = { mode: state.mode, item: item, idx: idx, start: start, t: tsec || 0, ts: (sameF && prevF.ts) ? prevF.ts : Date.now(), pv: pv };
-    /* the section this write belongs to and its head BEFORE the write,
-       for the head.move log — routed exactly as the write itself is */
-    var hmSection, hmOld;
-    if(detour && frec.mode === "bani" && frec.item){ hmSection = "bani:" + frec.item; hmOld = (baniSlot(frec.item) || {}).glf || null; }
-    else if(detour){ hmSection = "free"; hmOld = (readDetourStore() || {}).glf || null; }
-    else { hmSection = "paath:" + (paathData.current || "?"); hmOld = glf; }
-    if(detour){ detourGlf = frec;
-      if(frec.mode === "bani" && frec.item){ var dsfB = baniSlot(frec.item) || {}; dsfB.glf = frec; writeBaniSlot(frec.item, dsfB); }
-      else { var dsf = readDetourStore() || {}; dsf.glf = frec; dsf.lastFree = { kind: "ang" }; writeDetourStore(dsf); }
-      logHeadMove(hmSection, hmOld, frec, reason || "follow", logFinal);
-      syncDirty(); paintMedia(); return; }
-    glf = frec;
-    try{ localStorage.setItem(FOCUS_KEY, JSON.stringify(glf)); }catch(e){ try{ rlog("error", "store.write", { key: "focus", msg: String(e && e.message || e).slice(0, 80) }); }catch(_){} }
-    logHeadMove(hmSection, hmOld, frec, reason || "follow", logFinal);
-    syncDirty();
+    var r = reason || "follow";
+    /* "landing" reaches here from exactly two places, both already
+       decided: the render gate (which logs its decision and only
+       calls when the landing may write — no head, or the landed
+       line IS the head, a confirm) and loadAng's deliberate
+       free-landing (pendingFreeLand — a navigation to a new Ang,
+       whose first line becomes the head and whose displaced head
+       is archived). Both are the Core's "nav": a genuine move, or
+       a same-line confirm that changes nothing. */
+    if(r === "landing") r = "nav";
+    var sec;
+    if(detour && state.mode === "bani" && item) sec = "bani:" + item;
+    else if(detour) sec = "free";
+    else sec = "paath:" + (paathData.current || "?");
+    var opts = { logFinal: !!logFinal, t: tsec || 0 };
+    if(r === "seed") opts.userOpen = true;   /* the render landing / Bani first-entry IS the reader opening the section */
+    if(r === "jump" && jumpIntent){ r = jumpIntent; jumpIntent = null; }
+    ReaderCore.setHead(sec, { mode: state.mode, item: item, idx: idx, start: start, pv: pv }, r, opts);
     paintMedia();
   }
   function saveFocus(force, reason, logFinal){
@@ -2106,8 +2582,8 @@
         head: ef ? { item: ef.item, idx: ef.idx } : null });
     }catch(e){}
   }
-  document.addEventListener("visibilitychange", function(){ if(document.visibilityState === "hidden"){ savePlace(); logPlaceSave("visibility-hidden"); } });
-  window.addEventListener("pagehide", function(){ savePlace(); logPlaceSave("pagehide"); });
+  document.addEventListener("visibilitychange", function(){ if(document.visibilityState === "hidden"){ try{ saveFocus(false, "interval", false); }catch(e){} savePlace(); logPlaceSave("visibility-hidden"); } });
+  window.addEventListener("pagehide", function(){ /* D18: the exit path also commits the head from the live audio position — a final follow/seek since the last interval save used to ride only on the next boot's luck */ try{ saveFocus(false, "interval", false); }catch(e){} savePlace(); logPlaceSave("pagehide"); });
 
   /* ---------- font size ---------- */
   var FS = [20,22,24,26,29,32,36,40,44,48], fsIdx = 2;
@@ -2136,7 +2612,7 @@
     document.documentElement.style.setProperty("--reader-fs", FS[fsIdx] + "px");
     var placed = false;
     if(user && !manualHold){ placed = settleLayout(); }
-    if(!placed && aEl){ var drift = aEl.getBoundingClientRect().top - aTop; if(drift) compensateScroll(drift); }
+    if(!placed && aEl && (!user || manualHold)){ var drift = aEl.getBoundingClientRect().top - aTop; if(drift) compensateScroll(drift); }   /* C16: compensating after a FAILED placement for any other reason yanked the view off the line the settle had chosen */
     $("fontDown").disabled = fsIdx <= 0;
     $("fontUp").disabled = fsIdx >= FS.length - 1;
     var qfd = $("qcFontDown"), qfu = $("qcFontUp");
@@ -2173,7 +2649,14 @@
      little after the changes stop; tapping it opens the switcher. */
   var viewAng = null, viewBaniId = null, lastViewKey = null, islandTimer = null, islandHeld = false, popBaseAng = null, lastBumpAt = 0;
   function stateViewKey(){ return state.mode === "ang" ? "a" + state.ang : (state.mode === "bani" ? "b" + state.id : ""); }
-  function resetView(){ viewAng = null; viewBaniId = null; lastViewKey = stateViewKey(); islandHide(); manualHold = false; viewMark = null; }
+  /* C3: resetView has two jobs that must not travel together —
+     resetting the VIEW bookkeeping (safe anywhere) and releasing
+     the reader's hand (manualHold/viewMark), which only a DELIBERATE
+     navigation may do. An automatic rollover (switchAudio*) or a
+     re-render flows through here too, and used to clear the hold,
+     so the follow tracker yanked a hand-scrolled reader back to the
+     spoken line. Callers pass true only for deliberate loads. */
+  function resetView(deliberate){ viewAng = null; viewBaniId = null; lastViewKey = stateViewKey(); islandHide(); if(deliberate){ manualHold = false; viewMark = null; } }
   function viewportBani(){
     var secs = contentEl.querySelectorAll("section[data-bani]"), mid = window.innerHeight / 2, best = null, bestD = 1e12;
     secs.forEach(function(s){
@@ -2216,7 +2699,9 @@
       } else {
         var angLabel = "\u0a05\u0a70\u0a17 " + paNum(f.item);
         var pt = !detour ? paathById(paathData.current) : null;
-        if(pt && pt.name){ title = pt.name; if(artist) artist = angLabel + " · " + artist; }
+        /* the title carries the full context (Paath + Ang); the
+           pankti is the preview (artist) — the owner's rule */
+        if(pt && pt.name) title = "ਸਹਜ ਪਾਠ · " + pt.name + " · " + angLabel;
         else title = angLabel;
       }
       var key = title + "|" + (artist || "");
@@ -2233,6 +2718,21 @@
       });
     }catch(e){}
   }
+  /* D9: the notification's transport controls were decorative — no
+     action handlers existed at all. Wire them to the same transport
+     the on-screen controls use. */
+  (function(){
+    try{
+      if(!("mediaSession" in navigator) || !navigator.mediaSession.setActionHandler) return;
+      navigator.mediaSession.setActionHandler("play", function(){ playAudio(); });
+      navigator.mediaSession.setActionHandler("pause", function(){ pauseAudio(); });
+      navigator.mediaSession.setActionHandler("seekto", function(d){ if(d && typeof d.seekTime === "number") seekTo(d.seekTime); });
+      navigator.mediaSession.setActionHandler("seekbackward", function(){ seekStep(-5); });
+      navigator.mediaSession.setActionHandler("seekforward", function(){ seekStep(5); });
+      navigator.mediaSession.setActionHandler("previoustrack", function(){ trackStep(-1); });
+      navigator.mediaSession.setActionHandler("nexttrack", function(){ trackStep(1); });
+    }catch(e){}
+  })();
   function islandShow(label){
     var isl = $("angIsland"); if(!isl) return;
     if(isl.textContent !== label){
@@ -2480,12 +2980,13 @@
     if(rcE && rcE.world === "free" && rcE.mode === "bani" && rcE.id && baniById(rcE.id)) frE = { place: null, glf: (baniSlot(rcE.id) || {}).glf || null, baniId: rcE.id };
     if(rcE && rcE.world === "free" && rcE.mode === "ang") frE = { place: (ds && ds.place) || null, glf: (ds && ds.glf) || null, baniId: null };
     if(frE && frE.baniId) markRecentSection("free", "bani", frE.baniId); else markRecentSection("free", "ang", null);
+    ReaderCore.touchRecent(frE && frE.baniId ? "bani:" + frE.baniId : "free");
     detourGlf = frE ? (frE.glf || (frE.place && frE.place.fl ? { mode: frE.place.mode, item: frE.place.fl.item, idx: frE.place.fl.idx, start: frE.place.fl.start, t: frE.place.t || 0, ts: Date.now(), pv: null } : null)) : (ds && ds.glf ? ds.glf : null);
     setMode("free");
-    if(frE && frE.baniId){ var eb = baniById(frE.baniId); if(eb){ loadBani(eb); updateRecenter(); try{ paintJumpBtns(); }catch(e){} return; } }
+    if(frE && frE.baniId){ var eb = baniById(frE.baniId); if(eb){ loadBani(eb); updateRecenter(); paintJumpBtns(); return; } }
     restoreFromPlace(frE ? frE.place : (ds && ds.place));
     updateRecenter();
-    try{ paintJumpBtns(); }catch(e){}
+    paintJumpBtns();
   }
   var toastTimer = null;
   /* ---------- app log (owner, Nov 26) ----------
@@ -2564,8 +3065,11 @@
     else delete presenceMap[recId];
   }
   function liveElsewhere(id){
-    var p = presenceMap["ctx:" + id];
-    if(p && p.at && (Date.now() - p.at) < 30000) return true;
+    /* B7: ONE presence source of truth — the pres_ map. The old
+       record-carried live marker (presenceMap) refreshed only when
+       a head changed, so on a long pankti it aged out while the
+       other device still played, and the two systems routinely
+       disagreed. screensOn reads the pres_ map alone now. */
     return screensOn(id).playing;
   }
   /* ---------- screens on a Paath + remote stop (owner, Nov 26) ----------
@@ -2584,8 +3088,18 @@
     var os = /Android/.test(ua) ? "Android" : /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Macintosh|Mac OS/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : /Linux/.test(ua) ? "Linux" : "";
     return os ? br + " \u00B7 " + os : br;
   }
+  var presWasPlaying = {};
   function notePres(id, map){
     presMap[id] = map || {};
+    /* S10: another screen STARTING to play the Paath he is reading
+       changes the overwrite risk on his own head — say so, once per
+       transition, where he is looking */
+    var nowPlaying = screensOn(id).playing;
+    if(nowPlaying && !presWasPlaying[id] && id === paathData.current && !detour){
+      var s = screensOn(id);
+      showHeadFloat({ title: ReaderCore.secName("paath:" + id) + " is now playing on " + (s.names[0] || "another device"), body: "Its place will keep updating while it plays there.", recenter: false });
+    }
+    presWasPlaying[id] = nowPlaying;
     if(!paathEditing){ try{ buildPaathLists(); }catch(e){} }
     var pp = $("paathPop"); if(pp && !pp.hidden){ try{ buildPaathPop(); }catch(e){} }
   }
@@ -2606,18 +3120,23 @@
       '<button class="paath-stop" data-paath-stop="' + esc(id) + '" aria-label="Stop this Paath on other devices" title="Stop on other devices"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button></span>';
   }
   function stopPaathEverywhere(id){
-    try{ if(window.__readerSync && window.__readerSync.stopPaath) window.__readerSync.stopPaath(id); }catch(e){}
-    toastMsg("Stop sent \u2014 screens playing this Paath will pause");
+    var sent = false;
+    try{ if(window.__readerSync && window.__readerSync.stopPaath) sent = !!window.__readerSync.stopPaath(id); }catch(e){}
+    /* B9: never claim a cross-device stop that never left the device */
+    if(sent) toastMsg("Stop sent \u2014 screens playing this Paath will pause");
+    else toastMsg("Sign in to stop this Paath on other devices");
   }
   function presPing(){ try{ if(window.__readerSync && window.__readerSync.presPing) window.__readerSync.presPing(); }catch(e){} }
   var stopFloatTimer = null;
   function onRemoteStop(id, name){
     if(id !== paathData.current || detour) return;
-    if(!audio || audio.paused) return;
     try{ rlog("warn", "stop.received", { id: id, from: name || "" }); }catch(e){}
-    try{ audio.pause(); }catch(e){}
+    var wasPlaying = !!(audio && !audio.paused);
+    if(wasPlaying){ try{ audio.pause(); }catch(e){} }
+    /* S9: a stop that lands while paused still shows — the reader
+       who issued it from another device can see it arrived */
     var t = $("stopFloat");
-    if(t){ t.textContent = "\u23F8 Paused here \u2014 stopped from " + (name || "another device"); t.classList.add("show");
+    if(t){ t.textContent = wasPlaying ? "\u23F8 Paused here \u2014 stopped from " + (name || "another device") : "Stopped from " + (name || "another device") + " \u2014 already paused here"; t.classList.add("show");
       if(stopFloatTimer) clearTimeout(stopFloatTimer);
       stopFloatTimer = setTimeout(function(){ t.classList.remove("show"); }, 6500); }
   }
@@ -2684,16 +3203,15 @@
     assignWarnedFor = null;
     assignRec = null;
     rlog("info", "paath.assign", { id: id, item: f.item, idx: f.idx });
-    var assignOld = (!detour && paathData.current === id) ? glf : ((readCtx(id) || {}).glf || null);
+    /* the assign goes through the one door (ReaderCore.setHead,
+       reason "assign"): it archives the Paath's displaced head,
+       journals the intent, and mirrors into focus/ctx itself */
+    ReaderCore.setHead("paath:" + id, { mode: f.mode, item: f.item, idx: f.idx, start: f.start, pv: pv }, "assign", { t: f.t });
     if(!detour && paathData.current === id){
-      glf = frec; try{ localStorage.setItem(FOCUS_KEY, JSON.stringify(glf)); }catch(e){}
+      /* the live landing place is derived from the new head (a view
+         record, as always — never stored in the Paath's record) */
       try{ localStorage.setItem(LAST_KEY, JSON.stringify(place)); }catch(e){}
-    } else {
-      /* the snapshot is the head alone — the place above exists only
-         as the current Paath's live landing, never as stored state */
-      writeCtx(id, { glf: frec });
     }
-    logHeadMove("paath:" + id, assignOld, frec, "assign", true);
     buildPaathLists();
     syncDirty();
     closePaathPop();
@@ -2769,6 +3287,7 @@
     if((paraOn + "/" + printOn) === wasPara) return;   /* settled back into the applied class */
     if(fsChangeAt >= resizeBurstStart - 1500){
       var wp = wasPara.split("/"); paraOn = wp[0] === "true"; printOn = wp[1] === "true";
+      applyLayoutClass();   /* C14: the restored globals must reach the DOM too — the class could already have flipped during the burst, leaving body class and flags disagreeing until the next flip */
       settleLayout();   /* fullscreen transition — the layout stays what it was, but the viewport DID change (the chrome went or returned): the lock still re-places the head at the new anchor */
       return;
     }
@@ -2919,7 +3438,11 @@
     if(pendingRestore || audioSwitching || trackMoving) return;
     if(Date.now() < navSettleUntil) return;   /* a landing is placing the page — never fight it */
     if(headPlaceWanted){
-      if(headPlaceToken !== state.loadToken || Date.now() - lockSettleAt > 5000){ headPlaceWanted = false; return; }
+      /* C15: an owed placement is a DEBT, not a timer — it is
+         dropped only when the load token moves on or the reader
+         takes the page by hand, never merely because 5s passed
+         while the head's section was still a spacer */
+      if(headPlaceToken !== state.loadToken){ headPlaceWanted = false; return; }
       if(lockSettleAt && lastGestureAt > lockSettleAt){ headPlaceWanted = false; return; }   /* he took the page by hand after the settle — the debt is his to keep or drop */
       if(placeActiveAtAnchor()){ headPlaceWanted = false; paintNightFalloff(); updateRecenter(); }
       return;
@@ -2935,7 +3458,7 @@
   }
   /* the webfont landing is a layout change with no event of its
      own: line heights move under the reader after first paint */
-  if(document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ settleLayout(); });
+  if(document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ settleLayout(); placeRecenter(); });   /* C19: the island re-places after the font swap too */
   window.addEventListener("resize", function(){
     var nowR = Date.now();
     if(nowR - lastResizeAt > 300) resizeBurstStart = nowR;
@@ -3035,7 +3558,7 @@
     }
   }
   var _updatePager0 = updatePager;
-  updatePager = function(){ _updatePager0(); paintAngSides(); };
+  updatePager = function(){ _updatePager0(); paintAngSides(); if(!islandLanded && (state.ang || state.id)){ islandLanded = true; islandPing(); } };
   $("prevBtn").addEventListener("click", function(){
     if(state.mode === "ang"){ var pa = viewAng || state.ang; if(pa > 1) userLoadAng(pa - 1); }
     else if(state.mode === "bani"){
@@ -3055,11 +3578,16 @@
      calls this after it sets the pager itself) */
   var islandLanded = false;
   function paintAngSides(){
-    var prev = $("prevBtn"), next = $("nextBtn"), ps = $("angPrevPill"), ns = $("angNextPill");
-    if(ps && prev){ ps.disabled = prev.disabled; ps.setAttribute("aria-label", prev.getAttribute("aria-label") || "Previous"); }
-    if(ns && next){ ns.disabled = next.disabled; ns.setAttribute("aria-label", next.getAttribute("aria-label") || "Next"); }
-    /* the pill shows once on landing */
-    if(!islandLanded && (state.ang || state.id)){ islandLanded = true; islandPing(); }
+    /* C13: the pill's state derives from the MODEL, like the
+       pager's — it used to copy the (possibly hidden) pager's DOM,
+       so the two could disagree; and the landing island flash is
+       fired by the navigation wrapper below, not by a painter */
+    var ps = $("angPrevPill"), ns = $("angNextPill");
+    var pDis = true, nDis = true, pLab = "Previous", nLab = "Next";
+    if(state.mode === "ang" && state.ang){ var da2 = viewAng || state.ang; pDis = da2 <= 1; nDis = da2 >= 1430; pLab = "Previous Ang"; nLab = "Next Ang"; }
+    else if(state.mode === "bani" && state.id){ var bi2 = BANIS.findIndex(function(b){ return b.id === (viewBaniId || state.id); }); pDis = bi2 <= 0; nDis = bi2 < 0 || bi2 >= BANIS.length - 1; pLab = "Previous Bani"; nLab = "Next Bani"; }
+    if(ps){ ps.disabled = pDis; ps.setAttribute("aria-label", pLab); }
+    if(ns){ ns.disabled = nDis; ns.setAttribute("aria-label", nLab); }
   }
   function markActiveBani(){
     var btns = document.querySelectorAll(".bani-btn");
@@ -3172,13 +3700,13 @@
        meantime. Callers snapshot on the way OUT of the Paath world,
        before detour is set. */
     if(detour) return;
-    var prev = readCtx(paathData.current) || {}, snap = {};
-    /* the live Ang head wins; a Bani focus — or no live focus yet
-       (a fresh boot straight into a Bani) — leaves the snapshot's
-       existing head standing, so a snapshot can never erase a head
-       it was only meant to carry */
-    snap.glf = (glf && glf.mode !== "bani") ? glf : (prev.glf || null);
-    writeCtx(paathData.current, snap);
+    /* the snapshot is no longer a second home for the head: ReaderCore
+       mirrors every head write into the ctx snapshot at write time,
+       so there is nothing to snapshot. This remains as the compat
+       net — it adopts any legacy-key write that bypassed setHead —
+       and as the call site switchers already know. */
+    ReaderCore.importLegacy("paath:" + paathData.current);
+    ReaderCore.project("paath:" + paathData.current);   /* the snapshot of record: the current Paath's head, projected into its ctx */
   }
   /* Migration — there is no "Default" Paath. The first tracker is
      Sehaj Paath ੧ like any other; "Default" names only the free
@@ -3342,9 +3870,9 @@
         if(csnap && csnap.glf){
           var cplace = placeFromFocus(csnap.glf);
           try{ localStorage.setItem(LAST_KEY, JSON.stringify(cplace)); }catch(e){}
-          glf = csnap.glf; try{ localStorage.setItem(FOCUS_KEY, JSON.stringify(glf)); }catch(e){}
-          exitDetour(); setMode("paath"); markRecentSection("paath", "ang", id); restoreFromPlace(cplace); updateRecenter();
-          try{ paintJumpBtns(); }catch(e){}
+          exitDetour(); ReaderCore.installLive("paath:" + id); ReaderCore.touchRecent("paath:" + id);
+          setMode("paath"); markRecentSection("paath", "ang", id); restoreFromPlace(cplace); updateRecenter();
+          paintJumpBtns();
         } else {
           /* no snapshot: the Paath's live place IS the place key */
           exitDetour(); setMode("paath"); restoreFromPlace(readPlace()); updateRecenter();
@@ -3360,14 +3888,13 @@
     var splace = snap && snap.glf ? placeFromFocus(snap.glf) : null;
     if(splace){ try{ localStorage.setItem(LAST_KEY, JSON.stringify(splace)); }catch(e){} }
     else { try{ localStorage.removeItem(LAST_KEY); }catch(e){} }
-    if(snap && snap.glf){ glf = snap.glf; try{ localStorage.setItem(FOCUS_KEY, JSON.stringify(glf)); }catch(e){} }
-    else { glf = null; try{ localStorage.removeItem(FOCUS_KEY); }catch(e){} }
     paathEditing = null;
     buildPaathLists();
     exitDetour();   /* the snapshot above was taken from the untouched Paath records — clean; resuming a Paath ends the detour */
+    ReaderCore.installLive("paath:" + id); ReaderCore.touchRecent("paath:" + id);   /* the live head is installed FROM the section record — a world switch, not a head move */
     restoreFromPlace(splace);
     updateRecenter();
-    try{ paintJumpBtns(); }catch(e){}
+    paintJumpBtns();
   }
   function commitPaathRename(fromEl){
     if(!paathEditing) return;
@@ -3470,7 +3997,7 @@
   });
 
   /* ---------- hide / show bars on scroll ---------- */
-  var lastY = window.scrollY, manualScrollAt = 0, autoScrolling = false, audioSwitchAt = 0, audioSwitching = false, audioSwitchGen = 0, lastGestureAt = 0;
+  var lastY = window.scrollY, manualScrollAt = 0, autoScrolling = false, audioSwitchAt = 0, audioSwitching = false, audioSwitchGen = 0, audioSwitchItem = null, lastGestureAt = 0;
   var manualHold = false; /* the reader has taken the page by hand: auto-scroll stays off his back until he returns to the audio's pankti or taps recenter */
   var flashArmed = true; /* one-time line highlight when auto-scroll arrives */
   var flashEl = null, flashTimer = null;
@@ -3524,10 +4051,21 @@
     }
     lastY = y;
   }, {passive:true});
-  window.addEventListener("touchmove", function(){ manualScrollAt = Date.now(); lastGestureAt = Date.now(); manualHold = true; clearFocusMark(); }, {passive:true});
-  window.addEventListener("touchstart", function(){ manualScrollAt = Date.now(); lastGestureAt = Date.now(); }, {passive:true});
-  window.addEventListener("keydown", function(e){ if(e.key === " " || e.key.indexOf("Arrow") === 0 || e.key === "PageDown" || e.key === "PageUp"){ manualScrollAt = Date.now(); lastGestureAt = Date.now(); manualHold = true; clearFocusMark(); } });
-  window.addEventListener("wheel", function(){ manualScrollAt = Date.now(); lastGestureAt = Date.now(); manualHold = true; clearFocusMark(); }, {passive:true});
+  /* C18: these global listeners decide "the reader took the page by
+     hand" — they must not fire for interaction with CONTROLS: a
+     wheel over the sheet, a touch-drag starting on the player, or
+     an arrow key inside a text field used to set manualHold and
+     freeze follow. Events from form fields and the overlays are
+     not page gestures. */
+  function isPageGesture(e){
+    var t = e.target;
+    if(t && t.closest && t.closest("input, select, textarea, .sheet, .pop, #searchSheet, #bookView, .player")) return false;
+    return true;
+  }
+  window.addEventListener("touchmove", function(e){ if(!isPageGesture(e)) return; manualScrollAt = Date.now(); lastGestureAt = Date.now(); manualHold = true; clearFocusMark(); }, {passive:true});
+  window.addEventListener("touchstart", function(e){ if(!isPageGesture(e)) return; manualScrollAt = Date.now(); lastGestureAt = Date.now(); }, {passive:true});
+  window.addEventListener("keydown", function(e){ if(!isPageGesture(e)) return; if(e.key === " " || e.key.indexOf("Arrow") === 0 || e.key === "PageDown" || e.key === "PageUp"){ manualScrollAt = Date.now(); lastGestureAt = Date.now(); manualHold = true; clearFocusMark(); } });
+  window.addEventListener("wheel", function(e){ if(!isPageGesture(e)) return; manualScrollAt = Date.now(); lastGestureAt = Date.now(); manualHold = true; clearFocusMark(); }, {passive:true});
   /* any touch/press elsewhere ends the held mark too (desktop mouse
      included — wheel/touchmove never fire for a drag or a tap);
      Recenter's own press is exempt: its click is about to re-mark */
@@ -3636,6 +4174,7 @@
         if(lidx === 0 || isHeaderLine(line.text)) noteSectionStart(li);
         state.flatLines.push({start:line.start, end:line.end});
         html += '<p class="line' + (isMoolLine(line) ? ' mool' : '') + (deco && deco.hdr[lidx] ? ' hdr' : '') + '" data-li="' + li + '">';
+        var moolIk = isMoolLine(line);   /* C17: the Ik Onkar token is marked explicitly (.ik) - :first-child broke whenever anything preceded it */
         if(line.words && line.words.length && line.text){
           /* Render from line.text (Sehaj Paath, readgurbani-verified) so standalone
              punctuation like dandi (। / ॥) is never dropped: tokens matching the
@@ -3651,6 +4190,7 @@
                 pc = lc === ";" ? " large-pause" : (lc === "," ? " medium-pause" : " small-pause");
                 disp = esc(tok.slice(0,-1));
               }
+              if(moolIk && tok.indexOf("\u0A74") === 0){ pc += " ik"; moolIk = false; }
               parts2.push('<span class="w' + pc + '" data-wi="' + (wi++) + '">' + disp + '</span>');
             } else {
               parts2.push(esc(tok));
@@ -3665,9 +4205,9 @@
           html += joinParts(parts2);
         } else if(line.words && line.words.length){
           var parts = [];
-          line.words.forEach(function(w){
+          line.words.forEach(function(w, wix){
             state.flatWords.push({start:w.start, end:w.end, line:li});
-            parts.push('<span class="w" data-wi="' + (wi++) + '">' + esc(w.word) + '</span>');
+            parts.push('<span class="w' + ((wix === 0 && moolIk && w.word.indexOf("\u0A74") === 0) ? " ik" : "") + '" data-wi="' + (wi++) + '">' + esc(w.word) + '</span>');
           });
           html += joinParts(parts);
         } else {
@@ -3701,7 +4241,7 @@
     if(pa) pa.addEventListener("click", function(){ userLoadAng(state.ang-1); });
     if(na) na.addEventListener("click", function(){ userLoadAng(state.ang+1); });
 
-    paintBrandSub(); resetView(); updatePager(); updateRecenter();
+    paintBrandSub(); resetView(true); updatePager(); updateRecenter();
     nowPlaying.innerHTML = "<span class=\"np-title\">" + esc(opts.titlePa) + "</span><small>Double-tap a word to listen from there</small>";
     markActiveBani();
     if(pendingRestore){
@@ -3843,6 +4383,12 @@
           else if(rit != null && efL){
             try{ rlog("info", "land.head", { decision: "skip", why: "head-elsewhere", mode: state.mode, item: rit, idx: focusLi - focusBase, head: { item: efL.item, idx: efL.idx } }); }catch(e){}
           }
+          /* B17: a search arrival's detour head carries start:null
+             (the hit knows the line, not its timing) — backfill it
+             from the rendered line so presence and the notification
+             never carry a null start for it */
+          if(detourGlf && detourGlf.start == null && detourGlf.item === rit && detourGlf.idx === focusLi - focusBase)
+            detourGlf.start = state.flatLines[focusLi].start;
         }
         setTimeout(function(){
           if(useY){
@@ -3897,8 +4443,8 @@
       noteJump(posOfLine(Number(ln.getAttribute("data-li"))));
       clearHighlight();
       var la = state.lineAng[Number(ln.getAttribute("data-li"))];
-      if(state.mode === "ang" && la && la !== state.ang){ pendingSeek = recL.start; switchAudioToAng(la, false); }
-      else if(state.mode === "bani" && la && la !== state.id){ pendingSeek = recL.start; switchAudioToBani(la, false); }
+      if(state.mode === "ang" && la && la !== state.ang){ pendingSeek = recL.start; pendingSeekFor = la; switchAudioToAng(la, false); }
+      else if(state.mode === "bani" && la && la !== state.id){ pendingSeek = recL.start; pendingSeekFor = la; switchAudioToBani(la, false); }
       else seekTo(recL.start);
       /* paint AFTER the switch: the switch functions clear highlights,
          so painting first erased the feedback on exactly the
@@ -3913,8 +4459,8 @@
       noteJump(posOfLine(rec.line));
       clearHighlight();
       var wa = state.lineAng[rec.line];
-      if(state.mode === "ang" && wa && wa !== state.ang){ pendingSeek = rec.start; switchAudioToAng(wa, false); }
-      else if(state.mode === "bani" && wa && wa !== state.id){ pendingSeek = rec.start; switchAudioToBani(wa, false); }
+      if(state.mode === "ang" && wa && wa !== state.ang){ pendingSeek = rec.start; pendingSeekFor = wa; switchAudioToAng(wa, false); }
+      else if(state.mode === "bani" && wa && wa !== state.id){ pendingSeek = rec.start; pendingSeekFor = wa; switchAudioToBani(wa, false); }
       else seekTo(rec.start);
       w.classList.add("now");   /* after the switch — see playFromLine */
       playAudio(); showBars(); manualScrollAt = 0; manualHold = false; savePlace(); saveFocusLine(rec.line, "tap");
@@ -3975,7 +4521,7 @@
   /* ---------- loading ---------- */
   function loadBani(b, autoplay){
     if(!b) return;
-    try{ paintJumpBtns(); }catch(e){}   /* the jump stacks are per-context — repaint for the Bani's own stack */
+    paintJumpBtns();   /* the jump stacks are per-context — repaint for the Bani's own stack */
     if(!detour){
       /* entering a Bani leaves the Paath world: the Paath is snapshotted
          (Ang state only) and the Bani opens in Default free reading,
@@ -3992,6 +4538,7 @@
        section's slot holds at this moment is simply what its own
        tracking last wrote, and that is the design. */
     markRecentSection("free", "bani", b.id);
+    ReaderCore.touchRecent("bani:" + b.id);
     /* the Bani's OWN head + place (owner, Nov 27): seeded from its
        slot, never from the shared free-Ang head — Recenter inside
        this Bani answers to this Bani's pankti. A Bani with a saved
@@ -4008,9 +4555,10 @@
         pendingRestore = { mode: "bani", ang: null, id: b.id, y: 0, t: detourGlf.t || 0, fl: { item: b.id, idx: detourGlf.idx, start: detourGlf.start, src: "audio" } };
         pendingRecenterLine = { mode: "bani", item: b.id, idx: detourGlf.idx };
       } else {
-        detourGlf = { mode: "bani", item: b.id, idx: 0, start: 0, t: 0, ts: Date.now(), pv: null };
-        var bFresh = baniSlot(b.id) || {}; bFresh.glf = detourGlf; writeBaniSlot(b.id, bFresh);
-        logHeadMove("bani:" + b.id, null, detourGlf, "seed", false);
+        /* first-ever entry to this Bani — an explicit user open, so
+           the seed goes through setHead (Gemini §1) */
+        ReaderCore.setHead("bani:" + b.id, { mode: "bani", item: b.id, idx: 0, start: 0, pv: null }, "seed", { userOpen: true, t: 0 });
+        detourGlf = (baniSlot(b.id) || {}).glf || { mode: "bani", item: b.id, idx: 0, start: 0, t: 0, ts: Date.now(), pv: null };
         pendingRestore = { mode: "bani", ang: null, id: b.id, y: 0, t: 0, fl: { item: b.id, idx: 0, start: 0, src: "audio" } };
         pendingRecenterLine = { mode: "bani", item: b.id, idx: 0 };
       }
@@ -4023,7 +4571,7 @@
     navSettleUntil = Date.now() + 2000;
     var token = ++state.loadToken;
     state.mode = "bani"; state.id = b.id; state.ang = null;
-    try{ paintJumpBtns(); }catch(e){}   /* now keyed to this Bani's own jump stack */
+    paintJumpBtns();   /* now keyed to this Bani's own jump stack */
     state.titlePa = b.pa; state.titleEn = b.en;
     pauseAudio(); setLoading(b.pa); window.scrollTo(0,0); showBars();
     var url = BASE + "/data/" + b.folder + "/" + b.file + ".json";
@@ -4089,23 +4637,38 @@
     /* V4 final overlay wins where it exists (same timings-only
        contract, validated by applyV2); otherwise the V3 overlay,
        then the V2 overlay. */
-    return fetch(BASE + "/data/ang" + ang + ".v4.json?v=1")
-      .then(function(r){ return r.ok ? r.json() : null; })
+    /* B12: each overlay is fetched independently — a rejection or a
+       hang on V4 falls through to V3, then V2 (the old chain let one
+       network error skip every overlay), and each wait is time-boxed
+       so a hung overlay cannot hold the Ang's render hostage */
+    var fetchOverlay = function(url){
+      return Promise.race([
+        fetch(url).then(function(r){ return r.ok ? r.json() : null; }),
+        new Promise(function(res){ setTimeout(function(){ res(null); }, 6000); })
+      ]).catch(function(){ return null; });
+    };
+    var ovDone = false;
+    return fetchOverlay(BASE + "/data/ang" + ang + ".v4.json?v=1")
       .then(function(v4){
-        if(v4){ v2AngCache[ang] = v4; return applyV2(data, v4); }
-        return fetch(BASE + "/data/ang" + ang + ".v3.json?v=8")
-          .then(function(r){ return r.ok ? r.json() : null; })
-          .then(function(v3){
-            if(v3){ v2AngCache[ang] = v3; return applyV2(data, v3); }
-            return fetch(BASE + "/data/ang" + ang + ".v2.json?v=21")
-              .then(function(r){ return r.ok ? r.json() : null; })
-              .then(function(v2){ v2AngCache[ang] = v2; return applyV2(data, v2); });
-          });
+        if(v4){ ovDone = true; v2AngCache[ang] = v4; return applyV2(data, v4); }
+        return fetchOverlay(BASE + "/data/ang" + ang + ".v3.json?v=8");
       })
+      .then(function(v3){
+        if(ovDone) return v3;
+        if(v3){ ovDone = true; v2AngCache[ang] = v3; return applyV2(data, v3); }
+        return fetchOverlay(BASE + "/data/ang" + ang + ".v2.json?v=21");
+      })
+      .then(function(v2){ if(ovDone) return v2; v2AngCache[ang] = v2; return applyV2(data, v2); })
       .catch(function(){ return data; });
   }
   /* ---------- infinite Ang stream (only while auto-scroll is on) ---------- */
   function paNum(n){ return String(n).split("").map(function(d){ return "੦੧੨੩੪੫੬੭੮੯"[Number(d)]; }).join(""); }
+  /* B13: a failed stream fetch used to die silently — the Ang just
+     never arrived and the tail observer never re-armed visibly.
+     Say so (throttled), and log it; the observer retries on the
+     next pass since the appending flags are cleared. */
+  var streamFailAt = 0;
+  function streamFetchFailed(what){ rlog("warn", "stream.fetchfail", { what: what }); var now = Date.now(); if(now - streamFailAt < 30000) return; streamFailAt = now; toastMsg("Couldn't load " + what + " — check your connection"); }
   function sepHTML(ang){
     return '<div class="ang-sep" id="ang-sep-' + ang + '" role="separator" aria-label="Ang ' + ang + '">' +
       '<span class="ang-sep-rule l"></span>' +
@@ -4177,6 +4740,7 @@
       state.flatLines.push({start:line.start, end:line.end});
       state.lineAng[li] = ang;
       html += '<p class="line' + (isMoolLine(line) ? ' mool' : '') + (deco && deco.hdr[lidx] ? ' hdr' : '') + '" data-li="' + li + '">';
+        var moolIk = isMoolLine(line);   /* C17: the Ik Onkar token is marked explicitly (.ik) - :first-child broke whenever anything preceded it */
       if(line.words && line.words.length && line.text){
         var wlist = line.words, wptr = 0, parts2 = [];
         line.text.split(/\s+/).filter(Boolean).forEach(function(tok){
@@ -4188,6 +4752,7 @@
               pc = lc === ";" ? " large-pause" : (lc === "," ? " medium-pause" : " small-pause");
               disp = esc(tok.slice(0,-1));
             }
+            if(moolIk && tok.indexOf("\u0A74") === 0){ pc += " ik"; moolIk = false; }
             parts2.push('<span class="w' + pc + '" data-wi="' + (wi++) + '">' + disp + '</span>');
           } else { parts2.push(esc(tok)); }
         });
@@ -4199,9 +4764,9 @@
         html += joinParts(parts2);
       } else if(line.words && line.words.length){
         var parts = [];
-        line.words.forEach(function(w){
+        line.words.forEach(function(w, wix){
           state.flatWords.push({start:w.start, end:w.end, line:li});
-          parts.push('<span class="w" data-wi="' + (wi++) + '">' + esc(w.word) + '</span>');
+          parts.push('<span class="w' + ((wix === 0 && moolIk && w.word.indexOf("\u0A74") === 0) ? " ik" : "") + '" data-wi="' + (wi++) + '">' + esc(w.word) + '</span>');
         });
         html += joinParts(parts);
       } else { html += esc(line.text || ""); }
@@ -4232,15 +4797,18 @@
     audioSwitching = true; audioSwitchAt = Date.now();
     var swGen = ++audioSwitchGen;
     setTimeout(function(){ if(audioSwitchGen === swGen) audioSwitching = false; }, 5000);
+    audioSwitchItem = ang;   /* D12: the flag clears when THIS item's load completes (loadedmetadata), not on a wall-clock timer */
     state.ang = ang;
     state.titlePa = "ਅੰਗ " + paNum(ang); state.titleEn = "Ang " + ang;
     state.duration = state.angDur[ang] || 0;
-    paintBrandSub(); resetView(); updatePager();
+    paintBrandSub(); resetView(false); updatePager();
     nowPlaying.innerHTML = "<span class=\"np-title\">" + esc(state.titlePa) + "</span><small>Double-tap a word to listen from there</small>";
     var padded = String(ang); while(padded.length < 4) padded = "0" + padded;
     audio.src = angAudioUrl(ang);
     applySpeed();
     audio.load(); resetProgress(); clearHighlight();
+    mediaLastKey = ""; paintMedia();   /* D9: the notification must follow the AUDIO item across a switch */
+    placeRecenter();   /* C19: the island is placed for the NEW item, not left wherever the old one's geometry put it */
     savePlace(); preloadAngAudio(ang + 1);
     if(autoplay) playAudio();
   }
@@ -4280,7 +4848,7 @@
       if(pendPlay) state.appendPlay = null;
       if(opts.play || pendPlay){ switchAudioToAng(ang, true); if(opts.rollover || (pendPlay && pendPlay.rollover)) trackKick(); else scrollToAngStart(ang); }
     })
-    .catch(function(){ state.appending = false; if(opts.play || (state.appendPlay && state.appendPlay.ang === ang)){ state.appendPlay = null; loadAng(ang, true); } });
+    .catch(function(){ state.appending = false; streamFetchFailed("Ang " + ang); if(opts.play || (state.appendPlay && state.appendPlay.ang === ang)){ state.appendPlay = null; loadAng(ang, true); } });
   }
   /* The stream runs both ways: landing on an Ang is a window into one
      continuous scroll — the previous Ang prepends above as the reader
@@ -4343,7 +4911,7 @@
       lockRecheck();
       observeTail(); pruneStream();
     })
-    .catch(function(){ state.prepending = false; });
+    .catch(function(){ state.prepending = false; streamFetchFailed("the earlier Angs"); });
   }
   /* Virtualized windowing (the standard pattern: react-window / TanStack Virtual /
      RecyclerView): only the viewport window + overscan stays mounted. Far sections
@@ -4361,6 +4929,7 @@
     lines.forEach(function(line, idx){
       var li = baseLi + idx;
       html += '<p class="line' + (isMoolLine(line) ? ' mool' : '') + (deco && deco.hdr[idx] ? ' hdr' : '') + '" data-li="' + li + '">';
+        var moolIk = isMoolLine(line);
       if(line.words && line.words.length && line.text){
         var wlist = line.words, wptr = 0, parts2 = [];
         line.text.split(/\s+/).filter(Boolean).forEach(function(tok){
@@ -4371,6 +4940,7 @@
               pc = lc === ";" ? " large-pause" : (lc === "," ? " medium-pause" : " small-pause");
               disp = esc(tok.slice(0,-1));
             }
+            if(moolIk && tok.indexOf("\u0A74") === 0){ pc += " ik"; moolIk = false; }
             parts2.push('<span class="w' + pc + '" data-wi="' + (wi++) + '">' + disp + '</span>');
           } else { parts2.push(esc(tok)); }
         });
@@ -4378,7 +4948,7 @@
         html += joinParts(parts2);
       } else if(line.words && line.words.length){
         var parts = [];
-        line.words.forEach(function(w){ parts.push('<span class="w" data-wi="' + (wi++) + '">' + esc(w.word) + '</span>'); });
+        line.words.forEach(function(w, wix){ parts.push('<span class="w' + ((wix === 0 && moolIk && w.word.indexOf("\u0A74") === 0) ? " ik" : "") + '" data-wi="' + (wi++) + '">' + esc(w.word) + '</span>'); });
         html += joinParts(parts);
       } else { html += esc(line.text || ""); }
       html += '</p>' + (deco ? paraSuffix(deco, idx) : '');
@@ -4500,15 +5070,18 @@
     audioSwitching = true; audioSwitchAt = Date.now();
     var swGen = ++audioSwitchGen;
     setTimeout(function(){ if(audioSwitchGen === swGen) audioSwitching = false; }, 5000);
+    audioSwitchItem = id;
     state.id = id;
     markRecentSection("free", "bani", id);   /* chain advance is a section change too — savePlace below can be suppressed mid-switch */
     state.titlePa = b.pa; state.titleEn = b.en;
     state.duration = state.baniDur[id] || 0;
-    paintBrandSub(); resetView(); updatePager();
+    paintBrandSub(); resetView(false); updatePager();
     nowPlaying.innerHTML = "<span class=\"np-title\">" + esc(b.pa) + "</span><small>Double-tap a word to listen from there</small>";
     audio.src = baniAudioUrl(b);
     applySpeed();
     audio.load(); resetProgress(); clearHighlight();
+    mediaLastKey = ""; paintMedia();
+    placeRecenter();
     markActiveBani(); savePlace(); preloadBaniAudio(chainNext(id));
     if(autoplay) playAudio();
   }
@@ -4539,7 +5112,7 @@
       if(pendPlayB) state.appendPlayBani = null;
       if(opts.play || pendPlayB){ switchAudioToBani(id, true); if(opts.rollover || (pendPlayB && pendPlayB.rollover)) trackKick(); else scrollToBaniStart(id); }
     })
-    .catch(function(){ state.appendingBani = false; if(opts.play || (state.appendPlayBani && state.appendPlayBani.id === id)){ state.appendPlayBani = null; loadBani(b, true); } });
+    .catch(function(){ state.appendingBani = false; streamFetchFailed("the next Bani"); if(opts.play || (state.appendPlayBani && state.appendPlayBani.id === id)){ state.appendPlayBani = null; loadBani(b, true); } });
   }
   function prependBani(id){
     if(state.mode !== "bani" || state.appendingBani || state.prependingBani || !id) return;
@@ -4753,10 +5326,31 @@
     if(audio.getAttribute("src")) audioLoadFailed();
   });
   function pauseAudio(){ if(!audio.paused) audio.pause(); }
+  /* D11: one duration rule everywhere — the facade's duration wins
+     when it is real (WebAudio: the decoded total), else the
+     manifest's. syncProgress, the seek handlers and the pause
+     end-detection used to read three different expressions. */
+  function curDuration(){ var d = 0; try{ d = audio.duration || 0; }catch(e){} return (isFinite(d) && d > 0) ? d : (state.duration || 0); }
   function seekTo(t){
     if(!isFinite(t)) return;
     try{ audio.currentTime = Math.max(0, t); }catch(e){}
-    armSeekFix(Math.max(0, t));
+    /* D8: the auto-correct exists for the native element's MP3
+       byte-estimation error. In WebAudio mode the seek is already
+       sample-exact — arming the corrector there can only MOVE a
+       correct position (its "elapsed" includes decode stalls) */
+    if(audio.transport === "el") armSeekFix(Math.max(0, t));
+  }
+  /* D3: a ±5 / arrow seek is a head move by the owner's rule (head
+     moves via audio-bar seek) — including while PAUSED, where no
+     interval or pause-save would ever catch it. The save is derived
+     from the audio position once the seek has landed. */
+  function seekStep(dt){
+    var itemKey = state.mode === "bani" ? state.id : state.ang;
+    seekTo((audio.currentTime || 0) + dt);
+    setTimeout(function(){
+      if((state.mode === "bani" ? state.id : state.ang) !== itemKey) return;
+      saveFocus(true, "jump", false);
+    }, 350);
   }
 
   /* ---------- shabad skip: previous / next titled section ---------- */
@@ -4774,8 +5368,8 @@
     var wasPaused = audio.paused;
     noteJump(posOfLine(li));
     var la = state.lineAng[li];
-    if(state.mode === "ang" && la && la !== state.ang){ pendingSeek = rec.start; switchAudioToAng(la, false); if(!wasPaused) playAudio(); }
-    else if(state.mode === "bani" && la && la !== state.id){ pendingSeek = rec.start; switchAudioToBani(la, false); if(!wasPaused) playAudio(); }
+    if(state.mode === "ang" && la && la !== state.ang){ pendingSeek = rec.start; pendingSeekFor = la; switchAudioToAng(la, false); if(!wasPaused) playAudio(); }
+    else if(state.mode === "bani" && la && la !== state.id){ pendingSeek = rec.start; pendingSeekFor = la; switchAudioToBani(la, false); if(!wasPaused) playAudio(); }
     else seekTo(rec.start);
     saveFocusLine(li, "jump"); markFocus(li); updateRecenter();
     viewToLine(li);
@@ -4824,7 +5418,8 @@
      aligned with the audio jumps by construction). It lives on
      this device only, in memory. It tracks the listening position, so it
      works the same in free reading and inside a Sehaj Paath. */
-  var JUMP_CAP = 3, jumpStacks = {}, jumpRestoring = false;
+  var JUMP_CAP = 3, jumpStacks = {}, jumpRestoring = false, noteJumpMark = null;
+  var jumpIntent = null;   /* "undo"/"redo" while a jump-history restore is landing its head (consumed by writeFocus) */
   /* the stacks PERSIST on-device (2026-11-29): they used to live in
      memory only, so the refresh that follows any glitch wiped the
      safety net exactly when it was needed — in the Ang 200/9
@@ -4832,10 +5427,10 @@
      keyed per context like the stacks themselves; it rides the
      per-account dataset parking like every other reader key.
      Still never synced — jump history is this device's own. */
-  var JUMPS_KEY = "gurbani-reader:jumps-v1";
+  var JUMPS_KEY = "gurbani-reader:v2-jumps", JUMPS_KEY_V1 = "gurbani-reader:jumps-v1";
   function jumpLoad(){
     try{
-      var v = JSON.parse(localStorage.getItem(JUMPS_KEY) || "null");
+      var v = JSON.parse(localStorage.getItem(JUMPS_KEY) || localStorage.getItem(JUMPS_KEY_V1) || "null");
       if(v && typeof v === "object" && !Array.isArray(v)){
         var out = {};
         for(var k in v){ var st = v[k]; if(st && Array.isArray(st.u) && Array.isArray(st.r)) out[k] = { u: st.u.slice(-JUMP_CAP), r: st.r.slice(-JUMP_CAP) }; }
@@ -4890,6 +5485,9 @@
      never mid-glide, mid-switch, over a sheet, or while the
      follow tracker is driving. */
   function paintJumpBtns(){
+    try{ paintJumpBtnsInner(); }catch(e){ try{ rlog("warn", "jump.paint", { err: String(e && e.message || e) }); }catch(e2){} }
+  }
+  function paintJumpBtnsInner(){
     var st = jumpStack();
     var calm = (state.mode === "ang" || state.mode === "bani") &&
       !sheet.classList.contains("open") && $("angPop").hidden && $("paathPop").hidden &&
@@ -4935,19 +5533,20 @@
     st.r.length = 0;
     jumpSave();
     paintJumpBtns();
+    try{ noteJumpMark = { sec: ReaderCore.curSection(), at: Date.now() }; }catch(e){}
   }
   function restoreJump(p){
     if(!p) return;
     jumpRestoring = true;
     try{
-      if(p.mode === "ang" && state.mode !== "ang"){ loadAng(p.item); pendingSeek = p.t; switchAudioToAng(p.item, false); }
+      if(p.mode === "ang" && state.mode !== "ang"){ loadAng(p.item); pendingSeek = p.t; pendingSeekFor = p.item; switchAudioToAng(p.item, false); }
       else if(p.mode === "bani" && state.mode !== "bani"){ var b = baniById(p.item); if(b){ loadBani(b); pendingSeek = p.t; switchAudioToBani(p.item, false); } }
       else if(p.mode === "ang" && p.item !== state.ang){
         /* in the stream (appended) the audio switch suffices; a
            stream that no longer holds the item (a fresh loadAng
            replaced it) must load it like any other landing */
         if(state.streamAngs && state.streamAngs.indexOf(p.item) >= 0){ pendingSeek = p.t; switchAudioToAng(p.item, false); }
-        else { pendingSeek = p.t; loadAng(p.item); }
+        else { pendingSeek = p.t; pendingSeekFor = p.item; loadAng(p.item); }
       }
       else if(p.mode === "bani" && p.item !== state.id){ pendingSeek = p.t; switchAudioToBani(p.item, false); }
       else seekTo(p.t);
@@ -5006,7 +5605,9 @@
     var cur = jumpPos(); if(cur) st.r.push(cur);
     var tgt = st.u.pop();
     jumpSave();
+    jumpIntent = "undo";   /* the restore's head write is an undo: it ADVANCES the head's activity stamp (Gemini §3) and archives nothing */
     restoreJump(tgt);
+    try{ if(tgt && tgt.mode === "ang" && tgt.item != null) toastMsg("Back to \u0A05\u0A70\u0A17 " + paNum(tgt.item) + (typeof tgt.idx === "number" ? " \u00B7 line " + (tgt.idx + 1) : "")); }catch(e){}
   }
   function jumpRedo(){
     var st = jumpStack();
@@ -5014,7 +5615,9 @@
     var cur = jumpPos(); if(cur) st.u.push(cur);
     var tgt = st.r.pop();
     jumpSave();
+    jumpIntent = "redo";
     restoreJump(tgt);
+    try{ if(tgt && tgt.mode === "ang" && tgt.item != null) toastMsg("Forward to \u0A05\u0A70\u0A17 " + paNum(tgt.item) + (typeof tgt.idx === "number" ? " \u00B7 line " + (tgt.idx + 1) : "")); }catch(e){}
   }
   if($("jumpUndo")) $("jumpUndo").addEventListener("click", jumpUndo);
   if($("jumpRedo")) $("jumpRedo").addEventListener("click", jumpRedo);
@@ -5103,8 +5706,8 @@
     paintQcSpeed();
     showOrb();   /* interacting — a fresh fade window */
   });
-  $("back5").addEventListener("click", function(){ seekTo((audio.currentTime||0) - 5); });
-  $("fwd5").addEventListener("click", function(){ seekTo((audio.currentTime||0) + 5); });
+  $("back5").addEventListener("click", function(){ seekStep(-5); });
+  $("fwd5").addEventListener("click", function(){ seekStep(5); });
   /* Advanced mode (Menu → Reading) extends the speed ladder up to
      3×; off, the classic five. The flag persists (advanced-v1) and
      syncs like every other setting; a stored speed that the current
@@ -5114,7 +5717,11 @@
   var SPEED_BASE = ["0.75", "1", "1.25", "1.5", "1.75", "2"], SPEED_ADV = ["2.25", "2.5", "2.75", "3", "3.25", "3.5", "3.75", "4"];
   function buildSpeedOptions(){
     var s = $("speed"); if(!s) return;
-    var cur = s.value || "1";
+    /* speedRate is the source of truth (D10); the select is a view
+       of it. Before speedRate exists (first build) the select's own
+       value stands in. One fallback rule, here only: a rate the
+       ladder doesn't offer clamps to the ladder's fastest. */
+    var cur = (typeof speedRate === "number" && isFinite(speedRate) && speedRate) ? String(speedRate) : (s.value || "1");
     var vals = advancedMode ? SPEED_BASE.concat(SPEED_ADV) : SPEED_BASE.slice();
     s.innerHTML = "";
     vals.forEach(function(v){ var o = document.createElement("option"); o.value = v; o.textContent = v + "×"; s.appendChild(o); });
@@ -5125,33 +5732,38 @@
   buildSpeedOptions();
   try{ var spv = localStorage.getItem("gurbani-reader:speed-v1");
     if(spv){ if($("speed").querySelector('option[value="' + spv + '"]')) $("speed").value = spv;
-      else if(Number(spv) > 2) $("speed").value = "2"; } }catch(e){}
+      else { var mx = $("speed").options[$("speed").options.length - 1]; if(mx) $("speed").value = mx.value; } } }catch(e){}
   var speedRate = Number($("speed").value) || 1;
   function applySpeed(){ try{ audio.playbackRate = speedRate; }catch(e){} }
   $("speed").addEventListener("change", function(){ speedRate = Number(this.value) || 1; applySpeed(); if(pvState){ try{ audio.playbackRate = pvState.rate; }catch(e){} } try{ localStorage.setItem("gurbani-reader:speed-v1", this.value); }catch(e){} });
 
   seekEl.addEventListener("input", function(){
     state.seeking = true;
-    var dur = audio.duration || state.duration || 0;
+    var dur = curDuration();
     var t = dur * (Number(seekEl.value) / 100);
     seekEl.style.setProperty("--fill", seekEl.value + "%");
     tCur.textContent = fmt(t);
   });
   seekEl.addEventListener("change", function(){
-    var dur = audio.duration || state.duration || 0;
+    var dur = curDuration();
     var tT = dur * (Number(seekEl.value) / 100);
     /* the line the release lands in, within the current item —
        a release inside the head's own line records no jump */
-    var dest = null;
+    var dest = null, destLi = null;
     var curItem = state.mode === "bani" ? state.id : state.ang;
     for(var li2 = 0; li2 < state.flatLines.length; li2++){
       if(state.lineAng[li2] !== curItem) continue;
       var s2 = state.flatLines[li2].start;
-      if(typeof s2 === "number" && s2 <= tT) dest = posOfLine(li2);
+      if(typeof s2 === "number" && s2 <= tT){ dest = posOfLine(li2); destLi = li2; }
       else if(typeof s2 === "number" && s2 > tT && dest) break;
     }
     noteJump(dest);
     seekTo(tT);
+    /* D3: the seek-bar move IS a head move — save it here, from the
+       computed destination, paused or playing. It used to rely on
+       the playing interval or a later pause to catch up, so a seek
+       made while paused was lost on refresh/navigation. */
+    if(destLi != null) saveFocusLine(destLi, "jump");
     state.seeking = false;
   });
   /* a drag released off the control (or a cancelled gesture) can end
@@ -5170,7 +5782,7 @@
     /* a pause the browser fires because the audio is switching (natural end,
        rollover, a tap into another Ang) is not the reader pausing — the bars
        stay away; they only come up for a real pause */
-    var dur = audio.duration || state.duration || 0;
+    var dur = curDuration();
     if(audioSwitching || audio.ended || (dur && (audio.currentTime || 0) >= dur - 0.35) || Date.now() - audioSwitchAt < 1200) return;
     saveFocus(true, "follow", true);
     savePlace(true);
@@ -5207,8 +5819,9 @@
   audio.addEventListener("play", function(){ applySpeed(); clearFocusMark(); if(Date.now() - qcToggleAt >= 600) hideOrb(); });
   audio.addEventListener("loadedmetadata", function(){
     applySpeed();
-    tDur.textContent = fmt(audio.duration || state.duration || 0);
-    if(pendingSeek > 0){ var ps = pendingSeek; try{ audio.currentTime = ps; }catch(e){} pendingSeek = 0; armSeekFix(ps); }
+    tDur.textContent = fmt(curDuration());
+    if(pendingSeek > 0){ var ps = pendingSeek; pendingSeek = 0; var ciNow = state.mode === "bani" ? state.id : state.ang; if(pendingSeekFor == null || pendingSeekFor === ciNow){ try{ audio.currentTime = ps; }catch(e){} if(audio.transport === "el") armSeekFix(ps); } pendingSeekFor = null; }
+    if(audioSwitchItem != null && audioSwitchItem === (state.mode === "bani" ? state.id : state.ang)) audioSwitching = false;
   });
   audio.addEventListener("timeupdate", function(){ syncProgress(); clearExpiredHighlight();
     try{ var md = audio.duration; if(("mediaSession" in navigator) && navigator.mediaSession.setPositionState && isFinite(md) && md > 0) navigator.mediaSession.setPositionState({ duration: md, position: Math.min(audio.currentTime || 0, md), playbackRate: audio.playbackRate || 1 }); }catch(e){}
@@ -5225,7 +5838,7 @@
     fetch(url).then(function(r){ if(r && r.ok) return r.text(); }).catch(function(){});
   }
   function maybePrefetch(){
-    var dur = audio.duration || state.duration || 0;
+    var dur = curDuration();
     var cur = audio.currentTime || 0;
     if(!dur || dur - cur > 45) return;
     if(state.mode === "ang" && state.ang && state.ang < 1430){
@@ -5241,7 +5854,7 @@
   function syncProgress(){
     updateRecenter();
     if(state.seeking) return;
-    var dur = audio.duration || state.duration || 0;
+    var dur = curDuration();
     var cur = audio.currentTime || 0;
     if(dur > 0){ var pct = (cur/dur)*100; seekEl.value = pct; seekEl.style.setProperty("--fill", pct + "%"); }
     tCur.textContent = fmt(cur);
@@ -5383,10 +5996,19 @@
   if(paraHdrSegEl) paraHdrSegEl.querySelectorAll("button").forEach(function(b){ b.addEventListener("click", function(){ setParaHdr(b.getAttribute("data-phdr") === "own"); }); });
   var advSeg = $("advSeg");
   function paintAdvSeg(){ if(!advSeg) return; advSeg.querySelectorAll("button").forEach(function(b){ b.classList.toggle("active", (b.getAttribute("data-adv") === "on") === advancedMode); }); }
-  function setAdvanced(on){
+  function setAdvanced(on, remote){
     advancedMode = !!on;
-    try{ localStorage.setItem("gurbani-reader:advanced-v1", advancedMode ? "1" : "0"); }catch(e){}
+    if(!remote) try{ localStorage.setItem("gurbani-reader:advanced-v1", advancedMode ? "1" : "0"); }catch(e){}
     buildSpeedOptions();
+    if(remote){
+      /* a remote apply must never rewrite speed-v1 (B2): the ladder
+         is rebuilt around the CURRENT speedRate; the record's own
+         speed value is applied by the speed branch right after */
+      var s = $("speed");
+      if(s && s.querySelector('option[value="' + String(speedRate) + '"]')) s.value = String(speedRate);
+      paintAdvSeg();
+      return;
+    }
     var v = Number($("speed").value) || 1;
     if(v !== speedRate){ speedRate = v; applySpeed(); try{ localStorage.setItem("gurbani-reader:speed-v1", $("speed").value); }catch(e){} }
     paintAdvSeg();
@@ -5411,8 +6033,9 @@
     setFalloff(b.getAttribute("data-fo"));
   });
   paintFoSeg();
-  var appSeg = $("appSeg");
-  function paintAppSeg(){ if(!appSeg) return; appSeg.querySelectorAll("button").forEach(function(b){ b.classList.toggle("active", b.getAttribute("data-app") === appearance); }); }
+  /* C12: the old #appSeg / #themeFloat controls exist in no DOM —
+     their painters and listeners were dead wiring and are gone;
+     appearance is driven by #appBtn / #qcApp alone */
   function paintAppBtn(){ var nb = $("appBtn"); if(!nb) return;
     var forced = appearance !== "auto";
     nb.style.background = forced ? "var(--accent-soft)" : "";
@@ -5437,13 +6060,11 @@
       if(qa) qa.style.display = appearance === "auto" ? "" : "none";
       if(qn) qn.style.display = appearance === "night" ? "" : "none";
     }
-    var tf = $("themeFloat");
-    if(tf){ tf.setAttribute("data-app", appearance); tf.setAttribute("aria-label", "Appearance: " + names[appearance]); tf.title = "Appearance: " + names[appearance]; }
   }
   function applyAppearance(){
     document.documentElement.classList.toggle("day", appearance === "day");
     document.documentElement.classList.toggle("night", appearance === "night");
-    paintAppSeg(); paintAppBtn();
+    paintAppBtn();
     paintNightFalloff();
   }
   function setAppearance(v){
@@ -5453,12 +6074,6 @@
   }
   applyAppearance();
   applyLayoutClass();
-  if(appSeg) appSeg.addEventListener("click", function(e){
-    var b = e.target.closest("button"); if(!b) return;
-    setAppearance(b.getAttribute("data-app"));
-  });
-  var themeFloat = $("themeFloat");
-  if(themeFloat) themeFloat.addEventListener("click", function(){ var ab = $("appBtn"); if(ab) ab.click(); });
   var qcAppBtn = $("qcApp");
   if(qcAppBtn) qcAppBtn.addEventListener("click", function(){ var ab = $("appBtn"); if(ab) ab.click(); });
   var appBtn = $("appBtn");
@@ -5515,12 +6130,12 @@
     if(state.mode === "ang" && typeof state.angFirstWord[state.ang] === "number"){
       lo = state.angFirstWord[state.ang];
       hi = words.length - 1;
-      for(var a in state.angFirstWord){ var fw = state.angFirstWord[a]; if(fw > lo && fw - 1 < hi) hi = fw - 1; }
+      for(var a in state.angFirstWord){ var fw = state.angFirstWord[a]; if(fw > lo) hi = Math.min(hi, fw - 1); }   /* D13: the NEXT item's first word bounds the search — taking the last qualifying boundary spanned two items and broke monotonicity */
     }
     if(state.mode === "bani" && typeof state.baniFirstWord[state.id] === "number"){
       lo = state.baniFirstWord[state.id];
       hi = words.length - 1;
-      for(var bk in state.baniFirstWord){ var bfw = state.baniFirstWord[bk]; if(bfw > lo && bfw - 1 < hi) hi = bfw - 1; }
+      for(var bk in state.baniFirstWord){ var bfw = state.baniFirstWord[bk]; if(bfw > lo) hi = Math.min(hi, bfw - 1); }
     }
     var wi = -1, l = lo, r = hi;
     while(l <= r){ var mid = (l + r) >> 1; if(words[mid].start <= cur){ wi = mid; l = mid + 1; } else r = mid - 1; }
@@ -5680,11 +6295,11 @@
     var lo = 0, hi = words.length - 1;
     if(state.mode === "ang" && typeof state.angFirstWord[state.ang] === "number"){
       lo = state.angFirstWord[state.ang]; hi = words.length - 1;
-      for(var a in state.angFirstWord){ var fw = state.angFirstWord[a]; if(fw > lo && fw - 1 < hi) hi = fw - 1; }
+      for(var a in state.angFirstWord){ var fw = state.angFirstWord[a]; if(fw > lo) hi = Math.min(hi, fw - 1); }   /* D13: the NEXT item's first word bounds the search — taking the last qualifying boundary spanned two items and broke monotonicity */
     }
     if(state.mode === "bani" && typeof state.baniFirstWord[state.id] === "number"){
       lo = state.baniFirstWord[state.id]; hi = words.length - 1;
-      for(var bk in state.baniFirstWord){ var bfw = state.baniFirstWord[bk]; if(bfw > lo && bfw - 1 < hi) hi = bfw - 1; }
+      for(var bk in state.baniFirstWord){ var bfw = state.baniFirstWord[bk]; if(bfw > lo) hi = Math.min(hi, bfw - 1); }
     }
     var wi = -1, l = lo, r = hi;
     while(l <= r){ var mid = (l + r) >> 1; if(words[mid].start <= cur){ wi = mid; l = mid + 1; } else r = mid - 1; }
@@ -5916,8 +6531,8 @@
       if(tag === "BUTTON") return;
       e.preventDefault();
       if(audio.paused){ playAudio(); } else { pauseAudio(); showBars(); }
-    } else if(e.key === "ArrowRight"){ seekTo((audio.currentTime||0) + 5); }
-    else if(e.key === "ArrowLeft"){ seekTo((audio.currentTime||0) - 5); }
+    } else if(e.key === "ArrowRight"){ seekStep(5); }
+    else if(e.key === "ArrowLeft"){ seekStep(-5); }
     else if(e.key === "Escape"){ closeSheet(); }
   });
 
@@ -5928,7 +6543,11 @@
     if(wakeLock) return;
     navigator.wakeLock.request("screen").then(function(lock){
       wakeLock = lock;
-      lock.addEventListener("release", function(){ wakeLock = null; });
+      /* D15: a platform release during playback (battery saver, a
+         race) is re-requested while reading continues — the old
+         listener only nulled the variable and the lock was gone
+         for the rest of the session */
+      lock.addEventListener("release", function(){ wakeLock = null; if(audio && !audio.paused && document.visibilityState === "visible") setTimeout(keepAwake, 800); });
     }).catch(function(){});
   }
   document.addEventListener("visibilitychange", function(){ if(document.visibilityState === "visible") keepAwake(); });
@@ -5959,7 +6578,6 @@
     }
     fsBtn.style.background = on ? "var(--accent-soft)" : "";
     fsBtn.style.color = on ? "var(--accent-strong)" : "";
-    var fl = $("fsLabel"); if(fl) fl.textContent = on ? "Exit" : "Enter";
   }
   if(fsBtn){
     if(!document.documentElement.requestFullscreen){ fsBtn.style.display = "none"; var qf2 = $("qcFs"); if(qf2) qf2.style.display = "none"; }
@@ -6027,7 +6645,7 @@
         var rplace = rsnap && rsnap.glf ? placeFromFocus(rsnap.glf) : null;
         if(rplace){ try{ localStorage.setItem(LAST_KEY, JSON.stringify(rplace)); }catch(e){} }
         else { try{ localStorage.removeItem(LAST_KEY); }catch(e){} }
-        if(rsnap && rsnap.glf){ glf = rsnap.glf; try{ localStorage.setItem(FOCUS_KEY, JSON.stringify(glf)); }catch(e){} }
+        if(rsnap && rsnap.glf){ glf = rsnap.glf; try{ localStorage.setItem(FOCUS_KEY, JSON.stringify(glf)); }catch(e){} }   /* boot world-claim: install the claimed Paath's OWN ctx snapshot as the live head (a world install at boot, before any head can move; Core.importLegacy adopts/repairs it on first use) */
       }
       setMode("paath");
       restoreFromPlace(readPlace());
@@ -6210,6 +6828,29 @@
        the gate opens), so a stale device can never overwrite fresher
        cloud records with its boot state. */
     var hydrated = false, pendingSince = 0;
+    /* rewrite state (2026-11-29): headSettled is the pull gate for
+       HEAD records only, and it has NO watchdog — it is set solely by
+       a settled server pull (snapshot or get) in this auth session.
+       Settings/list pushes keep the older hydrated watchdog: they
+       cannot destroy a journey. syncGen increments on every auth
+       transition; in-flight work captured under an older gen is
+       abandoned, so a late Account A callback can never land in
+       Account B's dataset (Gemini §1). syncTrouble feeds the DERIVED
+       note/health surface (audit S12): the note is computed from
+       aggregate state in one place, never written per-path. */
+    var headSettled = false, syncGen = 0, syncTrouble = false;
+    function paintSyncHealth(){
+      var dot = $("syncDot");
+      var paused = !navigator.onLine || syncTrouble || (!!user && !headSettled);
+      if(dot) dot.classList.toggle("show", !!paused);
+      if(user && note){
+        if(!navigator.onLine) setNote("Sync paused — offline. Your reading is safe on this device.");
+        else if(syncTrouble) setNote("Couldn't sync — your reading is safe on this device and will retry.");
+        else if(!headSettled) setNote("Syncing…");
+      }
+    }
+    window.addEventListener("online", paintSyncHealth);
+    window.addEventListener("offline", paintSyncHealth);
     function meta(){ try{ return JSON.parse(localStorage.getItem(META) || "null") || {}; } catch(e){ try{ rlog("error", "store.read", { key: "meta", msg: String(e && e.message || e).slice(0, 80) }); }catch(_){} return {}; } }
     function setMeta(patch){ try{ var m = meta(); for(var k in patch) m[k] = patch[k]; localStorage.setItem(META, JSON.stringify(m)); }catch(e){ try{ rlog("error", "store.write", { key: "meta", msg: String(e && e.message || e).slice(0, 80) }); }catch(_){} } }
     /* this device's writer id: random, generated once, persisted in
@@ -6279,13 +6920,13 @@
           var rsnap2 = readCtx(rcRe.id);
           var rplace2 = rsnap2 && rsnap2.glf ? placeFromFocus(rsnap2.glf) : null;
           if(rplace2){ try{ localStorage.setItem(LAST_KEY, JSON.stringify(rplace2)); }catch(e){} }
-          if(rsnap2 && rsnap2.glf){ glf = rsnap2.glf; try{ localStorage.setItem(FOCUS_KEY, JSON.stringify(glf)); }catch(e){} }
         }
         exitDetour();
+        ReaderCore.installLive("paath:" + rcRe.id);   /* the incoming dataset's head, installed from its section record */
         var rsv = readPlace();
         if(rsv) restoreFromPlace(rsv); else loadAng(1);
         updateRecenter();
-        try{ paintJumpBtns(); }catch(e){}
+        paintJumpBtns();
         return;
       }
       var dstore = readDetourStore();
@@ -6311,7 +6952,7 @@
         else { detour = { resumed: true }; detourGlf = null; setMode("free"); loadAng(1); }
       }
       updateRecenter();
-      try{ paintJumpBtns(); }catch(e){}
+      paintJumpBtns();
     }
     /* switch the live dataset to another owner (an account uid, or
        null for the guest): park the outgoing dataset under its owner,
@@ -6323,6 +6964,7 @@
       try{ if(audio) audio.pause(); }catch(e){}
       parkDataset(meta().ownerUid);
       restoreDataset(slot);
+      ReaderCore.reset();   /* storage changed under the Core — its caches belong to the outgoing dataset */
       /* an account whose world this device already established
          (its parked dataset carries a mode of its own) is never
          re-claimed by the cloud pick */
@@ -6330,6 +6972,12 @@
       setMeta({ ownerUid: slot || null });
       reenterWorld();
       applying = false;
+      /* S11: a dataset swap replaces the whole world in place — name
+         the world he landed in */
+      try{
+        var wn = detour ? (state.mode === "bani" ? ReaderCore.secName("bani:" + state.id) : "Free reading") : (paathById(paathData.current) ? paathById(paathData.current).name : "your reading");
+        toastMsg(slot ? "Signed in \u2014 continuing " + wn : "Signed out \u2014 your on-device reading");
+      }catch(e){}
     }
 
     /* canonical identity of a key set: parsed values with the
@@ -6396,6 +7044,7 @@
        (the live sync paths need a real account and cannot run in a
        sandbox) */
     window.__readerSync = { placeTsOf: placeTsOf, keysPristine: keysPristine, keysRich: keysRich, canonKeys: canonKeys, canonRec: canonRec, presPing: presPingSync, presLeave: presLeaveSync, stopPaath: stopPaathSync,
+      reconcile: function(){ reconcileNow(false); }, core: ReaderCore,
       state: function(){ return { inFlight: pushInFlight, recovering: recovering, owner: meta().ownerUid || null, everAccount: !!meta().everAccount }; } };
     function setNote(s){ if(note) note.textContent = s; }
     /* bug zero was silence: every sync failure used to swallow its
@@ -6415,7 +7064,13 @@
       if(user){ btn.textContent = "Sign out"; setNote("Signed in as " + (user.email || "") + " — place, Paaths & settings sync to your account."); }
       else { btn.textContent = "Sign in with Google"; setNote("Optional — sync your place, Sehaj Paaths & settings across devices."); }
     }
-    function syncedNote(){ if(user) setNote("Synced ✓ — signed in as " + (user.email || "")); }
+    function syncedNote(){
+      /* derived, not asserted (audit S12): a clean apply or a settled
+         snapshot must not paint "Synced ✓" over an unrelated failure */
+      if(!user) return;
+      if(syncTrouble || !headSettled || !navigator.onLine){ paintSyncHealth(); return; }
+      setNote("Synced ✓ — signed in as " + (user.email || ""));
+    }
 
     /* ---------- records: identity, local value, doc fields ---------- */
     var SETTINGS_KEYS = ["gurbani-reader:fontsize-v1", "gurbani-reader:speed-v1", "gurbani-reader:hlmode-v1", "gurbani-reader:appearance-v1", "gurbani-reader:advanced-v1", "gurbani-reader:autoscroll-v1", "gurbani-reader:parahead-v1", "gurbani-reader:falloff-v1"];
@@ -6445,6 +7100,10 @@
          back — the exact ping-pong the canonical form exists to
          prevent (same reasoning as glf.t above) */
       if(recId.indexOf("ctx:") === 0) delete out.live;
+      /* the writer's human name rides the wire (audit S4: a heal
+         float must be able to NAME the device) but is not part of
+         the record's identity — stripped from the canon like t */
+      delete out.__byName;
       return out;
     }
 
@@ -6472,8 +7131,14 @@
     }
     function localRecord(recId){
       if(recId === "paaths") return { list: paathData.list.map(function(p){ return { id: p.id, name: p.name }; }) };
-      if(recId === "settings"){ var o = {}; SETTINGS_KEYS.forEach(function(k){ var v = lsGet(k); if(v !== null) o[k] = v; }); return o; }
-      var rec = canonRec(recId, deriveCtx(recId.slice(4)));
+      if(recId === "settings"){ var o = {}; SETTINGS_KEYS.forEach(function(k){ var v = lsGet(k); if(v !== null) o[k] = v; }); o.__byName = sessionName(); return o; }
+      /* the record is derived from the SectionStore (the one home of
+         the head), with the legacy ctx/focus keys adopted first as a
+         compat net; deriveCtx remains only as the pre-Core fallback */
+      var secId = "paath:" + recId.slice(4);
+      var coreRec = ReaderCore.importLegacy(secId);
+      var rec = canonRec(recId, coreRec ? { glf: ReaderCore.recToGlf(coreRec, null) } : deriveCtx(recId.slice(4)));
+      if(rec) rec.__byName = sessionName();
       /* presence rides the record (owner, Nov 26): while THIS
          device is playing this Paath, the record carries a live
          marker — playback pushes keep the record's server stamp
@@ -6567,9 +7232,17 @@
     }
     function pushNow(){
       if(!user || !db || applying || !hydrated) return;
+      /* Gemini §1, enforced at the door: the live dataset must
+         BELONG to the signed-in account before anything leaves —
+         a push that fires mid-switch can never carry one account's
+         reading into another account's document */
+      try{ if(meta().ownerUid !== user.uid) return; }catch(e){ return; }
       if(pushInFlight){ pushWanted = true; return; }
       var upd = {}, sentJson = {};
       recIdsLocal().forEach(function(recId){
+        /* HEAD records stay locked until this session's first settled
+           pull (headSettled) — no timer can lift this (design I5) */
+        if(recId.indexOf("ctx:") === 0 && !headSettled) return;
         var data = localRecord(recId); if(!data) return;
         if(recId.indexOf("ctx:") === 0 && !data.glf) return;
         var json = JSON.stringify(data);
@@ -6579,6 +7252,18 @@
         upd[f + "_at"] = firebase.firestore.FieldValue.serverTimestamp();
         upd[f + "_by"] = CID;
         sentJson[recId] = JSON.stringify(canonRec(recId, data));   /* baseline is canonical; the wire (upd) keeps the full record, live marker included */
+        /* dual-write the v2 section field (design §4.10): the same
+           head in the section record shape, so a v2 reader prefers
+           it and a legacy reader keeps converging on rec_ctx_ */
+        if(recId.indexOf("ctx:") === 0){
+          var coreRec2 = ReaderCore.get("paath:" + recId.slice(4));
+          if(coreRec2){
+            var sf = "sec_paath_" + recId.slice(4);
+            upd[sf] = JSON.stringify(coreRec2);
+            upd[sf + "_at"] = firebase.firestore.FieldValue.serverTimestamp();
+            upd[sf + "_by"] = CID;
+          }
+        }
       });
       /* Paaths deleted from the list lose their cloud record too */
       var cur = {}; paathData.list.forEach(function(p){ cur[p.id] = 1; });
@@ -6588,11 +7273,15 @@
         upd[f] = firebase.firestore.FieldValue.delete();
         upd[f + "_at"] = firebase.firestore.FieldValue.delete();
         upd[f + "_by"] = firebase.firestore.FieldValue.delete();
+        var sf2 = "sec_paath_" + id;
+        upd[sf2] = firebase.firestore.FieldValue.delete();
+        upd[sf2 + "_at"] = firebase.firestore.FieldValue.delete();
+        upd[sf2 + "_by"] = firebase.firestore.FieldValue.delete();
       });
       if(!Object.keys(upd).length){ pushWanted = false; return; }
       lastPushAt = Date.now();
       pushInFlight = true; pushWanted = false;
-      var flight = ++flightSeq;
+      var flight = ++flightSeq, gen0 = syncGen;
       if(inFlightTimer) clearTimeout(inFlightTimer);
       inFlightTimer = setTimeout(function(){
         if(!pushInFlight || flight !== flightSeq) return;
@@ -6615,18 +7304,20 @@
       });
       var pushStartedAt = Date.now();
       db.collection("progress").doc(user.uid).set(upd, { merge: true }).then(function(){
-        if(flight !== flightSeq) return;   /* abandoned flight: its echo reconciles */
+        if(flight !== flightSeq || gen0 !== syncGen) return;   /* abandoned flight (or a prior auth session's — Gemini §1): its echo reconciles */
         flightDone();
         try{ rlog("info", "sync.push", { recs: Object.keys(sentJson), heads: pushHeads, ms: Date.now() - pushStartedAt }); }catch(e){}
         Object.keys(sentJson).forEach(function(recId){ markSent(recId, sentJson[recId]); });
         setMeta({ knownCtx: paathData.list.map(function(p){ return p.id; }) });
         pushRetries = 0;
+        syncTrouble = false; paintSyncHealth();
         syncedNote();
         schedulePush();   /* anything saved mid-flight (pushWanted) goes next round */
       }, function(e){
-        if(flight !== flightSeq) return;
+        if(flight !== flightSeq || gen0 !== syncGen) return;
         flightDone();
         var pcode = syncErr("push", e);
+        syncTrouble = true; paintSyncHealth();
         setNote("Couldn't sync (" + pcode + ") — your reading is safe on this device and will retry.");
         try{ rlog("info", "sync.push.fail", { recs: Object.keys(sentJson), heads: pushHeads, ms: Date.now() - pushStartedAt, code: pcode }); }catch(_){}
         retryPush();
@@ -6655,11 +7346,39 @@
     function regate(){
       if(!user || !db) return;
       try{ rlog("info", "sync.regate", { phase: "lock", why: "wake" }); }catch(e){}
-      hydrated = false;
+      try{ rlog("info", "sync.gate", { state: "locked", why: "wake" }); }catch(e){}
+      hydrated = false; headSettled = false; paintSyncHealth();
       if(wakeGateTimer) clearTimeout(wakeGateTimer);
-      wakeGateTimer = setTimeout(function(){ hydrated = true; try{ rlog("info", "sync.regate", { phase: "unlock", why: "watchdog" }); }catch(e){} schedulePush(); }, 8000);
-      db.collection("progress").doc(user.uid).get().then(function(s){ handleDoc(s); }).catch(function(){});
+      /* the watchdog may reopen SETTINGS/LIST pushes only — head
+         records stay locked until a pull actually settles (I5) */
+      wakeGateTimer = setTimeout(function(){ hydrated = true; try{ rlog("info", "sync.regate", { phase: "unlock", why: "watchdog-settings-only" }); }catch(e){} schedulePush(); }, 8000);
+      var g0 = syncGen, u0 = user.uid;
+      db.collection("progress").doc(user.uid).get().then(function(s){
+        if(g0 !== syncGen || !user || user.uid !== u0) return;   /* a prior auth session's pull never lands in this dataset (Gemini §1) */
+        handleDoc(s);
+      }).catch(function(){});
     }
+    /* reconcile(): the ONE coming-online sequence (design §4.6) —
+       lock head pushes, repair local records from the journal,
+       pull + apply by activity time, then publish the winners.
+       Runs on the first settled pull after boot/wake/reconnect/
+       sign-in (from handleDoc) and on demand from Sync now. */
+    var reconcileBusy = false;
+    function reconcileNow(manual){
+      if(!user || !db){ if(manual) toastMsg("Sign in to sync"); return; }
+      if(reconcileBusy) return;
+      reconcileBusy = true;
+      try{ rlog("info", "sync.gate", { state: "locked", why: manual ? "manual" : "reconcile" }); }catch(e){}
+      headSettled = false; hydrated = false; paintSyncHealth();
+      var g0 = syncGen, u0 = user.uid;
+      db.collection("progress").doc(user.uid).get().then(function(s){
+        if(g0 !== syncGen || !user || user.uid !== u0) return;
+        handleDoc(s);
+      }).catch(function(){ if(manual) toastMsg("Couldn't reach sync — will keep trying"); })
+      .then(function(){ reconcileBusy = false; });
+    }
+    var snb = $("syncNowBtn");
+    if(snb) snb.addEventListener("click", function(){ reconcileNow(true); toastMsg("Syncing now…"); });
 
     /* ---------- apply: the snapshot listener is the only reader.
        Applying is IN PLACE and can never reload the page, close a
@@ -6668,53 +7387,99 @@
        current Paath and playback is paused, the live records
        underneath) — the view is never yanked (Kindle rule). ------- */
     function rehydrateSettings(){
-      try{ var fv = lsGet("gurbani-reader:fontsize-v1"); if(fv && FONT_STEPS.indexOf(fv) >= 0 && fv !== fontStep){ fontStep = fv; document.documentElement.style.setProperty("--reader-font", fontStep); paintFontLabel(); } }catch(e){}
-      try{ var sv = lsGet("gurbani-reader:speed-v1"); if(sv && $("speed")){ $("speed").value = sv; var nr = Number(sv) || 1; if(nr !== speedRate){ speedRate = nr; applySpeed(); } } }catch(e){}
+      /* B1: the font system is FS[]/fsIdx/applyFs — the old branch
+         addressed a phantom model (FONT_STEPS/fontStep/--reader-font)
+         that does not exist, threw, and was swallowed: synced font
+         size NEVER applied. Now on the real system. */
+      try{ var fv = parseInt(lsGet("gurbani-reader:fontsize-v1"), 10); if(!isNaN(fv) && fv >= 0 && fv < FS.length && fv !== fsIdx){ fsIdx = fv; applyFs(false); } }catch(e){}
+      /* B2: advanced BEFORE speed, and the remote path never writes
+         speed-v1: applying speed first against a ladder without the
+         value emptied the select, and setAdvanced then forced 1×
+         into storage and pushed the corruption back to the cloud. */
+      try{ var av = lsGet("gurbani-reader:advanced-v1") === "1"; if(av !== advancedMode) setAdvanced(av, true); }catch(e){}
+      try{ var sv = lsGet("gurbani-reader:speed-v1"); if(sv && $("speed") && $("speed").querySelector('option[value="' + sv + '"]')){ $("speed").value = sv; var nr = Number(sv) || 1; if(nr !== speedRate){ speedRate = nr; applySpeed(); } try{ paintQcSpeed(); }catch(e){} } }catch(e){}
       try{ var hm = lsGet("gurbani-reader:hlmode-v1"); if((hm === "sentence" || hm === "word" || hm === "off") && hm !== hlMode){ hlMode = hm; paintHlSeg(); } }catch(e){}
-      try{ var ap = lsGet("gurbani-reader:appearance-v1"); if((ap === "day" || ap === "night" || ap === "auto") && ap !== appearance){ appearance = ap; applyAppearance(); paintAppSeg(); paintAppBtn(); } }catch(e){}
-      try{ var av = lsGet("gurbani-reader:advanced-v1") === "1"; if(av !== advancedMode) setAdvanced(av); }catch(e){}
+      try{ var ap = lsGet("gurbani-reader:appearance-v1"); if((ap === "day" || ap === "night" || ap === "auto") && ap !== appearance){ appearance = ap; applyAppearance(); paintAppBtn(); } }catch(e){}
       try{ var fo = lsGet("gurbani-reader:falloff-v1"); if((fo === "full" || fo === "partial" || fo === "off") && fo !== falloffMode) setFalloff(fo); }catch(e){}
       try{ var asv = lsGet("gurbani-reader:autoscroll-v1"); if(asv !== null){ var aon = asv === "1"; if(aon !== autoScrollOn){ autoScrollOn = aon; var ab = $("autoScrollBtn"); if(ab){ ab.classList.toggle("active", aon); ab.setAttribute("aria-pressed", aon ? "true" : "false"); } } } }catch(e){}
+      /* B3: parahead was in the synced record but never rehydrated —
+         it took effect only after a reload. setParaHdr's own storage
+         write carries the same value the record just landed. */
+      try{ var ph = lsGet("gurbani-reader:parahead-v1"); if(ph){ var own = ph === "own"; if(own !== paraHdrOwn) setParaHdr(own); } }catch(e){}
     }
-    function applyCtxRecord(id, data){
-      if(!data) return;
-      var local = deriveCtx(id);
-      if(!data.glf && local && local.glf) return;   /* a "not started" record never erases a started journey */
-      /* the stored snapshot is the head alone — a legacy cloud record
-         may still carry a place; it is stripped, never stored */
-      writeCtx(id, { glf: data.glf || null });
-      if(data.glf) logHeadMove("paath:" + id, local && local.glf, data.glf, "remote-apply", false);
+    /* the ONE decision for a Paath head (design §4.5/§4.6): a pure
+       comparison of (local record, remote candidate) by ACTIVITY
+       time — server stamps never decide. Returns "applied" when the
+       remote head won and was installed via setHead, else "keep".
+       Idempotent: any delivery, any number of times, converges. */
+    function applyCtxWinner(id, cand){
+      if(!cand || !cand.glf) return "keep";   /* a "not started" record never erases a started journey */
+      var sec = "paath:" + id;
+      var local = ReaderCore.importLegacy(sec);
+      var remote = ReaderCore.glfToRec(cand.glf, "remote");
+      if(cand.by) remote.dev = cand.by;
+      var tomb = ReaderCore.tombstoneOf(sec);
+      if(tomb && remote.actTs <= tomb.deletedAt){
+        try{ rlog("info", "sync.keep", { section: sec, why: "tombstone", item: remote.item, idx: remote.idx }); }catch(e){}
+        return "keep";
+      }
+      if(local && ReaderCore.winner(local, remote) === local){
+        if(local.item !== remote.item || local.idx !== remote.idx)
+          try{ rlog("info", "sync.keep", { section: sec, why: "local-newer", localTs: local.actTs, remoteTs: remote.actTs }); }catch(e){}
+        return "keep";
+      }
       var playing = false;
       try{ playing = !!(audio && !audio.paused && !audio.ended); }catch(e){}
-      if(id === paathData.current && !detour && !playing){
-        if(data.glf){
-          try{ rlog("info", "sync.apply.live", { id: id, item: data.glf.item, idx: data.glf.idx }); }catch(e){}
-          glf = data.glf; lsSet(FOCUS_KEY, JSON.stringify(data.glf));
-          /* the live place is re-derived from the head: on this
-             device the Paath now resumes AT its focus line */
-          lsSet(LAST_KEY, JSON.stringify(placeFromFocus(data.glf)));
+      var isCur = (id === paathData.current && !detour);
+      var changed = ReaderCore.setHead(sec, { mode: remote.mode, item: remote.item, idx: remote.idx, start: remote.start, pv: remote.pv },
+        "remote", { actTs: remote.actTs, dev: remote.dev, byName: cand.byName || null, installLive: isCur && !playing, silent: isCur && playing });
+      if(changed){
+        try{ rlog("info", "sync.apply", { section: sec, item: remote.item, idx: remote.idx, actTs: remote.actTs, live: isCur && !playing }); }catch(e){}
+        if(isCur && !playing){
+          /* the live place is re-derived from the head, and the
+             Recenter verdict is re-asked NOW (owner, Nov 26) */
+          lsSet(LAST_KEY, JSON.stringify(placeFromFocus(ReaderCore.recToGlf(remote, null))));
+          try{ updateRecenter(); }catch(e){}
+        } else if(isCur && playing){
+          /* S7: the record changed now; the head takes over at pause —
+             say so, at both moments */
+          toastMsg(ReaderCore.secName(sec) + " has a newer place from " + (cand.byName || "another device") + " \u2014 it will resume there");
         }
-        else { glf = null; lsSet(FOCUS_KEY, null); lsSet(LAST_KEY, null); }
-        /* the head just moved underneath the reader (owner,
-           Nov 26): re-ask the island for its verdict NOW. The
-           verdict logic already knows the view is away from the
-           head — it was simply never re-asked after a remote
-           apply, so on an older device the Recenter pill stayed
-           hidden until the reader happened to scroll. Every
-           remote arrival — first hydration on open, the wake
-           pull, a live snapshot — funnels through here, so this
-           one call covers them all. */
-        try{ updateRecenter(); }catch(e){}
       }
+      return changed ? "applied" : "keep";
     }
     function applyListRecord(data){
       if(!data || !Array.isArray(data.list)) return;
+      var oldNames = {};
+      paathData.list.forEach(function(p){ oldNames[p.id] = p.name; });
+      /* anti-resurrection (Gemini §6): a Paath tombstoned on this
+         device stays out of an applied list — a stale device's old
+         list cannot bring it back */
+      var incoming = data.list.filter(function(p){
+        var tomb = ReaderCore.tombstoneOf("paath:" + p.id);
+        return !(tomb && !oldNames[p.id] && Date.now() - tomb.deletedAt < 30 * 86400000);
+      });
       var newIds = {};
-      data.list.forEach(function(p){ newIds[p.id] = 1; });
-      paathData.list.forEach(function(p){ if(!newIds[p.id]) lsSet(ctxKey(p.id), null); });
-      paathData.list = data.list.map(function(p){ return { id: p.id, name: p.name }; });
+      incoming.forEach(function(p){ newIds[p.id] = 1; });
+      var removedCur = null;
+      paathData.list.forEach(function(p){
+        if(!newIds[p.id]){
+          /* S6: a remote deletion is announced, and the local head
+             record is KEPT (tombstoned, restorable) — never silently
+             deleted as a side effect of a list apply */
+          ReaderCore.tombstone("paath:" + p.id);
+          if(p.id === paathData.current) removedCur = p;
+          else toastMsg(p.name + " was removed on another device");
+        }
+      });
+      incoming.forEach(function(p){
+        if(oldNames[p.id] && oldNames[p.id] !== p.name && p.id === paathData.current)
+          toastMsg("This Paath was renamed to \u201C" + p.name + "\u201D on another device");
+      });
+      paathData.list = incoming.map(function(p){ return { id: p.id, name: p.name }; });
       if(paathData.current && !newIds[paathData.current]) paathData.current = paathData.list.length ? paathData.list[0].id : null;
       savePaathData();
+      if(removedCur) showHeadFloat({ title: removedCur.name + " was removed on another device", body: "Its place is kept on this device. You are now on " + (paathById(paathData.current) ? paathById(paathData.current).name : "another Paath") + ".", recenter: false });
     }
     function applyRecord(recId, data, at){
       applying = true;
@@ -6726,8 +7491,18 @@
       syncMute.on = true;
       try{
         if(recId === "paaths") applyListRecord(data);
-        else if(recId === "settings"){ SETTINGS_KEYS.forEach(function(k){ if(k in data) lsSet(k, data[k]); }); rehydrateSettings(); }
-        else if(recId.indexOf("ctx:") === 0) applyCtxRecord(recId.slice(4), data);
+        else if(recId === "settings"){
+          /* S3: a remote settings apply is announced — one note
+             naming the device and only the keys that changed */
+          var beforeS = {}; SETTINGS_KEYS.forEach(function(k){ beforeS[k] = lsGet(k); });
+          SETTINGS_KEYS.forEach(function(k){ if(k in data) lsSet(k, data[k]); });
+          rehydrateSettings();
+          var labelS = { fontsize: "text size", speed: "speed", hlmode: "highlight", appearance: "appearance", falloff: "dim", parahead: "headers", autoscroll: "auto-scroll", advanced: "advanced speeds" };
+          var changedS = [];
+          SETTINGS_KEYS.forEach(function(k){ if(k in data && data[k] !== beforeS[k]){ var m = /gurbani-reader:(\w+)-v1/.exec(k); changedS.push(labelS[m[1]] || m[1]); } });
+          if(changedS.length) toastMsg("Settings updated from " + (data.__byName || "another device") + " \u2014 " + changedS.join(", "));
+        }
+        else if(recId.indexOf("ctx:") === 0) applyCtxWinner(recId.slice(4), { glf: data.glf || null, by: null, byName: data.__byName || null });
         markSeen(recId, at);
         markSent(recId, JSON.stringify(canonRec(recId, data)));
         buildPaathLists();
@@ -6759,7 +7534,23 @@
         var at = atOf(d[f + "_at"]); if(at == null) return;
         if(at > bestAt){ bestAt = at; bestId = f.slice(8); }
       });
-      if(bestId && paathById(bestId) && (detour || paathData.current !== bestId)) switchPaath(bestId);
+      if(bestId && paathById(bestId) && paathData.current !== bestId){
+        var cp = paathById(bestId);
+        if(detour){
+          /* the reader is in his own free/Bani world: the claim
+             moves the current-Paath POINTER only — his live place
+             belongs to the world he is in and is not the Paath's
+             to take (T2/T8). When he next enters the Paath world
+             he lands on that Paath's own last active line. */
+          paathData.current = bestId; savePaathData(); buildPaathLists();
+          if(cp) toastMsg("Continuing " + cp.name + " \u2014 your most recent Paath");
+        } else {
+          switchPaath(bestId);
+          /* S5: the claim switch is automatic by design (Nov 26) but
+             must not be silent — name the world he landed in */
+          if(cp) toastMsg("Continuing " + cp.name + " \u2014 your most recent Paath");
+        }
+      }
     }
     function atOf(v){
       if(v == null) return null;
@@ -6823,15 +7614,65 @@
     function presPingSync(){ presWrite(false); }
     function presLeaveSync(){ presWrite(true); }
     function stopPaathSync(id){
-      if(!user || !db || !id) return;
+      if(!user || !db || !id) return false;   /* B9: the caller toasts success only when a command actually left the device */
       var upd = {};
       upd["stop_" + id] = JSON.stringify({ n: Date.now(), by: CID, name: sessionName() });
       upd["stop_" + id + "_at"] = firebase.firestore.FieldValue.serverTimestamp();
       upd["stop_" + id + "_by"] = CID;
       db.collection("progress").doc(user.uid).set(upd, { merge: true }).then(function(){}, function(e){ syncErr("stop", e); });
       try{ rlog("warn", "stop.sent", { id: id, from: sessionName() }); }catch(e){}
+      return true;
     }
-    setInterval(function(){ if(document.visibilityState === "visible") presWrite(false); }, 90000);
+    /* B6: the refresh cadence (45 s) must stay INSIDE the playing
+       window screensOn uses (60 s) — at 90 s a playing screen read
+       as idle for ~30 s of every cycle and the assign warning could
+       be skipped in exactly the gap it exists for */
+    setInterval(function(){ if(document.visibilityState === "visible") presWrite(false); }, 45000);
+    var lastAdopted = [], lastKept = [];
+    /* one Paath head delivery, decided by ACTIVITY time (design
+       §4.6): the candidate is the newer of the legacy rec_ctx_ field
+       and the v2 sec_ field; own echoes only refresh the baseline.
+       Pure comparison — re-delivering the same doc any number of
+       times converges to the same state, and an already-seen record
+       heals a locally clobbered head because the comparison, not the
+       delivery bookkeeping, decides. */
+    function handleCtxDelivery(recId, d, rawCtx){
+      var id = recId.slice(4), f = fieldOf(recId);
+      var cand = null;
+      if(rawCtx != null){
+        var data = null; try{ data = JSON.parse(rawCtx); }catch(e){}
+        if(data) cand = { glf: data.glf || null, by: d[f + "_by"], byName: data.__byName || null, at: atOf(d[f + "_at"]) };
+      }
+      var sf = "sec_paath_" + id;
+      if(d[sf] != null){
+        var v2 = null; try{ v2 = JSON.parse(d[sf]); }catch(e){}
+        if(v2 && typeof v2.idx === "number"){
+          var v2glf = { mode: v2.mode, item: v2.item, idx: v2.idx, start: v2.start, t: 0, ts: v2.actTs, pv: v2.pv || null };
+          if(!cand || !cand.glf || (v2.actTs || 0) >= (cand.glf.ts || 0))
+            cand = { glf: v2glf, by: d[sf + "_by"] || (cand && cand.by), byName: cand && cand.byName, at: atOf(d[sf + "_at"]) };
+        }
+      }
+      if(!cand || !cand.glf) return;
+      if(cand.at != null) markSeen(recId, cand.at);
+      if(cand.by === CID){
+        /* own echo: the baseline becomes the echoed record's canon */
+        markSent(recId, JSON.stringify(canonRec(recId, { glf: cand.glf })));
+        try{ rlog("info", "sync.skip", { rec: recId, reason: "own-echo", item: cand.glf.item, idx: cand.glf.idx }); }catch(e){}
+        return;
+      }
+      var known = {}; paathData.list.forEach(function(p){ known[p.id] = 1; });
+      if(!known[id]){ try{ rlog("info", "sync.skip", { rec: recId, reason: "unknown-paath", item: cand.glf.item, idx: cand.glf.idx }); }catch(e){} return; }   /* a Paath this device's list does not carry — left unseen so a later list that names it evaluates it fresh */
+      try{ rlog("info", "sync.recv", { rec: recId, by: cand.by, item: cand.glf.item, idx: cand.glf.idx }); }catch(e){}
+      var res = applyCtxWinner(id, cand);
+      if(res === "applied"){
+        markSent(recId, JSON.stringify(canonRec(recId, localRecord(recId))));
+        lastAdopted.push(recId);
+        try{ window.__applyCount = (window.__applyCount || 0) + 1; }catch(e){}   /* the suite's apply observability: one count per record that actually changed local state */
+      } else {
+        var lr = ReaderCore.get("paath:" + id);
+        if(lr && (lr.item !== cand.glf.item || lr.idx !== cand.glf.idx)) lastKept.push(recId);
+      }
+    }
     function handleDoc(doc){
       /* cache-only deliveries are this device's own disk state, not
          the cloud: before hydration they settle nothing and apply
@@ -6845,27 +7686,53 @@
          the record loop below. Later re-deliveries do NOT heal: by
          then a local divergence may be a genuine change whose push
          has simply not landed yet, and it must win its own race. */
-      var healing = !hydrated;
+      var firstSettle = !headSettled && doc && !(doc.metadata && doc.metadata.fromCache);
       if(doc && !(doc.metadata && doc.metadata.fromCache)){
         if(!hydrated){ try{ rlog("info", "sync.regate", { phase: "unlock", why: "snapshot" }); }catch(e){} }
         hydrated = true;
+        if(firstSettle){ headSettled = true; try{ rlog("info", "sync.gate", { state: "unlocked", why: "settled-pull" }); }catch(e){} }
+        /* server-anchored clock (Gemini §2): every settled snapshot
+           refreshes the offset estimate that actTs is clamped to */
+        var dd0 = null; try{ dd0 = doc.data() || {}; }catch(e){}
+        if(dd0) for(var fk in dd0){ if(/_at$/.test(fk)){ var av0 = atOf(dd0[fk]); if(av0 != null) ReaderCore.noteServerStamp(av0); } }
+        paintSyncHealth();
       }
       if(!doc || !doc.exists){ schedulePush(); return; }   /* new account: publish what this device has */
       var d = doc.data() || {};
+      /* reconcile R2 (design §4.6): on the first settled pull of a
+         session, repair every section's local record from its
+         journal BEFORE any cloud comparison — a local accident the
+         journal survived heals locally first, then competes
+         honestly by activity time */
+      var healedSecs = [];
+      lastAdopted = []; lastKept = [];
+      if(firstSettle){
+        var rsecs = [];
+        paathData.list.forEach(function(p){ rsecs.push("paath:" + p.id); });
+        BANIS.forEach(function(b){ rsecs.push("bani:" + b.id); });
+        rsecs.push("free");
+        rsecs.forEach(function(sec){ if(ReaderCore.repairFromJournal(sec)) healedSecs.push(sec); });
+        healedSecs.forEach(function(sec){
+          if(sec === ReaderCore.curSection()){
+            var hr = ReaderCore.get(sec);
+            if(hr) showHeadFloat({ title: "Place restored \u2014 " + ReaderCore.secName(sec), body: (hr.mode === "bani" ? ReaderCore.secName(sec) : "\u0A05\u0A70\u0A17 " + paNum(hr.item)) + (hr.pv ? " \u00B7 " + hr.pv : "") + " \u2014 recovered from this device's reading history", recenter: true });
+          }
+        });
+      }
       recIdsLocal().forEach(function(recId){
         if(d[fieldOf(recId)] == null && seenMap()[recId] != null) forgetSent(recId);
       });
       var ids = ["paaths", "settings"];
       Object.keys(d).forEach(function(f){
-        if(f.indexOf("rec_ctx_") !== 0) return;
-        var base = f.replace(/_(at|by)$/, "");
-        if(base !== f) return;
-        var recId = recIdOfField(base);
+        if(f.indexOf("rec_ctx_") !== 0 && f.indexOf("sec_paath_") !== 0) return;
+        if(/_(at|by)$/.test(f)) return;
+        var recId = f.indexOf("sec_paath_") === 0 ? "ctx:" + f.slice(10) : recIdOfField(f);
         if(ids.indexOf(recId) < 0) ids.push(recId);
       });
       ids.forEach(function(recId){
         var f = fieldOf(recId);
         var raw = d[f];
+        if(recId.indexOf("ctx:") === 0){ handleCtxDelivery(recId, d, raw); return; }
         if(raw == null) return;
         var at = atOf(d[f + "_at"]);
         if(at == null) return;
@@ -6878,15 +7745,10 @@
              regress the stamp or the sent baseline */
           if(at > prevSeen) markSeen(recId, at);
           if(at >= prevSeen) markSent(recId, JSON.stringify(canonRec(recId, data)));
-          if(recId.indexOf("ctx:") === 0){ try{ rlog("info", "sync.skip", { rec: recId, reason: "own-echo", item: data.glf ? data.glf.item : null, idx: data.glf ? data.glf.idx : null }); }catch(e){} }
           return;
         }
         var first = seenMap()[recId] == null;
         var alreadySeen = !first && at <= prevSeen;
-        if(recId.indexOf("ctx:") === 0){
-          var known = {}; paathData.list.forEach(function(p){ known[p.id] = 1; });
-          if(!known[recId.slice(4)]){ try{ rlog("info", "sync.skip", { rec: recId, reason: "unknown-paath", item: data.glf ? data.glf.item : null, idx: data.glf ? data.glf.idx : null }); }catch(e){} return; }   /* a Paath this device's list does not carry — left unseen so a later list that names it evaluates it fresh */
-        }
         if(first && recId === "paaths" && listCustomised(localRecord("paaths")) && !listCustomised(data)){
           forgetSent(recId); schedulePush(); return;
         }
@@ -6903,15 +7765,9 @@
              re-marks sent[] with this record's canon, so the push that
              follows is a no-op, not a loop. When the local record
              still matches, this stays the cheap skip it always was. */
-          if(!healing){ if(recId.indexOf("ctx:") === 0){ try{ rlog("info", "sync.skip", { rec: recId, reason: "already-seen", item: data.glf ? data.glf.item : null, idx: data.glf ? data.glf.idx : null }); }catch(e){} } return; }
-          var localCanon = null;
-          try{ localCanon = JSON.stringify(canonRec(recId, localRecord(recId))); }catch(e){}
-          if(localCanon === JSON.stringify(canonRec(recId, data))){ if(recId.indexOf("ctx:") === 0){ try{ rlog("info", "sync.skip", { rec: recId, reason: "already-seen", item: data.glf ? data.glf.item : null, idx: data.glf ? data.glf.idx : null }); }catch(e){} } return; }
-          try{ rlog("info", "sync.heal", { rec: recId, item: data.glf ? data.glf.item : null, idx: data.glf ? data.glf.idx : null }); }catch(e){}
-          try{ rlog("info", "sync.skip", { rec: recId, reason: "heal-applied", item: data.glf ? data.glf.item : null, idx: data.glf ? data.glf.idx : null }); }catch(e){}
+          return;   /* list/settings keep the stamp skip — heads no longer pass through here at all: they are decided by activity time in handleCtxDelivery, where an already-seen record CAN heal (the 2026-11-29 lesson) */
         }
-        if(recId.indexOf("ctx:") === 0){ try{ notePresence(recId, data.live, d[f + "_by"], at); }catch(e){} }
-        try{ rlog("info", "sync.recv", { rec: recId, by: d[f + "_by"], item: data.glf ? data.glf.item : null, idx: data.glf ? data.glf.idx : null }); }catch(e){}
+        try{ rlog("info", "sync.recv", { rec: recId, by: d[f + "_by"] }); }catch(e){}
         applyRecord(recId, data, at);
       });
       /* presence maps + stop commands arriving on the same doc */
@@ -6949,6 +7805,7 @@
           pendingSince = 0; recoveries = 0; syncedNote();
         }
       }
+      if(firstSettle) try{ rlog("info", "sync.reconcile", { healed: healedSecs, adopted: lastAdopted, published: lastKept }); }catch(e){}
       schedulePush();
     }
 
@@ -6974,8 +7831,9 @@
        account alone. */
     auth.onAuthStateChanged(function(u){
       var newUid = u ? u.uid : null;
+      syncGen++;   /* abort every in-flight callback of the prior session (Gemini §1) */
       if(unsub){ try{ unsub(); }catch(e){} unsub = null; }
-      hydrated = false; pendingSince = 0;
+      hydrated = false; headSettled = false; pendingSince = 0; paintSyncHealth();
       /* any push still in flight belonged to the previous identity —
          abandon it; its late settle is a no-op by flight token */
       flightSeq++; pushInFlight = false; pushWanted = false;
@@ -7017,17 +7875,26 @@
        (throttled) the page fetches its own URL bypassing cache and
        compares. A mismatch never forces a reload mid-reading — it
        names itself in the Account note so the reader refreshes. */
-    var BUILD = "2026-11-29-sync4-headfix", buildCheckedAt = 0;
+    var BUILD = "2026-11-29-v2-rewrite", buildCheckedAt = 0, updShown = false;
     try{ rlog("info", "app.build", { build: BUILD, sid: RLOG_SID }); }catch(e){}   /* the build token belongs in every session's log: a stale cached build caused losses before and was invisible in exports */
     function checkBuild(){
-      if(!user) return;
+      /* B14: freshness matters MOST for signed-out readers (the
+         local-only population most likely to sit on a stale build) —
+         the check needs no account and no longer asks for one */
       var now = Date.now();
       if(now - buildCheckedAt < 600000) return;
       buildCheckedAt = now;
       try{
         fetch(location.href.split("#")[0], { cache: "no-store" }).then(function(r){ return r.text(); }).then(function(t){
           var m = /reader-build:([a-z0-9-]+)/.exec(t || "");
-          if(m && m[1] !== BUILD) setNote("A newer Reader version is ready — refresh this page to update.");
+          if(m && m[1] !== BUILD){
+            setNote("A newer Reader version is ready — refresh this page to update.");
+            /* S8 + Gemini §5: the notice leaves the closed sheet —
+               a one-time float on the reading surface (tap =
+               refresh; the schema guard's wording when sync is
+               read-only is the same float family) */
+            if(!updShown){ updShown = true; var uf = $("updFloat"); if(uf) uf.classList.add("show"); }
+          }
         }).catch(function(){});
       }catch(e){}
     }
@@ -7077,8 +7944,8 @@
     /* start exactly like a double-tap on the word (same switch, seek
        and focus behaviour) — minus calling the bars up */
     clearHighlight();
-    if(state.mode === "ang" && item && item !== state.ang){ pendingSeek = rec.start; switchAudioToAng(item, false); }
-    else if(state.mode === "bani" && item && item !== state.id){ pendingSeek = rec.start; switchAudioToBani(item, false); }
+    if(state.mode === "ang" && item && item !== state.ang){ pendingSeek = rec.start; pendingSeekFor = item; switchAudioToAng(item, false); }
+    else if(state.mode === "bani" && item && item !== state.id){ pendingSeek = rec.start; pendingSeekFor = item; switchAudioToBani(item, false); }
     else { seekTo(rec.start); pvArm(); }
     wordEl.classList.add("now");   /* after the switch — see playFromLine */
     playAudio();
@@ -7112,11 +7979,16 @@
   function bookFetchLines(ang){
     if(bookCache[ang]) return bookCache[ang];
     var c = chunkFor(ang);
-    bookCache[ang] = fetch(BASE + "/chunks/chunk-" + c[0] + "-" + c[1] + ".json")
+    var p = fetch(BASE + "/chunks/chunk-" + c[0] + "-" + c[1] + ".json")
       .then(function(r){ if(!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
-      .then(function(json){ var d = json.angs && json.angs[String(ang)]; return (d && d.lines) || []; })
-      .catch(function(){ return []; });
-    return bookCache[ang];
+      .then(function(json){ var d = json.angs && json.angs[String(ang)]; if(!d || !d.lines) throw new Error("no lines"); return d.lines; })
+      /* C8: a failed fetch must PROPAGATE (and un-cache itself) —
+         the old catch resolved [] and cached it, so one network
+         hiccup made that spread blank for the whole session with
+         no error and no way back */
+      .catch(function(e){ if(bookCache[ang] === p) delete bookCache[ang]; throw e; });
+    bookCache[ang] = p;
+    return p;
   }
   function bookJoinParts(parts){
     var out = "";
@@ -7130,10 +8002,11 @@
   function bookPageHtml(lines){
     var deco = paraDeco(lines), html = "";
     lines.forEach(function(line, lidx){
-      var parts = [];
+      var parts = [], moolIk = isMoolLine(line);
       (line.text || "").split(/\s+/).filter(Boolean).forEach(function(tok){
         var lc = tok.charAt(tok.length - 1), pc = "", disp = esc(tok);
         if(lc === ";" || lc === "," || lc === "."){ pc = lc === ";" ? " large-pause" : (lc === "," ? " medium-pause" : " small-pause"); disp = esc(tok.slice(0, -1)); }
+        if(moolIk && tok.indexOf("\u0A74") === 0){ pc += " ik"; moolIk = false; }
         parts.push('<span class="w' + pc + '">' + disp + '</span>');
       });
       html += '<p class="line' + (isMoolLine(line) ? ' mool' : '') + (deco.hdr[lidx] ? ' hdr' : '') + '">' + bookJoinParts(parts) + '</p> ';
@@ -7170,10 +8043,23 @@
       pl.querySelector(".book-pagenum").textContent = "\u0A05\u0A70\u0A17 " + paNum(L);
       pr.querySelector(".book-pagenum").textContent = "\u0A05\u0A70\u0A17 " + paNum(R);
       requestAnimationFrame(fitBookText);
+    }).catch(function(){
+      if(!bookIsOpen || bookLeft !== L) return;
+      var errHtml = '<p class="book-err">Couldn\u2019t load this spread \u2014 check your connection. <button type="button" class="book-retry">Retry</button></p>';
+      $("bookPageL").querySelector(".book-text").innerHTML = errHtml;
+      $("bookPageR").querySelector(".book-text").innerHTML = errHtml;
     });
   }
-  function applyBookZoom(){ $("bookSpread").style.transform = "scale(" + bookZoom + ")"; $("bookZoomVal").textContent = Math.round(bookZoom * 100) + "%"; }
+  if(bookViewEl) bookViewEl.addEventListener("click", function(e){ if(e.target && e.target.classList && e.target.classList.contains("book-retry")) showSpread(bookLeft); });
+  var bookPanX = 0, bookPanY = 0;
+  function applyBookZoom(){ var sp = $("bookSpread"); if(bookZoom <= 1){ bookPanX = 0; bookPanY = 0; } sp.style.transform = "translate(" + bookPanX + "px," + bookPanY + "px) scale(" + bookZoom + ")"; $("bookZoomVal").textContent = Math.round(bookZoom * 100) + "%"; }
   function setBookZoom(z){ bookZoom = Math.max(0.5, Math.min(2, Math.round(z * 20) / 20)); applyBookZoom(); }
+  (function(){
+    var drag = null;
+    bookViewEl.addEventListener("pointerdown", function(e){ if(!bookIsOpen || bookZoom <= 1) return; drag = { x: e.clientX, y: e.clientY, px: bookPanX, py: bookPanY }; });
+    bookViewEl.addEventListener("pointermove", function(e){ if(!drag) return; var sp = $("bookSpread"); var mx = (bookZoom - 1) * sp.offsetWidth / 2, my = (bookZoom - 1) * sp.offsetHeight / 2; bookPanX = Math.max(-mx, Math.min(mx, drag.px + e.clientX - drag.x)); bookPanY = Math.max(-my, Math.min(my, drag.py + e.clientY - drag.y)); applyBookZoom(); });
+    ["pointerup", "pointercancel"].forEach(function(ev){ bookViewEl.addEventListener(ev, function(){ drag = null; }); });
+  })();
   function openBook(){
     if(!bookEligible() || state.mode !== "ang") return;
     paintLayoutSegs();
@@ -7196,7 +8082,7 @@
     document.body.classList.remove("book-open");
     paintLayoutSegs();
     document.body.style.overflow = "";
-    if(state.mode === "ang" && bookLeft !== state.ang) loadAng(bookLeft);
+    if(state.mode === "ang" && bookLeft !== state.ang) userLoadAng(bookLeft);   /* C10: a deliberate navigation — landing, place-save and pager all included */
     else if(state.mode === "ang") settleLayout();   /* back on the stream: anything that changed while the Book covered it (a font change's placement was a no-op against the hidden body) is settled by the lock */
   }
   if($("bookMenuBtn")) $("bookMenuBtn").addEventListener("click", function(){ openSheet(); });
@@ -7217,6 +8103,7 @@
     $("bookStage").addEventListener("touchend", function(e){
       if(bookTouchX == null) return;
       var dx = e.changedTouches[0].clientX - bookTouchX; bookTouchX = null;
+      if(bookZoom > 1) return;   /* C9: while zoomed, a drag pans (pointer handlers) — it must not also turn the page */
       if(dx < -60) showSpread(bookLeft + 2); else if(dx > 60) showSpread(bookLeft - 2);
     }, { passive: true });
     $("bookStage").addEventListener("wheel", function(e){ if(e.ctrlKey){ e.preventDefault(); setBookZoom(bookZoom + (e.deltaY < 0 ? 0.1 : -0.1)); } }, { passive: false });
@@ -7265,7 +8152,8 @@
     function loadShard(file){
       if(shardLoaded[file]) return Promise.resolve();
       if(shardPromises[file]) return shardPromises[file];
-      shardPromises[file] = fetchJSON(VS_BASE + file).then(function(rows){ rows.forEach(function(r){ panktis[r.id] = r; }); shardLoaded[file] = true; });
+      shardPromises[file] = fetchJSON(VS_BASE + file).then(function(rows){ rows.forEach(function(r){ panktis[r.id] = r; }); shardLoaded[file] = true; })
+        .catch(function(e){ delete shardPromises[file]; throw e; });   /* B10: never cache a rejection — the next search must be able to retry the shard */
       return shardPromises[file];
     }
     function groupResults(raw){
@@ -7311,13 +8199,15 @@
         resultsEl.appendChild(b);
       });
     }
-    var searching = false;
+    var searching = false, queuedQuery = null;
     function runSearch(text){
       text = (text || "").trim();
-      if(!text || searching) return;
+      if(!text) return;
+      if(searching){ queuedQuery = text; return; }   /* B11: keep the LATEST query — the reader kept typing; run it when this search lands */
+      searching = true;
       ensureIndex().then(function(){
-        if(!matcher) return;
-        searching = true; setStatus("Searching…");
+        if(!matcher){ searching = false; return; }
+        setStatus("Searching…");
         var heard = window.PanktiMatcher.foldHeard(text);
         var candIds = [];
         try{ candIds = matcher.candidates(heard); }catch(e){}
@@ -7327,7 +8217,7 @@
           var raw = matcher.search(text, 30).filter(function(r){ return panktis[r.id]; });
           renderGroups(groupResults(raw), heard.join("").length);
         }).catch(function(){ setStatus("Search failed — check your connection and try again."); })
-        .then(function(){ searching = false; });
+        .then(function(){ searching = false; if(queuedQuery){ var q = queuedQuery; queuedQuery = null; runSearch(q); } });
       });
     }
 
