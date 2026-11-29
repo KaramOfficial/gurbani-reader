@@ -1736,7 +1736,42 @@
   var detour = null;
   var DETOUR_KEY = "gurbani-reader:detour-v1";
   function readDetourStore(){ try{ var v = JSON.parse(localStorage.getItem(DETOUR_KEY) || "null"); return v && typeof v === "object" ? v : null; }catch(e){ return null; } }
-  function writeDetourStore(s){ try{ if(s) localStorage.setItem(DETOUR_KEY, JSON.stringify(s)); else localStorage.removeItem(DETOUR_KEY); }catch(e){} }
+  /* UNIVERSAL STORE RULE: detour-v1 is ONE multi-slot record — the
+     top-level place/glf are free ANG reading's slot, banis{} holds one
+     slot per Nitnem Bani, lastFree points at the slot free reading
+     last used. No write may ever drop a slot it did not mean to touch:
+     a caller that builds a fresh object for one slot (a search landing
+     writing only the Ang place/glf did exactly this, 2026-11-29) used
+     to erase every Bani's saved place + head with it, so the Bani then
+     "resumed" at its first pankti and Recenter answered to a fresh
+     idx-0 head. This writer is the single chokepoint every detour
+     write funnels through, so the preservation lives HERE: any slot
+     the incoming object does not mention is carried over from the
+     stored record. Only an explicit null write (dataset parking)
+     clears the store. */
+  function writeDetourStore(s){
+    try{
+      if(!s){ localStorage.removeItem(DETOUR_KEY); return; }
+      var prev = readDetourStore();
+      if(prev){
+        if(s.place === undefined && prev.place) s.place = prev.place;
+        if(s.glf === undefined && prev.glf) s.glf = prev.glf;
+        if(s.banis === undefined && prev.banis) s.banis = prev.banis;
+        if(s.lastFree === undefined && prev.lastFree) s.lastFree = prev.lastFree;
+      }
+      localStorage.setItem(DETOUR_KEY, JSON.stringify(s));
+    }catch(e){}
+  }
+  /* write ONLY free ANG reading's slot (its place + head, and the
+     lastFree pointer at it) — every Bani slot rides through untouched.
+     This is the only way a landing in free Ang reading (a Pankti
+     Search hit, in-Reader or via a ?ang=&line= link) may record
+     itself; building a fresh store object for it is the bug above. */
+  function writeFreeAngSlot(place, glfRec){
+    var ds = readDetourStore() || {};
+    ds.place = place; ds.glf = glfRec; ds.lastFree = { kind: "ang" };
+    writeDetourStore(ds);
+  }
   /* each Nitnem Bani keeps its OWN place + head in its own slot of
      the free store (owner, Nov 27) — the store's top-level place/glf
      belong to free ANG reading (Default) alone, so a Bani can never
@@ -1930,7 +1965,8 @@
     /* the throttle only applies within the same item — when the audio has
        moved to a new item (a rollover), the record is stale by definition
        and updates immediately */
-    if(!force && glf && glf.mode === state.mode && glf.item === item && saveFocus._at && Date.now() - saveFocus._at < 3000) return;
+    var prevFocus = detour ? detourGlf : glf;   /* the throttle answers to THIS world's head — the other world's record must never suppress a save here */
+    if(!force && prevFocus && prevFocus.mode === state.mode && prevFocus.item === item && saveFocus._at && Date.now() - saveFocus._at < 3000) return;
     saveFocus._at = Date.now();
     writeFocus(item, found.li - first, state.flatLines[found.li].start, audio.currentTime || 0);
   }
@@ -1942,7 +1978,7 @@
     writeFocus(item, li - first, state.flatLines[li].start, state.flatLines[li].start);
   }
   function focusLineEl(f){
-    var fg = f || glf;
+    var fg = f || effFocus();   /* never the other world's head by default */
     if(!fg || fg.mode !== state.mode) return null;
     var base = state.mode === "ang" ? state.angFirstLine[fg.item] : state.baniFirstLine[fg.item];
     if(typeof base !== "number") return null;
@@ -2335,7 +2371,7 @@
   function enterFree(){
     closeSheet(); closeAngPop(); closePaathPop();
     if(detour) return;
-    try{ savePlace(); }catch(e){}
+    try{ savePlace(true); }catch(e){} /* section switch: the outgoing place is force-saved, never left to a settle window */
     snapshotCurrentPaath();
     detour = { resumed: true };
     var ds = readDetourStore();
@@ -3051,7 +3087,7 @@
       }
       return;
     }
-    try{ savePlace(); }catch(e){}
+    try{ savePlace(true); }catch(e){} /* section switch: the outgoing place is force-saved, never left to a settle window */
     snapshotCurrentPaath();
     paathData.current = id; savePaathData(); setMode("paath"); markRecentSection("paath", "ang", id);
     var snap = readCtx(id);
@@ -3489,7 +3525,24 @@
            keeps offering the way back. */
         if(parkedAtLine){
           var rit = pr.fl ? pr.fl.item : (state.mode === "ang" ? pr.ang : pr.id);
-          if(rit != null && (!glf || (glf.mode === state.mode && glf.item === rit)))
+          /* UNIVERSAL HEAD RULE: a landing may only ever CONFIRM the
+             head — never move it. The gate answers to the EFFECTIVE
+             focus of the world being landed in (effFocus: the detour's
+             own head in free reading, the global head in a Paath), and
+             the write goes through only when there is no head for this
+             item yet, or the landed line IS the head's line. The old
+             gate read the Paath world's glf even inside a detour —
+             where glf is null or another world's record — so a Bani
+             resume landing on its saved VIEW line (the anchor line a
+             scroll-save last sampled, which need not be the head)
+             silently promoted that view line to head, and Recenter
+             then answered to a pankti the reader never chose
+             (2026-11-29). A view line is where his eyes were; the head
+             is where the audio/tap put him — a landing keeps both,
+             each in its own record. */
+          var efL = effFocus();
+          var efIdx = (efL && efL.mode === state.mode && efL.item === rit) ? efL.idx : null;
+          if(rit != null && (efIdx === null || efIdx === focusLi - focusBase))
             writeFocus(rit, focusLi - focusBase, state.flatLines[focusLi].start, pendingSeek || state.flatLines[focusLi].start);
         }
         setTimeout(function(){
@@ -3629,15 +3682,18 @@
          (Ang state only) and the Bani opens in Default free reading,
          where its own resume lives — Nitnem is never tracked as a
          Sehaj Paath */
-      try{ savePlace(); }catch(e){}
+      try{ savePlace(true); }catch(e){} /* section switch: the outgoing place is force-saved, never left to a settle window */
       snapshotCurrentPaath();
       detour = { resumed: true };
       setMode("free");
     }
-    /* leaving one Bani for another: the outgoing Bani's place is
+    /* leaving one section for a Bani: the outgoing section's place is
        saved into its own slot first (the scroll saver may not have
-       fired since the last move) */
-    if(detour && state.mode === "bani" && state.id && state.id !== b.id && state.flatLines && state.flatLines.length){ try{ savePlace(true); }catch(e){} }
+       fired since the last move) — whatever the outgoing section is:
+       another Bani, or free Ang reading (e.g. a search detour) on the
+       way back to a Bani. A switch must never be the thing that loses
+       the place it switches away from. */
+    if(detour && state.flatLines && state.flatLines.length && ((state.mode === "bani" && state.id && state.id !== b.id) || state.mode === "ang")){ try{ savePlace(true); }catch(e){} }
     /* the section gate comes AFTER the outgoing save above: that save
        still describes the outgoing Bani, and its derived recent-write
        would otherwise land after this gate and overwrite the new
@@ -4307,6 +4363,12 @@
      comes through here. */
   var pendingFreeLand = null;
   function userLoadAng(ang){
+    /* a deliberate switch saves the outgoing section into its own
+       slot first — same rule as every other section switch: the
+       switch must never be what loses the place it leaves (leaving
+       a Bani for an Ang via the switcher relied on the scroll
+       debounce having fired, exactly the gap the search landing had) */
+    if(state.flatLines && state.flatLines.length && (state.mode === "bani" || (state.mode === "ang" && state.ang !== ang))){ try{ savePlace(true); }catch(e){} }
     var hf = detour ? detourGlf : glf;
     if(!hf || hf.mode !== "ang" || hf.item !== ang){ noteJump(); pendingFreeLand = ang; }
     loadAng(ang);
@@ -5523,9 +5585,10 @@
            stay untouched until the reader goes back to his Paath */
         detour = { ang: linkAng, idx: linkLine };
         setMode("free");
+        markRecentSection("free", "ang", null);
         detourGlf = { mode: "ang", item: linkAng, idx: linkLine, start: null, t: 0, ts: Date.now(), pv: null };
-        writeDetourStore({ place: { mode: "ang", id: null, ang: linkAng, y: 0, t: 0, ts: Date.now(),
-          fl: { item: linkAng, idx: linkLine, src: "view" } }, glf: detourGlf });
+        writeFreeAngSlot({ mode: "ang", id: null, ang: linkAng, y: 0, t: 0, ts: Date.now(),
+          fl: { item: linkAng, idx: linkLine, src: "view" } }, detourGlf);
         pendingRestore = { mode: "ang", ang: linkAng, id: null, y: 0, t: 0,
           fl: { item: linkAng, idx: linkLine, src: "view" } };
       } else if(modeIsFree() || !readPlace()){
@@ -6716,11 +6779,17 @@
     }
     function openHit(ang, line){
       closeSearch();
+      /* the outgoing section (e.g. a Bani in progress) is saved into
+         its own slot BEFORE this landing touches anything — a search
+         detour is a visit, and a visit must never cost the reader
+         the place he visited from */
+      if(state.flatLines && state.flatLines.length && (state.mode === "bani" || state.mode === "ang")){ try{ savePlace(true); }catch(e){} }
       detour = { ang: ang, idx: line };
       setMode("free");
+      markRecentSection("free", "ang", null);
       detourGlf = { mode: "ang", item: ang, idx: line, start: null, t: 0, ts: Date.now(), pv: null };
-      writeDetourStore({ place: { mode: "ang", id: null, ang: ang, y: 0, t: 0, ts: Date.now(),
-        fl: { item: ang, idx: line, src: "view" } }, glf: detourGlf });
+      writeFreeAngSlot({ mode: "ang", id: null, ang: ang, y: 0, t: 0, ts: Date.now(),
+        fl: { item: ang, idx: line, src: "view" } }, detourGlf);
       pendingRestore = { mode: "ang", ang: ang, id: null, y: 0, t: 0,
         fl: { item: ang, idx: line, src: "view" } };
       loadAng(ang);
