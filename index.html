@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- reader-build:2026-11-25-sync4 -->
+<!-- reader-build:2026-11-29-sync4-headfix -->
 <html lang="pa">
 <head>
 <meta charset="utf-8" />
@@ -1852,7 +1852,7 @@
      be reconstructed from. Written by savePlace + writeFocus (the two
      central saves) so it cannot drift from them. Never synced. */
   var RECENT_KEY = "gurbani-reader:recent-v1";
-  function readRecent(){ try{ var v = JSON.parse(localStorage.getItem(RECENT_KEY) || "null"); return v && typeof v === "object" && v.world ? v : null; }catch(e){ return null; } }
+  function readRecent(){ try{ var v = JSON.parse(localStorage.getItem(RECENT_KEY) || "null"); return v && typeof v === "object" && v.world ? v : null; }catch(e){ try{ rlog("error", "store.read", { key: "recent", msg: String(e && e.message || e).slice(0, 80) }); }catch(_){} return null; } }
   /* SECTION level only (owner, Nov 27): the record names the active
      section — a Nitnem Bani, free reader mode, or a specific Sehaj
      Paath — never the pankti; each section's own head record already
@@ -1883,6 +1883,28 @@
      installed (their canonical form is unchanged either way — this
      keeps the stored records byte-faithful to the winning state) */
   var syncMute = { on: false };
+  /* head.move: EVERY change of a section's head, old -> new, with the
+     reason it moved (2026-11-29 logging pass — in the Ang 200/9
+     incident the head moved several times and none of the moves were
+     in the log; the loss had to be reconstructed from side effects).
+     Reasons: follow (audio follow-along), tap (tap/double-tap play),
+     assign, landing, seed, jump (undo/redo, transport skips, seek),
+     remote-apply, switch. Follow moves are coalesced to at most one
+     entry per ~5s per section while the item is unchanged (an item
+     change always logs); a forced entry — the final head on pause,
+     hide, or switch — always logs, so the last head of every reading
+     session is on record even if nothing else survives. */
+  var headLogAt = {}, headLogSig = {};
+  function logHeadMove(section, oldF, newF, reason, force){
+    try{
+      if(!newF || typeof newF.idx !== "number") return;
+      if(!force && oldF && oldF.item === newF.item && oldF.idx === newF.idx) return;   /* not a change */
+      var now = Date.now();
+      if(!force && reason === "follow" && headLogSig[section] && headLogSig[section].item === newF.item && now - (headLogAt[section] || 0) < 5000) return;
+      headLogAt[section] = now; headLogSig[section] = { item: newF.item, idx: newF.idx };
+      rlog("info", "head.move", { section: section, reason: reason, from: oldF ? { item: oldF.item, idx: oldF.idx } : null, to: { item: newF.item, idx: newF.idx }, final: !!force });
+    }catch(e){}
+  }
   /* sync lives in its own closure: saves announce dirtiness and the
      sync layer pushes at once — a save must not wait for the 2.5s poll
      tick (hidden tabs throttle timers hard, and a position that reaches
@@ -1944,7 +1966,7 @@
     }catch(e){}
   }
   function readPlace(){
-    try{ var v = JSON.parse(localStorage.getItem(LAST_KEY) || "null"); return v && typeof v === "object" ? v : null; }catch(e){ return null; }
+    try{ var v = JSON.parse(localStorage.getItem(LAST_KEY) || "null"); return v && typeof v === "object" ? v : null; }catch(e){ try{ rlog("error", "store.read", { key: "last", msg: String(e && e.message || e).slice(0, 80) }); }catch(_){} return null; }
   }
   /* The global last focus: the ONE pankti the app always remembers — where
      the audio's focus last was — across refreshes, navigation, everything.
@@ -1991,7 +2013,7 @@
     }
     return null;
   }
-  function writeFocus(item, idx, start, tsec){
+  function writeFocus(item, idx, start, tsec, reason, logFinal){
     if(syncMute.on) return;
     if(item == null || typeof idx !== "number") return;
     var pv = previewText(lineTextAt(item, idx));
@@ -1999,16 +2021,24 @@
     var prevF = detour ? detourGlf : glf;
     var sameF = !!(prevF && prevF.mode === state.mode && prevF.item === item && prevF.idx === idx);
     var frec = { mode: state.mode, item: item, idx: idx, start: start, t: tsec || 0, ts: (sameF && prevF.ts) ? prevF.ts : Date.now(), pv: pv };
+    /* the section this write belongs to and its head BEFORE the write,
+       for the head.move log — routed exactly as the write itself is */
+    var hmSection, hmOld;
+    if(detour && frec.mode === "bani" && frec.item){ hmSection = "bani:" + frec.item; hmOld = (baniSlot(frec.item) || {}).glf || null; }
+    else if(detour){ hmSection = "free"; hmOld = (readDetourStore() || {}).glf || null; }
+    else { hmSection = "paath:" + (paathData.current || "?"); hmOld = glf; }
     if(detour){ detourGlf = frec;
       if(frec.mode === "bani" && frec.item){ var dsfB = baniSlot(frec.item) || {}; dsfB.glf = frec; writeBaniSlot(frec.item, dsfB); }
       else { var dsf = readDetourStore() || {}; dsf.glf = frec; dsf.lastFree = { kind: "ang" }; writeDetourStore(dsf); }
+      logHeadMove(hmSection, hmOld, frec, reason || "follow", logFinal);
       syncDirty(); paintMedia(); return; }
     glf = frec;
-    try{ localStorage.setItem(FOCUS_KEY, JSON.stringify(glf)); }catch(e){}
+    try{ localStorage.setItem(FOCUS_KEY, JSON.stringify(glf)); }catch(e){ try{ rlog("error", "store.write", { key: "focus", msg: String(e && e.message || e).slice(0, 80) }); }catch(_){} }
+    logHeadMove(hmSection, hmOld, frec, reason || "follow", logFinal);
     syncDirty();
     paintMedia();
   }
-  function saveFocus(force){
+  function saveFocus(force, reason, logFinal){
     var found = currentLineEl(); if(!found) return;
     var item = state.lineAng[found.li]; if(item == null) return;
     var first = state.mode === "ang" ? state.angFirstLine[item] : state.baniFirstLine[item];
@@ -2019,14 +2049,14 @@
     var prevFocus = detour ? detourGlf : glf;   /* the throttle answers to THIS world's head — the other world's record must never suppress a save here */
     if(!force && prevFocus && prevFocus.mode === state.mode && prevFocus.item === item && saveFocus._at && Date.now() - saveFocus._at < 3000) return;
     saveFocus._at = Date.now();
-    writeFocus(item, found.li - first, state.flatLines[found.li].start, audio.currentTime || 0);
+    writeFocus(item, found.li - first, state.flatLines[found.li].start, audio.currentTime || 0, reason || "follow", logFinal);
   }
-  function saveFocusLine(li){
+  function saveFocusLine(li, reason){
     if(li == null || !state.flatLines[li]) return;
     var item = state.lineAng[li]; if(item == null) return;
     var first = state.mode === "ang" ? state.angFirstLine[item] : state.baniFirstLine[item];
     if(typeof first !== "number") return;
-    writeFocus(item, li - first, state.flatLines[li].start, state.flatLines[li].start);
+    writeFocus(item, li - first, state.flatLines[li].start, state.flatLines[li].start, reason || "tap", false);
   }
   function focusLineEl(f){
     var fg = f || effFocus();   /* never the other world's head by default */
@@ -2060,8 +2090,24 @@
     if(pendingRestore) return;
     clearTimeout(savePlaceTimer); savePlaceTimer = setTimeout(savePlace, 350);
   }, {passive:true});
-  document.addEventListener("visibilitychange", function(){ if(document.visibilityState === "hidden") savePlace(); });
-  window.addEventListener("pagehide", savePlace);
+  /* what the exit saves actually wrote, logged (2026-11-29): the
+     pagehide place write was the overwrite that hid the Ang 200/9
+     bug — a view place silently replaced the head-derived place in
+     LAST_KEY. Every hide/pagehide save now names the place it wrote
+     AND the head at that moment, so the two can never diverge
+     invisibly again. */
+  function logPlaceSave(via){
+    try{
+      var pl = detour ? (readDetourStore() || {}).place : readPlace();
+      var ef = effFocus();
+      rlog("info", "place.save", { via: via, world: detour ? "free" : "paath",
+        item: pl && pl.fl ? pl.fl.item : (pl ? (pl.mode === "ang" ? pl.ang : pl.id) : null),
+        idx: pl && pl.fl ? pl.fl.idx : null, src: pl && pl.fl ? (pl.fl.src || null) : null,
+        head: ef ? { item: ef.item, idx: ef.idx } : null });
+    }catch(e){}
+  }
+  document.addEventListener("visibilitychange", function(){ if(document.visibilityState === "hidden"){ savePlace(); logPlaceSave("visibility-hidden"); } });
+  window.addEventListener("pagehide", function(){ savePlace(); logPlaceSave("pagehide"); });
 
   /* ---------- font size ---------- */
   var FS = [20,22,24,26,29,32,36,40,44,48], fsIdx = 2;
@@ -2425,6 +2471,7 @@
   function enterFree(){
     closeSheet(); closeAngPop(); closePaathPop();
     if(detour) return;
+    try{ var efOut = glf; var efDs = readDetourStore(); rlog("info", "section.switch", { to: "free", from: "paath:" + (paathData.current || "?"), outHead: efOut ? { item: efOut.item, idx: efOut.idx } : null, inHead: efDs && efDs.glf ? { item: efDs.glf.item, idx: efDs.glf.idx } : null }); }catch(e){}
     snapshotCurrentPaath();
     detour = { resumed: true };
     var ds = readDetourStore();
@@ -2446,10 +2493,11 @@
      server log to read. The battle-tested pattern for a static
      app is one structured client logger: level + event + fields,
      mirrored to the console and kept in a bounded on-device ring
-     buffer (newest 300) that the reader can open and copy from
+     buffer (newest 1200) that the reader can open and copy from
      the Menu (Account -> View app logs), so a phone with no
      DevTools still carries its own debug trail. */
-  var RLOG_KEY = "gurbani-reader:log-v1", RLOG_CAP = 300;
+  var RLOG_KEY = "gurbani-reader:log-v1", RLOG_CAP = 1200;   /* 1200 since 2026-11-29: at the ~2s push cadence of fast playback, the old 300-entry ring burned through in minutes and erased the very session a post-mortem needed */
+  var RLOG_SID = "s" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);   /* one id per page load, stamped on every entry: exported logs from several sessions (phone overnight + desktop morning) must not blur into one undated stream */
   var rlogBuf = null, rlogDirty = false, rlogTimer = null;
   function rlogLoad(){ if(rlogBuf) return rlogBuf; try{ rlogBuf = JSON.parse(localStorage.getItem(RLOG_KEY) || "[]"); if(!Array.isArray(rlogBuf)) rlogBuf = []; }catch(e){ rlogBuf = []; } return rlogBuf; }
   function rlogSave(){ if(!rlogDirty) return; rlogDirty = false; try{ localStorage.setItem(RLOG_KEY, JSON.stringify(rlogBuf.slice(-RLOG_CAP))); }catch(e){} }
@@ -2458,7 +2506,7 @@
       var buf = rlogLoad();
       var clean = null;
       if(d != null){ try{ clean = JSON.parse(JSON.stringify(d, function(k, v){ return (typeof v === "string" && v.length > 140) ? v.slice(0, 140) : v; })); }catch(e){ clean = null; } }
-      buf.push({ t: Date.now(), lv: lv, ev: ev, d: clean });
+      buf.push({ t: Date.now(), sid: RLOG_SID, lv: lv, ev: ev, d: clean });
       while(buf.length > RLOG_CAP) buf.shift();
       rlogDirty = true;
       if(!rlogTimer) rlogTimer = setTimeout(function(){ rlogTimer = null; rlogSave(); }, 1500);
@@ -2475,7 +2523,12 @@
     return rlogLoad().map(function(e){
       var dt = new Date(e.t);
       var p2 = function(x){ return String(x).padStart(2, "0"); };
-      return p2(dt.getHours()) + ":" + p2(dt.getMinutes()) + ":" + p2(dt.getSeconds()) + " " + String(e.lv).toUpperCase() + " " + e.ev + (e.d ? " " + JSON.stringify(e.d) : "");
+      /* full DATE + session id on every exported line (2026-11-29):
+         time-only lines made an overnight phone session and the next
+         morning's desktop session indistinguishable in the export */
+      return dt.getFullYear() + "-" + p2(dt.getMonth() + 1) + "-" + p2(dt.getDate()) + " " +
+        p2(dt.getHours()) + ":" + p2(dt.getMinutes()) + ":" + p2(dt.getSeconds()) +
+        " [" + (e.sid || "?") + "] " + String(e.lv).toUpperCase() + " " + e.ev + (e.d ? " " + JSON.stringify(e.d) : "");
     }).join("\n");
   }
   function openLogs(){ var o = $("logOverlay"), t = $("logText"); if(!o || !t) return; rlogSave(); t.textContent = logText() || "(no logs yet)"; o.hidden = false; }
@@ -2499,7 +2552,7 @@
     var cl = $("logClear"); if(cl) cl.addEventListener("click", function(){ rlogBuf = []; rlogDirty = true; rlogSave(); var t = $("logText"); if(t) t.textContent = "(no logs yet)"; });
     var o = $("logOverlay"); if(o) o.addEventListener("click", function(e){ if(e.target === o) closeLogs(); });
   })();
-  rlog("info", "app.boot", { name: (typeof sessionName === "function" ? sessionName() : ""), ua: String(navigator.userAgent || "").slice(0, 80) });
+  rlog("info", "app.boot", { sid: RLOG_SID, name: (typeof sessionName === "function" ? sessionName() : ""), ua: String(navigator.userAgent || "").slice(0, 80) });
   /* which Paaths are playing on OTHER devices right now, learned
      from their records as they land (see notePresence): recId ->
      {by, at} with at = the record's server stamp; a marker older
@@ -2631,6 +2684,7 @@
     assignWarnedFor = null;
     assignRec = null;
     rlog("info", "paath.assign", { id: id, item: f.item, idx: f.idx });
+    var assignOld = (!detour && paathData.current === id) ? glf : ((readCtx(id) || {}).glf || null);
     if(!detour && paathData.current === id){
       glf = frec; try{ localStorage.setItem(FOCUS_KEY, JSON.stringify(glf)); }catch(e){}
       try{ localStorage.setItem(LAST_KEY, JSON.stringify(place)); }catch(e){}
@@ -2639,6 +2693,7 @@
          as the current Paath's live landing, never as stored state */
       writeCtx(id, { glf: frec });
     }
+    logHeadMove("paath:" + id, assignOld, frec, "assign", true);
     buildPaathLists();
     syncDirty();
     closePaathPop();
@@ -3101,8 +3156,8 @@
       y: 0, t: g.t || 0, ts: g.ts || Date.now(), fl: { item: g.item, idx: g.idx, start: g.start, src: "view" } };
   }
   function ctxKey(id){ return "gurbani-reader:ctx-" + id; }
-  function readCtx(id){ try{ return JSON.parse(localStorage.getItem(ctxKey(id)) || "null"); }catch(e){ return null; } }
-  function writeCtx(id, snap){ try{ localStorage.setItem(ctxKey(id), JSON.stringify(snap)); }catch(e){} syncDirty(); }
+  function readCtx(id){ try{ return JSON.parse(localStorage.getItem(ctxKey(id)) || "null"); }catch(e){ try{ rlog("error", "store.read", { key: "ctx", id: id, msg: String(e && e.message || e).slice(0, 80) }); }catch(_){} return null; } }
+  function writeCtx(id, snap){ try{ localStorage.setItem(ctxKey(id), JSON.stringify(snap)); }catch(e){ try{ rlog("error", "store.write", { key: "ctx", id: id, msg: String(e && e.message || e).slice(0, 80) }); }catch(_){} } syncDirty(); }
   /* snapshot the live head into the current Paath — the snapshot is
      the focus line ALONE (owner, Nov 25): a Paath never stores a
      scroll place. Ang state only: a Bani (Nitnem) focus NEVER enters
@@ -3266,7 +3321,16 @@
     else loadAng(1);
   }
   function switchPaath(id){
-    rlog("info", "paath.switch", { to: id });
+    /* the switch, with both sections' heads (2026-11-29 logging
+       pass): a switch is where heads most easily cross worlds, so
+       the outgoing head (live focus + its snapshot) and the incoming
+       snapshot head are on record before anything moves */
+    var swOutSnap = paathData.current ? (readCtx(paathData.current) || {}).glf : null;
+    var swInSnap = (readCtx(id) || {}).glf || null;
+    rlog("info", "paath.switch", { to: id, from: paathData.current || null,
+      outHead: glf ? { item: glf.item, idx: glf.idx } : null,
+      outSnap: swOutSnap ? { item: swOutSnap.item, idx: swOutSnap.idx } : null,
+      inHead: swInSnap ? { item: swInSnap.item, idx: swInSnap.idx } : null });
     closeSheet(); closeAngPop(); closePaathPop();
     if(id === paathData.current){
       /* already the current Paath — but if a detour is live, picking it
@@ -3716,8 +3780,8 @@
            stays for as long as the app sits idle at this focus, and clears
            when reading actually starts (a hand scroll, a play, a new tap) */
         markFocus(focusLi);
-        /* Landing DEFINES the focus when the restore is on the focus's own
-           item (or there is no focus yet) and the audio parks at the landed
+        /* Landing DEFINES the focus when the landed line IS the focus's
+           own line (or there is no focus yet) and the audio parks at the landed
            pankti: the landed line becomes the global focus, so the pill
            agrees with the landing and stays quiet — the reader is already
            there. A restore onto a DIFFERENT item than the focus (clicked
@@ -3729,21 +3793,56 @@
              head — never move it. The gate answers to the EFFECTIVE
              focus of the world being landed in (effFocus: the detour's
              own head in free reading, the global head in a Paath), and
-             the write goes through only when there is no head for this
-             item yet, or the landed line IS the head's line. The old
-             gate read the Paath world's glf even inside a detour —
-             where glf is null or another world's record — so a Bani
-             resume landing on its saved VIEW line (the anchor line a
+             the write goes through only when there is NO head at all in
+             this world yet, or the landed line IS the head's line —
+             same mode, same item, same line. If a head exists on a
+             different item, or on a different line of the same item,
+             the landing writes nothing: the head stands exactly where
+             the audio/tap last put it.
+             The earlier form of this gate asked only whether the head
+             was on THIS item, and treated "head is on some other item"
+             as "no head for this item" — permission to write. That is
+             how Ang 200/9 was lost on 2026-11-29: the phone had read
+             Sehaj Paath ੧ from Ang 196/38 up to Ang 200/9 overnight and
+             the cloud held 200/9; the desktop applied it (its stored
+             head became 200/9) but its VIEW stayed on Ang 196, as it
+             must — an apply never yanks the view. On refresh the old
+             page's exit save stored that view (Ang 196, crosshair line
+             39) as the device's last place, the reboot restored the
+             VIEW from it, and this landing gate then promoted the
+             viewed line 196/39 to head, destroying 200/9 locally; the
+             next push carried the clobber to the cloud and the phone
+             applied it in turn. (The same reboot-and-restore clobber
+             had already fired on the phone itself that night: after a
+             03:52 reboot it was back at the Ang 196 start line by
+             03:54, before the desktop was involved.)
+             The case this gate was built for still works: the old gate
+             read the Paath world's glf even inside a detour — where
+             glf is null or another world's record — so a Bani resume
+             landing on its saved VIEW line (the anchor line a
              scroll-save last sampled, which need not be the head)
              silently promoted that view line to head, and Recenter
              then answered to a pankti the reader never chose
-             (2026-11-29). A view line is where his eyes were; the head
-             is where the audio/tap put him — a landing keeps both,
-             each in its own record. */
+             (2026-11-29). In that world effFocus() is the Bani's own
+             head; when the Bani has none yet, effFocus() is null and
+             the landing may still seed it — the no-head case above.
+             A view line is where his eyes were; the head is where the
+             audio/tap put him — a landing keeps both, each in its own
+             record. */
           var efL = effFocus();
-          var efIdx = (efL && efL.mode === state.mode && efL.item === rit) ? efL.idx : null;
-          if(rit != null && (efIdx === null || efIdx === focusLi - focusBase))
-            writeFocus(rit, focusLi - focusBase, state.flatLines[focusLi].start, pendingSeek || state.flatLines[focusLi].start);
+          var efIsHead = !!(efL && efL.mode === state.mode && efL.item === rit && efL.idx === focusLi - focusBase);
+          if(rit != null && (!efL || efIsHead)){
+            /* the gate's decision is logged either way (2026-11-29):
+               this exact decision once destroyed a night's reading
+               invisibly — a landing that writes the head, and one
+               that refuses to because a head stands elsewhere, must
+               both be reconstructable from the app log */
+            try{ rlog("info", "land.head", { decision: "write", why: efL ? "confirm" : "seed", mode: state.mode, item: rit, idx: focusLi - focusBase, head: efL ? { item: efL.item, idx: efL.idx } : null }); }catch(e){}
+            writeFocus(rit, focusLi - focusBase, state.flatLines[focusLi].start, pendingSeek || state.flatLines[focusLi].start, efL ? "landing" : "seed", false);
+          }
+          else if(rit != null && efL){
+            try{ rlog("info", "land.head", { decision: "skip", why: "head-elsewhere", mode: state.mode, item: rit, idx: focusLi - focusBase, head: { item: efL.item, idx: efL.idx } }); }catch(e){}
+          }
         }
         setTimeout(function(){
           if(useY){
@@ -3805,7 +3904,7 @@
          so painting first erased the feedback on exactly the
          cross-item taps */
       ln.classList.add("current");
-      playAudio(); showBars(); manualScrollAt = 0; manualHold = false; savePlace(); saveFocusLine(Number(ln.getAttribute("data-li")));
+      playAudio(); showBars(); manualScrollAt = 0; manualHold = false; savePlace(); saveFocusLine(Number(ln.getAttribute("data-li")), "tap");
     }
   }
   function playFromWord(w){
@@ -3818,7 +3917,7 @@
       else if(state.mode === "bani" && wa && wa !== state.id){ pendingSeek = rec.start; switchAudioToBani(wa, false); }
       else seekTo(rec.start);
       w.classList.add("now");   /* after the switch — see playFromLine */
-      playAudio(); showBars(); manualScrollAt = 0; manualHold = false; savePlace(); saveFocusLine(rec.line);
+      playAudio(); showBars(); manualScrollAt = 0; manualHold = false; savePlace(); saveFocusLine(rec.line, "tap");
     }
   }
   contentEl.addEventListener("click", function(e){
@@ -3882,6 +3981,7 @@
          (Ang state only) and the Bani opens in Default free reading,
          where its own resume lives — Nitnem is never tracked as a
          Sehaj Paath */
+      try{ rlog("info", "section.switch", { to: "bani:" + b.id, from: "paath:" + (paathData.current || "?"), outHead: glf ? { item: glf.item, idx: glf.idx } : null, inHead: (baniSlot(b.id) || {}).glf ? { item: (baniSlot(b.id) || {}).glf.item, idx: (baniSlot(b.id) || {}).glf.idx } : null }); }catch(e){}
       snapshotCurrentPaath();
       detour = { resumed: true };
       setMode("free");
@@ -3910,6 +4010,7 @@
       } else {
         detourGlf = { mode: "bani", item: b.id, idx: 0, start: 0, t: 0, ts: Date.now(), pv: null };
         var bFresh = baniSlot(b.id) || {}; bFresh.glf = detourGlf; writeBaniSlot(b.id, bFresh);
+        logHeadMove("bani:" + b.id, null, detourGlf, "seed", false);
         pendingRestore = { mode: "bani", ang: null, id: b.id, y: 0, t: 0, fl: { item: b.id, idx: 0, start: 0, src: "audio" } };
         pendingRecenterLine = { mode: "bani", item: b.id, idx: 0 };
       }
@@ -4609,7 +4710,7 @@
         var hf2 = detour ? detourGlf : glf;
         if(!hf2 || hf2.mode !== "ang" || hf2.item !== ang){
           var fl0 = state.flatLines[0];
-          writeFocus(ang, 0, fl0 ? fl0.start : 0, 0);
+          writeFocus(ang, 0, fl0 ? fl0.start : 0, 0, "landing", false);
           if(!detour){ try{ savePlace(true); }catch(e){} }
           /* the first line starts IN the focus zone, not at the
              top of the screen — the landing is complete on arrival */
@@ -4676,7 +4777,7 @@
     if(state.mode === "ang" && la && la !== state.ang){ pendingSeek = rec.start; switchAudioToAng(la, false); if(!wasPaused) playAudio(); }
     else if(state.mode === "bani" && la && la !== state.id){ pendingSeek = rec.start; switchAudioToBani(la, false); if(!wasPaused) playAudio(); }
     else seekTo(rec.start);
-    saveFocusLine(li); markFocus(li); updateRecenter();
+    saveFocusLine(li, "jump"); markFocus(li); updateRecenter();
     viewToLine(li);
   }
   /* sections are the app's own titled groups (a Bani's Paudis,
@@ -4724,10 +4825,33 @@
      this device only, in memory. It tracks the listening position, so it
      works the same in free reading and inside a Sehaj Paath. */
   var JUMP_CAP = 3, jumpStacks = {}, jumpRestoring = false;
+  /* the stacks PERSIST on-device (2026-11-29): they used to live in
+     memory only, so the refresh that follows any glitch wiped the
+     safety net exactly when it was needed — in the Ang 200/9
+     incident there was no way back at all. One localStorage key,
+     keyed per context like the stacks themselves; it rides the
+     per-account dataset parking like every other reader key.
+     Still never synced — jump history is this device's own. */
+  var JUMPS_KEY = "gurbani-reader:jumps-v1";
+  function jumpLoad(){
+    try{
+      var v = JSON.parse(localStorage.getItem(JUMPS_KEY) || "null");
+      if(v && typeof v === "object" && !Array.isArray(v)){
+        var out = {};
+        for(var k in v){ var st = v[k]; if(st && Array.isArray(st.u) && Array.isArray(st.r)) out[k] = { u: st.u.slice(-JUMP_CAP), r: st.r.slice(-JUMP_CAP) }; }
+        return out;
+      }
+    }catch(e){ try{ rlog("error", "store.read", { key: "jumps", msg: String(e && e.message || e).slice(0, 80) }); }catch(_){} }
+    return {};
+  }
+  function jumpSave(){
+    try{ localStorage.setItem(JUMPS_KEY, JSON.stringify(jumpStacks)); }catch(e){ try{ rlog("error", "store.write", { key: "jumps", msg: String(e && e.message || e).slice(0, 80) }); }catch(_){} }
+  }
+  jumpStacks = jumpLoad();
   /* one stack pair per reading context — a Paath, Default (free),
      or a Bani — so Undo inside a Paath can never drag in a position
      from free reading or a Bani (and the reverse). On-device only,
-     in memory, never synced. */
+     never synced. */
   function jumpCtxKey(){
     if(state.mode === "bani" && state.id) return "bani:" + state.id;
     if(detour) return "free";
@@ -4809,6 +4933,7 @@
     st.u.push(p);
     while(st.u.length > JUMP_CAP) st.u.shift();
     st.r.length = 0;
+    jumpSave();
     paintJumpBtns();
   }
   function restoreJump(p){
@@ -4846,7 +4971,7 @@
       var base = p.mode === "ang" ? state.angFirstLine[p.item] : state.baniFirstLine[p.item];
       if(typeof base === "number" && state.flatLines[base + p.idx]){
         clearInterval(iv);
-        saveFocusLine(base + p.idx);
+        saveFocusLine(base + p.idx, "jump");
         markFocus(base + p.idx);
         updateRecenter();
         /* the view goes with the audio (owner, Nov 26) */
@@ -4879,13 +5004,17 @@
     var st = jumpStack();
     if(!st.u.length) return;
     var cur = jumpPos(); if(cur) st.r.push(cur);
-    restoreJump(st.u.pop());
+    var tgt = st.u.pop();
+    jumpSave();
+    restoreJump(tgt);
   }
   function jumpRedo(){
     var st = jumpStack();
     if(!st.r.length) return;
     var cur = jumpPos(); if(cur) st.u.push(cur);
-    restoreJump(st.r.pop());
+    var tgt = st.r.pop();
+    jumpSave();
+    restoreJump(tgt);
   }
   if($("jumpUndo")) $("jumpUndo").addEventListener("click", jumpUndo);
   if($("jumpRedo")) $("jumpRedo").addEventListener("click", jumpRedo);
@@ -5043,7 +5172,7 @@
        stay away; they only come up for a real pause */
     var dur = audio.duration || state.duration || 0;
     if(audioSwitching || audio.ended || (dur && (audio.currentTime || 0) >= dur - 0.35) || Date.now() - audioSwitchAt < 1200) return;
-    saveFocus(true);
+    saveFocus(true, "follow", true);
     savePlace(true);
     updateRecenter();
     /* a pause from the quick cluster is not a call for the UI — the
@@ -5951,6 +6080,24 @@
       loadBani(BANIS[0]);
     }
   })();
+  /* the boot's restore decision, logged once per boot (2026-11-29):
+     which world was resumed, which line the VIEW was restored to, and
+     which line the HEAD holds at that moment. In the Ang 200/9
+     incident those disagreed — view on Ang 196, head on Ang 200 —
+     and nothing in the log said so; the disagreement itself is the
+     first thing a post-mortem needs. */
+  try{
+    var brHead = effFocus();
+    var brPlace = pendingRestore || readPlace();
+    rlog("info", "boot.restore", {
+      world: detour ? "free" : "paath", mode: state.mode,
+      item: state.mode === "ang" ? state.ang : state.id,
+      viewItem: brPlace && brPlace.fl ? brPlace.fl.item : (brPlace ? (brPlace.mode === "ang" ? brPlace.ang : brPlace.id) : null),
+      viewIdx: brPlace && brPlace.fl ? brPlace.fl.idx : null,
+      head: brHead ? { item: brHead.item, idx: brHead.idx } : null,
+      paath: detour ? null : (paathData.current || null)
+    });
+  }catch(e){}
   /* the Paath lists were first built before this boot decided which
      world the reader is in — rebuild them now so the DOM agrees with
      the booted world even before any surface opens */
@@ -6063,15 +6210,18 @@
        the gate opens), so a stale device can never overwrite fresher
        cloud records with its boot state. */
     var hydrated = false, pendingSince = 0;
-    function meta(){ try{ return JSON.parse(localStorage.getItem(META) || "null") || {}; } catch(e){ return {}; } }
-    function setMeta(patch){ try{ var m = meta(); for(var k in patch) m[k] = patch[k]; localStorage.setItem(META, JSON.stringify(m)); }catch(e){} }
+    function meta(){ try{ return JSON.parse(localStorage.getItem(META) || "null") || {}; } catch(e){ try{ rlog("error", "store.read", { key: "meta", msg: String(e && e.message || e).slice(0, 80) }); }catch(_){} return {}; } }
+    function setMeta(patch){ try{ var m = meta(); for(var k in patch) m[k] = patch[k]; localStorage.setItem(META, JSON.stringify(m)); }catch(e){ try{ rlog("error", "store.write", { key: "meta", msg: String(e && e.message || e).slice(0, 80) }); }catch(_){} } }
     /* this device's writer id: random, generated once, persisted in
        the (never synced) meta, kept across sign-outs and accounts —
        it names the device, not the user */
     var CID = meta().cid || null;
     if(!CID){ CID = "d" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); setMeta({ cid: CID }); }
     function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
-    function lsSet(k, v){ try{ if(v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); }catch(e){} }
+    /* storage failures on the head/ctx/place/meta keys are logged, not
+       swallowed (2026-11-29): a quota or parse failure on exactly
+       these keys is how a head silently stops persisting */
+    function lsSet(k, v){ try{ if(v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); }catch(e){ if(k === FOCUS_KEY || k === LAST_KEY || k === META || k.indexOf("gurbani-reader:ctx-") === 0){ try{ rlog("error", "store.write", { key: k, msg: String(e && e.message || e).slice(0, 80) }); }catch(_){} } } }
 
     /* ---------- per-account datasets ----------
        Every `gurbani-reader:*` key except the sync meta itself is
@@ -6119,7 +6269,7 @@
       if(!paathById(paathData.current)) paathData.current = paathData.list.length ? paathData.list[0].id : null;
       try{ glf = JSON.parse(lsGet(FOCUS_KEY) || "null"); }catch(e){ glf = null; }
       detourGlf = null; paathEditing = null;
-      try{ jumpStacks = {}; }catch(e){}
+      try{ jumpStacks = jumpLoad(); }catch(e){ jumpStacks = {}; }   /* the incoming dataset's own stacks (parked with it), never a blank slate */
       rehydrateSettings();
       buildPaathLists();
       var rcRe = readRecent();
@@ -6407,7 +6557,7 @@
       recovering = true; lastRecoverAt = now; recoveries++;
       try{ console.error("[reader-sync] recovering connection (" + why + ") — attempt " + recoveries); }catch(_){}
       setNote("Reconnecting…");
-      var done = function(){ recovering = false; pushWanted = true; schedulePush(); };
+      var done = function(){ recovering = false; try{ rlog("info", "sync.recover.done", { attempt: recoveries }); }catch(e){} pushWanted = true; schedulePush(); };
       try{
         if(typeof db.disableNetwork === "function" && typeof db.enableNetwork === "function"){
           db.disableNetwork().then(function(){ return db.enableNetwork(); }).then(done, done);
@@ -6452,10 +6602,22 @@
         recoverConnection("push-timeout");
       }, 25000);
       var flightDone = function(){ if(inFlightTimer){ clearTimeout(inFlightTimer); inFlightTimer = null; } pushInFlight = false; };
+      /* the values, not just the record names (2026-11-29): a push
+         that carried the wrong head was invisible in a names-only
+         log — the post-mortem had to infer what was pushed from
+         what the OTHER device received. Every ctx record pushed
+         now names the head it carried, like sync.recv does — and
+         the push's duration and failure code are logged with it. */
+      var pushHeads = {};
+      Object.keys(sentJson).forEach(function(recId){
+        if(recId.indexOf("ctx:") !== 0) return;
+        try{ var pj = JSON.parse(sentJson[recId]); if(pj && pj.glf) pushHeads[recId.slice(4)] = { item: pj.glf.item, idx: pj.glf.idx }; }catch(e){}
+      });
+      var pushStartedAt = Date.now();
       db.collection("progress").doc(user.uid).set(upd, { merge: true }).then(function(){
         if(flight !== flightSeq) return;   /* abandoned flight: its echo reconciles */
         flightDone();
-        try{ rlog("info", "sync.push", { recs: Object.keys(sentJson) }); }catch(e){}
+        try{ rlog("info", "sync.push", { recs: Object.keys(sentJson), heads: pushHeads, ms: Date.now() - pushStartedAt }); }catch(e){}
         Object.keys(sentJson).forEach(function(recId){ markSent(recId, sentJson[recId]); });
         setMeta({ knownCtx: paathData.list.map(function(p){ return p.id; }) });
         pushRetries = 0;
@@ -6464,12 +6626,16 @@
       }, function(e){
         if(flight !== flightSeq) return;
         flightDone();
-        failNote("push", e); retryPush();
+        var pcode = syncErr("push", e);
+        setNote("Couldn't sync (" + pcode + ") — your reading is safe on this device and will retry.");
+        try{ rlog("info", "sync.push.fail", { recs: Object.keys(sentJson), heads: pushHeads, ms: Date.now() - pushStartedAt, code: pcode }); }catch(_){}
+        retryPush();
       });
     }
     document.addEventListener("reader-dirty", schedulePush);
-    document.addEventListener("visibilitychange", function(){ if(document.hidden) flushPush(); else regate(); });
-    window.addEventListener("online", function(){ regate(); });
+    document.addEventListener("visibilitychange", function(){ try{ rlog("info", "app.visibility", { state: document.hidden ? "hidden" : "visible" }); }catch(e){} if(document.hidden) flushPush(); else regate(); });
+    window.addEventListener("online", function(){ try{ rlog("info", "net.online", {}); }catch(e){} regate(); });
+    window.addEventListener("offline", function(){ try{ rlog("info", "net.offline", {}); }catch(e){} });
     window.addEventListener("focus", schedulePush);
     window.addEventListener("pagehide", flushPush);
     setInterval(pushNow, 2500);
@@ -6488,9 +6654,10 @@
     var wakeGateTimer = null;
     function regate(){
       if(!user || !db) return;
+      try{ rlog("info", "sync.regate", { phase: "lock", why: "wake" }); }catch(e){}
       hydrated = false;
       if(wakeGateTimer) clearTimeout(wakeGateTimer);
-      wakeGateTimer = setTimeout(function(){ hydrated = true; schedulePush(); }, 8000);
+      wakeGateTimer = setTimeout(function(){ hydrated = true; try{ rlog("info", "sync.regate", { phase: "unlock", why: "watchdog" }); }catch(e){} schedulePush(); }, 8000);
       db.collection("progress").doc(user.uid).get().then(function(s){ handleDoc(s); }).catch(function(){});
     }
 
@@ -6516,6 +6683,7 @@
       /* the stored snapshot is the head alone — a legacy cloud record
          may still carry a place; it is stripped, never stored */
       writeCtx(id, { glf: data.glf || null });
+      if(data.glf) logHeadMove("paath:" + id, local && local.glf, data.glf, "remote-apply", false);
       var playing = false;
       try{ playing = !!(audio && !audio.paused && !audio.ended); }catch(e){}
       if(id === paathData.current && !detour && !playing){
@@ -6550,15 +6718,25 @@
     }
     function applyRecord(recId, data, at){
       applying = true;
-      if(recId === "paaths") applyListRecord(data);
-      else if(recId === "settings"){ SETTINGS_KEYS.forEach(function(k){ if(k in data) lsSet(k, data[k]); }); rehydrateSettings(); }
-      else if(recId.indexOf("ctx:") === 0) applyCtxRecord(recId.slice(4), data);
-      markSeen(recId, at);
-      markSent(recId, JSON.stringify(canonRec(recId, data)));
-      buildPaathLists();
-      try{ window.__applyCount = (window.__applyCount || 0) + 1; }catch(e){}
-      syncedNote();
-      applying = false;
+      /* syncMute is the landing stand-down the save paths check
+         (savePlace / writeFocus): while a remote record is being
+         installed, no local save may re-write the records it just
+         landed. It was defined for exactly this and never wired —
+         set it for the duration of every apply (2026-11-29). */
+      syncMute.on = true;
+      try{
+        if(recId === "paaths") applyListRecord(data);
+        else if(recId === "settings"){ SETTINGS_KEYS.forEach(function(k){ if(k in data) lsSet(k, data[k]); }); rehydrateSettings(); }
+        else if(recId.indexOf("ctx:") === 0) applyCtxRecord(recId.slice(4), data);
+        markSeen(recId, at);
+        markSent(recId, JSON.stringify(canonRec(recId, data)));
+        buildPaathLists();
+        try{ window.__applyCount = (window.__applyCount || 0) + 1; }catch(e){}
+        syncedNote();
+      } finally {
+        syncMute.on = false;
+        applying = false;
+      }
     }
     /* First contact with an account on THIS device (owner,
        Nov 26): the device has no world of its own for the account
@@ -6609,6 +6787,7 @@
        same doc, written directly (they are not head records, so
        they bypass the record engine and its sent/seen guards) */
     var presSeen = {};        /* last pres map received per Paath, own entry included */
+    var presLogSig = {};      /* last LOGGED presence signature per Paath (playing:screens) */
     var presState = {};       /* per Paath: {at, playing} of our last presence write */
     var presLastId = null;
     var stopPrimed = false;   /* the session's first doc delivery only primes stopSeen — a stop that predates this session is history, not a command */
@@ -6634,7 +6813,11 @@
       upd["pres_" + id + "_at"] = firebase.firestore.FieldValue.serverTimestamp();
       upd["pres_" + id + "_by"] = CID;
       db.collection("progress").doc(user.uid).set(upd, { merge: true }).then(function(){}, function(e){ syncErr("pres", e); });
-      try{ rlog("info", "pres.write", { id: id, playing: playing, screens: Object.keys(map).length }); }catch(e){}
+      /* log presence only when the playing state or the screens
+         count actually changed — the 90s tick otherwise filled the
+         ring with identical lines (2026-11-29 logging pass) */
+      var presSig = playing + ":" + Object.keys(map).length;
+      if(presLogSig[id] !== presSig){ presLogSig[id] = presSig; try{ rlog("info", "pres.write", { id: id, playing: playing, screens: Object.keys(map).length }); }catch(e){} }
       try{ var foreign = {}; Object.keys(map).forEach(function(k){ if(k !== CID) foreign[k] = map[k]; }); notePres(id, foreign); }catch(e){}
     }
     function presPingSync(){ presWrite(false); }
@@ -6654,7 +6837,19 @@
          the cloud: before hydration they settle nothing and apply
          nothing (the gate above all) */
       if(doc && doc.metadata && doc.metadata.fromCache && !hydrated) return;
-      if(doc && !(doc.metadata && doc.metadata.fromCache)) hydrated = true;
+      /* the first server delivery after a boot or a wake (the regate
+         pull) is the healing delivery: pushes are still gated behind
+         hydration at that point, so an already-seen record whose data
+         no longer matches the local copy can only mean the local copy
+         was clobbered before this delivery arrived — see the heal in
+         the record loop below. Later re-deliveries do NOT heal: by
+         then a local divergence may be a genuine change whose push
+         has simply not landed yet, and it must win its own race. */
+      var healing = !hydrated;
+      if(doc && !(doc.metadata && doc.metadata.fromCache)){
+        if(!hydrated){ try{ rlog("info", "sync.regate", { phase: "unlock", why: "snapshot" }); }catch(e){} }
+        hydrated = true;
+      }
       if(!doc || !doc.exists){ schedulePush(); return; }   /* new account: publish what this device has */
       var d = doc.data() || {};
       recIdsLocal().forEach(function(recId){
@@ -6683,16 +6878,37 @@
              regress the stamp or the sent baseline */
           if(at > prevSeen) markSeen(recId, at);
           if(at >= prevSeen) markSent(recId, JSON.stringify(canonRec(recId, data)));
+          if(recId.indexOf("ctx:") === 0){ try{ rlog("info", "sync.skip", { rec: recId, reason: "own-echo", item: data.glf ? data.glf.item : null, idx: data.glf ? data.glf.idx : null }); }catch(e){} }
           return;
         }
         var first = seenMap()[recId] == null;
-        if(!first && at <= prevSeen) return;
+        var alreadySeen = !first && at <= prevSeen;
         if(recId.indexOf("ctx:") === 0){
           var known = {}; paathData.list.forEach(function(p){ known[p.id] = 1; });
-          if(!known[recId.slice(4)]) return;   /* a Paath this device's list does not carry — left unseen so a later list that names it evaluates it fresh */
+          if(!known[recId.slice(4)]){ try{ rlog("info", "sync.skip", { rec: recId, reason: "unknown-paath", item: data.glf ? data.glf.item : null, idx: data.glf ? data.glf.idx : null }); }catch(e){} return; }   /* a Paath this device's list does not carry — left unseen so a later list that names it evaluates it fresh */
         }
         if(first && recId === "paaths" && listCustomised(localRecord("paaths")) && !listCustomised(data)){
           forgetSent(recId); schedulePush(); return;
+        }
+        if(alreadySeen){
+          /* skipped on stamp alone — but on the healing delivery (the
+             first server snapshot after a boot/wake, while pushes are
+             still gated), if the local record no longer matches it,
+             the local copy was clobbered AFTER this cloud state was
+             applied (2026-11-29: a view-restore landing rewrote the
+             head, and because this record's stamp was already in
+             seen[] the cloud could never heal the local copy — the
+             clobber pushed over it instead). Re-apply the already-seen
+             record so the cloud heals the local record; applyRecord
+             re-marks sent[] with this record's canon, so the push that
+             follows is a no-op, not a loop. When the local record
+             still matches, this stays the cheap skip it always was. */
+          if(!healing){ if(recId.indexOf("ctx:") === 0){ try{ rlog("info", "sync.skip", { rec: recId, reason: "already-seen", item: data.glf ? data.glf.item : null, idx: data.glf ? data.glf.idx : null }); }catch(e){} } return; }
+          var localCanon = null;
+          try{ localCanon = JSON.stringify(canonRec(recId, localRecord(recId))); }catch(e){}
+          if(localCanon === JSON.stringify(canonRec(recId, data))){ if(recId.indexOf("ctx:") === 0){ try{ rlog("info", "sync.skip", { rec: recId, reason: "already-seen", item: data.glf ? data.glf.item : null, idx: data.glf ? data.glf.idx : null }); }catch(e){} } return; }
+          try{ rlog("info", "sync.heal", { rec: recId, item: data.glf ? data.glf.item : null, idx: data.glf ? data.glf.idx : null }); }catch(e){}
+          try{ rlog("info", "sync.skip", { rec: recId, reason: "heal-applied", item: data.glf ? data.glf.item : null, idx: data.glf ? data.glf.idx : null }); }catch(e){}
         }
         if(recId.indexOf("ctx:") === 0){ try{ notePresence(recId, data.live, d[f + "_by"], at); }catch(e){} }
         try{ rlog("info", "sync.recv", { rec: recId, by: d[f + "_by"], item: data.glf ? data.glf.item : null, idx: data.glf ? data.glf.idx : null }); }catch(e){}
@@ -6727,7 +6943,11 @@
              a stalled channel), not a slow write: recover it instead
              of only repainting the note, which is all sync3 ever did */
           if(pendMs > 20000 && !pushInFlight) recoverConnection("pending-writes");
-        } else { pendingSince = 0; recoveries = 0; syncedNote(); }
+        } else {
+          if(pendingSince){ try{ rlog("info", "sync.pending.clear", { ms: Date.now() - pendingSince }); }catch(e){} }
+          if(recoveries){ try{ rlog("info", "sync.recover.settled", { attempts: recoveries }); }catch(e){} }
+          pendingSince = 0; recoveries = 0; syncedNote();
+        }
       }
       schedulePush();
     }
@@ -6797,7 +7017,8 @@
        (throttled) the page fetches its own URL bypassing cache and
        compares. A mismatch never forces a reload mid-reading — it
        names itself in the Account note so the reader refreshes. */
-    var BUILD = "2026-11-25-sync4", buildCheckedAt = 0;
+    var BUILD = "2026-11-29-sync4-headfix", buildCheckedAt = 0;
+    try{ rlog("info", "app.build", { build: BUILD, sid: RLOG_SID }); }catch(e){}   /* the build token belongs in every session's log: a stale cached build caused losses before and was invisible in exports */
     function checkBuild(){
       if(!user) return;
       var now = Date.now();
@@ -6862,7 +7083,7 @@
     wordEl.classList.add("now");   /* after the switch — see playFromLine */
     playAudio();
     try{ audio.playbackRate = pvRate; }catch(e){}
-    manualScrollAt = 0; manualHold = false; savePlace(); saveFocusLine(rec.line);
+    manualScrollAt = 0; manualHold = false; savePlace(); saveFocusLine(rec.line, "tap");
     var t = $("pvToast");
     if(t){ t.textContent = pvRate === 1 ? "Normal speed preview · 1×" : "Slow preview · " + pvRate + "×"; t.classList.add("show"); }
     try{ if(navigator.vibrate) navigator.vibrate(8); }catch(e){}
