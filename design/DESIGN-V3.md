@@ -563,3 +563,30 @@ The v3.1.1 desktop boot restored head {199,44} correctly; seven seconds later a 
 
 | 69 | Refresh/reopen opens ON the section's last active line — the head — even when this device last *looked* elsewhere | §10.9: boot restore replaced by a head-based restore whenever head ≠ view line; Kindle rule scoped to live applies | R-bootland (screen renders the head's item, focus marked at the head's line) |
 | 70 | A boot/restore/render landing can never move the head or reach the cloud | §10.9: landings are confirms; `landJumpFocus` writes only under `jumpIntent`; the render gate's confirm/seed rule | R-bootclobber (blocking): head {199,44} + view {196,39} seeded → boot + idle → no head.move, no sync.push, cloud record byte-identical |
+
+---
+
+## 11. Entry-point inventory — the head writer (and the rule for every guarded resource)
+
+*The inventory the grep audit checks: in the built app, `ReaderCore.setHead` call sites must be exactly this list — no others. Every path is classified: GENUINE (a deliberate act of the reader) or MACHINERY (system movement). Machinery paths carry no write authority beyond their named guard; a new call site may not be added without amending this inventory first (code = design, exactly).*
+
+| # | Call site | Reason(s) | Class | Guard / authority |
+|---|---|---|---|---|
+| W1 | `writeFocus` — the app's single local funnel | follow, tap, jump→undo/redo, nav, assign-via-funnel, seed | — | All local writes pass through here or W3/W4; the reason is re-validated against the closed enum inside the store |
+| W1a | ↳ `saveFocus` (follow-along tick, seek commits, exit flush) | follow | GENUINE | Playback progress is the reader's own listening; the exit commit carries the live audio position only |
+| W1b | ↳ `saveFocusLine` from double-tap / word tap | tap | GENUINE | A deliberate tap on a line/word |
+| W1c | ↳ `saveFocusLine` from `gotoLineIdx` (transport/section skips, seek-to-line) | jump | GENUINE | Deliberate transport navigation |
+| W1d | ↳ `saveFocusLine` from `landJumpFocus` | jump→undo/redo | GENUINE, gated | Writes ONLY when `jumpIntent` is set by `jumpUndo`/`jumpRedo` (§10.9); any other entry is view-only |
+| W1e | ↳ render gate, no head exists in the section | seed | MACHINERY (first-write) | Fires only when the section has NO head; displaces nothing; logged `land.head {decision:"write", why:"seed"}` |
+| W1f | ↳ `loadAng` free-landing (`pendingFreeLand`) | landing→nav | GENUINE | Only on a deliberate navigation to a different Ang (the line-1 rule); the displaced head is archived by the writer |
+| W2 | Paath-popup assign (`ReaderCore.setHead(..., "assign")`) | assign | GENUINE | The reader explicitly sets a Paath's place in the popup |
+| W3 | Bani first entry (`"seed", {userOpen:true}`) | seed | GENUINE | The reader opens a Bani that has no head yet |
+| W4 | Sync apply — `applySectionWinner` (sec_* fields) | remote | MACHINERY | The pure winner rule only: (actTs, dev) + the intent clause (remote.actTs ≥ local intentTs) + the abandoned-position clause; a winning apply that changes the CURRENT section's head raises the heal float |
+| W5 | Sync apply — `applyCtxWinner` (rec_ctx_* fields) | remote | MACHINERY | Same winner rule as W4 |
+| W6 | Bounded legacy adoption (push derivation) | remote (silent) | MACHINERY | §1.4 amendment: adopts ONLY a strictly-newer (actTs) head written outside the store (an older build sharing the dataset), through setHead, logged `store.adopt`; never fires on store-written data |
+| W7 | Inside the store: `repairFromJournal` (reconcile R1–R5) | (keeps the winning record's own reason) | MACHINERY | Journal entries only; intent anchors kill abandoned positions; runs before any cloud comparison on the first settled pull |
+| W8 | Inside the store: MIGRATE (one-time, legacy→v2→v3) | seed | MACHINERY | Runs once, gated on the meta slice's absence/schema; the ONLY other legacy-adoption path besides W6 |
+
+**Not writers (checked by the audit so they are never mistaken for doors):** `installLive` (installs an existing store record as the live head — moves no value), projections (store-written mirrors of a decided head), `savePlace`/`saveFocus`-view saves (the view record — a landing input, never a head), presence/stop/budget writes (no head content), the jump-history stacks (written by the writer's archiving step and by noteJump, never a head source).
+
+**The landing corollary (§10.9 restated as an audit rule):** no function whose name or role is a landing — boot restore, render landing, jump landing, Recenter landing, section-switch landing — appears in W1–W8 except W1d (gated), W1e (first-write only) and W1f (deliberate navigation). If a landing needs to move a head, the design is wrong, not the landing.
