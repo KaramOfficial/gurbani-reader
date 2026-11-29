@@ -2333,6 +2333,7 @@
   }
   $("recenterBtn").addEventListener("click", function(){
     var fg = effFocus();   /* normal Recenter — in a detour it answers to the detour's own focus */
+    try{ rlog("info", "recenter.click", { fgMode: fg ? fg.mode : null, fgItem: fg ? fg.item : null, fgIdx: fg ? fg.idx : null, mode: state.mode, item: state.mode === "ang" ? state.ang : state.id, detour: !!detour }); }catch(e){}
     if(!fg) return;
     manualHold = false;
     $("recenterBtn").classList.remove("show");
@@ -2424,7 +2425,6 @@
   function enterFree(){
     closeSheet(); closeAngPop(); closePaathPop();
     if(detour) return;
-    try{ savePlace(true); }catch(e){} /* section switch: the outgoing place is force-saved, never left to a settle window */
     snapshotCurrentPaath();
     detour = { resumed: true };
     var ds = readDetourStore();
@@ -3288,7 +3288,6 @@
       }
       return;
     }
-    try{ savePlace(true); }catch(e){} /* section switch: the outgoing place is force-saved, never left to a settle window */
     snapshotCurrentPaath();
     paathData.current = id; savePaathData(); setMode("paath"); markRecentSection("paath", "ang", id);
     var snap = readCtx(id);
@@ -3883,22 +3882,15 @@
          (Ang state only) and the Bani opens in Default free reading,
          where its own resume lives — Nitnem is never tracked as a
          Sehaj Paath */
-      try{ savePlace(true); }catch(e){} /* section switch: the outgoing place is force-saved, never left to a settle window */
       snapshotCurrentPaath();
       detour = { resumed: true };
       setMode("free");
     }
-    /* leaving one section for a Bani: the outgoing section's place is
-       saved into its own slot first (the scroll saver may not have
-       fired since the last move) — whatever the outgoing section is:
-       another Bani, or free Ang reading (e.g. a search detour) on the
-       way back to a Bani. A switch must never be the thing that loses
-       the place it switches away from. */
-    if(detour && state.flatLines && state.flatLines.length && ((state.mode === "bani" && state.id && state.id !== b.id) || state.mode === "ang")){ try{ savePlace(true); }catch(e){} }
-    /* the section gate comes AFTER the outgoing save above: that save
-       still describes the outgoing Bani, and its derived recent-write
-       would otherwise land after this gate and overwrite the new
-       Bani with the old one */
+    /* NO exit save (owner, Nov 29): a section's place and head are
+       kept by that section itself, continuously, while it is active —
+       a switch never saves the section it leaves. What the outgoing
+       section's slot holds at this moment is simply what its own
+       tracking last wrote, and that is the design. */
     markRecentSection("free", "bani", b.id);
     /* the Bani's OWN head + place (owner, Nov 27): seeded from its
        slot, never from the shared free-Ang head — Recenter inside
@@ -3926,6 +3918,7 @@
       var rp0 = pendingRestore || (bSlot && bSlot.place);
       if(rp0 && rp0.fl && rp0.fl.item === b.id) detourGlf = { mode: "bani", item: b.id, idx: rp0.fl.idx, start: rp0.fl.start, t: rp0.t || 0, ts: Date.now(), pv: null };
     }
+    try{ rlog("info", "bani.seed", { id: b.id, glfIdx: detourGlf ? detourGlf.idx : null, glfItem: detourGlf ? detourGlf.item : null, prItem: pendingRestore && pendingRestore.fl ? pendingRestore.fl.item : null, prIdx: pendingRestore && pendingRestore.fl ? pendingRestore.fl.idx : null }); }catch(e){}
     navSettleUntil = Date.now() + 2000;
     var token = ++state.loadToken;
     state.mode = "bani"; state.id = b.id; state.ang = null;
@@ -4568,12 +4561,6 @@
      comes through here. */
   var pendingFreeLand = null;
   function userLoadAng(ang){
-    /* a deliberate switch saves the outgoing section into its own
-       slot first — same rule as every other section switch: the
-       switch must never be what loses the place it leaves (leaving
-       a Bani for an Ang via the switcher relied on the scroll
-       debounce having fired, exactly the gap the search landing had) */
-    if(state.flatLines && state.flatLines.length && (state.mode === "bani" || (state.mode === "ang" && state.ang !== ang))){ try{ savePlace(true); }catch(e){} }
     var hf = detour ? detourGlf : glf;
     if(!hf || hf.mode !== "ang" || hf.item !== ang){ noteJump(); pendingFreeLand = ang; }
     loadAng(ang);
@@ -7070,11 +7057,6 @@
     }
     function openHit(ang, line){
       closeSearch();
-      /* the outgoing section (e.g. a Bani in progress) is saved into
-         its own slot BEFORE this landing touches anything — a search
-         detour is a visit, and a visit must never cost the reader
-         the place he visited from */
-      if(state.flatLines && state.flatLines.length && (state.mode === "bani" || state.mode === "ang")){ try{ savePlace(true); }catch(e){} }
       detour = { ang: ang, idx: line };
       setMode("free");
       markRecentSection("free", "ang", null);
