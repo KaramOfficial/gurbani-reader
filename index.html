@@ -1905,17 +1905,36 @@
          own session record only; Paath records store the focus
          line alone and sync never sees this.) */
       var flNow = focusedLine();
-      var inBani = !!(detour && state.mode === "bani" && state.id);
-      var prevPlace = detour ? (inBani ? (baniSlot(state.id) || {}).place : (readDetourStore() || {}).place) : readPlace();
-      var samePos = !!(prevPlace && prevPlace.mode === state.mode && prevPlace.id === state.id && prevPlace.ang === state.ang
+      /* ACTIVE-SECTION RULE (owner, Nov 29): every section keeps
+         updating ITS OWN record while it is the section being read —
+         preservation never depends on an exit save. In the Bani
+         chain stream the screen can sit inside a neighbouring Bani
+         while state.id still names the audio's Bani, so a Bani place
+         is routed by the pankti actually on screen (flNow.item):
+         the viewed Bani's slot updates continuously while it is
+         active, and the audio Bani's slot is never polluted with a
+         foreign line (its head is kept separately, by writeFocus,
+         routed by the spoken line's own item). */
+      var activeBaniId = null;
+      if(detour && state.mode === "bani" && state.id) activeBaniId = (flNow && flNow.item && baniById(flNow.item)) ? flNow.item : state.id;
+      var inBani = !!activeBaniId;
+      var prevPlace = detour ? (inBani ? (baniSlot(activeBaniId) || {}).place : (readDetourStore() || {}).place) : readPlace();
+      var samePos = !!(prevPlace && prevPlace.mode === state.mode && prevPlace.id === (inBani ? activeBaniId : state.id) && prevPlace.ang === state.ang
         && ((prevPlace.fl == null && flNow == null) || (prevPlace.fl && flNow && prevPlace.fl.item === flNow.item && prevPlace.fl.idx === flNow.idx)));
       var placeRec = {
         mode: state.mode, id: state.id, ang: state.ang,
         y: window.scrollY || 0, t: (audio && audio.currentTime) || 0, ts: (samePos && prevPlace.ts) ? prevPlace.ts : Date.now(),
         fl: flNow
       };
+      if(inBani && activeBaniId !== state.id){
+        /* the screen is in a chain neighbour: that Bani's place is
+           its own — its audio second is its line's start, not the
+           playing Bani's clock */
+        placeRec = { mode: "bani", id: activeBaniId, ang: null,
+          y: window.scrollY || 0, t: (flNow && typeof flNow.start === "number") ? flNow.start : 0, ts: placeRec.ts, fl: flNow };
+      }
       if(detour){
-        if(inBani){ var dspB = baniSlot(state.id) || {}; dspB.place = placeRec; writeBaniSlot(state.id, dspB); }
+        if(inBani){ var dspB = baniSlot(activeBaniId) || {}; dspB.place = placeRec; writeBaniSlot(activeBaniId, dspB); }
         else { var dsp = readDetourStore() || {}; dsp.place = placeRec; dsp.lastFree = { kind: "ang" }; writeDetourStore(dsp); }
       }
       else localStorage.setItem(LAST_KEY, JSON.stringify(placeRec));
