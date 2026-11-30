@@ -4604,7 +4604,8 @@
       }
       if((recId === "free" || recId.indexOf("ctx:") === 0) && data.glf && typeof data.glf.ts === "number"){
         var rpOld = remotePlay[recId];
-        if(!rpOld || data.glf.ts >= rpOld.ts) remotePlay[recId] = { pl: data.glf.pl ? 1 : 0, ts: data.glf.ts, by: by || null };
+        if(!rpOld || data.glf.ts >= rpOld.ts) remotePlay[recId] = { pl: data.glf.pl ? 1 : 0, ts: data.glf.ts, by: by || null, accepted: ctxReadingTs(data) >= ctxReadingTs(localRecord(recId)) };
+        presCheckStop();
       }
       if(!fromGet){
         if(at == null) return;   /* unresolved server stamp — the resolved delivery follows */
@@ -4937,9 +4938,9 @@
       var recId = sec.section === "free" ? "free" : "ctx:" + sec.secId;
       var rp = remotePlay[recId];
       if(!rp || rp.pl !== 1) return null;
-      if(serverNow() - rp.ts > 120000) return null;
+      if(serverNow() - rp.ts > 30000) return null;
       var pe = rp.by ? pres.entries[rp.by] : null;
-      return { cid: rp.by, name: (pe && pe.name) || "another device", secName: sectionNameOf(recId), playAt: rp.ts, both: pe ? pe.both : null, playing: true };
+      return { cid: rp.by, name: (pe && pe.name) || "another device", secName: sectionNameOf(recId), playAt: rp.ts, both: pe ? pe.both : null, playing: true, accepted: !!rp.accepted };
     }
     function presCheckStop(){
       var me = pres.entries[CID];
@@ -4953,8 +4954,9 @@
       if(pres.bothUntil > serverNow()) other = null;                      /* we chose "keep both" — no yield */
       if(other && audio && !audio.paused && !audio.ended){
         var myPlayAt = pres.playAt || 0;
-        if((other.playAt || 0) > myPlayAt || ((other.playAt || 0) === myPlayAt && String(other.cid || "") > CID)){
-          audio.pause();   /* rule 6: the older player yields */
+        if(other.accepted || (other.playAt || 0) > myPlayAt || ((other.playAt || 0) === myPlayAt && String(other.cid || "") > CID)){
+          audio.pause();   /* rule 6: the stale or earlier claim yields */
+          showFloat("Paused here — " + (other.name || "your other device") + " is playing this now. Press play to listen here instead.", appearance === "night");
         }
       }
     }
