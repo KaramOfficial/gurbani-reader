@@ -1,8 +1,8 @@
 import asyncio, re, os
 from playwright.async_api import async_playwright
 
-READER_DIR = "/home/hatch/workspace/gurbani-reader-repo"
-FX = "/home/hatch/workspace/reader-fixtures"
+READER_DIR = os.environ.get("READER_DIR", os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+FX = os.environ.get("READER_FX", os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures"))
 SHARDS = "/home/hatch/workspace/gurbani-audio-shards"
 CHECKER = "/home/hatch/workspace/gurbani-checker-repo"
 CH = { n: open(f"{FX}/chunk-{n}.json","rb").read() for n in ["1-100","101-200","201-300","301-400"] }

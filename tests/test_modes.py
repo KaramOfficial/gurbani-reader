@@ -1,7 +1,7 @@
 import asyncio, re, json, os, sys
 from playwright.async_api import async_playwright
-FX = os.environ.get("READER_FX", "/home/hatch/workspace/reader-fixtures")
-READER_DIR = os.environ.get("READER_DIR", "/home/hatch/workspace/reader-work")
+FX = os.environ.get("READER_FX", os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures"))
+READER_DIR = os.environ.get("READER_DIR", os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 CH = { n: open(f"{FX}/chunk-{n}.json","rb").read() for n in ["1-100","101-200","201-300","301-400"] }
 JAPJI = open(f"{FX}/japji.json","rb").read(); V2 = open(f"{FX}/ang1.v2.json","rb").read(); SILENT = open(f"{FX}/silent.mp3","rb").read()
 async def route_fn(route):
@@ -118,6 +118,48 @@ async def main():
         last = json.loads(ls.get("gurbani-reader:last-v1") or "null")
         print("S4 back: mode:", ls.get("gurbani-reader:mode-v1"), "| place ang:", last and last["ang"])
         check("S4 back in Paath world at Ang 165", ls.get("gurbani-reader:mode-v1") == "paath" and bool(last and last["ang"] == 165), (ls.get("gurbani-reader:mode-v1"), last and last["ang"]))
+        await b.close()
+        # R-pin (row 100): pinning writes the section's media to Cache Storage; the loaders consult it offline
+        b, pg = await page(pw)
+        ctx = pg.context
+        st0 = await pg.evaluate("() => window.__readerPins.state('bani:japji')")
+        check("R-pin an unpinned Bani starts not-cached", st0 is False, st0)
+        ok = await pg.evaluate("() => window.__readerPins.pin('bani:japji')")
+        st1 = await pg.evaluate("() => window.__readerPins.state('bani:japji')")
+        check("R-pin pinning lands the Bani's audio + data in Cache Storage", ok is True and st1 is True, (ok, st1))
+        await pg.evaluate("() => document.getElementById('libraryBtn').click()")
+        await pg.wait_for_timeout(1500)
+        lbl = await pg.evaluate("() => { const el = document.querySelector('[data-pin-state=\"bani:japji\"]'); return el ? el.textContent : null; }")
+        check("R-pin the Library row shows the cached state read from Cache Storage", bool(lbl and "kept on this device" in lbl), lbl)
+        # offline: a new page in the same context (Cache Storage is
+        # shared) with the network dead for the data/audio hosts --
+        # the boot itself loads Japji, so a full render proves the
+        # data loader consulted the cache before the network
+        pg2 = await ctx.new_page()
+        async def route_off(route):
+            u = route.request.url
+            if "firebasejs" in u:
+                rel = u.split("firebasejs/")[1].split("?")[0]; fp = f"{READER_DIR}/firebasejs/{rel}"
+                if os.path.isfile(fp): await route.fulfill(status=200, content_type="application/javascript", body=open(fp, "rb").read()); return
+                await route.fulfill(status=404, body=b""); return
+            if u.startswith("https://") and ("karamofficial.github.io" in u or "gursevak" in u):
+                await route.abort(); return
+            if u.startswith("https://fonts.g"): await route.abort(); return
+            await route.continue_()
+        await pg2.route("**/*", route_off)
+        await pg2.goto(URL)
+        await pg2.wait_for_timeout(4000)
+        nlines = await pg2.evaluate("() => document.querySelectorAll('.line').length")
+        check("R-pin the pinned Bani renders offline from cache (385 Japji lines, network dead)", nlines == 385, nlines)
+        aud = await pg2.evaluate("() => caches.open('reader-audio-v1').then(c => c.keys()).then(ks => ks.length)")
+        check("R-pin the pinned audio file is in Cache Storage for the loader's cache-first read", aud >= 1, aud)
+        # an unpinned, never-played section offline: not-cached, by name
+        st_sukh = await pg2.evaluate("() => window.__readerPins.state('bani:sukhmani')")
+        lbl2 = await pg2.evaluate("() => { const el = document.querySelector('[data-pin-state=\"bani:sukhmani\"]'); return el ? el.textContent : null; }")
+        check("R-pin an unpinned section shows not-cached", st_sukh is False and bool(lbl2 and "not kept" in lbl2), (st_sukh, lbl2))
+        ok2 = await pg.evaluate("() => window.__readerPins.unpin('bani:japji')")
+        st2 = await pg.evaluate("() => window.__readerPins.state('bani:japji')")
+        check("R-pin unpinning removes the section's files", ok2 is True and st2 is False, (ok2, st2))
         await b.close()
     print("\nRESULT:", "ALL PASS" if not fails else f"FAILURES: {fails}")
     sys.exit(1 if fails else 0)
