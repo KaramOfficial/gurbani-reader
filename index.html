@@ -1528,7 +1528,11 @@
         }
       }
     }
-    btn.classList.toggle("show", show);
+    /* no audio loaded (Asa Di Vaar — reading only): there is no spoken
+       pankti to recenter to, so Recenter never shows; its companions
+       (Paath switcher, set-to-pankti) keep their normal rule below */
+    var showEff = show && !state.noAudio;
+    btn.classList.toggle("show", showEff);
     /* the Paath switcher + set-to-pankti icons float beside Recenter —
        inside a Paath and in free reading alike: shown whenever Recenter
        is, and also when there is no focus to recenter to yet */
@@ -1537,8 +1541,8 @@
       !sheet.classList.contains("open") && $("angPop").hidden && $("paathPop").hidden;
     var pb = $("paathBtn"); if(pb) pb.classList.toggle("show", fbShow);
     var sb2 = $("saveBtn"); if(sb2) sb2.classList.toggle("show", fbShow);
-    if(show) hideOrb(); /* the two floating affordances never share the screen */
-    if(show){
+    if(showEff) hideOrb(); /* the two floating affordances never share the screen */
+    if(showEff){
       $("rcArrow").textContent = arrow ? (up ? "↑" : "↓") : "";
       $("rcArrow").style.display = arrow ? "" : "none";
     }
