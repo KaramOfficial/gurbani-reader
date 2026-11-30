@@ -4850,6 +4850,9 @@
       }
     }
     document.addEventListener("click", function(e){
+      if(e.target && e.target.closest && e.target.closest("#libraryBtn")){
+        setTimeout(function(){ presWrite("event"); presPaintScreens(); }, 400);
+      }
       if(e.target && e.target.closest && e.target.closest("#libraryBtn") && nightHeld.length){
         var msgs = nightHeld.slice(); nightHeld = []; libDot(false);
         setTimeout(function(){ toastMsg(msgs[msgs.length - 1]); }, 350);
@@ -4961,7 +4964,7 @@
       Object.keys(pres.entries).forEach(function(cid){
         if(cid === CID) return;
         var e = pres.entries[cid];
-        if(!e || typeof e.at !== "number" || now - e.at > 150000) return;
+        if(!e || typeof e.at !== "number" || now - e.at > 360000) return;
         var line = (e.playing ? "▶ " : "") + (e.name || "Device") + " — " + (e.secName || "") + (e.idx != null ? " · line " + (e.idx + 1) : "") + " · " + Math.max(0, Math.round((now - e.at) / 1000)) + "s ago";
         rows.push({ cid: cid, line: line, playing: !!e.playing });
       });
