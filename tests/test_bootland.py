@@ -460,6 +460,27 @@ async def main():
                 if v and v["item"] == item and v["idx"] == idx: return True
                 await pg.wait_for_timeout(500)
             return False
+        async def poll_view_near5(pg, sec, item, idx, tries=16):
+            # a landing parks the target line at the focus zone's top;
+            # the view record's fl is the app's own sample of the line
+            # AT the 35% anchor, which reads the target or the line
+            # after it — so a landing is witnessed by item + idx ± 1,
+            # never by exact idx (that witness can never pass a
+            # correct landing).
+            for _ in range(tries):
+                v = await view5(pg, sec)
+                if v and v["item"] == item and abs(v["idx"] - idx) <= 1: return True
+                await pg.wait_for_timeout(500)
+            return False
+        async def poll_head5(pg, sec, item, idx, tries=12):
+            # a genuine undo/redo restore writes the head to the
+            # restored line (landJumpFocus under jumpIntent) — the
+            # head record is the exact witness for where Undo went.
+            for _ in range(tries):
+                h = await head5(pg, sec)
+                if h and h["item"] == item and h["idx"] == idx: return True
+                await pg.wait_for_timeout(500)
+            return False
         async def jumps_u5(pg):
             raw = await pg.evaluate("() => localStorage.getItem('gurbani-reader:v3-jumps')")
             out = []
@@ -484,13 +505,13 @@ async def main():
         check("R-recenterback (a) Paath: the remote apply displaces the head and archives the old head at apply time",
               bool(h and h["item"] == 200 and h["idx"] == 9) and any(e.get("item") == 196 and e.get("idx") == 38 for e in u) and rc is True, (h, u, rc))
         await pg.click("#recenterBtn")
-        landed = await poll_view5(pg, "paath:p1", 200, 9)
+        landed = await poll_view_near5(pg, "paath:p1", 200, 9)
         h = await head5(pg, "paath:p1")
         check("R-recenterback (a) Paath: Recenter lands on the new head and the move writes no head",
               landed and bool(h and h["item"] == 200 and h["idx"] == 9 and h["actTs"] == T9 + 7200000 and h["dev"] == "dphone"), (landed, h))
         await pg.evaluate("() => document.getElementById('jumpUndo').click()")
-        back = await poll_view5(pg, "paath:p1", 196, 38)
-        check("R-recenterback (a) Paath: Undo returns to the pre-apply head", back, await view5(pg, "paath:p1"))
+        back = await poll_head5(pg, "paath:p1", 196, 38)
+        check("R-recenterback (a) Paath: Undo returns to the pre-apply head", back, await head5(pg, "paath:p1"))
         await b.close()
 
         # (b) Paath: sitting on a non-head view line
@@ -503,15 +524,15 @@ async def main():
         check("R-recenterback (b) Paath: the reader is sitting on a non-head view line",
               bool(v0 and (v0["item"] != 196 or v0["idx"] != 38)), v0)
         await pg.click("#recenterBtn")
-        landed = await poll_view5(pg, "paath:p1", 196, 38)
+        landed = await poll_view_near5(pg, "paath:p1", 196, 38)
         u = await jumps_u5(pg)
         h = await head5(pg, "paath:p1")
         check("R-recenterback (b) Paath: the press archives the view line, lands on the head, writes no head",
               landed and bool(v0) and any(e.get("item") == v0["item"] and e.get("idx") == v0["idx"] for e in u) and len(u) == len(u0) + 1
               and bool(h and h["actTs"] == T9), (landed, v0, u, h))
         await pg.evaluate("() => document.getElementById('jumpUndo').click()")
-        back = await poll_view5(pg, "paath:p1", v0["item"], v0["idx"]) if v0 else False
-        check("R-recenterback (b) Paath: Undo returns to the view line he was sitting on", back, await view5(pg, "paath:p1"))
+        back = await poll_head5(pg, "paath:p1", v0["item"], v0["idx"]) if v0 else False
+        check("R-recenterback (b) Paath: Undo returns to the view line he was sitting on", back, await head5(pg, "paath:p1"))
         await b.close()
 
         # (c) Paath: Recenter at the head records nothing
@@ -534,11 +555,11 @@ async def main():
         check("R-recenterback (a) Bani: the remote apply displaces the Bani head and archives the old head",
               cur == "bani:japji" and bool(h and h["item"] == "japji" and h["idx"] == 20) and any(e.get("item") == "japji" and e.get("idx") == 12 for e in u), (cur, h, u))
         await pg.click("#recenterBtn")
-        landed = await poll_view5(pg, "bani:japji", "japji", 20)
+        landed = await poll_view_near5(pg, "bani:japji", "japji", 20)
         check("R-recenterback (a) Bani: Recenter lands on the new Bani head", landed, await view5(pg, "bani:japji"))
         await pg.evaluate("() => document.getElementById('jumpUndo').click()")
-        back = await poll_view5(pg, "bani:japji", "japji", 12)
-        check("R-recenterback (a) Bani: Undo returns to the pre-apply Bani head", back, await view5(pg, "bani:japji"))
+        back = await poll_head5(pg, "bani:japji", "japji", 12)
+        check("R-recenterback (a) Bani: Undo returns to the pre-apply Bani head", back, await head5(pg, "bani:japji"))
         await b.close()
 
         # (b) Bani: sitting on a non-head view line of the Bani
@@ -550,13 +571,13 @@ async def main():
         check("R-recenterback (b) Bani: the reader is sitting on a non-head view line",
               bool(v0 and v0["idx"] != 12), v0)
         await pg.click("#recenterBtn")
-        landed = await poll_view5(pg, "bani:japji", "japji", 12)
+        landed = await poll_view_near5(pg, "bani:japji", "japji", 12)
         u = await jumps_u5(pg)
         check("R-recenterback (b) Bani: the press archives the view line and lands on the Bani head",
               landed and bool(v0) and any(e.get("item") == "japji" and e.get("idx") == v0["idx"] for e in u), (landed, v0, u))
         await pg.evaluate("() => document.getElementById('jumpUndo').click()")
-        back = await poll_view5(pg, "bani:japji", "japji", v0["idx"]) if v0 else False
-        check("R-recenterback (b) Bani: Undo returns to the view line he was sitting on", back, await view5(pg, "bani:japji"))
+        back = await poll_head5(pg, "bani:japji", "japji", v0["idx"]) if v0 else False
+        check("R-recenterback (b) Bani: Undo returns to the view line he was sitting on", back, await head5(pg, "bani:japji"))
         await b.close()
 
     print("\nRESULT: " + ("ALL PASS" if not fails else "FAILURES: " + ", ".join(fails)))

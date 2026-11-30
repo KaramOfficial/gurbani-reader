@@ -1345,8 +1345,8 @@
 <script src="firebasejs/10.12.5/firebase-app-compat.js?v=10.12.5"></script>
 <script src="firebasejs/10.12.5/firebase-auth-compat.js?v=10.12.5"></script>
 <script src="firebasejs/10.12.5/firebase-firestore-compat.js?v=10.12.5"></script>
-<script src="search-transliterate.js?v=20251125-2"></script>
-<script src="search-matcher.js?v=20251125-2"></script>
+<script src="search-transliterate.js?v=20251130-1"></script>
+<script src="search-matcher.js?v=20251130-1"></script>
 <script>
 (function(){
   "use strict";
@@ -3885,6 +3885,35 @@
       noteJump(dest);
     }catch(e){}
   }
+  /* §10.9 (row 103): the Recenter press's jump origin is the line
+     he is SITTING on — the view line at the focus anchor
+     (focusedLine: the same sample the view record carries) — not
+     the listening line noteJump archives. jumpPos is the right
+     origin for transport jumps and for the rule-7 playing case
+     (he leaves the sounding line), but a paused reader scrolled
+     away from his head is sitting on a line he is not listening
+     to, and §10.9 names THAT line as this jump's origin. Two
+     no-record cases: he sits on the destination itself (a
+     Recenter at the head creates no entry), and the sitting line
+     is already the stack top (the remote apply archived it at
+     apply time — §1.2's displacing rule — so the press stacks no
+     second copy and Undo uses the apply's record). When no view
+     line can be sampled, fall back to the listening-line origin. */
+  function noteSittingLine(dest){
+    try{
+      var fl = focusedLine();
+      if(!fl || typeof fl.idx !== "number" || fl.item == null){ noteJumpGuarded(dest); return; }
+      if(dest && fl.item === dest.item && fl.idx === dest.idx) return;
+      var st = jumpStack(); var top = st.u[st.u.length - 1];
+      if(top && top.mode === dest.mode && top.item === fl.item && top.idx === fl.idx) return;
+      st.u.push({ mode: dest.mode, item: fl.item, idx: fl.idx, t: fl.start || 0, playing: false });
+      while(st.u.length > JUMP_CAP) st.u.shift();
+      st.r.length = 0;
+      jumpSave();
+      paintJumpBtns();
+      try{ noteJumpMark = { sec: ReaderCore.curSection(), at: Date.now() }; }catch(e){}
+    }catch(e){}
+  }
   $("recenterBtn").addEventListener("click", function(){
     var fg = effFocus();   /* normal Recenter — in a detour it answers to the detour's own focus */
     try{ rlog("info", "recenter.click", { fgMode: fg ? fg.mode : null, fgItem: fg ? fg.item : null, fgIdx: fg ? fg.idx : null, mode: state.mode, item: state.mode === "ang" ? state.ang : state.id, detour: !!detour }); }catch(e){}
@@ -3909,9 +3938,10 @@
     /* §10.9 (row 103): the place he is SITTING on — a view line
        that was never his head — goes into the section's jump
        history before the move, so Undo returns him to it.
-       noteJump records the viewed line and itself records nothing
-       when the destination is the line he is already on. */
-    noteJumpGuarded({ mode: fg.mode, item: fg.item, idx: fg.idx });
+       noteSittingLine records that view line, and records nothing
+       when it is the line he is already on or the apply's archive
+       already holds it. */
+    noteSittingLine({ mode: fg.mode, item: fg.item, idx: fg.idx });
     var audioItem = state.mode === "ang" ? state.ang : state.id;
     var el = (fg.mode === state.mode && audioItem === fg.item) ? focusLineEl(fg) : null;
     if(el){
@@ -8229,18 +8259,49 @@
     document.addEventListener("fullscreenchange", paintFsBtn);
   }
 
-  /* ---------- start: ?ang=N deep link (e.g. from Pankti Voice Search) wins
-     over the saved place; then reopen last opened page if saved ---------- */
+  /* ---------- start: ?ang=N / ?bani=<id> deep links (e.g. from Pankti
+     Voice Search) win over the saved place; then reopen last opened
+     page if saved ---------- */
   (function(){
     bootLandingOpen = true;
-    var linkAng = null, linkLine = null;
+    var linkAng = null, linkLine = null, linkBani = null, linkBaniLine = null;
     try{
       var qs = new URLSearchParams(window.location.search);
       var qa = parseInt(qs.get("ang"), 10);
       if(qa >= 1 && qa <= 1430) linkAng = qa;
       var ql = parseInt(qs.get("line"), 10);
       if(linkAng && ql >= 0 && ql <= 500) linkLine = ql;
+      var qb = qs.get("bani");
+      if(qb && baniById(qb)) linkBani = qb;
+      if(linkBani && ql >= 0 && ql <= 3000) linkBaniLine = ql;
     }catch(e){}
+    if(linkBani){
+      /* ?bani=<id>&line=<l> (Pankti Search, 2026-11-30): the Bani twin
+         of the ?ang= detour below — the link wins for this landing
+         only, its params are stripped, the hit pankti becomes that
+         Bani's own place + head in its own slot, and every saved
+         Paath/Bani place stays untouched. Without a line, the Bani
+         simply opens at its own saved place (loadBani's contract). */
+      try{ var ub = new URL(window.location.href); ub.searchParams.delete("bani"); ub.searchParams.delete("line"); history.replaceState(null, "", ub.href); }catch(e){}
+      var linkBaniObj = baniById(linkBani);
+      if(linkBaniLine != null){
+        detour = { bani: linkBani, idx: linkBaniLine };
+        setMode("free");
+        markRecentSection("free", "bani", linkBani);
+        detourGlf = { mode: "bani", item: linkBani, idx: linkBaniLine, start: null, t: 0, ts: Date.now(), pv: null };
+        var bsBoot = baniSlot(linkBani) || {};
+        bsBoot.place = { mode: "bani", ang: null, id: linkBani, y: 0, t: 0, ts: Date.now(),
+          fl: { item: linkBani, idx: linkBaniLine, src: "view" } };
+        bsBoot.glf = detourGlf;
+        writeBaniSlot(linkBani, bsBoot);
+        pendingRestore = { mode: "bani", ang: null, id: linkBani, y: 0, t: 0,
+          fl: { item: linkBani, idx: linkBaniLine, src: "view" } };
+      } else {
+        detour = { resumed: true };
+        setMode("free");
+      }
+      loadBani(linkBaniObj); return;
+    }
     if(linkAng){
       /* the link wins for this landing only: strip it from the address bar, so a
          later refresh reopens the saved place (wherever the reader has since
@@ -10912,7 +10973,11 @@
   });
 
   /* ---------- Pankti Search popup ----------
-     One search for the whole SGGS, living in the Reader: type a line in
+     One search for the whole corpus — all 1,430 Angs plus all 8 Banis
+     (2026-11-30; the index gained the Banis so Jaap Sahib and the
+     other non-SGGS Banis can be found — see CONTEXT.md §9 and the
+     Pankti Search repo's DESIGN.md Amendment 2026-11-30) — living in
+     the Reader: type a line in
      English or Gurmukhi (fuzzy — the Pankti Search matcher, vendored as
      search-matcher.js / search-transliterate.js), or tap the mic and
      recite. The index (vocab + trigrams + lazy shards) is fetched from
@@ -10970,10 +11035,13 @@
       var byKey = {}, order = [];
       raw.forEach(function(r){
         var p = panktis[r.id]; var key = p ? p.t : String(r.id);
-        if(!byKey[key]){ byKey[key] = { best: r, angs: [] }; order.push(key); }
+        if(!byKey[key]){ byKey[key] = { best: r, angs: [], banis: [] }; order.push(key); }
         var g = byKey[key];
         if(r.score > g.best.score) g.best = r;
-        if(g.angs.indexOf(r.ang) === -1) g.angs.push(r.ang);
+        /* locations are collected separately (Amendment 2026-11-30):
+           a line standing both in SGGS and in a Bani keeps BOTH */
+        if(r.bani){ if(!g.banis.some(function(x){ return x.id === r.bani; })) g.banis.push({ id: r.bani, pa: (p && p.pa) || r.bani, line: r.line }); }
+        else if(g.angs.indexOf(r.ang) === -1) g.angs.push(r.ang);
       });
       return order.map(function(k){ return byKey[k]; }).sort(function(a, b){ return b.best.score - a.best.score; }).slice(0, 10);
     }
@@ -10992,6 +11060,27 @@
         fl: { item: ang, idx: line, src: "view" } };
       loadAng(ang);
     }
+    /* the Bani twin of openHit (Amendment 2026-11-30): the hit line
+       becomes THAT Bani's own place + head in its own slot (never the
+       free-Ang slot, never another Bani's), pendingRestore carries it
+       into loadBani, and the Paath world stays untouched — the same
+       detour contract as an Ang hit, in the Bani's own records. */
+    function openBaniHit(baniId, line){
+      var b = baniById(baniId); if(!b) return;
+      closeSearch();
+      detour = { bani: baniId, idx: line };
+      setMode("free");
+      markRecentSection("free", "bani", baniId);
+      detourGlf = { mode: "bani", item: baniId, idx: line, start: null, t: 0, ts: Date.now(), pv: null };
+      var slot = baniSlot(baniId) || {};
+      slot.place = { mode: "bani", ang: null, id: baniId, y: 0, t: 0, ts: Date.now(),
+        fl: { item: baniId, idx: line, src: "view" } };
+      slot.glf = detourGlf;
+      writeBaniSlot(baniId, slot);
+      pendingRestore = { mode: "bani", ang: null, id: baniId, y: 0, t: 0,
+        fl: { item: baniId, idx: line, src: "view" } };
+      loadBani(b);
+    }
     function renderGroups(groups, foldedChars){
       resultsEl.innerHTML = "";
       if(!groups.length){ setStatus("No match yet — try a few more words of the line."); return; }
@@ -10999,13 +11088,21 @@
       setStatus((foldedChars < 8 || top < 0.50) ? "Best guesses — a few more words would sharpen it:" : groups.length + (groups.length === 1 ? " match" : " matches"));
       groups.forEach(function(g){
         var p = panktis[g.best.id]; if(!p) return;
+        var r = g.best;
         var b = document.createElement("button");
         b.className = "search-hit";
         var t = document.createElement("span"); t.className = "sh-text"; t.textContent = cleanText(p.t);
         var m = document.createElement("span"); m.className = "sh-meta";
-        m.textContent = "ਅੰਗ " + paNum(p.a) + (g.angs.length > 1 ? " · also on " + (g.angs.length - 1) + " more" : "");
+        /* the best location names the hit; every other location of the
+           same line is named too — a Bani location is never collapsed
+           into an Ang, nor an Ang into a Bani */
+        var main = r.bani ? ((p && p.pa) || r.bani) : "ਅੰਗ " + paNum(r.ang);
+        var others = [];
+        g.angs.forEach(function(x){ if(r.bani || x !== r.ang) others.push("ਅੰਗ " + paNum(x)); });
+        g.banis.forEach(function(x){ if(!r.bani || x.id !== r.bani) others.push(x.pa); });
+        m.textContent = main + (others.length ? " · also in " + others.join(", ") : "");
         b.appendChild(t); b.appendChild(m);
-        b.addEventListener("click", function(){ openHit(p.a, p.l); });
+        b.addEventListener("click", function(){ if(r.bani) openBaniHit(r.bani, r.line); else openHit(r.ang, r.line); });
         resultsEl.appendChild(b);
       });
     }
