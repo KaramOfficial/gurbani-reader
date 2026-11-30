@@ -7,7 +7,9 @@ from playwright.async_api import async_playwright
 # DESIGN-FINAL implementation-release suite (build floor 2026-11-29-v4.0).
 # Covers the matrix rows whose mechanisms are NEW in DESIGN-FINAL and
 # have no pre-floor home: SS2.1 settings scope (row 24), the SS2.7
-# playback lease (stream classification, takeover, stale, partition),
+# playback lease (stream classification; rows 104-106: the play-press
+# choice, dual-play self-stop, the playing-section remote move), the
+# SS10.4 live notification (row 102),
 # SS2.1 server-anchored time (row 75), the old-build note (row 76),
 # SS5.7 boot integrity + quota (row 77), SS4.4 conditional reseed
 # (row 78), the SS5.4 journal cap formula (row 79), the SS5.3 swap
@@ -89,6 +91,65 @@ async def log_entries(pg):
 async def libnotes(pg):
     return await pg.evaluate("() => document.getElementById('libNotes') ? document.getElementById('libNotes').textContent : ''")
 
+# --- helpers for the SS2.7 lease rows (104-106) and SS10.4 (row 102) ---
+async def mycid(pg):
+    return await pg.evaluate("() => { const m = JSON.parse(localStorage.getItem('gurbani-reader:sync-v1') || '{}'); return m.cid; }")
+
+async def pres_doc(pg):
+    return await pg.evaluate("() => window.__fakeDb.presDocs['uid-a']") or {}
+
+async def inject_pres(pg, cid, entry):
+    await pg.evaluate("""(args) => { const d = window.__fakeDb.presDocs['uid-a'] = window.__fakeDb.presDocs['uid-a'] || {};
+      d['p_' + args[0]] = args[1]; window.__fakePresNotify('uid-a'); }""", [cid, entry])
+
+async def my_pres(pg):
+    cid = await mycid(pg)
+    pres = await pres_doc(pg)
+    return pres.get("p_" + cid) if cid else None
+
+async def wait_playing(pg, want, tries=16):
+    # poll this device's own presence entry until its playing flag
+    # matches -- the entry is the lease's public face, so it is the
+    # honest witness for "playback started / stopped"
+    for _ in range(tries):
+        mp = await my_pres(pg)
+        if mp is not None and bool(mp.get("playing")) == want: return mp
+        await pg.wait_for_timeout(600)
+    return await my_pres(pg)
+
+async def poll_head(pg, sec, item, idx, tries=16):
+    for _ in range(tries):
+        ch = await core_head(pg, sec)
+        if ch and ch["item"] == item and ch["idx"] == idx: return True
+        await pg.wait_for_timeout(400)
+    return False
+
+async def float_state(pg):
+    return await pg.evaluate("""() => { const f = document.getElementById('headFloat');
+      return { show: f ? f.classList.contains('show') : null, text: f ? f.textContent : '',
+               recenter: f ? f.classList.contains('can-recenter') : null }; }""")
+
+async def wait_log(pg, ev, key=None, val=None, tries=14):
+    # the log flush is debounced -- poll for the witness entry, as
+    # the corpus does wherever the log is the witness
+    for _ in range(tries):
+        entries = await log_entries(pg)
+        hits = [e for e in entries if e.get("ev") == ev and (key is None or (e.get("d") or {}).get(key) == val)]
+        if hits: return hits
+        await pg.wait_for_timeout(600)
+    return []
+
+async def poll_toast(pg, tries=14):
+    for _ in range(tries):
+        ts = await toast_state(pg)
+        if ts["show"]: return ts
+        await pg.wait_for_timeout(300)
+    return await toast_state(pg)
+
+async def toast_state(pg):
+    return await pg.evaluate("""() => { const t = document.getElementById('msgToast');
+      return { show: t ? t.classList.contains('show') : null, text: t ? t.textContent : '' }; }""")
+
 async def main():
     async with async_playwright() as pw:
 
@@ -155,46 +216,402 @@ async def main():
         check("R-lease-stream: a follow record with a dead leaseAt is treated as discrete (sync.apply logged)", bool(ch and ch["item"] == 210) and len(stream_applies) >= 1, ch)
         await b.close()
 
-        # ---------- R-lease-takeover / stale / take (SS2.7) ----------
+        # ---------- R-playchoice (row 104): the play press asks (SS2.7 rule 4) ----------
+        # A live foreign lease on the current Paath: the press opens
+        # the three-answer choice and starts NOTHING. The answers:
+        # cancel (nothing written), play from here (takeover + own
+        # head), continue (takeover + the holder's tracked place --
+        # entry idx for an uncalibrated holder, the pos-projected
+        # line for a calibrated one). Guards: different Paath, stale
+        # holder, offline press are ordinary presses.
         b, pg = await spage4(pw, seed=seed_base(head(196, 38, 1760000000000, 232.3), head(196, 38, 1760000000000, 232.3)))
         now = await pg.evaluate("() => Date.now()")
-        await pg.evaluate("""(now) => { const d = window.__fakeDb.presDocs['uid-a'] = window.__fakeDb.presDocs['uid-a'] || {};
-          d['p_dphone'] = {playing: true, section: 'paath:p1', item: 200, idx: 9, name: 'Chrome - Android', at: now, build: '2026-11-29-v4.0'};
-          window.__fakePresNotify('uid-a'); }""", now)
-        await pg.wait_for_timeout(2500)
-        await pg.evaluate("() => window.__readerSync.leasePlay('paath:p1')")
-        await pg.wait_for_timeout(2500)
-        pres = await pg.evaluate("() => window.__fakeDb.presDocs['uid-a']") or {}
+        await inject_pres(pg, "dphone", {"playing": True, "section": "paath:p1", "item": 200, "idx": 9, "name": "Chrome - Android", "at": now, "build": "2026-11-29-v4.0"})
+        await pg.wait_for_timeout(2000)
+        # the ambient surface (SS2.3): the play affordance names the player
+        pe = await pg.evaluate("() => { const el = document.getElementById('playElsewhere'); return { hidden: el.hidden, text: el.textContent }; }")
+        check("R-playchoice ambient: the section's play affordance reads 'Playing on <device>'",
+              pe["hidden"] is False and "Chrome - Android" in pe["text"], pe)
+        fl0 = await float_state(pg)
+        check("R-playchoice ambient: the state itself raises NO float", fl0["show"] is False, fl0)
+        await pg.evaluate("() => document.getElementById('playBtn').click()")
+        await pg.wait_for_timeout(1200)
+        open_ = await pg.evaluate("() => window.__playChoice.open")
+        gate = await pg.evaluate("() => window.__playChoice.gate")
+        mp = await my_pres(pg)
+        check("R-playchoice: a press against a live lease opens the choice and starts nothing",
+              open_ is True and (mp is None or not mp.get("playing")), (open_, mp))
+        check("R-playchoice: the choice names the holder and their tracked place (entry idx)",
+              bool(gate and gate["name"] == "Chrome - Android" and gate["item"] == 200 and gate["idx"] == 9), gate)
+        # cancel: nothing is written, the holder plays on
+        await pg.evaluate("() => document.getElementById('pcCancel').click()")
+        await pg.wait_for_timeout(1200)
+        pres = await pres_doc(pg)
+        mp = await my_pres(pg)
+        check("R-playchoice cancel: no stop field, no presence change, the holder intact",
+              not any(k.startswith("s_") for k in pres) and pres.get("p_dphone", {}).get("playing") is True
+              and (mp is None or not mp.get("playing")), list(pres.keys()))
+        # press again -> play from here: takeover on the ANSWER, from my own head
+        await pg.evaluate("() => document.getElementById('playBtn').click()")
+        await pg.wait_for_timeout(800)
+        await pg.evaluate("() => document.getElementById('pcHere').click()")
+        mp = await wait_playing(pg, True)
+        pres = await pres_doc(pg)
         stop = pres.get("s_dphone")
-        mycid = await pg.evaluate("() => { const m = JSON.parse(localStorage.getItem('gurbani-reader:sync-v1') || '{}'); return m.cid; }")
+        cid = await mycid(pg)
+        ch = await core_head(pg, "paath:p1")
+        check("R-playchoice play-from-here: playback starts and the holder is stopped BY CID",
+              bool(mp and mp.get("playing") and stop and stop.get("by") == cid and stop.get("section") == "paath:p1"), (mp, stop))
+        check("R-playchoice play-from-here: playback is from this device's own head (same Ang)",
+              bool(ch and ch["item"] == 196), ch)
+        await wait_log(pg, "sync.lease", "event", "takeover")
+        await pg.wait_for_timeout(1500)
         entries = await log_entries(pg)
-        check("R-lease-takeover: pressing play stops the live holder BY CID on the presence doc",
-              bool(stop and stop.get("by") == mycid and stop.get("section") == "paath:p1"), stop)
-        check("R-lease-takeover: the takeover is logged (sync.lease takeover)",
-              any(e.get("ev") == "sync.lease" and (e.get("d") or {}).get("event") == "takeover" for e in entries), None)
-        # stale claim: the holder's entry is older than the window
-        await pg.evaluate("""(now) => { const d = window.__fakeDb.presDocs['uid-a'];
-          d['p_dphone'] = {playing: true, section: 'paath:p1', item: 200, idx: 9, name: 'Chrome - Android', at: now - 200000, build: '2026-11-29-v4.0'};
-          delete d['s_dphone'];
-          window.__fakePresNotify('uid-a'); }""", now)
-        await pg.wait_for_timeout(2000)
-        await pg.evaluate("() => { window.__readerSync.leasePlay('paath:p2'); }")   # different section first: resets myPres playing state for p1 purposes
-        await pg.evaluate("() => window.__readerSync.leasePlay('paath:p1')")
-        await pg.wait_for_timeout(2000)
-        pres = await pg.evaluate("() => window.__fakeDb.presDocs['uid-a']") or {}
-        entries = await log_entries(pg)
-        check("R-lease-stale: a stale claim is NOT stopped (no s_ field) and the take is logged as stale",
-              "s_dphone" not in pres and any(e.get("ev") == "sync.lease" and (e.get("d") or {}).get("event") == "stale" for e in entries), list(pres.keys()))
+        check("R-playchoice: exactly one takeover is logged -- on the answer, never the press",
+              len([e for e in entries if e.get("ev") == "sync.lease" and (e.get("d") or {}).get("event") == "takeover"]) == 1,
+              [e.get("d") for e in entries if e.get("ev") == "sync.lease"])
         await b.close()
 
-        # partition: no presence data at all -- pressing play is a plain take, nothing is stopped
+        # continue, UNcalibrated holder: the place is the pushed head
+        # / entry idx. The holder's follow stream has been keeping
+        # the synced head current (a stream record, silently
+        # applied) -- that IS the pushed head the answer uses.
         b, pg = await spage4(pw, seed=seed_base(head(196, 38, 1760000000000, 232.3), head(196, 38, 1760000000000, 232.3)))
-        await pg.evaluate("() => window.__readerSync.leasePlay('paath:p1')")
-        await pg.wait_for_timeout(2000)
-        pres = await pg.evaluate("() => window.__fakeDb.presDocs['uid-a']") or {}
+        now = await pg.evaluate("() => Date.now()")
+        await inject_sec(pg, sec_rec(200, 9, now + 1000, reason="follow", leaseAt=now, start=88.97))
+        seen0 = await poll_head(pg, "paath:p1", 200, 9)
+        await inject_pres(pg, "dphone", {"playing": True, "section": "paath:p1", "item": 200, "idx": 9, "name": "Chrome - Android", "at": now, "build": "2026-11-29-v4.0"})
+        await pg.wait_for_timeout(1500)
+        await pg.evaluate("() => document.getElementById('playBtn').click()")
+        await pg.wait_for_timeout(800)
+        gate = await pg.evaluate("() => window.__playChoice.gate")
+        await pg.evaluate("() => document.getElementById('pcContinue').click()")
+        mp = await wait_playing(pg, True)
+        await pg.wait_for_timeout(2200)   # follow has its chance to displace a wrong seek
+        seen = await poll_head(pg, "paath:p1", 200, 9)
+        pres = await pres_doc(pg)
+        check("R-playchoice continue (uncalibrated): plays from the holder's pushed place (200/9), holder stopped",
+              bool(seen0 and gate and gate["item"] == 200 and gate["idx"] == 9 and mp and mp.get("playing") and seen and pres.get("s_dphone")), (seen0, gate, mp, seen, list(pres.keys())))
+        await b.close()
+
+        # continue, CALIBRATED holder: the place is the pos-projected
+        # line. The view must sit on the holder's Ang for the
+        # projection to have timing data (seed carries the view
+        # record at Ang 196, as a real reading device would).
+        seed196 = seed_base(head(196, 38, 1760000000000, 232.3), head(196, 38, 1760000000000, 232.3))
+        seed196["gurbani-reader:last-v1"] = json.dumps({"mode": "ang", "id": None, "ang": 196, "y": 0, "t": 232.3, "ts": 1760000000000, "fl": {"item": 196, "idx": 38, "start": 232.3, "src": "view"}})
+        b, pg = await spage4(pw, seed=seed196)
+        now = await pg.evaluate("() => Date.now()")
+        est = await pg.evaluate("() => window.__readerSync.core.estServerNow()")
+        # the holder entered line 5 twenty media-seconds ago (rate 1):
+        # the projection on this device advances past the entry idx
+        await inject_pres(pg, "dphone", {"playing": True, "section": "paath:p1", "item": 196, "idx": 5, "name": "Chrome - Android", "at": now, "build": "2026-11-29-v4.0", "pos": {"lineStart": est - 20000, "rate": 1}})
+        await pg.wait_for_timeout(2500)
+        await pg.evaluate("() => document.getElementById('playBtn').click()")
+        await pg.wait_for_timeout(800)
+        gate = await pg.evaluate("() => window.__playChoice.gate")
+        check("R-playchoice continue (calibrated): the gate place is the PROJECTED line, past the entry idx",
+              bool(gate and gate["item"] == 196 and gate["idx"] is not None and gate["idx"] > 5), gate)
+        await pg.evaluate("() => document.getElementById('pcContinue').click()")
+        mp = await wait_playing(pg, True)
+        seen = await poll_head(pg, "paath:p1", 196, gate["idx"] if gate else -1)
+        check("R-playchoice continue (calibrated): playback lands on the projected line and plays",
+              bool(mp and mp.get("playing") and seen), (mp, seen, gate))
+        await b.close()
+
+        # different Paath: the lease is per-section -- an ordinary press
+        b, pg = await spage4(pw, seed=seed_base(head(196, 38, 1760000000000, 232.3), head(196, 38, 1760000000000, 232.3)))
+        now = await pg.evaluate("() => Date.now()")
+        await inject_pres(pg, "dphone", {"playing": True, "section": "paath:p2", "item": 200, "idx": 9, "name": "Chrome - Android", "at": now, "build": "2026-11-29-v4.0"})
+        await pg.wait_for_timeout(1500)
+        await pg.evaluate("() => document.getElementById('playBtn').click()")
+        await pg.wait_for_timeout(600)
+        open_ = await pg.evaluate("() => window.__playChoice.open")
+        mp = await wait_playing(pg, True)
+        pres = await pres_doc(pg)
+        check("R-playchoice different Paath: no choice, playback starts, no stop written",
+              open_ is False and bool(mp and mp.get("playing")) and not any(k.startswith("s_") for k in pres), (open_, mp, list(pres.keys())))
+        await b.close()
+
+        # stale holder: no lease at all -- a plain take, noted as stale
+        b, pg = await spage4(pw, seed=seed_base(head(196, 38, 1760000000000, 232.3), head(196, 38, 1760000000000, 232.3)))
+        now = await pg.evaluate("() => Date.now()")
+        await inject_pres(pg, "dphone", {"playing": True, "section": "paath:p1", "item": 200, "idx": 9, "name": "Chrome - Android", "at": now - 200000, "build": "2026-11-29-v4.0"})
+        await pg.wait_for_timeout(1500)
+        await pg.evaluate("() => document.getElementById('playBtn').click()")
+        await pg.wait_for_timeout(600)
+        open_ = await pg.evaluate("() => window.__playChoice.open")
+        mp = await wait_playing(pg, True)
+        pres = await pres_doc(pg)
+        stale_hits = await wait_log(pg, "sync.lease", "event", "stale")
+        check("R-playchoice stale: no choice, a plain take, no stop -- logged as a stale take",
+              open_ is False and bool(mp and mp.get("playing")) and not any(k.startswith("s_") for k in pres)
+              and bool(stale_hits), (open_, list(pres.keys())))
+        await b.close()
+
+        # offline press: a plain take; the stop publishes at the reconnect settle
+        b, pg = await spage4(pw, seed=seed_base(head(196, 38, 1760000000000, 232.3), head(196, 38, 1760000000000, 232.3)))
+        await pg.evaluate("() => Object.defineProperty(window.navigator, 'onLine', { configurable: true, get: () => false })")
+        await pg.evaluate("() => document.getElementById('playBtn').click()")
+        await pg.wait_for_timeout(600)
+        open_ = await pg.evaluate("() => window.__playChoice.open")
+        mp = await wait_playing(pg, True)
+        off_hits = await wait_log(pg, "sync.lease", "via", "offline")
+        check("R-playchoice offline: no choice can be known -- a plain take, registered as offline",
+              open_ is False and bool(mp and mp.get("playing"))
+              and any((e.get("d") or {}).get("event") == "take" for e in off_hits), (open_, mp))
+        # reconnect: the holder is discovered at the settle -- the takeover publishes
+        await pg.evaluate("() => Object.defineProperty(window.navigator, 'onLine', { configurable: true, get: () => true })")
+        now = await pg.evaluate("() => Date.now()")
+        await inject_pres(pg, "dphone", {"playing": True, "section": "paath:p1", "item": 200, "idx": 9, "name": "Chrome - Android", "at": now, "build": "2026-11-29-v4.0"})
+        await pg.wait_for_timeout(2500)
+        pres = await pres_doc(pg)
         entries = await log_entries(pg)
-        check("R-lease-partition: with the holder partitioned away, play is a take and no stop is written",
-              not any(k.startswith("s_") for k in pres.keys()) and any(e.get("ev") == "sync.lease" and (e.get("d") or {}).get("event") == "take" for e in entries), list(pres.keys()))
+        check("R-playchoice offline: at the reconnect settle the stop publishes to the discovered holder",
+              bool(pres.get("s_dphone")) and any(e.get("ev") == "sync.lease" and (e.get("d") or {}).get("event") == "takeover" and (e.get("d") or {}).get("via") == "reconnect" for e in entries), list(pres.keys()))
+        await b.close()
+
+        # ---------- R-dualplay (row 105): dual play resolves by self-stop (SS2.7 rule 6) ----------
+        # Both devices live-playing the same Paath (near-simultaneous
+        # presses / a partition healing into dual play -- the same
+        # first-sight mechanism): the OLDER playing presence yields.
+        b, pg = await spage4(pw, seed=seed_base(head(196, 38, 1760000000000, 232.3), head(196, 38, 1760000000000, 232.3)))
+        await pg.evaluate("() => document.getElementById('playBtn').click()")
+        mp = await wait_playing(pg, True)
+        my_at = mp.get("at") if mp else 0
+        await inject_pres(pg, "dwin", {"playing": True, "section": "paath:p1", "item": 200, "idx": 9, "name": "Chrome - Windows", "at": my_at + 5000, "build": "2026-11-29-v4.0"})
+        mp = await wait_playing(pg, False)
+        yield_hits = await wait_log(pg, "sync.lease", "event", "yield")
+        sf = await pg.evaluate("() => { const f = document.getElementById('stopFloat'); return { show: f ? f.classList.contains('show') : null, text: f ? f.textContent : '' }; }")
+        pres = await pres_doc(pg)
+        check("R-dualplay: the older presence yields -- it pauses itself and republishes not-playing",
+              bool(mp is not None and not mp.get("playing")) and bool(yield_hits), mp)
+        check("R-dualplay: exactly the row-74 float, naming the winner; NO stop field is written",
+              sf["show"] is True and "Chrome - Windows" in sf["text"] and not any(k.startswith("s_") for k in pres), (sf, list(pres.keys())))
+        check("R-dualplay: the winner's entry is untouched",
+              pres.get("p_dwin", {}).get("playing") is True and pres.get("p_dwin", {}).get("at") == my_at + 5000, pres.get("p_dwin"))
+        ch1 = await core_head(pg, "paath:p1")
+        await pg.wait_for_timeout(2200)
+        ch2 = await core_head(pg, "paath:p1")
+        check("R-dualplay: the yielded device writes no further follow records",
+              bool(ch1 and ch2 and ch1["item"] == ch2["item"] and ch1["idx"] == ch2["idx"] and ch1["actTs"] == ch2["actTs"]), (ch1, ch2))
+        await b.close()
+
+        # the fresher device does nothing: an OLDER foreign entry changes nothing
+        b, pg = await spage4(pw, seed=seed_base(head(196, 38, 1760000000000, 232.3), head(196, 38, 1760000000000, 232.3)))
+        await pg.evaluate("() => document.getElementById('playBtn').click()")
+        mp = await wait_playing(pg, True)
+        my_at = mp.get("at") if mp else 0
+        await inject_pres(pg, "dwin", {"playing": True, "section": "paath:p1", "item": 200, "idx": 9, "name": "Chrome - Windows", "at": my_at - 5000, "build": "2026-11-29-v4.0"})
+        await pg.wait_for_timeout(2500)
+        mp = await my_pres(pg)
+        entries = await log_entries(pg)
+        sf = await pg.evaluate("() => document.getElementById('stopFloat').classList.contains('show')")
+        check("R-dualplay: the fresher device plays on untouched -- no yield, no float",
+              bool(mp and mp.get("playing")) and sf is False
+              and not any(e.get("ev") == "sync.lease" and (e.get("d") or {}).get("event") == "yield" for e in entries), mp)
+        await b.close()
+
+        # at tie: the CID order decides -- a greater foreign CID wins, a smaller one loses
+        b, pg = await spage4(pw, seed=seed_base(head(196, 38, 1760000000000, 232.3), head(196, 38, 1760000000000, 232.3)))
+        await pg.evaluate("() => document.getElementById('playBtn').click()")
+        mp = await wait_playing(pg, True)
+        my_at = mp.get("at") if mp else 0
+        cid = await mycid(pg)
+        await inject_pres(pg, cid + "z", {"playing": True, "section": "paath:p1", "item": 200, "idx": 9, "name": "Chrome - Windows", "at": my_at, "build": "2026-11-29-v4.0"})
+        mp = await wait_playing(pg, False)
+        check("R-dualplay tie: equal at, greater foreign CID -- this device yields",
+              bool(mp is not None and not mp.get("playing")), mp)
+        await b.close()
+        b, pg = await spage4(pw, seed=seed_base(head(196, 38, 1760000000000, 232.3), head(196, 38, 1760000000000, 232.3)))
+        await pg.evaluate("() => document.getElementById('playBtn').click()")
+        mp = await wait_playing(pg, True)
+        my_at = mp.get("at") if mp else 0
+        cid = await mycid(pg)
+        smaller = await pg.evaluate("""(cid) => { for(let i = 0; i < cid.length; i++){ const c = cid.charCodeAt(i); if(c > 48) return cid.slice(0, i) + String.fromCharCode(c - 1) + 'z'.repeat(cid.length - i - 1); } return '0'; }""", cid)
+        await inject_pres(pg, smaller, {"playing": True, "section": "paath:p1", "item": 200, "idx": 9, "name": "Chrome - Windows", "at": my_at, "build": "2026-11-29-v4.0"})
+        await pg.wait_for_timeout(2500)
+        mp = await my_pres(pg)
+        entries = await log_entries(pg)
+        check("R-dualplay tie: equal at, smaller foreign CID -- this device plays on",
+              bool(mp and mp.get("playing"))
+              and not any(e.get("ev") == "sync.lease" and (e.get("d") or {}).get("event") == "yield" for e in entries), (mp, smaller, cid))
+        await b.close()
+
+        # rule-4 carve-out: a completed takeover is NOT undone by the
+        # stopped holder's late heartbeat making its entry fresher
+        b, pg = await spage4(pw, seed=seed_base(head(196, 38, 1760000000000, 232.3), head(196, 38, 1760000000000, 232.3)))
+        now = await pg.evaluate("() => Date.now()")
+        await inject_pres(pg, "dphone", {"playing": True, "section": "paath:p1", "item": 200, "idx": 9, "name": "Chrome - Android", "at": now, "build": "2026-11-29-v4.0"})
+        await pg.wait_for_timeout(1500)
+        await pg.evaluate("() => document.getElementById('playBtn').click()")
+        await pg.wait_for_timeout(800)
+        await pg.evaluate("() => document.getElementById('pcHere').click()")
+        mp = await wait_playing(pg, True)
+        now = await pg.evaluate("() => Date.now()")
+        await inject_pres(pg, "dphone", {"playing": True, "section": "paath:p1", "item": 200, "idx": 9, "name": "Chrome - Android", "at": now + 5000, "build": "2026-11-29-v4.0"})
+        await pg.wait_for_timeout(2500)
+        mp = await my_pres(pg)
+        entries = await log_entries(pg)
+        check("R-dualplay carve-out: after a rule-4 takeover the taker never yields to the stopped holder's late heartbeat",
+              bool(mp and mp.get("playing"))
+              and not any(e.get("ev") == "sync.lease" and (e.get("d") or {}).get("event") == "yield" for e in entries), mp)
+        await b.close()
+
+        # ---------- R-playingmove (row 106): a discrete move onto the playing section (SS2.7 rule 7) ----------
+        b, pg = await spage4(pw, seed=seed_base(head(196, 38, 1760000000000, 232.3), head(196, 38, 1760000000000, 232.3)))
+        await pg.evaluate("() => document.getElementById('playBtn').click()")
+        mp = await wait_playing(pg, True)
+        ch0 = await core_head(pg, "paath:p1")
+        now = await pg.evaluate("() => Date.now()")
+        await inject_sec(pg, sec_rec(200, 9, now + 1000, reason="assign", start=56.2))
+        seen = await poll_head(pg, "paath:p1", 200, 9)
+        fl = await float_state(pg)
+        mp = await my_pres(pg)
+        check("R-playingmove live arrival: the record applies, exactly one float with Recenter attached, playback plays on",
+              bool(seen and fl["show"] is True and fl["recenter"] is True and mp and mp.get("playing")), (seen, fl, mp))
+        # Recenter pressed (the float's own tap -- it routes through
+        # the Recenter island's handler): playback seeks to the
+        # remote place, the place left behind is archived (SS10.9)
+        await pg.evaluate("() => document.getElementById('headFloat').click()")
+        await pg.wait_for_timeout(2200)
+        seek_hits = await wait_log(pg, "recenter.seekplay", "item", 200)
+        mp = await my_pres(pg)
+        fl = await float_state(pg)
+        jumps = await pg.evaluate("() => localStorage.getItem('gurbani-reader:v3-jumps')")
+        archived = False
+        try:
+            for st in (J(jumps) or {}).values():
+                for e in (st.get("u") or []):
+                    if ch0 and e.get("item") == ch0["item"] and e.get("idx") == ch0["idx"]: archived = True
+        except Exception: pass
+        check("R-playingmove Recenter: playback seeks to the remote place and plays on",
+              any((e.get("d") or {}).get("idx") == 9 for e in seek_hits)
+              and bool(mp and mp.get("playing")) and fl["show"] is False, (mp, fl))
+        check("R-playingmove Recenter: the place left behind is in the jump history (returnable)",
+              archived, (ch0, jumps))
+        await b.close()
+
+        # Recenter NOT pressed: playback plays on; the record stands in the journal
+        b, pg = await spage4(pw, seed=seed_base(head(196, 38, 1760000000000, 232.3), head(196, 38, 1760000000000, 232.3)))
+        await pg.evaluate("() => document.getElementById('playBtn').click()")
+        mp = await wait_playing(pg, True)
+        now = await pg.evaluate("() => Date.now()")
+        await inject_sec(pg, sec_rec(205, 3, now + 1000, reason="assign", start=100.0))
+        seen = await poll_head(pg, "paath:p1", 205, 3)
+        await pg.wait_for_timeout(2500)
+        mp = await my_pres(pg)
+        apply_hits = await wait_log(pg, "sync.apply", "item", 205)
+        check("R-playingmove not pressed: playback plays on and the remote record stands (store + journal)",
+              bool(seen and mp and mp.get("playing")) and bool(apply_hits), (seen, mp))
+        await b.close()
+
+        # reconnect-settle form: the move is met in a settle snapshot
+        # (a whole-doc delivery) while playing -- the same response
+        b, pg = await spage4(pw, seed=seed_base(head(196, 38, 1760000000000, 232.3), head(196, 38, 1760000000000, 232.3)))
+        await pg.evaluate("() => document.getElementById('playBtn').click()")
+        mp = await wait_playing(pg, True)
+        now = await pg.evaluate("() => Date.now()")
+        rec = sec_rec(210, 4, now + 1000, reason="assign", start=20.0)
+        await pg.evaluate("""(rec) => { const d = window.__fakeDb.docs['uid-a'] = window.__fakeDb.docs['uid-a'] || {};
+          d['sec_paath_p1'] = JSON.stringify(rec); d['sec_paath_p1_at'] = 1900000099000; d['sec_paath_p1_by'] = rec.dev;
+          window.__fakeNotify('uid-a'); }""", rec)
+        seen = await poll_head(pg, "paath:p1", 210, 4)
+        fl = await float_state(pg)
+        mp = await my_pres(pg)
+        check("R-playingmove settle form: float once, playback uninterrupted",
+              bool(seen and fl["show"] is True and mp and mp.get("playing")), (seen, fl, mp))
+        await b.close()
+
+        # ---------- R-livenotify (row 102): the SS10.4 notification, crossed ----------
+        # (the on-screen Paath float is carried by R-lease-stream's
+        # discrete case above; here: the other section kinds, the
+        # off-screen toast, one-settle convergence, night damping)
+        # off-screen section: one informational toast, no Recenter
+        # (night pinned off -- the toast is priority-1 and would
+        # otherwise be damped by the harness's pre-06:00 clock; the
+        # night behaviour itself is staged in the night block below)
+        b, pg = await spage4(pw, seed=seed_base(head(196, 38, 1760000000000, 232.3), head(196, 38, 1760000000000, 232.3)))
+        await pg.evaluate("() => window.__floatQ._setNight(false)")
+        now = await pg.evaluate("() => Date.now()")
+        await inject_sec(pg, sec_rec(200, 9, now + 1000, reason="assign", start=56.2), field="sec_paath_p2")
+        ts = await poll_toast(pg)
+        fl = await float_state(pg)
+        check("R-livenotify off-screen: one toast naming section + place, no head float",
+              ts["show"] is True and "Sehaj Paath" in ts["text"] and "੨੦੦" in ts["text"] and fl["show"] is False, (ts, fl))
+        await b.close()
+
+        # two discrete changes in one settle: one float, for the winner
+        b, pg = await spage4(pw, seed=seed_base(head(196, 38, 1760000000000, 232.3), head(196, 38, 1760000000000, 232.3)))
+        now = await pg.evaluate("() => Date.now()")
+        r1 = sec_rec(205, 3, now + 1000, reason="assign", start=100.0)
+        r2 = sec_rec(210, 7, now + 2000, reason="assign", start=20.0)
+        await pg.evaluate("""(recs) => { const d = window.__fakeDb.docs['uid-a'] = window.__fakeDb.docs['uid-a'] || {};
+          d['sec_paath_p1'] = JSON.stringify(recs[0]); d['sec_paath_p1_at'] = 1900000099000; d['sec_paath_p1_by'] = recs[0].dev;
+          d['sec_paath_p1'] = JSON.stringify(recs[1]); d['sec_paath_p1_at'] = 1900000099500; d['sec_paath_p1_by'] = recs[1].dev;
+          window.__fakeNotify('uid-a'); }""", [r1, r2])
+        seen = await poll_head(pg, "paath:p1", 210, 7)
+        fl = await float_state(pg)
+        check("R-livenotify one settle, two changes: the float names the WINNING record only",
+              bool(seen and fl["show"] is True and "੨੧੦" in fl["text"] and "੨੦੫" not in fl["text"]), (seen, fl))
+        await b.close()
+
+        # on-screen Bani: the float law is section-kind blind
+        b, pg = await spage4(pw, seed=seed_base(head(196, 38, 1760000000000, 232.3), head(196, 38, 1760000000000, 232.3)))
+        await pg.evaluate("() => { const btn = document.querySelector('#baniGrid [data-bani=\"japji\"]'); if(btn) btn.click(); }")
+        cur = None
+        for _ in range(10):
+            cur = await pg.evaluate("() => window.__readerSync.core.curSection()")
+            if cur == "bani:japji": break
+            await pg.wait_for_timeout(600)
+        now = await pg.evaluate("() => Date.now()")
+        await inject_sec(pg, {"v": 3, "mode": "bani", "item": "japji", "idx": 5, "start": 60.0, "pv": None, "actTs": now + 1000, "dev": "dforeignphone", "reason": "assign", "intentTs": now + 1000}, field="sec_bani_japji")
+        await pg.wait_for_timeout(3000)
+        fl = await float_state(pg)
+        check("R-livenotify on-screen Bani: one head float naming the Bani",
+              cur == "bani:japji" and fl["show"] is True and "ਜਪੁਜੀ" in fl["text"], (cur, fl))
+        await b.close()
+
+        # on-screen free reading: the same float
+        b, pg = await spage4(pw, seed=seed_base(head(196, 38, 1760000000000, 232.3), head(196, 38, 1760000000000, 232.3)))
+        await pg.evaluate("() => document.getElementById('paathBtn').click()")
+        await pg.wait_for_timeout(800)
+        await pg.evaluate("() => { const r = document.querySelector('#paathPop [data-pop-row=\"free\"]'); if(r) r.click(); }")
+        cur = None
+        for _ in range(10):
+            cur = await pg.evaluate("() => window.__readerSync.core.curSection()")
+            if cur == "free": break
+            await pg.wait_for_timeout(600)
+        now = await pg.evaluate("() => Date.now()")
+        await inject_sec(pg, sec_rec(215, 2, now + 1000, reason="assign", start=10.0), field="sec_free")
+        await pg.wait_for_timeout(3000)
+        fl = await float_state(pg)
+        check("R-livenotify on-screen free: one head float for the free section",
+              cur == "free" and fl["show"] is True and "੨੧੫" in fl["text"], (cur, fl))
+        await b.close()
+
+        # night: the head float still reaches the reader; the
+        # priority-1 toast is held (damped) until an interaction
+        b, pg = await spage4(pw, seed=seed_base(head(196, 38, 1760000000000, 232.3), head(196, 38, 1760000000000, 232.3)))
+        await pg.evaluate("() => window.__floatQ._setNight(true)")
+        now = await pg.evaluate("() => Date.now()")
+        await inject_sec(pg, sec_rec(200, 9, now + 1000, reason="assign", start=56.2), field="sec_paath_p2")
+        await pg.wait_for_timeout(2500)
+        ts = await toast_state(pg)
+        q = await pg.evaluate("() => window.__floatQ.state()")
+        check("R-livenotify night: the informational toast is damped (held, not shown)",
+              ts["show"] is False and "toast" in (q.get("queued") or []), (ts, q))
+        await pg.evaluate("() => document.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))")
+        ts = await poll_toast(pg)
+        check("R-livenotify night: the held toast is released by the next interaction",
+              ts["show"] is True and "Sehaj Paath" in ts["text"], ts)
+        now = await pg.evaluate("() => Date.now()")
+        await inject_sec(pg, sec_rec(205, 3, now + 2000, reason="assign", start=100.0))
+        await pg.wait_for_timeout(2500)
+        fl = await float_state(pg)
+        check("R-livenotify night: the on-screen head float is NOT damped",
+              fl["show"] is True and "੨੦੫" in fl["text"], fl)
+        await pg.evaluate("() => window.__floatQ._setNight(false)")
         await b.close()
 
         # ---------- R-clockbehind + R-uncalibrated (row 75) ----------

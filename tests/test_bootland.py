@@ -334,11 +334,13 @@ async def main():
         # ---------- R-bootworld (row 101): boot-world (B) for established devices ----------
         # An established device boots into its own world (p1, Ang 210,
         # head stamped T0). At the first settle the household picture
-        # is compared: the max-actTs head wins the boot world only
-        # when it is a different section AND clearly newer (wide
-        # margin = 1 h, STATE decision #1). The winner here is a
-        # Bani — the owner's commonest case, and the one the fresh
-        # landing's kind derivation used to misroute.
+        # is compared: the max-actTs head wins the boot world whenever
+        # it is a different section — NO margin, no recency test of
+        # any kind (row 101 as amended 2026-11-30, §15 item 1: the
+        # 1 h close-call guard is deleted; devices stay in sync,
+        # simply). The winner here is a Bani — the owner's commonest
+        # case, and the one the fresh landing's kind derivation used
+        # to misroute.
         T0 = 1760000000000
         def seed_est(recent=True):
             s = {
@@ -378,15 +380,19 @@ async def main():
               bool(rc and J(rc).get("section") == "bani:japji"), rc)
         await b.close()
 
-        # close call (10 min newer): the boot stays in its own world
+        # minutes-newer (10 min): NO margin remains — the boot lands
+        # on the household's latest section, exactly as the hours-
+        # newer case does (row 101 as amended: the close-call case
+        # is deleted from the design, so it is deleted here; a
+        # "close-call" skip must never appear again)
         b, pg = await spage5(pw, docs=cloud_bw(T0 + 600000), seed=seed_est(), wait=7000)
         entries = await log_entries(pg)
+        landed = [e for e in entries if e.get("ev") == "land.bootworld"]
         cur = await pg.evaluate("() => window.__readerSync.core.curSection()")
-        check("R-bootworld a close call (10 min) stays in the device's own world",
-              not any(e.get("ev") == "land.bootworld" for e in entries)
-              and any(e.get("ev") == "land.bootworld.skip" and (e.get("d") or {}).get("why") == "close-call" for e in entries)
-              and cur == "paath:p1",
-              (cur, [e.get("d") for e in entries if e.get("ev") == "land.bootworld.skip"]))
+        check("R-bootworld a minutes-newer household place (10 min) takes the boot world — no margin",
+              bool(landed and (landed[0].get("d") or {}).get("section") == "bani:japji" and cur == "bani:japji")
+              and not any((e.get("d") or {}).get("why") == "close-call" for e in entries),
+              (cur, landed[:1], [e.get("ev") for e in entries if "bootworld" in str(e.get("ev"))]))
         await b.close()
 
         # this device's own world IS the household's latest: stays
@@ -426,6 +432,133 @@ async def main():
               and not any(e.get("ev") == "land.bootworld" for e in entries),
               [e.get("d") for e in entries if e.get("ev") == "land.bootworld.skip"])
         await b.close()
+        # ---------- R-recenterback (row 103): Recenter is a returnable jump (SS10.9) ----------
+        # (a) a remote apply displaces this device's head -> the
+        # displaced head is archived at apply time; Recenter lands
+        # on the new head (writing no head); Undo returns to the
+        # pre-apply head. (b) the reader sits on a non-head view
+        # line -> the PRESS archives the view line first; Undo
+        # returns to it. (c) Recenter at the head records nothing.
+        # Cases (a) and (b) run for a Paath and a Bani.
+        async def inject_sec5(pg, rec, field, stamp=1900000099000, by=None):
+            js = ("() => { const d = window.__fakeDb.docs['uid-a'] = window.__fakeDb.docs['uid-a'] || {};"
+                  " d['%s'] = %s; d['%s_at'] = %d; d['%s_by'] = '%s';"
+                  " window.__fakeNotify('uid-a'); }") % (field, json.dumps(json.dumps(rec)), field, stamp, field, by or rec.get("dev") or "dphone")
+            await pg.evaluate(js)
+        async def head5(pg, sec):
+            return await pg.evaluate("() => { const r = window.__readerSync.core.get(%s); return r ? {item: r.item, idx: r.idx, actTs: r.actTs, dev: r.dev} : null; }" % json.dumps(sec))
+        async def view5(pg, sec):
+            # the view slice is keyed by WORLD (§1.1 viewRecord: per
+            # worldKey "paath"|"free"), not by section; the place lives
+            # in the record's fl {item, idx, start, src}. A Bani is read
+            # in the detour world -> "free"; a Paath -> "paath".
+            world = "paath" if sec.startswith("paath") else "free"
+            return await pg.evaluate("() => { const v = window.__readerSync.core.viewGet(%s); return v && v.fl ? {item: v.fl.item, idx: v.fl.idx} : null; }" % json.dumps(world))
+        async def poll_view5(pg, sec, item, idx, tries=12):
+            for _ in range(tries):
+                v = await view5(pg, sec)
+                if v and v["item"] == item and v["idx"] == idx: return True
+                await pg.wait_for_timeout(500)
+            return False
+        async def jumps_u5(pg):
+            raw = await pg.evaluate("() => localStorage.getItem('gurbani-reader:v3-jumps')")
+            out = []
+            try:
+                for st in (J(raw) or {}).values(): out.extend(st.get("u") or [])
+            except Exception: pass
+            return out
+        def cloud_p1(item, idx, act_ts):
+            return {"uid-a": {
+                "rec_paaths": PAATHS, "rec_paaths_at": 1900000099000, "rec_paaths_by": "ddesk",
+                "sec_paath_p1": json.dumps({"v": 3, "mode": "ang", "item": item, "idx": idx, "start": 40.0, "pv": None, "actTs": act_ts, "dev": "ddesk", "reason": "follow", "intentTs": act_ts}),
+                "sec_paath_p1_at": 1900000099000, "sec_paath_p1_by": "ddesk"}}
+        T9 = 1760000000000
+
+        # (a) Paath
+        b, pg = await spage5(pw, docs=cloud_p1(196, 38, T9), seed=seed_base(head(196, 38, T9, 232.3), head(196, 38, T9, 232.3)), wait=7000)
+        await inject_sec5(pg, {"v": 3, "mode": "ang", "item": 200, "idx": 9, "start": 56.2, "pv": None, "actTs": T9 + 7200000, "dev": "dphone", "reason": "assign", "intentTs": T9 + 7200000}, "sec_paath_p1", stamp=1900000099500, by="dphone")
+        await pg.wait_for_timeout(3000)
+        h = await head5(pg, "paath:p1")
+        u = await jumps_u5(pg)
+        rc = await pg.evaluate("() => document.getElementById('recenterBtn').classList.contains('show')")
+        check("R-recenterback (a) Paath: the remote apply displaces the head and archives the old head at apply time",
+              bool(h and h["item"] == 200 and h["idx"] == 9) and any(e.get("item") == 196 and e.get("idx") == 38 for e in u) and rc is True, (h, u, rc))
+        await pg.click("#recenterBtn")
+        landed = await poll_view5(pg, "paath:p1", 200, 9)
+        h = await head5(pg, "paath:p1")
+        check("R-recenterback (a) Paath: Recenter lands on the new head and the move writes no head",
+              landed and bool(h and h["item"] == 200 and h["idx"] == 9 and h["actTs"] == T9 + 7200000 and h["dev"] == "dphone"), (landed, h))
+        await pg.evaluate("() => document.getElementById('jumpUndo').click()")
+        back = await poll_view5(pg, "paath:p1", 196, 38)
+        check("R-recenterback (a) Paath: Undo returns to the pre-apply head", back, await view5(pg, "paath:p1"))
+        await b.close()
+
+        # (b) Paath: sitting on a non-head view line
+        b, pg = await spage5(pw, docs=cloud_p1(196, 38, T9), seed=seed_base(head(196, 38, T9, 232.3), head(196, 38, T9, 232.3)), wait=7000)
+        await pg.mouse.move(200, 400)
+        await pg.mouse.wheel(0, 4200)
+        await pg.wait_for_timeout(1800)
+        v0 = await view5(pg, "paath:p1")
+        u0 = await jumps_u5(pg)
+        check("R-recenterback (b) Paath: the reader is sitting on a non-head view line",
+              bool(v0 and (v0["item"] != 196 or v0["idx"] != 38)), v0)
+        await pg.click("#recenterBtn")
+        landed = await poll_view5(pg, "paath:p1", 196, 38)
+        u = await jumps_u5(pg)
+        h = await head5(pg, "paath:p1")
+        check("R-recenterback (b) Paath: the press archives the view line, lands on the head, writes no head",
+              landed and bool(v0) and any(e.get("item") == v0["item"] and e.get("idx") == v0["idx"] for e in u) and len(u) == len(u0) + 1
+              and bool(h and h["actTs"] == T9), (landed, v0, u, h))
+        await pg.evaluate("() => document.getElementById('jumpUndo').click()")
+        back = await poll_view5(pg, "paath:p1", v0["item"], v0["idx"]) if v0 else False
+        check("R-recenterback (b) Paath: Undo returns to the view line he was sitting on", back, await view5(pg, "paath:p1"))
+        await b.close()
+
+        # (c) Paath: Recenter at the head records nothing
+        b, pg = await spage5(pw, docs=cloud_p1(196, 38, T9), seed=seed_base(head(196, 38, T9, 232.3), head(196, 38, T9, 232.3)), wait=7000)
+        u0 = await jumps_u5(pg)
+        await pg.evaluate("() => document.getElementById('recenterBtn').click()")
+        await pg.wait_for_timeout(1500)
+        u = await jumps_u5(pg)
+        check("R-recenterback (c) Paath: Recenter pressed while already at the head creates no undo entry",
+              len(u) == len(u0), (u0, u))
+        await b.close()
+
+        # (a) Bani: reach the Bani world via the boot-world landing
+        b, pg = await spage5(pw, docs=cloud_bw(T9 + 3 * 3600000), seed=seed_est(), wait=7000)
+        cur = await pg.evaluate("() => window.__readerSync.core.curSection()")
+        await inject_sec5(pg, {"v": 3, "mode": "bani", "item": "japji", "idx": 20, "start": 300.0, "pv": None, "actTs": T9 + 4 * 3600000, "dev": "dphone", "reason": "assign", "intentTs": T9 + 4 * 3600000}, "sec_bani_japji", stamp=1900000099600, by="dphone")
+        await pg.wait_for_timeout(3000)
+        h = await head5(pg, "bani:japji")
+        u = await jumps_u5(pg)
+        check("R-recenterback (a) Bani: the remote apply displaces the Bani head and archives the old head",
+              cur == "bani:japji" and bool(h and h["item"] == "japji" and h["idx"] == 20) and any(e.get("item") == "japji" and e.get("idx") == 12 for e in u), (cur, h, u))
+        await pg.click("#recenterBtn")
+        landed = await poll_view5(pg, "bani:japji", "japji", 20)
+        check("R-recenterback (a) Bani: Recenter lands on the new Bani head", landed, await view5(pg, "bani:japji"))
+        await pg.evaluate("() => document.getElementById('jumpUndo').click()")
+        back = await poll_view5(pg, "bani:japji", "japji", 12)
+        check("R-recenterback (a) Bani: Undo returns to the pre-apply Bani head", back, await view5(pg, "bani:japji"))
+        await b.close()
+
+        # (b) Bani: sitting on a non-head view line of the Bani
+        b, pg = await spage5(pw, docs=cloud_bw(T9 + 3 * 3600000), seed=seed_est(), wait=7000)
+        await pg.mouse.move(200, 400)
+        await pg.mouse.wheel(0, 4200)
+        await pg.wait_for_timeout(1800)
+        v0 = await view5(pg, "bani:japji")
+        check("R-recenterback (b) Bani: the reader is sitting on a non-head view line",
+              bool(v0 and v0["idx"] != 12), v0)
+        await pg.click("#recenterBtn")
+        landed = await poll_view5(pg, "bani:japji", "japji", 12)
+        u = await jumps_u5(pg)
+        check("R-recenterback (b) Bani: the press archives the view line and lands on the Bani head",
+              landed and bool(v0) and any(e.get("item") == "japji" and e.get("idx") == v0["idx"] for e in u), (landed, v0, u))
+        await pg.evaluate("() => document.getElementById('jumpUndo').click()")
+        back = await poll_view5(pg, "bani:japji", "japji", v0["idx"]) if v0 else False
+        check("R-recenterback (b) Bani: Undo returns to the view line he was sitting on", back, await view5(pg, "bani:japji"))
+        await b.close()
+
     print("\nRESULT: " + ("ALL PASS" if not fails else "FAILURES: " + ", ".join(fails)))
     return 1 if fails else 0
 
