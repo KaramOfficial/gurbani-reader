@@ -1416,6 +1416,9 @@
   }
   buildBaniGrid(grid, closeSheet);
   buildBaniGrid($("popBaniGrid"), closeAngPop);
+  /* the Nitnem selector's count follows the Bani list itself, so it
+     can never drift from what the grid actually offers */
+  document.querySelectorAll("[data-nitnem-head] .nitnem-note").forEach(function(el){ el.textContent = "Nitnem Banis · " + BANIS.length; });
   /* ---------- viewed-item tracking + the island ----------
      While the reader browses the stream by hand, the pager centre and a
      small floating island follow the item actually on screen (the audio
