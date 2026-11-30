@@ -3839,9 +3839,44 @@
      DevTools still carries its own debug trail. */
   var RLOG_KEY = "gurbani-reader:log-v1", RLOG_CAP = 1200;   /* 1200 since 2026-11-29: at the ~2s push cadence of fast playback, the old 300-entry ring burned through in minutes and erased the very session a post-mortem needed */
   var RLOG_SID = "s" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);   /* one id per page load, stamped on every entry: exported logs from several sessions (phone overnight + desktop morning) must not blur into one undated stream */
-  var rlogBuf = null, rlogDirty = false, rlogTimer = null;
+  var rlogBuf = rlogBuf || null, rlogDirty = !!rlogDirty, rlogTimer = rlogTimer || null;   /* self-preserving: an rlog call from earlier in the script pass (store boot integrity) has already created this state; re-initialising it would silently drop those entries */
   function rlogLoad(){ if(rlogBuf) return rlogBuf; try{ rlogBuf = JSON.parse(localStorage.getItem(RLOG_KEY) || "[]"); if(!Array.isArray(rlogBuf)) rlogBuf = []; }catch(e){ rlogBuf = []; } return rlogBuf; }
-  function rlogSave(){ if(!rlogDirty) return; rlogDirty = false; try{ localStorage.setItem(RLOG_KEY, JSON.stringify(rlogBuf.slice(-RLOG_CAP))); }catch(e){} }
+  /* the store's quota shed (§5.7 rule 6, step 1) calls this: the
+     log ring truncates to its newest 200 entries and persists
+     immediately, freeing space before anything else is touched */
+  window.__readerShedLog = function(){
+    try{
+      var buf = rlogLoad();
+      if(buf.length <= 200) return false;
+      rlogBuf = buf.slice(-200);
+      try{ localStorage.setItem(RLOG_KEY, JSON.stringify(rlogBuf)); }catch(e){}
+      rlogDirty = false;
+      return true;
+    }catch(e){ return false; }
+  };
+  function rlogSave(){
+    if(!rlogDirty) return; rlogDirty = false;
+    try{
+      /* append-merge (§7, v3.1): re-read the stored ring and merge by
+         (t, sid) before writing — two tabs logging at once extend
+         one ring instead of overwriting each other's evidence */
+      var stored = [];
+      try{ stored = JSON.parse(localStorage.getItem(RLOG_KEY) || "[]"); if(!Array.isArray(stored)) stored = []; }catch(e){}
+      var seenK = {}, merged = [];
+      /* the dedupe key must identify the ENTRY, not just its
+         millisecond: a settle burst logs several different events
+         inside one millisecond of one session, and a (t, sid) key
+         silently ate every one after the first (found by the
+         row-95 gate — land.fresh vanished from the ring whenever
+         it shared a millisecond with a sibling). Identical
+         duplicates (same t, sid, ev and payload) are still merged,
+         which is all the cross-tab case ever produces */
+      stored.concat(rlogBuf).forEach(function(e){ if(!e) return; var k = (e.t || 0) + "|" + (e.sid || "") + "|" + (e.ev || "") + "|" + JSON.stringify(e.d || null); if(seenK[k]) return; seenK[k] = 1; merged.push(e); });
+      merged.sort(function(a, b){ return (a.t || 0) - (b.t || 0); });
+      rlogBuf = merged.slice(-RLOG_CAP);
+      localStorage.setItem(RLOG_KEY, JSON.stringify(rlogBuf));
+    }catch(e){}
+  }
   function rlog(lv, ev, d){
     try{
       var buf = rlogLoad();
