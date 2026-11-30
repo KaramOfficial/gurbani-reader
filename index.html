@@ -6949,10 +6949,27 @@
     try{ rlog("info", "play.choice.answer", { answer: "continue", section: ctx.sec, item: ctx.gate.item, idx: ctx.gate.idx }); }catch(e){}
     try{ window.__readerSync.takeover(ctx.sec); }catch(e){}
     /* jump to the holder's place through the ordinary jump
-       machinery — the local head it displaces is archived by the
-       writer (jumpIntent: continue-playing) and playback starts
-       there */
-    restoreJump({ mode: "ang", item: ctx.gate.item, idx: ctx.gate.idx, t: 0, playing: true });
+       machinery (§2.7 rule 4a: "the ordinary jump to that line,
+       archiving per §1.2's jump rules, and then plays"). The seek
+       target is the place's own line start: the synced head
+       record's start when the head IS the gate place (the
+       uncalibrated case — the pushed head), else the loaded
+       timing table's start for the line (the calibrated case —
+       the tracked item is on screen). Playback then sounds from
+       that line, and follow stamps the head there. */
+    var t = null;
+    try{
+      var hr = ReaderCore.get(ctx.sec);
+      if(hr && hr.item === ctx.gate.item && hr.idx === ctx.gate.idx && typeof hr.start === "number") t = hr.start;
+    }catch(e){}
+    if(t == null){
+      try{
+        var base = state.angFirstLine[ctx.gate.item];
+        if(typeof base === "number" && state.flatLines[base + ctx.gate.idx] && typeof state.flatLines[base + ctx.gate.idx].start === "number") t = state.flatLines[base + ctx.gate.idx].start;
+      }catch(e){}
+    }
+    noteJumpGuarded({ mode: "ang", item: ctx.gate.item, idx: ctx.gate.idx });
+    restoreJump({ mode: "ang", item: ctx.gate.item, idx: ctx.gate.idx, t: t, playing: true });
   });
   /* D11: one duration rule everywhere — the facade's duration wins
      when it is real (WebAudio: the decoded total), else the
