@@ -1,15 +1,3 @@
-// firestore.rules — deployed Firestore security rules for project `nitnem-tracker`
-// (shared by the Gurbani Reader and the Nitnem Tracker — both apps' data lives
-// under progress/{uid}, so this one file governs the whole stack).
-//
-// SOURCE OF TRUTH: this file is the committed copy of the rules as deployed.
-// Pulled verbatim from the Firebase console on 2026-11-29 (console version
-// dated Nov 25, 2026) for the row-98 rules audit — see
-// design/STATE.md and the RULES-AUDIT completion record.
-// Updated 2026-11-30: the /presence/{uid} grant (the design's separate
-// presence document, §2.3) was added in the console, published, read back
-// verbatim from the deployed rules, and this file updated to match in the
-// same change, so this file never drifts from what is live.
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -17,6 +5,9 @@ service cloud.firestore {
       allow read, write: if request.auth != null && request.auth.uid == uid;
     }
     match /presence/{uid} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+    match /presence/{uid}/devices/{deviceId} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
     }
   }
