@@ -946,7 +946,7 @@
 <script src="firebasejs/10.12.5/firebase-auth-compat.js"></script>
 <script src="firebasejs/10.12.5/firebase-firestore-compat.js"></script>
 <script src="search-transliterate.js?v=20251125-2"></script>
-<script src="search-matcher.js?v=20251125-2"></script>
+<script src="search-matcher.js?v=20261130-1"></script>
 <script>
 (function(){
   "use strict";
@@ -4131,14 +4131,28 @@
   /* ---------- start: ?ang=N deep link (e.g. from Pankti Voice Search) wins
      over the saved place; then reopen last opened page if saved ---------- */
   (function(){
-    var linkAng = null, linkLine = null;
+    var linkAng = null, linkLine = null, linkBani = null;
     try{
       var qs = new URLSearchParams(window.location.search);
       var qa = parseInt(qs.get("ang"), 10);
       if(qa >= 1 && qa <= 1430) linkAng = qa;
       var ql = parseInt(qs.get("line"), 10);
       if(linkAng && ql >= 0 && ql <= 500) linkLine = ql;
+      var qb = qs.get("bani");
+      if(qb && baniById(qb)){ linkBani = qb; if(ql >= 0 && ql <= 5000) linkLine = ql; }
     }catch(e){}
+    if(linkBani){
+      try{ var ub = new URL(window.location.href); ub.searchParams.delete("bani"); ub.searchParams.delete("line"); history.replaceState(null, "", ub.href); }catch(e){}
+      var lb = baniById(linkBani);
+      detour = { id: linkBani, idx: linkLine };
+      setMode("free");
+      detourGlf = { mode: "bani", item: linkBani, idx: linkLine, start: null, t: 0, ts: Date.now(), pv: null };
+      writeDetourStore({ place: { mode: "bani", id: linkBani, ang: null, y: 0, t: 0, ts: Date.now(),
+        fl: { item: linkBani, idx: linkLine, src: "view" } }, glf: detourGlf });
+      pendingRestore = { mode: "bani", ang: null, id: linkBani, y: 0, t: 0,
+        fl: { item: linkBani, idx: linkLine, src: "view" } };
+      loadBani(lb); return;
+    }
     if(linkAng){
       /* the link wins for this landing only: strip it from the address bar, so a
          later refresh reopens the saved place (wherever the reader has since
@@ -5129,10 +5143,13 @@
       var byKey = {}, order = [];
       raw.forEach(function(r){
         var p = panktis[r.id]; var key = p ? p.t : String(r.id);
-        if(!byKey[key]){ byKey[key] = { best: r, angs: [] }; order.push(key); }
+        if(!byKey[key]){ byKey[key] = { best: r, angs: [], banis: [] }; order.push(key); }
         var g = byKey[key];
         if(r.score > g.best.score) g.best = r;
-        if(g.angs.indexOf(r.ang) === -1) g.angs.push(r.ang);
+        /* locations are collected separately: a line standing both in
+           SGGS and in a Bani keeps BOTH */
+        if(r.bani){ if(!g.banis.some(function(x){ return x.id === r.bani; })) g.banis.push({ id: r.bani, pa: (p && p.pa) || r.bani, line: r.line }); }
+        else if(g.angs.indexOf(r.ang) === -1) g.angs.push(r.ang);
       });
       return order.map(function(k){ return byKey[k]; }).sort(function(a, b){ return b.best.score - a.best.score; }).slice(0, 10);
     }
@@ -5150,6 +5167,21 @@
         fl: { item: ang, idx: line, src: "view" } };
       loadAng(ang);
     }
+    /* the Bani twin of openHit: the hit line becomes the free slot's
+       Bani place + focus (the detour store's Bani shape, exactly as a
+       ?bani= link lands) — no Paath is disturbed */
+    function openBaniHit(baniId, line){
+      var b = baniById(baniId); if(!b) return;
+      closeSearch();
+      detour = { id: baniId, idx: line };
+      setMode("free");
+      detourGlf = { mode: "bani", item: baniId, idx: line, start: null, t: 0, ts: Date.now(), pv: null };
+      writeDetourStore({ place: { mode: "bani", id: baniId, ang: null, y: 0, t: 0, ts: Date.now(),
+        fl: { item: baniId, idx: line, src: "view" } }, glf: detourGlf });
+      pendingRestore = { mode: "bani", ang: null, id: baniId, y: 0, t: 0,
+        fl: { item: baniId, idx: line, src: "view" } };
+      loadBani(b);
+    }
     function renderGroups(groups, foldedChars){
       resultsEl.innerHTML = "";
       if(!groups.length){ setStatus("No match yet — try a few more words of the line."); return; }
@@ -5157,20 +5189,29 @@
       setStatus((foldedChars < 8 || top < 0.50) ? "Best guesses — a few more words would sharpen it:" : groups.length + (groups.length === 1 ? " match" : " matches"));
       groups.forEach(function(g){
         var p = panktis[g.best.id]; if(!p) return;
+        var r = g.best;
         var b = document.createElement("button");
         b.className = "search-hit";
         var t = document.createElement("span"); t.className = "sh-text"; t.textContent = cleanText(p.t);
         var m = document.createElement("span"); m.className = "sh-meta";
-        m.textContent = "ਅੰਗ " + paNum(p.a) + (g.angs.length > 1 ? " · also on " + (g.angs.length - 1) + " more" : "");
+        /* the best location names the hit; every other location of the
+           same line is named too — a Bani location is never collapsed
+           into an Ang, nor an Ang into a Bani */
+        var main = r.bani ? ((p && p.pa) || r.bani) : "ਅੰਗ " + paNum(r.ang);
+        var others = [];
+        g.angs.forEach(function(x){ if(r.bani || x !== r.ang) others.push("ਅੰਗ " + paNum(x)); });
+        g.banis.forEach(function(x){ if(!r.bani || x.id !== r.bani) others.push(x.pa); });
+        m.textContent = main + (others.length ? " · also in " + others.join(", ") : "");
         b.appendChild(t); b.appendChild(m);
-        b.addEventListener("click", function(){ openHit(p.a, p.l); });
+        b.addEventListener("click", function(){ if(r.bani) openBaniHit(r.bani, r.line); else openHit(r.ang, r.line); });
         resultsEl.appendChild(b);
       });
     }
-    var searching = false;
+    var searching = false, queuedQuery = null;
     function runSearch(text){
       text = (text || "").trim();
-      if(!text || searching) return;
+      if(!text) return;
+      if(searching){ queuedQuery = text; return; }
       ensureIndex().then(function(){
         if(!matcher) return;
         searching = true; setStatus("Searching…");
@@ -5183,7 +5224,7 @@
           var raw = matcher.search(text, 30).filter(function(r){ return panktis[r.id]; });
           renderGroups(groupResults(raw), heard.join("").length);
         }).catch(function(){ setStatus("Search failed — check your connection and try again."); })
-        .then(function(){ searching = false; });
+        .then(function(){ searching = false; if(queuedQuery){ var q = queuedQuery; queuedQuery = null; runSearch(q); } });
       });
     }
 
