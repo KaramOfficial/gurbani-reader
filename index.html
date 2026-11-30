@@ -2053,6 +2053,7 @@
       paathData.list.forEach(function(pt){ row(pt.id, pt.name); });
       lists[c].innerHTML = html;
     }
+    if(window.presPaintCounts) window.presPaintCounts();
     if(paathEditing){
       /* both lists render an input while editing — focus the one in
          the surface the reader actually tapped, not the first in DOM
@@ -4856,7 +4857,7 @@
     }
     document.addEventListener("click", function(e){
       if(e.target && e.target.closest && e.target.closest("#libraryBtn")){
-        setTimeout(function(){ presWrite("event"); presPaintScreens(); }, 400);
+        setTimeout(function(){ presWrite("event"); presPaintScreens(); presPaintCounts(); }, 400);
       }
       if(e.target && e.target.closest && e.target.closest("#libraryBtn") && nightHeld.length){
         var msgs = nightHeld.slice(); nightHeld = []; libDot(false);
@@ -4961,6 +4962,31 @@
       }
     }
     pres.lastStopSeen = 0;
+    function presPaintCounts(){
+      var now = serverNow(), counts = {};
+      Object.keys(pres.entries).forEach(function(cid){
+        if(cid === CID) return;
+        var e = pres.entries[cid];
+        if(!e || typeof e.at !== "number" || now - e.at > 360000) return;
+        var key = e.section === "free" ? "free" : (e.section === "paath" && e.secId ? "ctx:" + e.secId : null);
+        if(key) counts[key] = (counts[key] || 0) + 1;
+      });
+      document.querySelectorAll("[data-paath-list]").forEach(function(list){
+        var freeRow = list.querySelector("[data-paath-free]");
+        if(freeRow) paintCount(freeRow, counts["free"] || 0);
+        list.querySelectorAll("[data-paath-row]").forEach(function(rowEl){
+          paintCount(rowEl, counts["ctx:" + rowEl.getAttribute("data-paath-row")] || 0);
+        });
+      });
+      function paintCount(rowEl, n){
+        var host = rowEl.querySelector(".paath-text"); if(!host) return;
+        var sc = host.querySelector("[data-screen-count]");
+        if(!n){ if(sc) sc.remove(); return; }
+        if(!sc){ sc = document.createElement("span"); sc.className = "paath-sub"; sc.setAttribute("data-screen-count", ""); host.appendChild(sc); }
+        sc.textContent = n + (n === 1 ? " other screen here" : " other screens here");
+      }
+    }
+    window.presPaintCounts = presPaintCounts;
     function presPaintScreens(){
       var box = $("screensBox"); if(!box) return;
       var sheet = $("sheet");
@@ -5006,7 +5032,7 @@
           snap.forEach(function(d){ var v = d.data() || {}; v.cid = d.id; entries[d.id] = v; });
           pres.entries = entries;
           presCheckStop();
-          presPaintScreens();
+          presPaintScreens(); presPaintCounts();
         }, function(e){ syncErr("presence-listen", e); });
       presWrite("start");
     }
@@ -5020,7 +5046,7 @@
       audio.addEventListener("pause", function(){ presWrite("event"); });
     }
     document.addEventListener("visibilitychange", function(){ if(document.visibilityState === "visible") presWrite("event"); });
-    setInterval(function(){ if(pres.started){ presWrite("tick"); presCheckStop(); presPaintScreens(); } }, 5000);
+    setInterval(function(){ if(pres.started){ presWrite("tick"); presCheckStop(); presPaintScreens(); presPaintCounts(); } }, 5000);
     /* the Screens list lives under the Account row in the Menu sheet */
     (function(){
       var btn2 = $("syncBtn"); if(!btn2 || !btn2.parentNode) return;
