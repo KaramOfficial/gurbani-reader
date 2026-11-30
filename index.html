@@ -2834,6 +2834,7 @@
     var swGen = ++audioSwitchGen;
     setTimeout(function(){ if(audioSwitchGen === swGen) audioSwitching = false; }, 5000);
     state.ang = ang;
+    state.noAudio = false;
     state.titlePa = "ਅੰਗ " + paNum(ang); state.titleEn = "Ang " + ang;
     state.duration = state.angDur[ang] || 0;
     paintBrandSub(); resetView(); updatePager();
