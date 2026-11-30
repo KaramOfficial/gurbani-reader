@@ -115,6 +115,127 @@ async def log_entries(pg):
     try: return json.loads(ls) if ls else []
     except Exception: return []
 
+
+# STUB5 for R-freshland: the canonical v5 stub (copied from
+# test_replays.py) plus two harness hooks -- __fakeSeedDocs /
+# __fakeSeedPres pre-populate the fake cloud BEFORE the app's
+# listeners attach (modelling Firestore's first server snapshot,
+# which IS the household picture), and __fakeUserPreset can hold
+# the page signed out until the test signs it in. The incident
+# replay above keeps its own reduced stub untouched.
+STUB5 = b"""
+if(!window.firebase){
+  window.__fakeDb = { docs: {}, listeners: {}, presDocs: {}, presListeners: {}, setCalls: 0, setCallsByUid: {}, updCalls: 0, hangNextSets: 0,
+                      netOff: 0, netOn: 0, settingsSeen: null, persistenceSeen: false, txGetDoc: null, txCommits: 0, failNextSets: 0, failCode: null };
+  if(window.__fakeSeedDocs){ for(var sk in window.__fakeSeedDocs) window.__fakeDb.docs[sk] = window.__fakeSeedDocs[sk]; }
+  if(window.__fakeSeedPres){ for(var sk2 in window.__fakeSeedPres) window.__fakeDb.presDocs[sk2] = window.__fakeSeedPres[sk2]; }
+  window.__fakeUser = ("__fakeUserPreset" in window) ? window.__fakeUserPreset : { uid: "uid-a", email: "a@example.com" };
+  window.__fakeClock = 1900000000000;
+  /* DESIGN-FINAL floor stub (v5): collection-aware -- progress/{uid}
+     stays the alias of __fakeDb.docs[uid] so every pre-floor test's
+     observability survives; presence/{uid} lives in presDocs. Adds
+     update() with dot-notation leaf paths (rejecting not-found on an
+     absent doc, like Firestore) and runTransaction with a
+     __fakeDb.txGetDoc override hook (a function(coll, uid) returning
+     the data the transaction's get() should see, or null) so the
+     reseed race is testable. */
+  function fakeStore(coll){ return coll === "presence" ? window.__fakeDb.presDocs : window.__fakeDb.docs; }
+  function fakeListeners(coll){ return coll === "presence" ? window.__fakeDb.presListeners : window.__fakeDb.listeners; }
+  function fakeSnapOf(coll, uid){ var d = fakeStore(coll)[uid] || null; return { exists: !!d, metadata: { hasPendingWrites: false, fromCache: false }, data: function(){ return d || {}; } }; }
+  function fakeNotifyOf(coll, uid){ var s = fakeSnapOf(coll, uid); (fakeListeners(coll)[uid] || []).slice().forEach(function(cb){ cb(s); }); }
+  window.__fakeSnap = function(uid){ return fakeSnapOf("progress", uid); };
+  window.__fakeNotify = function(uid){ fakeNotifyOf("progress", uid); };
+  window.__fakePresSnap = function(uid){ return fakeSnapOf("presence", uid); };
+  window.__fakePresNotify = function(uid){ fakeNotifyOf("presence", uid); };
+  function fakeApply(cur, obj){
+    for(var k in obj){
+      var v = obj[k];
+      if(k.indexOf(".") >= 0){
+        var parts = k.split("."), node = cur;
+        for(var i = 0; i < parts.length - 1; i++){ if(!node[parts[i]] || typeof node[parts[i]] !== "object") node[parts[i]] = {}; node = node[parts[i]]; }
+        if(v === "__DELETE__") delete node[parts[parts.length - 1]]; else node[parts[parts.length - 1]] = v;
+      } else if(v === "__DELETE__") delete cur[k];
+      else cur[k] = v;
+    }
+    return cur;
+  }
+  function fakeDoc(coll, uid){
+    return {
+      __coll: coll, __uid: uid,
+      get: function(){ return Promise.resolve(fakeSnapOf(coll, uid)); },
+      set: function(obj){ window.__fakeDb.setCalls++; window.__fakeDb.setCallsByUid[uid] = (window.__fakeDb.setCallsByUid[uid] || 0) + 1;
+        if(window.__fakeDb.failNextSets > 0){ window.__fakeDb.failNextSets--; return Promise.reject({ code: window.__fakeDb.failCode || "unavailable", message: "injected failure" }); }
+        if(window.__fakeDb.hangNextSets > 0){ window.__fakeDb.hangNextSets--; return new Promise(function(){}); }
+        var store = fakeStore(coll); store[uid] = fakeApply(store[uid] || {}, obj);
+        fakeNotifyOf(coll, uid); return Promise.resolve(); },
+      update: function(obj){ window.__fakeDb.updCalls++;
+        var store = fakeStore(coll);
+        if(!store[uid]) return Promise.reject({ code: "not-found", message: "No document to update" });
+        store[uid] = fakeApply(store[uid], obj);
+        fakeNotifyOf(coll, uid); return Promise.resolve(); },
+      delete: function(){ window.__fakeDb.delCalls = (window.__fakeDb.delCalls || 0) + 1;
+        var store = fakeStore(coll); delete store[uid];
+        fakeNotifyOf(coll, uid); return Promise.resolve(); },
+      onSnapshot: function(a, b, c){ var cb = (typeof a === 'function') ? a : b; var L = fakeListeners(coll); (L[uid] = L[uid] || []).push(cb); setTimeout(function(){ cb(fakeSnapOf(coll, uid)); }, 0); return function(){}; }
+    };
+  }
+  var authFn = function(){ return {
+    onAuthStateChanged: function(cb){ window.__authCb = cb; setTimeout(function(){ cb(window.__fakeUser); }, 0); },
+    signInWithPopup: function(){ return Promise.resolve(); },
+    signInWithRedirect: function(){ return Promise.resolve(); },
+    signOut: function(){ window.__authCb(null); }
+  }; };
+  authFn.GoogleAuthProvider = function(){};
+  var fsFn = function(){ return {
+    settings: function(s){ window.__fakeDb.settingsSeen = s; },
+    enablePersistence: function(o){ window.__fakeDb.persistenceSeen = o; return Promise.resolve(); },
+    disableNetwork: function(){ window.__fakeDb.netOff++; return Promise.resolve(); },
+    enableNetwork: function(){ window.__fakeDb.netOn++; return Promise.resolve(); },
+    collection: function(name){ return { doc: function(uid){ return fakeDoc(name || "progress", uid); } }; },
+    runTransaction: function(fn){
+      var staged = [];
+      var tx = {
+        get: function(ref){
+          if(typeof window.__fakeDb.txGetDoc === "function"){ var d = window.__fakeDb.txGetDoc(ref.__coll, ref.__uid); return Promise.resolve({ exists: !!d, data: function(){ return d || {}; } }); }
+          return Promise.resolve(fakeSnapOf(ref.__coll, ref.__uid));
+        },
+        set: function(ref, obj){ staged.push({ ref: ref, obj: obj }); }
+      };
+      return Promise.resolve().then(function(){ return fn(tx); }).then(function(res){
+        staged.forEach(function(st){ var store = fakeStore(st.ref.__coll); store[st.ref.__uid] = fakeApply(store[st.ref.__uid] || {}, st.obj); window.__fakeDb.txCommits++; window.__fakeDb.setCalls++; fakeNotifyOf(st.ref.__coll, st.ref.__uid); });
+        return res;
+      });
+    }
+  }; };
+  fsFn.FieldValue = { serverTimestamp: function(){ window.__fakeClock += 1000; return window.__fakeClock; }, delete: function(){ return "__DELETE__"; } };
+  window.firebase = { initializeApp: function(){}, auth: authFn, firestore: fsFn };
+}
+"""
+
+async def route_stub5(route):
+    u = route.request.url
+    if "firebasejs" in u: await route.fulfill(status=200, content_type="application/javascript", body=STUB5); return
+    m = re.search(r"chunk-(\d+-\d+)\.json", u)
+    if m and m.group(1) in CH: await route.fulfill(status=200, content_type="application/json", headers={"Access-Control-Allow-Origin": "*"}, body=CH[m.group(1)]); return
+    if "japji_sahib.json" in u: await route.fulfill(status=200, content_type="application/json", headers={"Access-Control-Allow-Origin": "*"}, body=JAPJI); return
+    if re.search(r"ang\d+\.v2\.json", u): await route.fulfill(status=200, content_type="application/json", headers={"Access-Control-Allow-Origin": "*"}, body=V2); return
+    if u.endswith(".mp3"): await route.fulfill(status=200, headers={"Accept-Ranges": "bytes"}, content_type="audio/mpeg", body=SILENT); return
+    if u.startswith("https://fonts.g"): await route.abort(); return
+    await route.continue_()
+
+async def spage5(pw, docs=None, signed_out=False, wait=4500):
+    b = await browser(pw)
+    ctx = await b.new_context(viewport={"width": 412, "height": 880})
+    pg = await ctx.new_page()
+    init = ""
+    if docs is not None: init += "window.__fakeSeedDocs = %s;" % json.dumps(docs)
+    if signed_out: init += "window.__fakeUserPreset = null;"
+    if init: await pg.add_init_script(init)
+    await pg.route("**/*", route_stub5)
+    await pg.goto(URL)
+    await pg.wait_for_timeout(wait)
+    return b, pg
+
 async def main():
     async with async_playwright() as pw:
         view196 = {"mode": "ang", "id": None, "ang": 196, "y": 1200, "t": 0, "ts": 1760000000000,
@@ -154,6 +275,58 @@ async def main():
         check("R-bootland: screen renders the head's Ang (199), not the view's (196)",
               screen_ang == "ang-sep-199", screen_ang)
         print("setCalls boot=%s after-refresh=%s after-idle=%s" % (calls0, calls1, calls2))
+        await b.close()
+
+        # ---------- R-freshland (row 95): a fresh device opens on the Library and lands on the household's latest place ----------
+        T_OLD, T_NEW = 1760000000000, 1760003600000
+        household = {"uid-a": {
+            "rec_paaths": json.dumps({"list": [{"id": "p1", "name": "Sehaj Paath ੧"}, {"id": "p2", "name": "Sehaj Paath ੨"}], "current": "p1", "deleted": {}}),
+            "rec_paaths_at": 1900000099000, "rec_paaths_by": "dphone",
+            "sec_paath_p1": json.dumps({"v": 3, "mode": "ang", "item": 210, "idx": 5, "start": 30.0, "pv": None, "actTs": T_NEW, "dev": "dphone", "reason": "follow", "intentTs": T_NEW}),
+            "sec_paath_p1_at": 1900000099000, "sec_paath_p1_by": "dphone",
+            "sec_bani_japji": json.dumps({"v": 3, "mode": "bani", "item": "japji", "idx": 12, "start": 100.0, "pv": None, "actTs": T_OLD, "dev": "dphone", "reason": "follow", "intentTs": T_OLD}),
+            "sec_bani_japji_at": 1900000098000, "sec_bani_japji_by": "dphone",
+        }}
+        b, pg = await spage5(pw, docs=household)
+        entries = await log_entries(pg)
+        check("R-freshland the fresh device's first screen is the Library (land.fresh.open)",
+              any(e.get("ev") == "land.fresh.open" for e in entries), [e.get("ev") for e in entries][-6:])
+        landed = [e for e in entries if e.get("ev") == "land.fresh"]
+        check("R-freshland at settle it lands on the max-actTs section (paath:p1)",
+              bool(landed and (landed[0].get("d") or {}).get("section") == "paath:p1"), landed[:1])
+        ch = await pg.evaluate("() => { const r = window.__readerSync.core.get('paath:p1'); return r ? {item: r.item, idx: r.idx, actTs: r.actTs, dev: r.dev} : null; }")
+        check("R-freshland it arrives AT the household head, adopted not minted (actTs/dev unchanged)",
+              bool(ch and ch["item"] == 210 and ch["idx"] == 5 and ch["actTs"] == T_NEW and ch["dev"] == "dphone"), ch)
+        sheet_open = await pg.evaluate("() => document.getElementById('sheet').classList.contains('open')")
+        screen_ang = await pg.evaluate("() => !!document.querySelector('#ang-sep-210')")
+        check("R-freshland the Library closes and the screen renders the landed Ang (210)",
+              sheet_open is False and screen_ang is True, (sheet_open, screen_ang))
+        moves = [e for e in entries if e.get("ev") == "head.move" and (e.get("d") or {}).get("section") == "paath:p1" and (e.get("d") or {}).get("reason") != "remote-apply"]
+        pushes = [e for e in entries if e.get("ev") == "sync.push" and "210" in json.dumps((e.get("d") or {}).get("heads") or {})]
+        check("R-freshland the landing mints no head and pushes nothing for the landed section",
+              not moves and not pushes, (moves[:1], pushes[:1]))
+        await b.close()
+
+        # the reader navigates before the settle: no landing
+        b, pg = await spage5(pw, docs=household, signed_out=True, wait=3500)
+        await pg.evaluate("() => { const r = document.querySelector('#sheet [data-paath-row]'); if(r) r.click(); }")
+        await pg.evaluate("() => { window.__fakeUser = {uid: 'uid-a', email: 'a@example.com'}; window.__authCb(window.__fakeUser); }")
+        await pg.wait_for_timeout(5000)
+        entries = await log_entries(pg)
+        check("R-freshland a reader who navigates first is never landed on",
+              any(e.get("ev") == "land.fresh.skip" and (e.get("d") or {}).get("why") == "navigated" for e in entries)
+              and not any(e.get("ev") == "land.fresh" for e in entries),
+              [e.get("ev") for e in entries][-8:])
+        await b.close()
+
+        # an empty household: stays on the Library, first Paath offered
+        b, pg = await spage5(pw, docs={})
+        entries = await log_entries(pg)
+        offered = await pg.evaluate("() => { const r = document.querySelector('#sheet [data-paath-row]'); return r ? r.classList.contains('offered') : null; }")
+        sheet_open = await pg.evaluate("() => document.getElementById('sheet').classList.contains('open')")
+        check("R-freshland an empty household stays on the Library with the first Paath offered",
+              any(e.get("ev") == "land.fresh.empty" for e in entries) and offered is True and sheet_open is True,
+              (offered, sheet_open, [e.get("ev") for e in entries][-6:]))
         await b.close()
     print("\nRESULT: " + ("ALL PASS" if not fails else "FAILURES: " + ", ".join(fails)))
     return 1 if fails else 0

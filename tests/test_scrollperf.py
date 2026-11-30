@@ -73,6 +73,11 @@ async def main():
         await cdp.send("Emulation.setCPUThrottlingRate", {"rate": 6})
         await pg.goto(test_modes.URL + "?ang=150")
         await pg.wait_for_timeout(5000)
+        # a fresh device opens on the Library by design (row 95) and
+        # view tracking is suspended while the sheet is open -- this
+        # suite measures reading, so close it like a reader would
+        await pg.evaluate("() => { if(document.getElementById('sheet').classList.contains('open')) document.getElementById('libraryBtn').click(); }")
+        await pg.wait_for_timeout(600)
         paused = await pg.evaluate("() => { const a = document.querySelector('audio'); return a ? a.paused : 'no-audio'; }")
         check("gate state is paused manual scroll", paused is True, paused)
         # preload fling (unmeasured): render several Angs of stream

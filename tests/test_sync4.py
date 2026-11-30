@@ -60,6 +60,9 @@ if(!window.firebase){
         if(!store[uid]) return Promise.reject({ code: "not-found", message: "No document to update" });
         store[uid] = fakeApply(store[uid], obj);
         fakeNotifyOf(coll, uid); return Promise.resolve(); },
+      delete: function(){ window.__fakeDb.delCalls = (window.__fakeDb.delCalls || 0) + 1;
+        var store = fakeStore(coll); delete store[uid];
+        fakeNotifyOf(coll, uid); return Promise.resolve(); },
       onSnapshot: function(a, b, c){ var cb = (typeof a === 'function') ? a : b; var L = fakeListeners(coll); (L[uid] = L[uid] || []).push(cb); setTimeout(function(){ cb(fakeSnapOf(coll, uid)); }, 0); return function(){}; }
     };
   }
@@ -349,6 +352,120 @@ async def main():
         f1 = J(ls.get("gurbani-reader:focus-v1"))
         check("T-seed: no head anywhere — the restore landing seeds the head (196/39)",
               bool(f1 and f1["item"] == 196 and f1["idx"] == 39), f1)
+        await b.close()
+
+        # ---------- R-budgetcount (row 90): the counter counts ISSUED writes of every verb ----------
+        b, pg = await spage4(pw)
+        await pg.evaluate("() => { window.__fakeDb.presDocs['uid-a'] = {}; }")
+        await pg.wait_for_timeout(2500)
+        async def issued(pg):
+            c = await pg.evaluate("() => ({set: window.__fakeDb.setCalls, upd: window.__fakeDb.updCalls, tx: window.__fakeDb.txCommits || 0})")
+            return c["set"] + c["upd"] + c["tx"]
+        async def budget_used(pg):
+            ls = await pg.evaluate(LS)
+            m = J(ls.get("gurbani-reader:sync-v1")) or {}
+            return m.get("budgetUsed")
+        i0, u0 = await issued(pg), await budget_used(pg)
+        check("R-budgetcount setup: counter exists and tracks issued writes at settle", isinstance(u0, int) and u0 >= 1, (i0, u0))
+        # a presence ping (an update verb) + a head move (a set verb)
+        await pg.evaluate("() => window.__readerSync.presPing()")
+        await pg.wait_for_timeout(2500)
+        await set_head(pg, "paath:p1", 310, 2)
+        for _ in range(20):
+            await pg.wait_for_timeout(500)
+            srec = await doc_sec(pg, "uid-a", "sec_paath_p1")
+            if srec and srec.get("item") == 310: break
+        i1, u1 = await issued(pg), await budget_used(pg)
+        check("R-budgetcount counter delta equals issued-write delta across verbs (set + update + tx)",
+              u1 is not None and u0 is not None and (u1 - u0) == (i1 - i0) and (i1 - i0) >= 2, (i0, i1, u0, u1))
+        check("R-budgetcount counter exceeds the set() count alone (non-set verbs are counted)",
+              u1 is not None and u1 > await setcalls(pg), (u1, await setcalls(pg)))
+        await b.close()
+
+        # ---------- R-seekflush (row 91): seek-class commits ride the 5 s floor; urgent flushes keep the 2 s rule ----------
+        b, pg = await spage4(pw)
+        await set_head(pg, "paath:p1", 320, 1)
+        for _ in range(24):
+            await pg.wait_for_timeout(500)
+            srec = await doc_sec(pg, "uid-a", "sec_paath_p1")
+            if srec and srec.get("item") == 320: break
+        check("R-seekflush setup: baseline head pushed (Ang 320)", bool(srec and srec.get("item") == 320), srec)
+        t0 = time.time()
+        await pg.evaluate("() => window.__readerSync.seekFlush()")
+        await set_head(pg, "paath:p1", 321, 4)
+        landed = None
+        for _ in range(30):
+            await pg.wait_for_timeout(250)
+            srec = await doc_sec(pg, "uid-a", "sec_paath_p1")
+            if srec and srec.get("item") == 321: landed = time.time() - t0; break
+        check("R-seekflush a seek-class commit waits for the 5 s floor (not the 1.5 s debounce)",
+              landed is not None and landed >= 3.2, landed)
+        check("R-seekflush the seek commit still lands promptly after the floor", landed is not None and landed <= 10.0, landed)
+        # an urgent flush inside a fresh seek-hold window publishes at once
+        await pg.evaluate("() => window.__readerSync.seekFlush()")
+        await set_head(pg, "paath:p1", 322, 4)
+        t1 = time.time()
+        await pg.evaluate("() => window.__readerSync.flushPush()")
+        landed2 = None
+        for _ in range(16):
+            await pg.wait_for_timeout(250)
+            srec = await doc_sec(pg, "uid-a", "sec_paath_p1")
+            if srec and srec.get("item") == 322: landed2 = time.time() - t1; break
+        check("R-seekflush an urgent flush inside the hold window publishes per the 2 s rule",
+              landed2 is not None and landed2 <= 3.0, landed2)
+        await b.close()
+
+        # ---------- R-projection (row 92): the tracker's projected line advances between pushes; it never writes a head ----------
+        seed_proj = {
+            "gurbani-reader:paaths-v1": json.dumps({"list": [{"id": "p1", "name": "Sehaj Paath ੧"}], "current": "p1"}),
+            "gurbani-reader:mode-v1": "paath",
+            "gurbani-reader:recent-v1": json.dumps({"world": "paath", "mode": "ang", "id": "p1", "ts": 1760000000000}),
+        }
+        b, pg = await spage4(pw, seed=seed_proj)
+        cur = await pg.evaluate("() => window.__readerSync.core.curSection ? window.__readerSync.core.curSection() : null")
+        check("R-projection setup: tracker is live in paath:p1", cur == "paath:p1", cur)
+        head0 = await core_head(pg, "paath:p1")
+        ls0 = int(time.time() * 1000) - 60000
+        await pg.evaluate("""(ls0) => {
+          window.__fakeDb.presDocs['uid-a'] = { 'p_holderx': { cid: 'holderx', name: 'Holder', section: 'paath:p1', playing: true, itemKind: 'ang', item: 1, idx: 0, at: Date.now(), pos: { lineStart: ls0, rate: 1.5 } } };
+          window.__fakePresNotify('uid-a');
+        }""", ls0)
+        await pg.wait_for_timeout(3000)
+        st1 = await pg.evaluate("() => window.__readerProj.state()")
+        check("R-projection a calibrated holder's line projects onto the tracker", bool(st1 and (st1.get("idx") or 0) >= 1), st1)
+        dom1 = await pg.evaluate("() => !!document.querySelector('.line.projected')")
+        check("R-projection the projected line is painted in the DOM (visually distinct class)", dom1, st1)
+        await pg.wait_for_timeout(2200)
+        st2 = await pg.evaluate("() => window.__readerProj.state()")
+        check("R-projection the projection advances between pushes (no new presence delivery)",
+              bool(st2 and st1 and (st2.get("idx") or 0) > (st1.get("idx") or 0)), (st1, st2))
+        head1 = await core_head(pg, "paath:p1")
+        check("R-projection projection never writes a head (local head untouched)",
+              (head0 or {}).get("actTs") == (head1 or {}).get("actTs") and (head0 or {}).get("idx") == (head1 or {}).get("idx"), (head0, head1))
+        # holder pauses mid-line: the display freezes where it is
+        await pg.evaluate("""() => {
+          const d = window.__fakeDb.presDocs['uid-a']['p_holderx']; d.playing = false; d.at = Date.now();
+          window.__fakePresNotify('uid-a');
+        }""")
+        await pg.wait_for_timeout(1200)
+        stp = await pg.evaluate("() => window.__readerProj.state()")
+        await pg.wait_for_timeout(2000)
+        stp2 = await pg.evaluate("() => window.__readerProj.state()")
+        check("R-projection a paused holder freezes the projected display",
+              bool(stp and stp2 and stp.get("idx") == stp2.get("idx") and stp2.get("frozen")), (stp, stp2))
+        await b.close()
+
+        # an uncalibrated holder publishes no pos: nothing projects at all
+        b, pg = await spage4(pw, seed=seed_proj)
+        await pg.evaluate("""() => {
+          window.__fakeDb.presDocs['uid-a'] = { 'p_holderx': { cid: 'holderx', name: 'Holder', section: 'paath:p1', playing: true, itemKind: 'ang', item: 1, idx: 0, at: Date.now() } };
+          window.__fakePresNotify('uid-a');
+        }""")
+        await pg.wait_for_timeout(2500)
+        stu = await pg.evaluate("() => window.__readerProj.state()")
+        domu = await pg.evaluate("() => !!document.querySelector('.line.projected')")
+        check("R-projection an uncalibrated holder (no pos) projects nothing — the pushed line only",
+              bool(stu and stu.get("idx") is None and not domu), (stu, domu))
         await b.close()
 
     print("\n%d FAILURES" % len(fails) if fails else "\nALL PASS")

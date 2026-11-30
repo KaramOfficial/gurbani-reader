@@ -152,6 +152,10 @@ async def main():
             bb = await browser(pw)
             ctx = await bb.new_context(viewport={"width": w, "height": h})
             p6 = await ctx.new_page()
+            # an ESTABLISHED profile: P6 measures desktop geometry,
+            # and since row 95 a fresh device opens on the Library
+            # by design -- its first screen is not P6's subject
+            await p6.add_init_script("(() => { localStorage.setItem('gurbani-reader:paaths-v1', %s); })()" % json.dumps(json.dumps({"list": [{"id": "p1", "name": "Sehaj Paath ੧"}], "current": "p1"})))
             await p6.route("**/*", route_fn)
             await p6.goto(URL)
             await p6.wait_for_timeout(4000)
@@ -436,6 +440,98 @@ async def main():
         mark2 = await pg.evaluate("() => { const el = document.querySelector('.line.lite'); return el ? Number(el.getAttribute('data-li')) : -1; }")
         playing = await pg.evaluate("() => { const a = document.getElementById('audio'); return a && !a.paused; }")
         check("P16 playback from another pankti clears the held mark", mark2 == -1, (mark, mark2, playing))
+        await b.close()
+
+        # ---- R-storagebytes (row 89): the aggregate byte budget is measured, and its shed fires from the budget ----
+        b, pg = await page(pw)
+        core = "() => window.__readerSync.core"
+        lb0 = await pg.evaluate("() => window.__readerSync.core.lsBytes()")
+        check("R-storagebytes lsBytes() reports the aggregate", isinstance(lb0, int) and lb0 > 0, lb0)
+        big = "x" * 400000
+        secs = ["paath:p1", "paath:p2", "paath:p3", "paath:p4", "free", "bani:japji", "bani:jaap", "bani:chaupai", "bani:anand", "bani:rehraas", "bani:sohila", "bani:sukhmani", "bani:tavprasad"]
+        for i, s in enumerate(secs):
+            mode = "bani" if s.startswith("bani:") else "ang"
+            item = s.split(":")[1] if s.startswith("bani:") else 5
+            await pg.evaluate("""(args) => { window.__readerSync.core.setHead(args[0], {mode: args[1], item: args[2], idx: 1, start: 0, pv: args[3]}, 'assign'); }""",
+                              [s, mode, item, big])
+        lb1 = await pg.evaluate("() => window.__readerSync.core.lsBytes()")
+        check("R-storagebytes lsBytes tracks slice growth", lb1 > lb0 + 3000000, (lb0, lb1))
+        shed = None
+        for _ in range(20):
+            ls = await pg.evaluate(LS)
+            entries = J(ls.get("gurbani-reader:log-v1")) or []
+            shed = [e for e in entries if e.get("ev") == "store.budget.shed"]
+            if shed: break
+            await pg.wait_for_timeout(400)
+        check("R-storagebytes the budget shed fires from the aggregate budget (platform nowhere near throwing)", bool(shed), shed[:1])
+        got = await pg.evaluate("() => { const r = window.__readerSync.core.get('paath:p1'); return r ? r.item : null; }")
+        check("R-storagebytes a sections write still lands after the shed", got == 5, got)
+        await b.close()
+
+        # ---- R-export (row 93): the record file carries the whole picture, and RESTORE round-trips it ----
+        b, pg = await page(pw)
+        await pg.evaluate("""() => {
+          const c = window.__readerSync.core;
+          c.setHead('paath:p1', {mode: 'ang', item: 210, idx: 5, start: 30, pv: null}, 'assign');
+          c.setHead('bani:japji', {mode: 'bani', item: 'japji', idx: 12, start: 100, pv: null}, 'assign');
+          c.dispatch({type: 'SECTION_DELETE', section: 'paath:p2'});
+        }""")
+        exp = await pg.evaluate("() => window.__readerSync.exportRecord()")
+        check("R-export the file is a Reader record carrying heads, catalogue and tombstones",
+              bool(exp and exp.get("kind") == "gurbani-reader-record" and (exp.get("sections") or {}).get("paath:p1", {}).get("idx") == 5
+                   and "p2" in (exp.get("deleted") or {}) and len((exp.get("catalogue") or {}).get("list") or []) >= 3),
+              exp and {k: (len(v) if isinstance(v, (list, dict)) else v) for k, v in exp.items()})
+        await pg.evaluate("() => localStorage.clear()")
+        await pg.reload(); await pg.wait_for_timeout(4000)
+        res = await pg.evaluate("(exp) => window.__readerSync.core.dispatch({type: 'RESTORE', file: exp})", exp)
+        h1 = await pg.evaluate("() => { const r = window.__readerSync.core.get('paath:p1'); return r ? {item: r.item, idx: r.idx} : null; }")
+        hb = await pg.evaluate("() => { const r = window.__readerSync.core.get('bani:japji'); return r ? {idx: r.idx} : null; }")
+        tomb = await pg.evaluate("() => window.__readerSync.core.tombstoneOf('paath:p2')")
+        check("R-export restore applies the file's heads", bool(res and res.get("ok") and h1 and h1["item"] == 210 and h1["idx"] == 5 and hb and hb["idx"] == 12), (res, h1, hb))
+        check("R-export the tombstone set survives the round trip", bool(tomb), tomb)
+        await pg.evaluate("() => window.__readerSync.core.setHead('paath:p2', {mode: 'ang', item: 9, idx: 1, start: 0, pv: null}, 'assign')")
+        h2 = await pg.evaluate("() => window.__readerSync.core.get('paath:p2')")
+        check("R-export a deleted Paath stays deleted after restore (no resurrection)", h2 is None, h2)
+        res2 = await pg.evaluate("() => window.__readerSync.core.dispatch({type: 'RESTORE', file: {kind: 'something-else', sections: {}}})")
+        h1b = await pg.evaluate("() => { const r = window.__readerSync.core.get('paath:p1'); return r ? r.idx : null; }")
+        check("R-export an invalid file applies nothing", bool(res2 and not res2.get("ok") and h1b == 5), (res2, h1b))
+        await b.close()
+
+        # ---- R-logshare (row 94): the share-safe tier hides identifiers, keeps intervals; the full tier is unchanged ----
+        import re as _re
+        from datetime import datetime as _dt
+        seedlog = [
+            {"t": 1760000000000, "sid": "s1", "lv": "info", "ev": "sync.push", "d": {"dev": "dSECRET123", "n": 1}},
+            {"t": 1760000060000, "sid": "s1", "lv": "info", "ev": "sync.push", "d": {"dev": "dSECRET123", "n": 2}},
+            {"t": 1760000120000, "sid": "s1", "lv": "info", "ev": "app.boot", "d": {"ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36", "v": "test"}},
+        ]
+        b, pg = await page(pw, seed={"gurbani-reader:log-v1": json.dumps(seedlog)})
+        safe = await pg.evaluate("() => window.__readerLogSafe()")
+        check("R-logshare the safe tier contains no raw device id", "dSECRET123" not in safe)
+        check("R-logshare the safe tier pseudonymises consistently within the file", "device-1" in safe, safe[:200])
+        check("R-logshare the safe tier drops the UA to its platform class", "Mozilla/5.0" not in safe and "Chrome · Linux" in safe)
+        ts = _re.findall(r"(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}) \[s1\] INFO sync\.push", safe)
+        diffs = []
+        if len(ts) >= 2:
+            fmt = "%Y-%m-%d %H:%M:%S"
+            diffs = [(_dt.strptime(ts[i + 1], fmt) - _dt.strptime(ts[i], fmt)).total_seconds() for i in range(len(ts) - 1)]
+        check("R-logshare relative intervals are preserved under the one constant offset", diffs == [60.0], (ts, diffs))
+        await pg.evaluate("() => document.getElementById('logBtn').click()")
+        await pg.wait_for_timeout(600)
+        full = await pg.evaluate("() => document.getElementById('logText').textContent")
+        check("R-logshare the on-device full view is unchanged in structure (raw ids present)", "dSECRET123" in full)
+        await b.close()
+
+        # ---- R-privatenote (row 99): the current-boot ephemeral judgement ----
+        b, pg = await page(pw)
+        st = await pg.evaluate("() => window.__readerStorageJudge.state")
+        check("R-privatenote a normal first boot judges durable and shows nothing", bool(st and st.get("ephemeral") is False), st)
+        st2 = await pg.evaluate("""() => { const j = window.__readerStorageJudge; j._set = {probeOk: true, persisted: false, quota: 40 * 1024 * 1024}; j.rerun(); return j.state; }""")
+        notes = await pg.evaluate("() => { const el = document.getElementById('libNotes'); return el ? el.textContent : ''; }")
+        check("R-privatenote ephemeral signals judge THIS boot ephemeral, with the won't-keep note on this visit",
+              bool(st2 and st2.get("ephemeral") is True and "won't keep your places" in notes), (st2, notes[:120]))
+        st3 = await pg.evaluate("""() => { const j = window.__readerStorageJudge; j._set = {probeOk: false, persisted: null, quota: 0}; j.rerun(); return j.state; }""")
+        check("R-privatenote a failed storage probe also judges ephemeral", bool(st3 and st3.get("ephemeral") is True and st3.get("why") == "probe"), st3)
         await b.close()
 
     print("\nRESULT:", "ALL PASS" if not fails else "FAILURES: " + ", ".join(fails))

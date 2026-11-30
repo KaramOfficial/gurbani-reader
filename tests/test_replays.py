@@ -54,6 +54,9 @@ if(!window.firebase){
         if(!store[uid]) return Promise.reject({ code: "not-found", message: "No document to update" });
         store[uid] = fakeApply(store[uid], obj);
         fakeNotifyOf(coll, uid); return Promise.resolve(); },
+      delete: function(){ window.__fakeDb.delCalls = (window.__fakeDb.delCalls || 0) + 1;
+        var store = fakeStore(coll); delete store[uid];
+        fakeNotifyOf(coll, uid); return Promise.resolve(); },
       onSnapshot: function(a, b, c){ var cb = (typeof a === 'function') ? a : b; var L = fakeListeners(coll); (L[uid] = L[uid] || []).push(cb); setTimeout(function(){ cb(fakeSnapOf(coll, uid)); }, 0); return function(){}; }
     };
   }
@@ -317,6 +320,49 @@ async def main():
         pd2 = J(ls.get("gurbani-reader:paaths-v1"))
         check("R-g tombstone: the stale list cannot resurrect p2",
               bool(pd2 and all(p["id"] != "p2" for p in pd2["list"])), pd2 and [p["id"] for p in pd2["list"]])
+        await b.close()
+
+        # ---------- R-erasedata (row 97): erase completes only on a confirmed sign-out; cloud delete is the app's own ----------
+        b, pg = await spage4(pw, seed=seed_base(head(210, 5, 1760000000000, 30.0), head(210, 5, 1760000000000, 30.0)))
+        await pg.wait_for_timeout(3000)
+        docA = await pg.evaluate("() => window.__fakeDb.docs['uid-a']")
+        check("R-erasedata setup: the cloud doc exists", bool(docA and docA.get("sec_paath_p1")), docA and list(docA.keys()))
+        await pg.evaluate("() => { window.__fakeDb.docs['uid-b'] = {sentinel: 1}; window.__fakeDb.presDocs['uid-a'] = window.__fakeDb.presDocs['uid-a'] || {}; }")
+        await pg.evaluate("() => { const b = document.getElementById('cloudDelBtn'); b.click(); b.click(); }")
+        await pg.wait_for_timeout(2500)
+        gone = await pg.evaluate("() => ({prog: window.__fakeDb.docs['uid-a'] || null, pres: window.__fakeDb.presDocs['uid-a'] || null, other: window.__fakeDb.docs['uid-b'] || null, del: window.__fakeDb.delCalls || 0})")
+        check("R-erasedata cloud delete removes BOTH docs for the uid — and no one else's",
+              gone["prog"] is None and gone["pres"] is None and gone["other"] == {"sentinel": 1} and gone["del"] >= 2, gone)
+        # erase on the signed-in device: sign-out is confirmed by the stub, so it completes
+        await pg.evaluate("() => { const b = document.getElementById('eraseBtn'); b.click(); b.click(); }")
+        await pg.wait_for_timeout(4000)
+        h = await pg.evaluate("() => { const r = window.__readerSync.core.get('paath:p1'); return r ? {item: r.item, idx: r.idx} : null; }")
+        stash = await pg.evaluate("() => { const s = localStorage.getItem('gurbani-reader:acct:uid-a'); if(!s) return null; const o = JSON.parse(s); const sec = o['gurbani-reader:v3-sections']; return sec ? JSON.parse(sec) : null; }")
+        check("R-erasedata erase clears the live head", h is None, h)
+        check("R-erasedata the parked copy (re-parked at sign-out) holds no erased head",
+              not (stash and (stash.get("paath:p1") or {}).get("item") == 210), stash and list(stash.keys()))
+        await pg.wait_for_timeout(5000)
+        h2 = await pg.evaluate("() => { const r = window.__readerSync.core.get('paath:p1'); return r ? r.item : null; }")
+        note2 = await pg.evaluate("() => document.getElementById('syncBtn').textContent")
+        # SS8's erase claim is about the DATASET: signed out, no
+        # settle may pull the cloud picture back into it. (The cloud
+        # doc itself is the separate delete act's scope, above; the
+        # stub re-signs-in on reload, which models a NEW sign-in --
+        # a fresh sign-in restoring from the cloud is sync working,
+        # not repopulation, so no reload assertion is made here.)
+        check("R-erasedata the wiped dataset is not repopulated while signed out",
+              h2 is None and "Sign in" in note2, (h2, note2))
+        await b.close()
+
+        # sign-out that cannot be confirmed: completion is refused, and stated
+        b, pg = await spage4(pw, seed=seed_base(head(210, 5, 1760000000000, 30.0), head(210, 5, 1760000000000, 30.0)))
+        await pg.wait_for_timeout(2000)
+        await pg.evaluate("() => { window.__authCb = function(){}; }")   # the auth listener can no longer deliver the sign-out
+        await pg.evaluate("() => { const b = document.getElementById('eraseBtn'); b.click(); b.click(); }")
+        await pg.wait_for_timeout(8000)   # past the 5 s confirmation window
+        notes = await pg.evaluate("() => { const el = document.getElementById('libNotes'); return el ? el.textContent : ''; }")
+        check("R-erasedata an unconfirmable sign-out refuses completion — and says so",
+              "Erase didn't finish" in notes, notes[:160])
         await b.close()
 
     print("\n%d FAILURES" % len(fails) if fails else "\nALL PASS")
