@@ -155,3 +155,31 @@ re-run under a daytime device clock per the note above):
 - test_final — ALL PASS (53 checks)
 
 Quarantined rows: **0**.
+
+## Gate manifest — v4.0 final ship build (boot-world B + row 96 undelete)
+
+Run 2026-11-30, sequentially, `TZ=America/Toronto` (modes/fixes under
+a daytime device clock per the note above):
+
+- test_bootland — ALL PASS (incl. R-bootworld: household-clearly-newer
+  lands at the household head, adopted not minted; close-call stays;
+  own-world-latest stays; absent-recent lands; navigated stands down)
+- test_replays — ALL PASS (incl. R-undelete: local delete archives
+  {entry, head} before the tombstone; Deleted—Undo row; tombstone on
+  the wire; stale list filtered; Undo re-creates under a new id at the
+  archived head, tombstone stands; unrelated LIST_SET leaves the
+  archive standing; session end clears it; conflicting apply clears
+  it; remote delete archives first and its Undo re-creates; a delete
+  of a never-held Paath archives nothing)
+- test_sync4 — ALL PASS
+- test_modes — ALL PASS
+- test_fixes — ALL PASS
+- test_stretch — ALL PASS
+- test_scrollperf — ALL PASS
+- test_v31 — ALL PASS
+- test_final — ALL PASS
+- test_rules — ALL PASS
+
+Quarantined rows: **0**. NOT pushed — the ship (push + live
+verification) is a separate final step after the presence ruling
+(owner decision #5).

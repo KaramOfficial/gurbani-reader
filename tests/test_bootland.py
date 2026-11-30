@@ -223,13 +223,15 @@ async def route_stub5(route):
     if u.startswith("https://fonts.g"): await route.abort(); return
     await route.continue_()
 
-async def spage5(pw, docs=None, signed_out=False, wait=4500):
+async def spage5(pw, docs=None, signed_out=False, wait=4500, seed=None):
     b = await browser(pw)
     ctx = await b.new_context(viewport={"width": 412, "height": 880})
     pg = await ctx.new_page()
     init = ""
     if docs is not None: init += "window.__fakeSeedDocs = %s;" % json.dumps(docs)
     if signed_out: init += "window.__fakeUserPreset = null;"
+    if seed:
+        init += "(() => { if(!sessionStorage.getItem('__tseed')){ sessionStorage.setItem('__tseed','1'); const s = %s; for (const k in s) localStorage.setItem(k, s[k]); } })()" % json.dumps(seed)
     if init: await pg.add_init_script(init)
     await pg.route("**/*", route_stub5)
     await pg.goto(URL)
@@ -327,6 +329,102 @@ async def main():
         check("R-freshland an empty household stays on the Library with the first Paath offered",
               any(e.get("ev") == "land.fresh.empty" for e in entries) and offered is True and sheet_open is True,
               (offered, sheet_open, [e.get("ev") for e in entries][-6:]))
+        await b.close()
+
+        # ---------- R-bootworld (row 101): boot-world (B) for established devices ----------
+        # An established device boots into its own world (p1, Ang 210,
+        # head stamped T0). At the first settle the household picture
+        # is compared: the max-actTs head wins the boot world only
+        # when it is a different section AND clearly newer (wide
+        # margin = 1 h, STATE decision #1). The winner here is a
+        # Bani — the owner's commonest case, and the one the fresh
+        # landing's kind derivation used to misroute.
+        T0 = 1760000000000
+        def seed_est(recent=True):
+            s = {
+                "gurbani-reader:paaths-v1": PAATHS,
+                "gurbani-reader:mode-v1": "paath",
+                "gurbani-reader:ctx-p1": json.dumps({"glf": head(210, 5, T0, 30.0)}),
+                "gurbani-reader:focus-v1": json.dumps(head(210, 5, T0, 30.0)),
+            }
+            if recent: s["gurbani-reader:recent-v1"] = json.dumps({"world": "paath", "mode": "ang", "id": "p1", "ts": T0})
+            else: s["gurbani-reader:last-v1"] = json.dumps({"mode": "ang", "id": None, "ang": 210, "y": 0, "t": 0, "ts": T0, "fl": {"item": 210, "idx": 5, "start": 30.0, "src": "view"}})
+            return s
+        def cloud_bw(japji_ts):
+            d = {
+                "rec_paaths": json.dumps({"list": [{"id": "p1", "name": "Sehaj Paath ੧"}, {"id": "p2", "name": "Sehaj Paath ੨"}, {"id": "p3", "name": "Sehaj Paath ੩"}, {"id": "p4", "name": "Sehaj Paath ੪"}], "current": "p1"}),
+                "rec_paaths_at": 1900000099000, "rec_paaths_by": "dphone",
+                "sec_paath_p1": json.dumps({"v": 3, "mode": "ang", "item": 210, "idx": 5, "start": 30.0, "pv": None, "actTs": T0, "dev": "ddesk", "reason": "follow", "intentTs": T0}),
+                "sec_paath_p1_at": 1900000099000, "sec_paath_p1_by": "ddesk",
+            }
+            if japji_ts is not None:
+                d["sec_bani_japji"] = json.dumps({"v": 3, "mode": "bani", "item": "japji", "idx": 12, "start": 100.0, "pv": None, "actTs": japji_ts, "dev": "dphone", "reason": "follow", "intentTs": japji_ts})
+                d["sec_bani_japji_at"] = 1900000099500; d["sec_bani_japji_by"] = "dphone"
+            return {"uid-a": d}
+
+        # clearly newer (3 h), in a Bani: the boot lands there, at its head
+        b, pg = await spage5(pw, docs=cloud_bw(T0 + 3 * 3600000), seed=seed_est(), wait=7000)
+        entries = await log_entries(pg)
+        landed = [e for e in entries if e.get("ev") == "land.bootworld"]
+        cur = await pg.evaluate("() => window.__readerSync.core.curSection()")
+        jh = await pg.evaluate("() => { const r = window.__readerSync.core.get('bani:japji'); return r ? {idx: r.idx, actTs: r.actTs, dev: r.dev} : null; }")
+        rc = await pg.evaluate("() => localStorage.getItem('gurbani-reader:v3-recent')")
+        check("R-bootworld a clearly newer household place (Bani, +3 h) takes the boot world",
+              bool(landed and (landed[0].get("d") or {}).get("section") == "bani:japji" and cur == "bani:japji"),
+              (landed[:1], cur))
+        check("R-bootworld the landing arrives AT the head — adopted, not minted (actTs/dev unchanged)",
+              bool(jh and jh["idx"] == 12 and jh["actTs"] == T0 + 3 * 3600000 and jh["dev"] == "dphone"), jh)
+        check("R-bootworld the landed section becomes this device's recent",
+              bool(rc and J(rc).get("section") == "bani:japji"), rc)
+        await b.close()
+
+        # close call (10 min newer): the boot stays in its own world
+        b, pg = await spage5(pw, docs=cloud_bw(T0 + 600000), seed=seed_est(), wait=7000)
+        entries = await log_entries(pg)
+        cur = await pg.evaluate("() => window.__readerSync.core.curSection()")
+        check("R-bootworld a close call (10 min) stays in the device's own world",
+              not any(e.get("ev") == "land.bootworld" for e in entries)
+              and any(e.get("ev") == "land.bootworld.skip" and (e.get("d") or {}).get("why") == "close-call" for e in entries)
+              and cur == "paath:p1",
+              (cur, [e.get("d") for e in entries if e.get("ev") == "land.bootworld.skip"]))
+        await b.close()
+
+        # this device's own world IS the household's latest: stays
+        b, pg = await spage5(pw, docs=cloud_bw(T0 - 3600000), seed=seed_est(), wait=7000)
+        entries = await log_entries(pg)
+        cur = await pg.evaluate("() => window.__readerSync.core.curSection()")
+        check("R-bootworld the device's own world being the household's latest stays (same-world)",
+              not any(e.get("ev") == "land.bootworld" for e in entries)
+              and any(e.get("ev") == "land.bootworld.skip" and (e.get("d") or {}).get("why") == "same-world" for e in entries)
+              and cur == "paath:p1",
+              (cur, [e.get("ev") for e in entries if "bootworld" in str(e.get("ev"))]))
+        await b.close()
+
+        # absent recent: no device-local continuity to honour — the household latest wins
+        b, pg = await spage5(pw, docs=cloud_bw(T0 + 3 * 3600000), seed=seed_est(recent=False), wait=7000)
+        entries = await log_entries(pg)
+        cur = await pg.evaluate("() => window.__readerSync.core.curSection()")
+        check("R-bootworld absent recent reduces to the household's latest place",
+              any(e.get("ev") == "land.bootworld" and (e.get("d") or {}).get("section") == "bani:japji" for e in entries) and cur == "bani:japji",
+              (cur, [e.get("ev") for e in entries if "bootworld" in str(e.get("ev"))]))
+        await b.close()
+
+        # the reader navigates before the settle: no landing fires
+        b, pg = await spage5(pw, docs=cloud_bw(T0 + 3 * 3600000), seed=seed_est(), signed_out=True, wait=3500)
+        await pg.evaluate("() => document.getElementById('libraryBtn').click()")
+        await pg.evaluate("() => { const n = document.getElementById('libraryNav'); if(n) n.click(); }")
+        await pg.evaluate("() => { const r = document.querySelector('#sheet [data-paath-row=\"p2\"]'); if(r) r.click(); }")
+        await pg.evaluate("() => { window.__fakeUser = {uid: 'uid-a', email: 'a@example.com'}; window.__authCb(window.__fakeUser); }")
+        await pg.wait_for_timeout(6000)
+        entries = await log_entries(pg)
+        # the boot-world assertions are the skip + the absent landing;
+        # the world he ends in after sign-in belongs to the separate
+        # first-contact claim (Nov 26 ruling: the claim installs the
+        # account's most recently heard-from Paath), not to this rule
+        check("R-bootworld a reader who navigates first is never landed on",
+              any(e.get("ev") == "land.bootworld.skip" and (e.get("d") or {}).get("why") == "navigated" for e in entries)
+              and not any(e.get("ev") == "land.bootworld" for e in entries),
+              [e.get("d") for e in entries if e.get("ev") == "land.bootworld.skip"])
         await b.close()
     print("\nRESULT: " + ("ALL PASS" if not fails else "FAILURES: " + ", ".join(fails)))
     return 1 if fails else 0

@@ -365,6 +365,128 @@ async def main():
               "Erase didn't finish" in notes, notes[:160])
         await b.close()
 
+        # ---------- R-undelete (row 96): the tombstone is forever; a mistaken delete has a way back ----------
+        # Local delete through the real Library surface: two taps on
+        # the row's Delete button. The store archives {entry, head}
+        # BEFORE the tombstone; the tombstone reaches the wire on
+        # the next push; Undo re-creates under a NEW id.
+        b, pg = await spage4(pw, seed=seed_base(head(210, 5, 1760000000000, 30.0), head(210, 5, 1760000000000, 30.0)))
+        await pg.evaluate("() => window.__readerSync.core.setHead('paath:p2', {mode:'ang', item:220, idx:7, start:44.0, pv:null}, 'assign')")
+        await pg.evaluate("() => document.getElementById('libraryBtn').click()")
+        await pg.evaluate("() => { const n = document.getElementById('libraryNav'); if(n) n.click(); }")
+        await pg.wait_for_timeout(600)
+        await pg.evaluate("() => { const b = document.querySelector('#sheet [data-paath-del=\"p2\"]'); if(b) b.click(); }")
+        await pg.evaluate("() => { const b = document.querySelector('#sheet [data-paath-del=\"p2\"]'); if(b) b.click(); }")
+        await pg.wait_for_timeout(600)
+        tomb = await pg.evaluate("() => window.__readerSync.core.tombstoneOf('paath:p2')")
+        arch = await pg.evaluate("() => window.__readerSync.core.undoArchive()")
+        check("R-undelete local delete tombstones at once and archives {entry, head} first",
+              bool(tomb) and bool(arch) and (arch.get("entry") or {}).get("id") == "p2"
+              and (arch.get("head") or {}).get("item") == 220 and (arch.get("head") or {}).get("idx") == 7,
+              (tomb, arch))
+        urow = await pg.evaluate("() => { const b = document.querySelector('#sheet [data-undo-delete]'); return b ? b.closest('.paath-row').textContent : null; }")
+        check("R-undelete the Library shows the Deleted — Undo row while the archive stands",
+              bool(urow) and "Sehaj Paath ੨" in urow, urow)
+        await pg.wait_for_timeout(4000)
+        doc = await pg.evaluate("() => window.__fakeDb.docs['uid-a']")
+        wire = J(doc.get("rec_paaths")) if doc else None
+        check("R-undelete the tombstone is on the wire (list without p2, deleted map with p2)",
+              bool(wire) and all(p["id"] != "p2" for p in wire["list"]) and "p2" in (wire.get("deleted") or {}),
+              wire and ([p["id"] for p in wire["list"]], wire.get("deleted")))
+        # a stale list re-delivered cannot resurrect the old id
+        lst_with_p2 = {"list": [{"id": "p1", "name": "Sehaj Paath ੧"}, {"id": "p2", "name": "Sehaj Paath ੨"}, {"id": "p3", "name": "Sehaj Paath ੩"}, {"id": "p4", "name": "Sehaj Paath ੪"}]}
+        await pg.evaluate("""() => { const d = window.__fakeDb.docs['uid-a'];
+          d['rec_paaths'] = %s; d['rec_paaths_at'] = 1900000300000; d['rec_paaths_by'] = 'dstale';
+          window.__fakeNotify('uid-a'); }""" % json.dumps(json.dumps(lst_with_p2)))
+        await pg.wait_for_timeout(4000)
+        ls = await pg.evaluate(LS)
+        pd = J(ls.get("gurbani-reader:paaths-v1"))
+        check("R-undelete the old id's tombstone still filters stale applies",
+              bool(pd) and all(p["id"] != "p2" for p in pd["list"]), pd and [p["id"] for p in pd["list"]])
+        # Undo: a new Paath, a new id, the archived head
+        await pg.evaluate("() => { const b = document.querySelector('#sheet [data-undo-delete]'); if(b) b.click(); }")
+        await pg.wait_for_timeout(800)
+        ls = await pg.evaluate(LS)
+        pd = J(ls.get("gurbani-reader:paaths-v1"))
+        newp = [p for p in (pd or {}).get("list", []) if p["name"] == "Sehaj Paath ੨"]
+        nh = None
+        if newp:
+            nh = await pg.evaluate("(id) => { const r = window.__readerSync.core.get('paath:' + id); return r ? {item: r.item, idx: r.idx} : null; }", newp[0]["id"])
+        tomb2 = await pg.evaluate("() => window.__readerSync.core.tombstoneOf('paath:p2')")
+        arch2 = await pg.evaluate("() => window.__readerSync.core.undoArchive()")
+        check("R-undelete Undo re-creates under a NEW id at the archived head; the old tombstone stands; the archive is spent",
+              bool(len(newp) == 1 and newp[0]["id"] != "p2" and nh and nh["item"] == 220 and nh["idx"] == 7 and tomb2 and arch2 is None),
+              (newp, nh, bool(tomb2), arch2))
+        await b.close()
+
+        # eviction, exactly: an unrelated LIST_SET leaves the archive
+        # standing; session end (a fresh boot) clears it — and in the
+        # clearing case the tombstone stands alone
+        b, pg = await spage4(pw, seed=seed_base(head(210, 5, 1760000000000, 30.0), head(210, 5, 1760000000000, 30.0)))
+        await pg.evaluate("() => { const c = window.__readerSync.core; c.setHead('paath:p2', {mode:'ang', item:220, idx:7, start:44.0, pv:null}, 'assign'); c.dispatch({type:'SECTION_DELETE', section:'paath:p2'}); }")
+        await pg.evaluate("() => { const c = window.__readerSync.core; const cat = c.catalogue(); const l = cat.list.map(p => p.id === 'p3' ? {id:'p3', name:'Renamed Three'} : {id:p.id, name:p.name}); c.dispatch({type:'LIST_SET', data:{list:l, current:cat.current, defName:cat.defName}}); }")
+        arch = await pg.evaluate("() => window.__readerSync.core.undoArchive()")
+        check("R-undelete an unrelated LIST_SET leaves the archive standing",
+              bool(arch) and (arch.get("entry") or {}).get("id") == "p2", arch)
+        await pg.reload(); await pg.wait_for_timeout(6000)
+        arch = await pg.evaluate("() => window.__readerSync.core.undoArchive()")
+        tomb = await pg.evaluate("() => window.__readerSync.core.tombstoneOf('paath:p2')")
+        ls = await pg.evaluate(LS)
+        pd = J(ls.get("gurbani-reader:paaths-v1"))
+        check("R-undelete session end clears the archive — the tombstone stands alone",
+              arch is None and bool(tomb) and bool(pd) and all(p["id"] != "p2" for p in pd["list"]),
+              (arch, bool(tomb), pd and [p["id"] for p in pd["list"]]))
+        await b.close()
+
+        # a conflicting catalogue apply clears it (the archived name re-created under a new id)
+        b, pg = await spage4(pw, seed=seed_base(head(210, 5, 1760000000000, 30.0), head(210, 5, 1760000000000, 30.0)))
+        await pg.evaluate("() => { const c = window.__readerSync.core; c.dispatch({type:'SECTION_DELETE', section:'paath:p2'}); }")
+        await pg.evaluate("() => { const c = window.__readerSync.core; const cat = c.catalogue(); const l = cat.list.map(p => ({id:p.id, name:p.name})); l.push({id:'p9', name:'Sehaj Paath ੨'}); c.dispatch({type:'LIST_SET', data:{list:l, current:cat.current, defName:cat.defName}}); }")
+        arch = await pg.evaluate("() => window.__readerSync.core.undoArchive()")
+        tomb = await pg.evaluate("() => window.__readerSync.core.tombstoneOf('paath:p2')")
+        check("R-undelete a conflicting apply (the name re-created) clears the archive; the tombstone stands",
+              arch is None and bool(tomb), (arch, bool(tomb)))
+        await b.close()
+
+        # remote case (N1-companion): a tombstone arriving by remote
+        # apply archives on THIS device before it lands; a tombstone
+        # for a Paath this device never held archives nothing
+        b, pg = await spage4(pw, seed=seed_base(head(210, 5, 1760000000000, 30.0), head(210, 5, 1760000000000, 30.0)))
+        await pg.evaluate("() => window.__readerSync.core.setHead('paath:p2', {mode:'ang', item:220, idx:7, start:44.0, pv:null}, 'assign')")
+        await pg.wait_for_timeout(3000)
+        lst_full_del_p9 = {"list": [{"id": "p1", "name": "Sehaj Paath ੧"}, {"id": "p2", "name": "Sehaj Paath ੨"}, {"id": "p3", "name": "Sehaj Paath ੩"}, {"id": "p4", "name": "Sehaj Paath ੪"}], "deleted": {"p9": 1900000050000}}
+        await pg.evaluate("""() => { const d = window.__fakeDb.docs['uid-a'] = window.__fakeDb.docs['uid-a'] || {};
+          d['rec_paaths'] = %s; d['rec_paaths_at'] = 1900000050000; d['rec_paaths_by'] = 'dother';
+          window.__fakeNotify('uid-a'); }""" % json.dumps(json.dumps(lst_full_del_p9)))
+        await pg.wait_for_timeout(4000)
+        arch = await pg.evaluate("() => window.__readerSync.core.undoArchive()")
+        check("R-undelete a tombstone for a Paath this device never held archives nothing", arch is None, arch)
+        lst_no_p2 = {"list": [{"id": "p1", "name": "Sehaj Paath ੧"}, {"id": "p3", "name": "Sehaj Paath ੩"}, {"id": "p4", "name": "Sehaj Paath ੪"}]}
+        await pg.evaluate("""() => { const d = window.__fakeDb.docs['uid-a'];
+          d['rec_paaths'] = %s; d['rec_paaths_at'] = 1900000100000; d['rec_paaths_by'] = 'dother';
+          window.__fakeNotify('uid-a'); }""" % json.dumps(json.dumps(lst_no_p2)))
+        await pg.wait_for_timeout(4000)
+        arch = await pg.evaluate("() => window.__readerSync.core.undoArchive()")
+        tomb = await pg.evaluate("() => window.__readerSync.core.tombstoneOf('paath:p2')")
+        check("R-undelete a remote delete archives {entry, head} on this device before the tombstone lands",
+              bool(tomb) and bool(arch) and (arch.get("entry") or {}).get("id") == "p2"
+              and (arch.get("head") or {}).get("item") == 220 and (arch.get("head") or {}).get("idx") == 7,
+              (bool(tomb), arch))
+        await pg.evaluate("() => document.getElementById('libraryBtn').click()")
+        await pg.evaluate("() => { const n = document.getElementById('libraryNav'); if(n) n.click(); }")
+        await pg.wait_for_timeout(600)
+        await pg.evaluate("() => { const b = document.querySelector('#sheet [data-undo-delete]'); if(b) b.click(); }")
+        await pg.wait_for_timeout(800)
+        ls = await pg.evaluate(LS)
+        pd = J(ls.get("gurbani-reader:paaths-v1"))
+        newp = [p for p in (pd or {}).get("list", []) if p["name"] == "Sehaj Paath ੨"]
+        nh = None
+        if newp:
+            nh = await pg.evaluate("(id) => { const r = window.__readerSync.core.get('paath:' + id); return r ? {item: r.item, idx: r.idx} : null; }", newp[0]["id"])
+        check("R-undelete the remote case's Undo re-creates under a new id at this device's archived head",
+              bool(len(newp) == 1 and newp[0]["id"] != "p2" and nh and nh["item"] == 220 and nh["idx"] == 7), (newp, nh))
+        await b.close()
+
     print("\n%d FAILURES" % len(fails) if fails else "\nALL PASS")
     return 1 if fails else 0
 
