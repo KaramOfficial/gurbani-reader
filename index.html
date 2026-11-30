@@ -946,7 +946,8 @@
 <script src="firebasejs/10.12.5/firebase-auth-compat.js"></script>
 <script src="firebasejs/10.12.5/firebase-firestore-compat.js"></script>
 <script src="search-transliterate.js?v=20251125-2"></script>
-<script src="search-matcher.js?v=20261130-2"></script>
+<script src="search-skeleton.js?v=20261130-3"></script>
+<script src="search-matcher.js?v=20261130-3"></script>
 <script>
 (function(){
   "use strict";
@@ -5156,7 +5157,8 @@
   /* ---------- Pankti Search popup ----------
      One search for the whole SGGS, living in the Reader: type a line in
      English or Gurmukhi (fuzzy — the Pankti Search matcher, vendored as
-     search-matcher.js / search-transliterate.js), or tap the mic and
+     search-matcher.js / search-transliterate.js / search-skeleton.js),
+     or tap the mic and
      recite. The index (vocab + trigrams + lazy shards) is fetched from
      the Pankti Search site on first open and cached shard by shard.
      What was heard is NEVER shown here — that readout is a debugging
