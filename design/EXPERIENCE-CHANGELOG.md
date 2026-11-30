@@ -28,3 +28,5 @@
 - Closing or refreshing the app saves your place as one single ordered step — what's saved is always the exact line you were on, never a line guessed from where the audio happened to be.
 - If an app update ever fails to install properly, the app now notices and says so, instead of running half-updated.
 - The exported log now uses one consistent clock (UTC) with your device's offset noted at the top, so logs from two devices line up side by side.
+- Scrolling by hand is smooth again: the app no longer re-measures the whole page on every little bit of scroll — it remembers where each Ang sits and only re-measures when the page itself changes. Nothing about your place or the look changes; it just glides.
+- The app also keeps a strict budget on itself: it does almost nothing while idle, and the listening memory (the sound files it keeps ready) is capped at the current and next parts — it shouldn't feel heavy to your browser anymore.
