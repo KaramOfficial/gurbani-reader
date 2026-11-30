@@ -959,7 +959,8 @@
     {id:"anand",   folder:"anand-sahib",        file:"anand_sahib",        pa:"ਅਨੰਦੁ ਸਾਹਿਬ",        en:"Anand Sahib"},
     {id:"rehraas", folder:"rehraas-sahib",      file:"rehraas_sahib",      pa:"ਰਹਰਾਸਿ ਸਾਹਿਬ",      en:"Rehraas Sahib"},
     {id:"sohila",  folder:"kirtan-sohila",      file:"kirtan_sohila",      pa:"ਕੀਰਤਨ ਸੋਹਿਲਾ",       en:"Kirtan Sohila"},
-    {id:"sukhmani",folder:"sukhmani-sahib",     file:"sukhmani_sahib",     pa:"ਸੁਖਮਨੀ ਸਾਹਿਬ",       en:"Sukhmani Sahib"}
+    {id:"sukhmani",folder:"sukhmani-sahib",     file:"sukhmani_sahib",     pa:"ਸੁਖਮਨੀ ਸਾਹਿਬ",       en:"Sukhmani Sahib"},
+    {id:"asa",     folder:"asa-di-vaar",        file:"asa_di_vaar",        pa:"ਆਸਾ ਦੀ ਵਾਰ",         en:"Asa Di Vaar", audio:false}
   ];
   var CHUNKS = [[1,100],[101,200],[201,300],[301,400],[401,500],[501,550],[551,650],[651,750],[751,850],[851,950],[951,1050],[1051,1150],[1151,1250],[1251,1350],[1351,1430]];
 
@@ -3101,7 +3102,9 @@
     state.titlePa = b.pa; state.titleEn = b.en;
     state.duration = state.baniDur[id] || 0;
     paintBrandSub(); resetView(); updatePager();
-    nowPlaying.innerHTML = "<span class=\"np-title\">" + esc(b.pa) + "</span><small>Double-tap a word to listen from there</small>";
+    state.noAudio = (b.audio === false);   /* Asa Di Vaar: text built, no recording yet — reading only, honestly labelled */
+    nowPlaying.innerHTML = "<span class=\"np-title\">" + esc(b.pa) + "</span><small>" + (state.noAudio ? "Reading only — no audio for this one yet" : "Double-tap a word to listen from there") + "</small>";
+    if(state.noAudio){ resetProgress(); clearHighlight(); markActiveBani(); savePlace(); return; }
     audio.src = baniAudioUrl(b);
     applySpeed();
     audio.load(); resetProgress(); clearHighlight();
@@ -3296,6 +3299,7 @@
      (rollover, autoplay landings) call playAudio directly. */
   function gatePlay(fn){ if(window.presGatePlay) window.presGatePlay(fn); else fn(); }
   function playAudio(){
+    if(state.noAudio){ toastMsg("No audio for this one yet — reading only for now."); return; }
     var p = audio.play();
     if(p && p.catch) p.catch(function(err){
       /* a rejected play() that is NOT a user-gesture interruption
