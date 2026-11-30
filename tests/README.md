@@ -57,16 +57,16 @@ test is not in this folder counts as a blank cell (C9). The gate is:
 
 | File | Covers |
 |---|---|
-| `test_bootland.py` | R-bootclobber, R-bootland — the two 2026-11-29 incidents' landing forms (§10.9); **R-freshland** (row 95, delta) on its own STUB5 (canonical v5 stub + seed-docs/user-preset hooks; the incident replay keeps its reduced stub) |
+| `test_bootland.py` | R-bootclobber, R-bootland — the two 2026-11-29 incidents' landing forms (§10.9); **R-freshland** (row 95, delta) on its own STUB5 (canonical v5 stub + seed-docs/user-preset hooks; the incident replay keeps its reduced stub); **R-bootworld** (row 101 as amended — no margin: the household's latest section takes the boot world unconditionally) and **R-recenterback** (row 103 — the Recenter press archives the sitting line; Undo returns to it) on STUB5 |
 | `test_replays.py` | R-a…R-g — morning clobber, reboot, stale wake, offline repair, undo anchor, account switch, tombstone; **R-erasedata** (row 97, delta) |
 | `test_sync4.py` | The Sync4 engine: T-pending, T-churn, T-accounts, T-clobber, settle/gate, budget states, presence; **R-budgetcount** (row 90), **R-seekflush** (row 91), **R-projection** (row 92) — rows 90–92 name the retired `test_sync.py` in §13; per the corpus retirement mapping their proving suites live here |
 | `test_modes.py` | Layout modes, popup assign (S1–S4…), Library, per-mode position lock; **R-pin** (row 100, delta) |
 | `test_fixes.py` | The §10 fix set (P-series): rename rules, held marks, speed domain application, storage probe; **R-storagebytes** (row 89), **R-export** (row 93), **R-logshare** (row 94), **R-privatenote** (row 99) — delta |
 | `test_rules.py` | **R-rules** (row 98, delta) — static: the committed `firestore.rules` grants exactly the §2 posture (per-uid `progress/{uid}`; nothing else) |
 | `test_stretch.py` | Pitch parity of the WSOLA rendition set at 0.75–2× (the pitch set is FINAL — do not reimplement) |
-| `test_scrollperf.py` | R-scrollperf + R-resource (§10.10/§10.11 budgets: geometry cache, change-only paints, heap/idle bounds) |
+| `test_scrollperf.py` | R-scrollperf + R-resource (§10.10 as RESTORED 2026-11-30 — the pre-redesign scroll construction; §10.11 heap/idle bounds). The two numeric budgets in R-scrollperf (gBCR ≤ 300, handler longtasks ≤ 5) were calibrated to the deleted geometry-cache apparatus; the restored construction — and the pre-redesign reference build `60911ac` itself, measured on this same harness — do not meet them (see the ship-build manifest below). The view-write rules and R-resource are the row's passing checks |
 | `test_v31.py` | v3.1 intent/undo cross-device set, compare-at-dispatch multitab (row 39), R-errclass, R-buildnotice (§10.1 semantics — see §12 below) |
-| `test_final.py` | The DESIGN-FINAL release set: R-settings (row 24), R-lease-stream / R-lease-takeover / R-lease-stale / R-lease-partition (§2.7), R-clockbehind + R-uncalibrated (row 75), R-oldbuild (row 76), R-bootintegrity + R-quota (row 77), R-reseed (row 78), R-journalcap (row 79), R-swapplay (row 80), R-legacyfloor + its source grep (row 81), R-nightperm (row 83), R-speeddomain (row 49), and the C- coverage block below |
+| `test_final.py` | The DESIGN-FINAL release set: R-settings (row 24), R-lease-stream (§2.7), **R-livenotify** (row 102, §10.4), **R-playchoice** (row 104, §2.7 rule 4), **R-dualplay** (row 105, rule 6), **R-playingmove** (row 106, rule 7) — the pre-amendment R-lease-takeover/stale/partition blocks were replaced by these when the design moved the takeover into the reader's three-answer choice, R-clockbehind + R-uncalibrated (row 75), R-oldbuild (row 76), R-bootintegrity + R-quota (row 77), R-reseed (row 78), R-journalcap (row 79), R-swapplay (row 80), R-legacyfloor + its source grep (row 81), R-nightperm (row 83), R-speeddomain (row 49), and the C- coverage block below |
 
 ## Gate manifest — v4.0 delta (rows 89–100), 2026-11-30
 
@@ -183,3 +183,50 @@ a daytime device clock per the note above):
 Quarantined rows: **0**. NOT pushed — the ship (push + live
 verification) is a separate final step after the presence ruling
 (owner decision #5).
+
+## Gate manifest — §15 ship build (rows 101–106 + §10.10 restoration), 2026-11-30
+
+Run 2026-11-30, sequentially, `TZ=America/Toronto` (modes/fixes
+under a daytime device clock, `TZ=Asia/Kolkata`, per the note
+above). Commits: design `be18302` + `c73ee90` (GAP closures +
+coherence re-read), `1400233` (§10.10 restoration, design); code
+`1bc2e84` + `2a684cb` + `0cbc278` + `8d0f67d` (rows 101–106 delta),
+`5050e66` (scroll restoration), `ee22a10` (Recenter sitting-line
+fix, found by the row-103 proof); tests `0a63b77` + `ee22a10`.
+
+- test_bootland — ALL PASS (33 checks; incl. R-bootworld as
+  amended — minutes-newer LANDS, no close-call — and
+  R-recenterback (a)/(b)/(c) for a Paath and a Bani)
+- test_replays — ALL PASS (25 checks)
+- test_sync4 — ALL PASS (43 checks)
+- test_modes — ALL PASS (19 checks)
+- test_fixes — ALL PASS (83 checks)
+- test_stretch — ALL PASS (11 checks) on the solo re-run (the
+  batched run flaked the 1.75× advance-ratio timing check at 1.47
+  under box load; solo it measures exactly 1.75 — the recorded
+  result is the solo run, per the load-sensitivity precedent)
+- test_v31 — ALL PASS (17 checks)
+- test_final — ALL PASS (84 checks; incl. R-livenotify row 102,
+  R-playchoice row 104, R-dualplay row 105, R-playingmove row 106)
+- test_scrollperf — **R-resource ALL PASS; the view-write rules
+  ALL PASS; the two numeric budgets FAIL** (gBCR 1879 vs ≤ 300;
+  handler longtasks 68 vs ≤ 5). This is row 71's named conflict,
+  not a quarantine: the budgets were calibrated to the geometry-
+  cache apparatus that the owner's 2026-11-30 ruling deleted
+  (§10.10 restoration). Measured on this same harness, solo, the
+  pre-redesign reference build `60911ac` scores gBCR 1694 /
+  longtasks 69 — the restored build is at parity with the
+  reference construction the design now names. The row awaits the
+  owner's/parent's disposition of its budget numbers; the test
+  itself is unchanged.
+- test_rules — ALL PASS against the committed `firestore.rules`
+  (see the clean-clone run). In the working tree it shows 3
+  failures against an UNCOMMITTED `firestore.rules` edit (the
+  separately-owned presence rules extension: a second per-uid
+  allow + a `/presence/{uid}` path) — the test's posture
+  assertions predate the presence-placement decision and are
+  updated with that change, not with this build.
+
+Quarantined rows: **0**. One row stopped by design conflict
+(row 71, above). NOT pushed — the ship remains the parent's
+separate step.
