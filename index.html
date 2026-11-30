@@ -3758,62 +3758,31 @@
     if(viewTick) return; viewTick = true;
     requestAnimationFrame(function(){ viewTick = false; updateRecenter(); trackView(); });
   }, {passive:true});
-  /* section geometry cache (design §10.10): the viewed item is
-     resolved from cached document-space geometry — captured once per
-     layout generation, invalidated by the only events that can move
-     geometry: stream mutation (observed on the content element),
-     viewport resize, and layout settles (settleLayout calls
-     secGeomInvalidate). Between invalidations a scroll frame performs
-     ZERO layout reads for view tracking; the live scan survives only
-     as the empty-cache fallback. The position lock (§9) is untouched:
-     it re-derives from live geometry at settleLayout, which is one of
-     this cache's invalidation points — the cache is never carried
-     across a settle. */
-  var secGeom = { ang: null, bani: null }, secGeomDirty = true;
-  function secGeomInvalidate(){ secGeomDirty = true; }
-  try{
-    if(window.MutationObserver && contentEl) new MutationObserver(secGeomInvalidate).observe(contentEl, { childList: true, subtree: true });
-    window.addEventListener("resize", secGeomInvalidate);
-  }catch(e){}
-  function secGeomBuild(kind){
-    var secs = contentEl.querySelectorAll(kind === "ang" ? "section[data-ang]" : "section[data-bani]");
-    var y0 = window.scrollY || 0, list = [];
+  /* the item on screen, read at the 35% anchor the spoken line parks at;
+     falls back to the nearest section when the anchor sits in a gap.
+     RESTORED pre-redesign construction (design §10.10, 2026-11-30):
+     the viewed item is resolved by this live scan, exactly as in the
+     last pre-redesign build (60911ac) — the v3.2.1 geometry-cache
+     apparatus that replaced it is deleted; see §10.10 for the reason. */
+  function viewAngNow(){
+    var y = Math.round(window.innerHeight * 0.35);
+    var secs = contentEl.querySelectorAll("section[data-ang]");
     for(var i=0;i<secs.length;i++){
       var r = secs[i].getBoundingClientRect();
-      list.push({ id: kind === "ang" ? Number(secs[i].getAttribute("data-ang")) : secs[i].getAttribute("data-bani"), top: r.top + y0, bot: r.bottom + y0 });
+      if(r.top <= y && r.bottom > y) return Number(secs[i].getAttribute("data-ang"));
+      if(r.top > y) break;
     }
-    return list;
-  }
-  function secGeomGet(kind){
-    if(secGeomDirty){ secGeom.ang = null; secGeom.bani = null; secGeomDirty = false; }
-    if(!secGeom[kind]) secGeom[kind] = secGeomBuild(kind);
-    return secGeom[kind];
-  }
-  /* the item on screen, read at the 35% anchor the spoken line parks at;
-     falls back to the nearest section when the anchor sits in a gap —
-     the same verdicts the live scan produced, computed from the cache */
-  function viewItemFromGeom(kind){
-    var list = secGeomGet(kind);
-    if(!list.length) return undefined;
-    var y = (window.scrollY || 0) + Math.round(window.innerHeight * 0.35);
-    for(var i=0;i<list.length;i++){
-      if(list[i].top <= y && list[i].bot > y) return list[i].id;
-      if(list[i].top > y) break;
-    }
-    var mid = (window.scrollY || 0) + window.innerHeight / 2, best = null, bestD = 1e12;
-    for(var j=0;j<list.length;j++){
-      var d = list[j].top > mid ? list[j].top - mid : (list[j].bot < mid ? mid - list[j].bot : 0);
-      if(d < bestD){ bestD = d; best = list[j].id; }
-    }
-    return best;
-  }
-  function viewAngNow(){
-    var hit = viewItemFromGeom("ang");
-    return hit === undefined ? viewportAng() : hit;
+    return viewportAng();
   }
   function viewBaniNow(){
-    var hit = viewItemFromGeom("bani");
-    return hit === undefined ? viewportBani() : hit;
+    var y = Math.round(window.innerHeight * 0.35);
+    var secs = contentEl.querySelectorAll("section[data-bani]");
+    for(var i=0;i<secs.length;i++){
+      var r = secs[i].getBoundingClientRect();
+      if(r.top <= y && r.bottom > y) return secs[i].getAttribute("data-bani");
+      if(r.top > y) break;
+    }
+    return viewportBani();
   }
   /* Recenter (Maps-style): the pill belongs to the global last focus.
      Whenever that pankti is not in the main position — scrolled away by
@@ -3836,7 +3805,7 @@
     /* the assign (bookmark) button exists only where assigning means
        something: an Ang pankti can become a Paath's place; a Bani is
        Nitnem and can never be saved into a Sehaj Paath */
-    var sb = $("saveBtn"); if(sb){ var sbd = state.mode === "bani" ? "none" : ""; if(sb.style.display !== sbd) sb.style.display = sbd; }   /* change-only (§10.10): updateRecenter runs per scroll frame */
+    var sb = $("saveBtn"); if(sb) sb.style.display = state.mode === "bani" ? "none" : "";
     var show = false, up = false, arrow = true;
     var fg = effFocus();
     if(fg && !autoScrolling && !audioSwitching && (state.mode === "ang" || state.mode === "bani") &&
@@ -4741,7 +4710,6 @@
     return placeHeadAtAnchor();
   }
   function settleLayout(){
-    secGeomInvalidate();   /* §10.10: a layout settle is a geometry generation change — the view-tracking cache is rebuilt from live geometry, never carried across it */
     zoneRefresh();   /* the focus boundaries are ALWAYS re-derived from live geometry first — never carried over a change */
     paintNightFalloff();
     if(pendingRestore){ updateRecenter(); return false; }   /* a load landing owns the page while it is in flight */
@@ -5007,18 +4975,11 @@
   /* the top bar always says where the reader is: a Bani by its name, an
      Ang by its world — free reading is Sri Guru Granth Sahib Ji, a Sehaj
      Paath is named as one ("ਸਹਜ ਪਾਠ · <name>", ellipsis-truncated by CSS) */
-  var brandSubLast = null;
   function paintBrandSub(){
     if(!brandSub) return;
-    /* change-only writes (design §10.10): this runs on every scroll
-       frame via updateRecenter — an unconditional textContent assign
-       dirtied layout every frame and made every geometry read in the
-       same frame pay a forced synchronous layout */
-    var s;
-    if(state.mode === "bani") s = state.titlePa || "ਨਿਤਨੇਮ";
-    else if(!detour && paathById(paathData.current)) s = "ਸਹਜ ਪਾਠ · " + paathById(paathData.current).name;
-    else s = "ਸ੍ਰੀ ਗੁਰੂ ਗ੍ਰੰਥ ਸਾਹਿਬ ਜੀ";
-    if(s !== brandSubLast){ brandSubLast = s; brandSub.textContent = s; }
+    if(state.mode === "bani"){ brandSub.textContent = state.titlePa || "ਨਿਤਨੇਮ"; return; }
+    if(!detour){ var r = paathById(paathData.current); if(r){ brandSub.textContent = "ਸਹਜ ਪਾਠ · " + r.name; return; } }
+    brandSub.textContent = "ਸ੍ਰੀ ਗੁਰੂ ਗ੍ਰੰਥ ਸਾਹਿਬ ਜੀ";
   }
   /* a place that lands the reader exactly on a focus line — the
      only kind of place a Paath record may ever produce (a Paath
@@ -7895,24 +7856,15 @@
     zoneB = Math.min(zoneT + zoneLines * lh, H - 120);
     if(zoneB < zoneT + 1.2 * lh) zoneB = zoneT + 1.2 * lh;
   }
-  var zonePreKey = null;
-  try{ if(document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ zonePreKey = null; zoneKey = ""; }); }catch(e){}   /* the webfont landing changes line height invisibly to the pre-key — invalidate on fonts.ready (§10.10) */
   function zoneRefresh(){
     /* the measured line height is part of the key: it changes when
        the webfont lands (fallback metrics before fonts.ready) and
        when the paragraph-header style flips — a key built only from
-       viewport + font size kept the stale band for the whole session.
-       §10.10: the computed-style sample is taken only when the cheap
-       pre-key (viewport + font step + paragraph flags) changes —
-       zoneRefresh is called per scroll frame on the Recenter path,
-       and a getComputedStyle per frame is a forced style recalc. */
-    var preKey = window.innerWidth + "x" + window.innerHeight + "|" + FS[fsIdx] + "|" + (paraOn ? "p" : "l") + "|" + (paraHdrOwn ? "h1" : "h0");
-    if(preKey === zonePreKey && zoneKey) return;
-    zonePreKey = preKey;
+       viewport + font size kept the stale band for the whole session */
     var lhKey = 0;
     var sample = contentEl.querySelector(".line:not(.mool):not(.hdr)") || contentEl.querySelector(".line");
     if(sample) lhKey = Math.round(parseFloat(window.getComputedStyle(sample).lineHeight) || 0);
-    var key = preKey + "|" + lhKey;
+    var key = window.innerWidth + "x" + window.innerHeight + "|" + FS[fsIdx] + "|" + (paraOn ? "p" : "l") + "|" + (paraHdrOwn ? "h1" : "h0") + "|" + lhKey;
     if(key !== zoneKey){ zoneKey = key; computeZone(); }
   }
   /* NIGHT FOCUS FALLOFF (owner, Nov 28): in night mode the screen
