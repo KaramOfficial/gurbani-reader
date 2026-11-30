@@ -7443,7 +7443,7 @@
     seekEl.addEventListener(ev, function(){ if(state.seeking && !seekEl.matches(":active")) state.seeking = false; });
   });
 
-  audio.addEventListener("play", function(){ setPlayIcon(true); audioSwitching = false; scheduleAutoHide(); trackKick(); paintMedia(); presPing(); try{ if(window.__readerSync && window.__readerSync.leasePlay) window.__readerSync.leasePlay(ReaderCore.curSection()); }catch(e){} try{ keepAwake(); }catch(e){} rlog("info", "play", { mode: state.mode, item: state.mode === "ang" ? state.ang : state.id, at: Math.round(audio.currentTime || 0) }); try{ if("mediaSession" in navigator) navigator.mediaSession.playbackState = "playing"; }catch(e){} });
+  audio.addEventListener("play", function(){ setPlayIcon(true); audioSwitching = false; scheduleAutoHide(); trackKick(); paintMedia(); try{ if(window.__readerSync && window.__readerSync.leasePlay) window.__readerSync.leasePlay(ReaderCore.curSection()); }catch(e){} presPing(); try{ keepAwake(); }catch(e){} rlog("info", "play", { mode: state.mode, item: state.mode === "ang" ? state.ang : state.id, at: Math.round(audio.currentTime || 0) }); try{ if("mediaSession" in navigator) navigator.mediaSession.playbackState = "playing"; }catch(e){} });
   audio.addEventListener("pause", function(){
     try{ releaseAwake(); }catch(e){}
     presPing(); rlog("info", "pause", { mode: state.mode, item: state.mode === "ang" ? state.ang : state.id, at: Math.round(audio.currentTime || 0) });
@@ -9954,7 +9954,12 @@
       return true;
     }
     /* pressing play publishes the lease claim (§2.7): the claim
-       IS the presence write. leasePlay NEVER stops a holder on
+       IS the presence write. The play handler calls leasePlay
+       BEFORE its generic presPing on purpose: presPing's write
+       would mark this device as already holding, and leasePlay's
+       already-holding dedupe would then swallow every real press
+       (the take/stale §7 events included) — the claim must read
+       the pre-claim state. leasePlay NEVER stops a holder on
        its own — under rule 4 as refined, a stop is written only
        by the reader's answered choice (takeover above), by the
        reconnect publication of an offline take
@@ -10063,13 +10068,16 @@
          not the reconnect settle and must not spend the
          registration. */
       if(offlineTakeSec && (typeof navigator === "undefined" || navigator.onLine !== false) && myPres.playing && myPres.section === offlineTakeSec){
-        var oh = liveHolder(offlineTakeSec);
+        /* the registration is spent BEFORE the stop is sent: the
+           stop write itself delivers a fresh snapshot, and that
+           re-entrant delivery must find nothing left to discharge */
+        var ots = offlineTakeSec; offlineTakeSec = null;
+        var oh = liveHolder(ots);
         if(oh){
-          sendStop(oh.cid, offlineTakeSec);
+          sendStop(oh.cid, ots);
           stopSentFor[oh.cid] = { at: oh.entry.at, sentAt: Date.now() };
-          try{ rlog("info", "sync.lease", { event: "takeover", section: offlineTakeSec, by: CID, from: oh.entry.name || oh.cid, via: "reconnect" }); }catch(e){}
+          try{ rlog("info", "sync.lease", { event: "takeover", section: ots, by: CID, from: oh.entry.name || oh.cid, via: "reconnect" }); }catch(e){}
         }
-        offlineTakeSec = null;
       }
       /* dual play, if it arose, resolves here (§2.7 rule 6) */
       leaseYieldCheck();
