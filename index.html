@@ -3907,6 +3907,104 @@
         " [" + (e.sid || "?") + "] " + String(e.lv).toUpperCase() + " " + e.ev + (e.d ? " " + JSON.stringify(e.d) : "");
     }).join("\n");
   }
+  /* the share-safe tier (§7, row 94): the DEFAULT share action.
+     A full export is a complete practice diary — second-by-second
+     play/pause events with Bani and position, persistent writer
+     CIDs that link sessions across files, device fingerprints.
+     The forensic tier stays (debugging runs on it), but sharing
+     produces this tier unless the owner deliberately chooses the
+     full one: CIDs/dev/device names are replaced by pseudonyms
+     consistent WITHIN THIS FILE ONLY, the UA is dropped to its
+     platform class ("Chrome · Android"), and every timestamp is
+     shifted by one per-file random offset — relative intervals
+     preserved, absolutes obscured. Redaction is automatic in the
+     share path, never a manual step. */
+  function logTextSafe(){
+    var p2 = function(x){ return String(x).padStart(2, "0"); };
+    var offMin = -new Date().getTimezoneOffset();
+    var offStr = "UTC" + (offMin < 0 ? "-" : "+") + p2(Math.floor(Math.abs(offMin) / 60)) + ":" + p2(Math.abs(offMin) % 60);
+    var shift = Math.round((2 + Math.random() * 70) * 3600000) * (Math.random() < 0.5 ? -1 : 1);
+    var pseudo = {}, pseudoN = 0;
+    var pseud = function(v){ if(typeof v !== "string" || !v) return v; if(!pseudo[v]) pseudo[v] = "device-" + (++pseudoN); return pseudo[v]; };
+    var platformClass = function(ua){
+      var s = String(ua || "");
+      var br = /Edg\//.test(s) ? "Edge" : /OPR\//.test(s) ? "Opera" : /Chrome\//.test(s) ? "Chrome" : /Firefox\//.test(s) ? "Firefox" : /Safari\//.test(s) ? "Safari" : "Browser";
+      var os = /Android/.test(s) ? "Android" : /iPhone/.test(s) ? "iPhone" : /iPad/.test(s) ? "iPad" : /Windows/.test(s) ? "Windows" : /Macintosh|Mac OS/.test(s) ? "Mac" : /Linux/.test(s) ? "Linux" : "";
+      return os ? (br + " · " + os) : br;
+    };
+    var cleanD = function(d){
+      if(!d || typeof d !== "object") return d;
+      var out = {};
+      for(var k in d){
+        if(k === "dev" || k === "cid" || k === "by" || k === "from" || k === "name") out[k] = pseud(d[k]);
+        else if(k === "ua") out[k] = platformClass(d[k]);
+        else out[k] = d[k];
+      }
+      return out;
+    };
+    var head = "# Gurbani Reader log (share-safe) — device ids replaced, times shifted by a fixed offset · all times UTC · device offset " + offStr + " · exported " + new Date(Date.now() + shift).toISOString();
+    var lines = rlogLoad().map(function(e){
+      var dt = new Date((e.t || 0) + shift);
+      return dt.getUTCFullYear() + "-" + p2(dt.getUTCMonth() + 1) + "-" + p2(dt.getUTCDate()) + " " +
+        p2(dt.getUTCHours()) + ":" + p2(dt.getUTCMinutes()) + ":" + p2(dt.getUTCSeconds()) +
+        " [" + (e.sid || "?") + "] " + String(e.lv).toUpperCase() + " " + e.ev + (e.d ? " " + JSON.stringify(cleanD(e.d)) : "");
+    });
+    return [head].concat(lines).join("\n");
+  }
+  window.__readerLogSafe = logTextSafe;
+  /* private / ephemeral browsing (§5.5, row 99): no cross-boot
+     detection exists or is kept — private storage is wiped between
+     boots, so no counter could ever distinguish "repeatedly
+     privately booting" from a first normal boot (the round-1
+     formulation was withdrawn as unimplementable). The judgement
+     is made on THIS boot, from evidence this boot itself produces:
+     the §10.6 storage probe's result + the persistence heuristics
+     (the persisted() read-back and the estimate()/quota shape for
+     the engine). An ephemeral boot is told on THIS visit, while
+     there is still time to act on it; a normal profile's first
+     boot judges durable and shows nothing. */
+  var storageJudge = {
+    signals: function(){
+      var s = { probeOk: true, persisted: null, quota: 0 };
+      try{ s.probeOk = (typeof ReaderCore !== "undefined" && ReaderCore.probeOk) ? ReaderCore.probeOk() : true; }catch(e){}
+      return s;
+    },
+    judge: function(s){
+      if(!s || s.probeOk === false) return { ephemeral: true, why: "probe" };
+      if(s.persisted === false && s.quota > 0 && s.quota < 512 * 1024 * 1024) return { ephemeral: true, why: "quota-shape" };
+      return { ephemeral: false, why: "durable" };
+    },
+    _set: null,   /* designed test handle (the R-nightperm pattern): substitutes this boot's signal set — environment signals are not something a test's wall clock can provide */
+    state: null,
+    rerun: null
+  };
+  window.__readerStorageJudge = storageJudge;
+  try{
+    var judgeRun = function(){
+      var s = storageJudge._set || storageJudge.signals();
+      var finish = function(){
+        var v = storageJudge.judge(s);
+        storageJudge.state = { ephemeral: v.ephemeral, why: v.why };
+        try{ rlog(v.ephemeral ? "warn" : "info", "storage.judge", { ephemeral: v.ephemeral, why: v.why }); }catch(e){}
+        try{
+          if(window.__libNote){
+            if(v.ephemeral) window.__libNote.set("storage-ephemeral", "This window won't keep your places after it closes — reading works, but anything saved here goes away with the window.");
+            else window.__libNote.clear("storage-ephemeral");
+          }
+        }catch(e){}
+      };
+      if(storageJudge._set){ finish(); return; }
+      if(navigator.storage && navigator.storage.estimate){
+        navigator.storage.estimate().then(function(est){
+          s.quota = (est && est.quota) || 0;
+          var prP = null; try{ prP = navigator.storage.persisted ? navigator.storage.persisted() : null; }catch(e){}
+          Promise.resolve(prP).then(function(p){ s.persisted = (p == null ? null : !!p); finish(); }, function(){ finish(); });
+        }, function(){ finish(); });
+      } else finish();
+    };
+    storageJudge.rerun = judgeRun;
+    judgeRun();
+  }catch(e){}
   function openLogs(){ var o = $("logOverlay"), t = $("logText"); if(!o || !t) return; rlogSave(); t.textContent = logText() || "(no logs yet)"; o.hidden = false; }
   function closeLogs(){ var o = $("logOverlay"); if(o) o.hidden = true; }
   (function(){
