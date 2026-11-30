@@ -2068,6 +2068,7 @@
         var headDerived = !!(glf && glf.mode === "ang" && placeRec.ang !== glf.item && storedP && storedP.ang === glf.item && storedP.fl && storedP.fl.idx === glf.idx);
         if(!headDerived) localStorage.setItem(LAST_KEY, JSON.stringify(placeRec));
       }
+      try{ ReaderStore.viewSet(detour ? "free" : "paath", placeRec); }catch(e){}   /* the view slice (§1.1): the store's record of the view — written here, read by nothing that can mint a head */
       markRecentSection();
       if(audio && !audio.paused) saveFocus();
       syncDirty();
@@ -4623,12 +4624,12 @@
        meantime. Callers snapshot on the way OUT of the Paath world,
        before detour is set. */
     if(detour) return;
-    /* the snapshot is no longer a second home for the head: ReaderCore
-       mirrors every head write into the ctx snapshot at write time,
-       so there is nothing to snapshot. This remains as the compat
-       net — it adopts any legacy-key write that bypassed setHead —
-       and as the call site switchers already know. */
-    ReaderCore.importLegacy("paath:" + paathData.current);
+    /* the snapshot is no longer a second home for the head: the
+       store projects every head write into the ctx snapshot at
+       write time, so there is nothing to snapshot and nothing to
+       adopt — importLegacy is deleted (v3.1); a legacy-key write
+       that bypassed the store is a dead letter, never a head. This
+       remains as the call site switchers already know. */
     ReaderCore.project("paath:" + paathData.current);   /* the snapshot of record: the current Paath's head, projected into its ctx */
   }
   /* Migration — there is no "Default" Paath. The first tracker is
@@ -6033,6 +6034,7 @@
      rootMargin overscan trigger prefetch + rehydration. One fetch in flight,
      deduped by Ang number; dropped sections rebuild from retained line data. */
   var preAudio = new Audio(); preAudio.preload = "auto";
+  function chunkJsonUrl(c){ return BASE + "/chunks/chunk-" + c[0] + "-" + c[1] + ".json"; }   /* the ONE chunk-manifest URL (design §10.5) */
   function angAudioUrl(ang){ var shard = ang <= 500 ? 1 : (ang <= 1000 ? 2 : 3); return "https://karamofficial.github.io/gurbani-audio-" + shard + "/ang" + ang + ".mp3"; }
   function angAudioOriginUrl(ang){ var pd = String(ang); while(pd.length < 4) pd = "0" + pd; return "https://media.gursevak.com/media/Sehaj_Paath_Pagewise/Sehaj_Paath_16kbps/" + pd + ".mp3"; }
   function preloadAngAudio(ang){ if(ang >= 1 && ang <= 1430 && audio.prefetch) audio.prefetch(angAudioUrl(ang)); }
