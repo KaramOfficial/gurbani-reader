@@ -103,7 +103,7 @@ Results (this machine, sequential; modes/fixes under `TZ=Asia/Kolkata` per the d
 | test_final.py | ALL PASS (53 checks) |
 | test_rules.py | ALL PASS (10 checks) |
 
-**Clean-clone run (ship criterion):** PENDING.
+**Clean-clone run (ship criterion): PASS** — a fresh `git clone` of this repo (at the delta commits) in a clean directory, gate run from the clone with `READER_DIR` pointed at it, per this README alone: all 10 suites green, 273 checks, zero failures (bootland 13, replays 14, sync4 43, modes 19, fixes 83, stretch 11, scrollperf 10, v31 17, final 53, rules 10). The one dependency the clone cannot carry is test_stretch's real audio, served from the sibling `~/workspace/gurbani-audio-shards` and `~/workspace/gurbani-checker-repo` trees on this machine — named here as the residual external dependency; everything else (code, fixtures, stubs) is in the repo.
 
 ## §12 dispositions (floor release)
 
