@@ -68,4 +68,10 @@
 
 **Ruling recorded:** the 2026-11-30 refinements (DESIGN-FINAL §15) supersede both mechanisms: the margin is deleted (§5.2, row 101) and takeover is reached through the reader's three-answer choice (§2.7 rule 4, rows 74/104). The standing lesson joins AGENTS.md's matrix rule: *a recommendation's shape is itself a design claim and gets the subtraction pass like any other — and a ruling is implemented at the scope it was given, never generalised in silence.*
 
+---
+
+## 2026-11-30 (later) — Playing/paused is read off the realtime records (owner direction)
+
+**Owner:** "We are already writing active line realtime — in that we can also say playing / paused." The presence-heartbeat determination of "currently playing" (§2.3's 60s playAt window) is superseded for the playing question: the focus record — already written in realtime with the active line — carries `pl` (1 = playing, 0 = paused). A play/pause/end flip re-stamps the current record and pushes it at once, so a pause arrives as its own record saying so; while a device plays, its per-line writes keep the record seconds-fresh. "Another device is playing this section" (the rule-4 gate, the rule-6 yield) is read off the newest incoming focus record per section; the only remaining time bound (120s) guards a device that died mid-play without a last write. Presence heartbeats remain only for the Screens device list and the stop stamp — they no longer decide who is playing. Shipped on the canonical build the same day.
+
 *End of adjudications.*
