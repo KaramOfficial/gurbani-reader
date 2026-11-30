@@ -2253,7 +2253,13 @@
       try{
         try{ if(window.__readerShedLog && window.__readerShedLog()) shed = true; }catch(e){}
         if(failingKey !== VIEW_KEY){
-          try{ if(lsR(VIEW_KEY) != null){ localStorage.removeItem(VIEW_KEY); shed = true; } if(!viewDirty){ viewCache = {}; } sliceBytes[VIEW_KEY] = null; }catch(e){}
+          try{ if(lsR(VIEW_KEY) != null){ localStorage.removeItem(VIEW_KEY); shed = true; } viewCache = {}; viewDirty = false; if(viewTimer){ clearTimeout(viewTimer); viewTimer = null; } sliceBytes[VIEW_KEY] = null; }catch(e){}
+          /* the drop must be effective, not momentary: the view
+             write is coalesced (§10.10), so a flush already pending
+             when the shed fires would otherwise re-create the slice
+             it just dropped — the cache, the dirty flag and the
+             pending timer are cleared with the stored slice, the
+             same completeness __readerShedLog gives the log ring */
         }
         if(failingKey !== J_KEY){
           try{ if(journalShedToFloor()){ try{ localStorage.setItem(J_KEY, JSON.stringify(journal)); sliceBytes[J_KEY] = lsR(J_KEY); }catch(e){} shed = true; } }catch(e){}
