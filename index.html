@@ -4529,6 +4529,7 @@
              subscription delivers the server's word */
           syncReady = true;
           subscribe();
+          presStart();
           return;
         }
         if(snap.exists){ noteSettle(snap.data()); handleDoc(snap.data(), true); }
@@ -4554,7 +4555,10 @@
        reading time across the synced records) — R1. Any touch or key
        on this device cancels the landing for this session. */
     var userActed = false, bootLanded = false;
-    window.addEventListener("pointerdown", function(){ userActed = true; }, true);
+    window.addEventListener("pointerdown", function(e){
+      if(e.target && e.target.closest && (e.target.closest("#sheet") || e.target.closest("#libraryBtn") || e.target.closest("#remoteFloat"))) return;
+      userActed = true;
+    }, true);
     window.addEventListener("keydown", function(){ userActed = true; }, true);
     function bootLand(){
       if(bootLanded || userActed || !user || !syncReady || !settleServer) return;
