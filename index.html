@@ -10057,8 +10057,12 @@
          there, the takeover publishes at this first contact after
          the reconnect, as part of this device's takeover
          publication. No holder: nothing is owed, the take stands
-         as an ordinary one. */
-      if(offlineTakeSec && myPres.playing && myPres.section === offlineTakeSec){
+         as an ordinary one. The discharge runs ONLY on a delivery
+         received while back online: a delivery that arrives while
+         still offline (this device's own write echoing back) is
+         not the reconnect settle and must not spend the
+         registration. */
+      if(offlineTakeSec && (typeof navigator === "undefined" || navigator.onLine !== false) && myPres.playing && myPres.section === offlineTakeSec){
         var oh = liveHolder(offlineTakeSec);
         if(oh){
           sendStop(oh.cid, offlineTakeSec);
