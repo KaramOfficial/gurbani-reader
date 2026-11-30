@@ -349,6 +349,12 @@
   #headFloat .hf-title{font-weight:700;display:block}
   #headFloat .hf-body{font-weight:500;opacity:.85;display:block;margin-top:2px}
   #headFloat.can-recenter .hf-body::after{content:" · Tap to go there";font-weight:700;opacity:1}
+  .pc-actions{display:flex;flex-direction:column;gap:8px}
+  .pc-btn{appearance:none;border:1px solid var(--hairline);background:var(--accent-soft);color:var(--ink);border-radius:12px;padding:12px 14px;font-size:14.5px;font-weight:600;text-align:left;cursor:pointer}
+  .pc-btn:active{transform:scale(.99)}
+  .pin-state{font-size:12px;color:var(--muted);align-self:center}
+  .play-elsewhere{font-size:11.5px;font-weight:600;color:var(--accent-strong);text-align:center;padding:3px 0 1px;letter-spacing:.01em}
+  .lib-note{display:block;margin-top:6px;padding:8px 10px;border:1px solid var(--hairline);border-radius:10px;background:var(--bg2,rgba(127,127,127,.08));font-size:12.5px;line-height:1.45}
   #updFloat{position:fixed;top:calc(env(safe-area-inset-top,0px) + 12px);left:50%;transform:translate(-50%,-18px);opacity:0;pointer-events:none;transition:transform .28s ease,opacity .28s ease;z-index:121;background:var(--bg);color:var(--ink);border:1px solid var(--hairline);border-radius:999px;padding:9px 16px;font-size:13.5px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.18);max-width:92vw;text-align:center;cursor:pointer}
   #updFloat.show{transform:translate(-50%,0);opacity:1;pointer-events:auto}
   #syncDot{position:fixed;top:calc(env(safe-area-inset-top,0px) + 54px);right:10px;z-index:119;width:26px;height:26px;border-radius:50%;border:1px solid var(--hairline);background:var(--bg);color:var(--ink);font-size:13px;line-height:1;display:none;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.15)}
@@ -1144,8 +1150,14 @@
     <div class="menu-row">
       <div>
         <span class="menu-label">Sync</span>
-        <p class="menu-note" id="syncNote">Optional — sync your place, Sehaj Paaths &amp; settings across devices.</p>
-        <p class="menu-note"><button class="ang-go" id="logBtn" type="button" style="flex:none">View app logs</button> <button class="ang-go" id="syncNowBtn" type="button" style="flex:none">Sync now</button></p>
+        <p class="menu-note" id="syncNote">Optional — sync your place &amp; Sehaj Paaths across devices. Settings stay on each device.</p>
+        <div id="libNotes"></div>
+        <p class="menu-note"><button class="ang-go" id="logBtn" type="button" style="flex:none">View app logs</button> <button class="ang-go" id="syncNowBtn" type="button" style="flex:none">Sync now</button> <button class="ang-go" id="eraseBtn" type="button" style="flex:none">Erase this device's saved reading</button></p>
+        <p class="menu-note"><button class="ang-go" id="recordBtn" type="button" style="flex:none">Download my reading record</button> <button class="ang-go" id="restoreBtn" type="button" style="flex:none">Restore from backup file</button> <button class="ang-go" id="cloudDelBtn" type="button" style="flex:none">Delete my cloud record</button></p>
+        <p class="menu-note" id="lastExportNote"></p>
+        <p class="menu-note" id="datasetOwner"></p>
+        <div id="datasetList"></div>
+        <input type="file" id="restoreFile" accept=".json,application/json" hidden />
       </div>
       <span class="menu-spacer"></span>
       <button class="ang-go" id="syncBtn" style="flex:none">Sign in with Google</button>
@@ -1171,6 +1183,7 @@
       </button>
       <div class="nitnem-body" data-nitnem-body hidden>
         <div class="bani-grid" id="baniGrid"></div>
+        <div id="baniPins"></div>
       </div>
     </div>
     <div class="nitnem">
@@ -1222,6 +1235,19 @@
   </div>
 </div>
 <div class="pop-scrim" id="popScrim"></div>
+<div class="ang-pop" id="playChoice" role="dialog" aria-modal="true" aria-label="This Paath is playing on another device" hidden>
+  <div class="ang-pop-card">
+    <div class="ang-pop-head">
+      <h2 id="pcTitle">Playing on another device</h2>
+    </div>
+    <p class="ang-pop-cur" id="pcBody"></p>
+    <div class="pc-actions">
+      <button class="pc-btn" id="pcContinue" type="button">Continue here from their place</button>
+      <button class="pc-btn" id="pcHere" type="button">Play from here</button>
+      <button class="pc-btn pc-cancel" id="pcCancel" type="button">Cancel</button>
+    </div>
+  </div>
+</div>
 <div class="ang-pop" id="angPop" role="dialog" aria-modal="true" aria-label="Ang switcher" hidden>
   <div class="ang-pop-card">
     <div class="ang-pop-head">
@@ -1306,6 +1332,7 @@
       <button class="skip-btn auto-btn active" id="autoScrollBtn" aria-label="Auto-scroll with audio" aria-pressed="true" title="Auto-scroll — follow the audio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16"/><path d="M4 10h13"/><path d="m8.5 15.5 3.5 3.5 3.5-3.5"/></svg></button>
       <div class="now-playing" id="nowPlaying"><span class="np-title">ਜਪੁਜੀ ਸਾਹਿਬ</span><small>Double-tap a word to listen from there</small></div>
     </div>
+    <div class="play-elsewhere" id="playElsewhere" hidden></div>
   </div>
 </div>
 
@@ -3199,15 +3226,18 @@
   var headFloatTimer = null;
   function showHeadFloat(o){
     var t = $("headFloat"); if(!t) return;
-    var ttl = t.querySelector(".hf-title"), bd = t.querySelector(".hf-body");
-    if(ttl) ttl.textContent = o.title || "";
-    if(bd) bd.textContent = o.body || "";
-    t.classList.toggle("can-recenter", !!o.recenter);
-    t.classList.add("show");
-    if(headFloatTimer) clearTimeout(headFloatTimer);
-    headFloatTimer = setTimeout(function(){ t.classList.remove("show"); }, 10000);
+    var show = function(){
+      var ttl = t.querySelector(".hf-title"), bd = t.querySelector(".hf-body");
+      if(ttl) ttl.textContent = o.title || "";
+      if(bd) bd.textContent = o.body || "";
+      t.classList.toggle("can-recenter", !!o.recenter);
+      t.classList.add("show");
+      if(headFloatTimer) clearTimeout(headFloatTimer);
+      headFloatTimer = setTimeout(function(){ hideHeadFloat(); }, 10000);
+    };
+    floatRequest("head", show, function(){ hideHeadFloat(true); });
   }
-  function hideHeadFloat(){ var t = $("headFloat"); if(t) t.classList.remove("show"); if(headFloatTimer) clearTimeout(headFloatTimer); }
+  function hideHeadFloat(fromCoord){ var t = $("headFloat"); if(t) t.classList.remove("show"); if(headFloatTimer) clearTimeout(headFloatTimer); if(!fromCoord) floatDone("head"); }
   (function(){
     var hf = $("headFloat");
     if(hf) hf.addEventListener("click", function(){
@@ -3216,10 +3246,25 @@
       if(go){ var rb = $("recenterBtn"); if(rb) rb.click(); }
     });
     var uf = $("updFloat");
-    if(uf) uf.addEventListener("click", function(){ try{ location.reload(); }catch(e){} });
+    if(uf) uf.addEventListener("click", function(){ activateUpdate(); });
     var sd = $("syncDot");
     if(sd) sd.addEventListener("click", function(){ try{ openSheet(); }catch(e){} });
   })();
+  function activateUpdate(){
+    /* the tap must actually activate a waiting worker (design
+       §10.1): post skipWaiting, reload when the new worker takes
+       control, with a plain-reload fallback — a waiting update can
+       never be stranded behind a reload of the old shell */
+    var reg = window.__swWaiting;
+    if(reg && reg.waiting && navigator.serviceWorker){
+      var done = false;
+      var go = function(){ if(done) return; done = true; try{ location.reload(); }catch(e){} };
+      navigator.serviceWorker.addEventListener("controllerchange", go);
+      setTimeout(go, 2000);
+      try{ reg.waiting.postMessage({ type: "skipWaiting" }); }catch(e){ go(); }
+    } else { try{ location.reload(); }catch(e){} }
+  }
+  window.__readerUpdate = { activate: activateUpdate, _setWaiting: function(r){ window.__swWaiting = r; } };
   function writeFocus(item, idx, start, tsec, reason, logFinal){
     if(syncMute.on) return;
     if(item == null || typeof idx !== "number") return;
@@ -3371,6 +3416,7 @@
     });
   }
   buildBaniGrid(grid, closeSheet);
+  paintBaniPins();
   buildBaniGrid($("popBaniGrid"), closeAngPop);
   /* ---------- viewed-item tracking + the island ----------
      While the reader browses the stream by hand, the pager centre and a
@@ -3881,20 +3927,35 @@
     var os = /Android/.test(ua) ? "Android" : /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Macintosh|Mac OS/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : /Linux/.test(ua) ? "Linux" : "";
     return os ? br + " \u00B7 " + os : br;
   }
-  var presWasPlaying = {};
   function notePres(id, map){
     presMap[id] = map || {};
-    /* S10: another screen STARTING to play the Paath he is reading
-       changes the overwrite risk on his own head — say so, once per
-       transition, where he is looking */
-    var nowPlaying = screensOn(id).playing;
-    if(nowPlaying && !presWasPlaying[id] && id === paathData.current && !detour){
-      var s = screensOn(id);
-      showHeadFloat({ title: ReaderCore.secName("paath:" + id) + " is now playing on " + (s.names[0] || "another device"), body: "Its place will keep updating while it plays there.", recenter: false });
-    }
-    presWasPlaying[id] = nowPlaying;
+    /* playing-elsewhere is an AMBIENT state (§2.3, §6 rule 7 —
+       owner ruling 2026-11-30): it is painted where the reader
+       looks (the Library row, the section's play affordance) and
+       NEVER raised as a float — the S10 transition float that
+       used to fire here is deleted by that ruling. The state
+       surface is the whole of the communication until he acts. */
     if(!paathEditing){ try{ buildPaathLists(); }catch(e){} }
+    try{ paintPlayElsewhere(); }catch(e){}
     var pp = $("paathPop"); if(pp && !pp.hidden){ try{ buildPaathPop(); }catch(e){} }
+  }
+  /* the section's own play affordance carries the playing-
+     elsewhere state (§2.3): while a foreign device is live-playing
+     the current Paath (the 60 s shown-as-playing judgement,
+     screensOn), the player bar names it — "Playing on <device>".
+     Pressing play in that state is the continue-here act: it
+     opens §2.7 rule 4's choice (requestPlay), never a silent
+     start. No element is shown for Bani/free sections — the
+     lease is Paath-shaped (§2.7 rule 5). */
+  function paintPlayElsewhere(){
+    var el = $("playElsewhere"); if(!el) return;
+    var show = false, name = "";
+    if(!detour && paathData.current){
+      var s = screensOn(paathData.current);
+      if(s.playing){ show = true; name = s.names[0] || "another device"; }
+    }
+    el.hidden = !show;
+    if(show){ var tx = "Playing on " + name; if(el.textContent !== tx) el.textContent = tx; }
   }
   function screensOn(id){
     var m = presMap[id] || {}, now = Date.now(), n = 0, playing = false, names = [];
@@ -3929,17 +3990,86 @@
     /* S9: a stop that lands while paused still shows — the reader
        who issued it from another device can see it arrived */
     var t = $("stopFloat");
-    if(t){ t.textContent = wasPlaying ? "\u23F8 Paused here \u2014 stopped from " + (name || "another device") : "Stopped from " + (name || "another device") + " \u2014 already paused here"; t.classList.add("show");
-      if(stopFloatTimer) clearTimeout(stopFloatTimer);
-      stopFloatTimer = setTimeout(function(){ t.classList.remove("show"); }, 6500); }
+    if(t){ var stopText = wasPlaying ? "\u23F8 Paused here \u2014 stopped from " + (name || "another device") : "Stopped from " + (name || "another device") + " \u2014 already paused here";
+      var showS = function(){ t.textContent = stopText; t.classList.add("show"); if(stopFloatTimer) clearTimeout(stopFloatTimer); stopFloatTimer = setTimeout(function(){ hideS(); }, 6500); };
+      var hideS = function(){ t.classList.remove("show"); if(stopFloatTimer) clearTimeout(stopFloatTimer); floatDone("stop"); };
+      floatRequest("stop", showS, hideS); }
   }
   document.addEventListener("visibilitychange", function(){ if(document.visibilityState === "visible") presPing(); });
   window.addEventListener("pagehide", function(){ try{ if(window.__readerSync && window.__readerSync.presLeave) window.__readerSync.presLeave(); }catch(e){} });
+  /* the float law (design §10.4): ONE coordinator owns every
+     transient surface — head float, stop float, update float,
+     informational toast. Priorities: head/stop 3, update 2,
+     toast 1. At most one visible; a higher priority preempts
+     (the preempted surface re-queues at the front); a lower one
+     queues and drains when the visible surface hides. Priority-1
+     toasts are night-damped (22:00-06:00 local): held, and
+     released by the next user interaction. */
+  var floatState = { now: null, queue: [], _night: null };
+  var FLOAT_PRIO = { head: 3, stop: 3, update: 2, safety: 2, toast: 1 };
+  function floatIsNight(){ if(floatState._night != null) return floatState._night; var h = new Date().getHours(); return h >= 22 || h < 6; }
+  function floatRequest(kind, showFn, hideFn){
+    var prio = FLOAT_PRIO[kind] || 1;
+    var item = { kind: kind, showFn: showFn, hideFn: hideFn, prio: prio, damped: false };
+    if(prio === 1 && floatIsNight()){ item.damped = true; floatState.queue.push(item); return "damped"; }
+    if(floatState.now && floatState.now.kind === kind){
+      /* a surface updates ITSELF (design §10.4, fresh-build
+         clarification): a new toast while a toast is visible is the
+         same surface speaking again — it replaces its content in
+         place, as the single toast element always behaved; the
+         queueing law governs DIFFERENT surfaces competing. The old
+         surface's hide runs with its completion suppressed, so its
+         floatDone cannot drain the queue over the replacement. */
+      var same = floatState.now;
+      floatState.now = item;
+      floatState._suppress = (floatState._suppress || 0) + 1;
+      try{ same.hideFn(); }catch(e){}
+      floatState._suppress--;
+      try{ showFn(); }catch(e){}
+      return "replaced";
+    }
+    if(floatState.now && floatState.now.prio >= prio){ floatState.queue.push(item); return "queued"; }
+    if(floatState.now){ var cur = floatState.now; floatState.now = null; floatState._suppress = (floatState._suppress || 0) + 1; try{ cur.hideFn(); }catch(e){} floatState._suppress--; floatState.queue.unshift(cur); }
+    floatState.now = item;
+    try{ showFn(); }catch(e){}
+    return "shown";
+  }
+  function floatDone(kind){
+    if(floatState._suppress) return;   /* a coordinator-internal hide (replace/preempt) is not a completion */
+    if(floatState.now && floatState.now.kind === kind) floatState.now = null;
+    if(floatState.now) return;
+    while(floatState.queue.length){
+      var nxt = floatState.queue[0];
+      if(nxt.damped && floatIsNight()) return;
+      floatState.queue.shift();
+      floatState.now = nxt;
+      try{ nxt.showFn(); }catch(e){}
+      return;
+    }
+  }
+  document.addEventListener("pointerdown", function(){
+    var had = false;
+    floatState.queue.forEach(function(q){ if(q.damped){ q.damped = false; had = true; } });
+    if(had) floatDone("");   /* drain only — never dismisses the visible surface */
+  }, true);
+  window.__floatQ = { state: function(){ return { now: floatState.now ? floatState.now.kind : null, queued: floatState.queue.map(function(q){ return q.kind; }) }; },
+    _setNight: function(v){ floatState._night = v; }, _request: floatRequest, _done: floatDone };
   function toastMsg(msg){
     var t = $("msgToast"); if(!t) return;
-    t.textContent = msg; t.classList.add("show");
-    if(toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(function(){ t.classList.remove("show"); }, 2400);
+    var show = function(){ t.textContent = msg; t.classList.add("show"); if(toastTimer) clearTimeout(toastTimer); toastTimer = setTimeout(function(){ hide(); }, 2400); };
+    var hide = function(){ t.classList.remove("show"); if(toastTimer) clearTimeout(toastTimer); floatDone("toast"); };
+    floatRequest("toast", show, hide);
+  }
+  /* a SAFETY float (§6 rule 3, Audit #2 P12(i)): the small closed
+     class of messages that must reach the reader even at night —
+     a sync suspension, the budget limit. Priority 2 and never
+     night-damped (floatRequest damps priority 1 only); callers
+     fire it once per transition, repeats stay informational. */
+  function toastSafety(msg){
+    var t = $("msgToast"); if(!t) return;
+    var show = function(){ t.textContent = msg; t.classList.add("show"); if(toastTimer) clearTimeout(toastTimer); toastTimer = setTimeout(function(){ hide(); }, 3200); };
+    var hide = function(){ t.classList.remove("show"); if(toastTimer) clearTimeout(toastTimer); floatDone("safety"); };
+    floatRequest("safety", show, hide);
   }
   /* the pankti the reader is "on": the focus if there is one (it follows
      the audio / tap-to-play), else the pankti at the anchor */
@@ -4593,18 +4723,131 @@
     return previewText(lineTextAt(g.item, g.idx));
   }
   var paathEditing = null, paathEditList = null;
+  /* cache-first data read (§4.2): a pinned section's data file is
+     consulted in Cache Storage before the network, so a kept
+     section opens offline; an unpinned file simply misses the
+     cache and loads exactly as it always did */
+  function dataFetch(url){
+    if(!("caches" in window)) return fetch(url);
+    return caches.open("reader-data-v1").then(function(c){ return c.match(url, { ignoreSearch: true }); }).then(function(r){
+      return r || fetch(url);
+    }, function(){ return fetch(url); });
+  }
+  /* ---------- pinning (§4.2 tier (3), row 100) ----------
+     "Keep on this device" makes the pin explicit: the section's
+     reading media is written to Cache Storage NOW, at full size,
+     and held until unpinned or erased. The flag is device-local
+     and never synced (§2.1 — a pin is a fact about THIS device).
+     A pin names the section's CURRENT reading media: a Bani's
+     audio + data; a Paath's current-Ang audio, the next Ang's
+     audio, and the Ang's data chunk. (A whole 1,430-Ang Paath
+     cannot be pinned under §4.1's own 400 MB ceiling — the pin
+     keeps the section's place.) The cached/not-cached state shown
+     on the row is READ from Cache Storage, never asserted from
+     the flag: an evicted pin shows as not-kept, by name. */
+  var PINS_KEY = "gurbani-reader:pins-v1";
+  function pinsLoad(){ try{ return JSON.parse(lsGet(PINS_KEY) || "{}") || {}; }catch(e){ return {}; } }
+  function pinsSave(p){ try{ lsSet(PINS_KEY, JSON.stringify(p)); }catch(e){} }
+  function pinTargets(sec){
+    var out = [];
+    if(sec.indexOf("bani:") === 0){
+      var b = baniById(sec.slice(5)); if(!b) return out;
+      out.push({ url: baniAudioUrl(b), cache: "reader-audio-v1" });
+      out.push({ url: baniDataUrl(b), cache: "reader-data-v1" });
+    } else if(sec.indexOf("paath:") === 0){
+      var rec = null; try{ rec = ReaderCore.get(sec); }catch(e){}
+      var item = (rec && rec.item) || 1;
+      out.push({ url: angAudioUrl(item), cache: "reader-audio-v1" });
+      if(item < 1430) out.push({ url: angAudioUrl(item + 1), cache: "reader-audio-v1" });
+      out.push({ url: chunkJsonUrl(chunkFor(item)), cache: "reader-data-v1" });
+    }
+    return out;
+  }
+  function pinCachedState(sec){   /* Promise<true|false|null>: null = this engine has no Cache Storage */
+    if(!("caches" in window)) return Promise.resolve(null);
+    var tg = pinTargets(sec); if(!tg.length) return Promise.resolve(false);
+    return Promise.all(tg.map(function(t){
+      return caches.open(t.cache).then(function(c){ return c.match(t.url, { ignoreSearch: true }); }).then(function(r){ return !!r; }, function(){ return false; });
+    })).then(function(rs){ return rs.every(function(x){ return x; }); }, function(){ return false; });
+  }
+  function pinSection(sec){
+    if(!("caches" in window)) return Promise.resolve(false);
+    var tg = pinTargets(sec); if(!tg.length) return Promise.resolve(false);
+    return Promise.all(tg.map(function(t){
+      return fetch(t.url).then(function(r){ if(!r.ok) throw new Error("http " + r.status); return caches.open(t.cache).then(function(c){ return c.put(t.url, r); }); });
+    })).then(function(){
+      var p = pinsLoad(); p[sec] = true; pinsSave(p);
+      try{ rlog("info", "cache.pin", { section: sec, files: tg.length }); }catch(e){}
+      return true;
+    });
+  }
+  function unpinSection(sec){
+    var tg = pinTargets(sec);
+    var p = pinsLoad(); delete p[sec]; pinsSave(p);
+    if(!("caches" in window)) return Promise.resolve(true);
+    return Promise.all(tg.map(function(t){
+      return caches.open(t.cache).then(function(c){ return c.delete(t.url, { ignoreSearch: true }); }).then(function(){}, function(){});
+    })).then(function(){ try{ rlog("info", "cache.unpin", { section: sec }); }catch(e){} return true; });
+  }
+  window.__readerPins = { load: pinsLoad, targets: pinTargets, state: pinCachedState, pin: pinSection, unpin: unpinSection };
+  function paintPinStates(){
+    var pins = pinsLoad();
+    var els = document.querySelectorAll("[data-pin-state]");
+    for(var i = 0; i < els.length; i++){
+      (function(el){
+        var sec = el.getAttribute("data-pin-state");
+        pinCachedState(sec).then(function(st){
+          var txt = st === null ? "can't be kept on this browser" : st ? "kept on this device ✓" : (pins[sec] ? "not kept — tap Keep to try again" : "not kept on this device");
+          el.textContent = el.classList.contains("paath-sub") ? txt : (" · " + txt);
+        });
+      })(els[i]);
+    }
+    var btns = document.querySelectorAll("[data-pin]");
+    for(var j = 0; j < btns.length; j++) btns[j].textContent = pins[btns[j].getAttribute("data-pin")] ? "Stop keeping" : "Keep on this device";
+  }
+  document.addEventListener("click", function(ev){
+    var b = ev.target && ev.target.closest ? ev.target.closest("[data-pin]") : null;
+    if(!b) return;
+    var sec = b.getAttribute("data-pin");
+    if(pinsLoad()[sec]){ unpinSection(sec).then(function(){ paintPinStates(); toastMsg("No longer kept on this device"); }); }
+    else {
+      b.textContent = "Keeping…";
+      pinSection(sec).then(function(ok){ paintPinStates(); toastMsg(ok ? "Kept on this device" : "Couldn't keep it — check your connection"); }, function(){ paintPinStates(); toastMsg("Couldn't keep it — check your connection"); });
+    }
+  });
+  function paintBaniPins(){
+    var host = $("baniPins"); if(!host) return;
+    host.innerHTML = "";
+    BANIS.forEach(function(b){
+      var sec = "bani:" + b.id;
+      var row = document.createElement("div"); row.className = "paath-row";
+      var txt = document.createElement("span"); txt.className = "paath-text";
+      var nm = document.createElement("span"); nm.className = "paath-name"; nm.textContent = b.en;
+      var sub = document.createElement("span"); sub.className = "paath-sub"; sub.setAttribute("data-pin-state", sec);
+      txt.appendChild(nm); txt.appendChild(sub);
+      var btn = document.createElement("button"); btn.className = "ang-go"; btn.type = "button"; btn.style.flex = "none";
+      btn.setAttribute("data-pin", sec); btn.textContent = "Keep on this device";
+      row.appendChild(txt); row.appendChild(btn);
+      host.appendChild(row);
+    });
+    paintPinStates();
+  }
   function buildPaathLists(){
     var notes = document.querySelectorAll("[data-paath-note]");
     var cur = paathData.current ? paathById(paathData.current) : null;
     for(var n=0;n<notes.length;n++) notes[n].textContent = detour ? "Default — just reading · not in a Paath" : ("Current · " + (cur ? cur.name : ""));
     var lists = document.querySelectorAll("[data-paath-list]");
     for(var c=0;c<lists.length;c++){
+      var inLib = !!lists[c].closest(".sheet");   /* pin controls live on the Library's rows (§13 row 100), not in the switcher popups */
+      var offeredDone = false;
       var html = "";
       var row = function(id, name){
         /* in free reading the Default row above is the current one —
            the underlying tracker is not (the popup guards the same way) */
         var isCur = !detour && paathData.current === id;
-        html += '<div class="paath-row' + (isCur ? " current" : "") + '" data-paath-row="' + (id || "") + '">';
+        var isOffered = !offeredDone && !!(window.__freshLand && window.__freshLand.offer);
+        if(isOffered) offeredDone = true;
+        html += '<div class="paath-row' + (isCur ? " current" : "") + (isOffered ? " offered" : "") + '" data-paath-row="' + (id || "") + '">';
         html += '<span class="paath-dot" aria-hidden="true"></span>';
         if(paathEditing !== null && paathEditing === id){
           html += '<input class="paath-input" data-paath-input maxlength="40" value="' + esc(name) + '" aria-label="Paath name" />';
@@ -4613,12 +4856,23 @@
           var pv2 = paathPreview(id);
           html += '<span class="paath-text"><span class="paath-name" title="' + esc(name) + '">' + esc(name) + '</span><span class="paath-sub">' + esc(paathPlaceLabel(id)) + '</span>' + (pv2 ? '<span class="paath-pv">' + esc(pv2) + '</span>' : '') + paathLiveHTML(id) + '</span>';
           html += '<button class="paath-edit" data-paath-edit aria-label="Rename ' + esc(name) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4.2 1.2L5 16Z"/></svg></button>';
+          if(inLib) html += '<button class="ang-go" data-pin="paath:' + id + '" type="button" style="flex:none">Keep on this device</button><span class="pin-state" data-pin-state="paath:' + id + '"></span>';
+          if(inLib) html += '<button class="ang-go" data-paath-del="' + id + '" type="button" style="flex:none">Delete</button>';
         }
         html += '</div>';
       };
       html += '<div class="paath-row paath-free' + (detour ? " current" : "") + '" data-paath-free><span class="paath-text"><span class="paath-name">Default</span><span class="paath-sub">Just reading · not a Paath</span></span></div>';
       paathData.list.forEach(function(pt){ row(pt.id, pt.name); });
+      if(inLib){
+        /* the undelete affordance (§1.2, row 96): while the archive
+           stands, the Library names the deleted Paath and offers
+           its way back — a re-creation under a new id, never a
+           resurrection of the tombstoned one */
+        var arch = null; try{ arch = ReaderStore.undoArchive(); }catch(e){}
+        if(arch && arch.entry) html += '<div class="paath-row deleted-row"><span class="paath-text"><span class="paath-name">Deleted \u201C' + esc(arch.entry.name) + '\u201D</span><span class="paath-sub">Gone from every device \u2014 Undo brings it back as a new Paath</span></span><button class="ang-go" data-undo-delete type="button" style="flex:none">Undo</button></div>';
+      }
       lists[c].innerHTML = html;
+      if(inLib) paintPinStates();
     }
     if(paathEditing){
       /* both lists render an input while editing — focus the one in
@@ -4674,7 +4928,7 @@
         var csnap = readCtx(id);
         if(csnap && csnap.glf){
           var cplace = placeFromFocus(csnap.glf);
-          try{ localStorage.setItem(LAST_KEY, JSON.stringify(cplace)); }catch(e){}
+          try{ ReaderStore.writeKey(LAST_KEY, JSON.stringify(cplace)); }catch(e){}
           exitDetour(); ReaderCore.installLive("paath:" + id); ReaderCore.touchRecent("paath:" + id);
           setMode("paath"); markRecentSection("paath", "ang", id); restoreFromPlace(cplace); updateRecenter();
           paintJumpBtns();
@@ -4691,8 +4945,8 @@
     /* the Paath resumes AT its head: the live place is derived from
        the snapshot's focus line, never stored anywhere */
     var splace = snap && snap.glf ? placeFromFocus(snap.glf) : null;
-    if(splace){ try{ localStorage.setItem(LAST_KEY, JSON.stringify(splace)); }catch(e){} }
-    else { try{ localStorage.removeItem(LAST_KEY); }catch(e){} }
+    if(splace){ try{ ReaderStore.writeKey(LAST_KEY, JSON.stringify(splace)); }catch(e){} }
+    else { try{ ReaderStore.writeKey(LAST_KEY, null); }catch(e){} }
     paathEditing = null;
     buildPaathLists();
     exitDetour();   /* the snapshot above was taken from the untouched Paath records — clean; resuming a Paath ends the detour */
@@ -4719,7 +4973,7 @@
            rewrite turns "Sehaj Paath 2" into "Sehaj Paath ੨", and case
            variants read as the same name — normalise before the
            duplicate test or both slip through as look-alike Paaths */
-        var norm = function(s){ var mm = /^Sehaj Paath (\d+)$/i.exec(s); if(mm) s = "Sehaj Paath " + paNum(parseInt(mm[1], 10)); return s.toLowerCase(); };
+        var norm = function(s){ return normalizePaathName(s).toLowerCase(); };
         var dup = null;
         paathData.list.forEach(function(x){ if(x.id !== paathEditing && norm(x.name) === norm(v)) dup = x; });
         if(v.toLowerCase() === "default"){ toastMsg("\u201CDefault\u201D is the free-reading mode \u2014 a Paath can\u2019t take that name"); }
@@ -4731,9 +4985,63 @@
     paathEditing = null;
     buildPaathLists();
   }
+  /* ---------- Paath delete + undelete (row 96, §1.2) ----------
+     Delete is a two-tap act (the app's destructive-action
+     pattern, as on the cloud-record delete): the first tap arms
+     the button, the second performs the store's SECTION_DELETE —
+     which archives {entry, head}, tombstones the section and
+     retires the catalogue entry in one dispatch. paathData then
+     follows the store's catalogue projection, exactly as after a
+     remote removal. The tombstone pushes on the next round:
+     the deletion travels as data, immediately. */
+  var paathDelArm = null, paathDelArmTimer = null;
+  function armOrDeletePaath(btn){
+    var id = btn.getAttribute("data-paath-del");
+    if(paathDelArm === id){ clearTimeout(paathDelArmTimer); paathDelArm = null; deletePaath(id); return; }
+    paathDelArm = id;
+    btn.textContent = "Tap again to delete";
+    clearTimeout(paathDelArmTimer);
+    paathDelArmTimer = setTimeout(function(){ paathDelArm = null; buildPaathLists(); }, 4000);
+  }
+  function reloadPaathData(){
+    try{ var pd = JSON.parse(localStorage.getItem(PAATHS_KEY) || "null"); if(pd && Array.isArray(pd.list)){ paathData.list = pd.list; paathData.current = pd.current || null; paathData.defName = pd.defName || null; } }catch(e){}
+  }
+  function deletePaath(id){
+    var pt = paathById(id); if(!pt) return;
+    var name = pt.name;
+    ReaderStore.dispatch({ type: "SECTION_DELETE", section: "paath:" + id });
+    reloadPaathData();
+    buildPaathLists();
+    syncDirty();
+    try{ rlog("info", "paath.delete", { id: id }); }catch(e){}
+    toastMsg("Deleted \u201C" + name + "\u201D");
+  }
+  /* Undo is a re-creation, not a resurrection (§1.2): a LIST_SET
+     add under a NEW id — which spends the archive by its own
+     conflict rule, the name being back — plus a HEAD_SET at the
+     archived line (fresh-stamped, intent-marked) when a head was
+     archived. The old tombstone stands forever under the old id. */
+  function undoPaathDelete(){
+    var arch = null; try{ arch = ReaderStore.undoArchive(); }catch(e){}
+    if(!arch || !arch.entry) return;
+    var nid = "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    paathData.list.push({ id: nid, name: arch.entry.name });
+    if(!paathData.current) paathData.current = nid;
+    savePaathData();
+    if(arch.head) ReaderStore.setHead("paath:" + nid, { mode: arch.head.mode, item: arch.head.item, idx: arch.head.idx, start: arch.head.start, pv: arch.head.pv || null }, "assign");
+    try{ ReaderStore.clearUndoArchive("undo"); }catch(e){}
+    buildPaathLists();
+    syncDirty();
+    try{ rlog("info", "paath.undelete", { from: arch.entry.id, to: nid }); }catch(e){}
+    toastMsg("\u201C" + arch.entry.name + "\u201D is back");
+  }
   var paathLists = document.querySelectorAll("[data-paath-list]");
   for(var pl2=0;pl2<paathLists.length;pl2++){
     paathLists[pl2].addEventListener("click", function(e){
+      var delBtn = e.target.closest("[data-paath-del]");
+      if(delBtn){ armOrDeletePaath(delBtn); return; }
+      var undoBtn = e.target.closest("[data-undo-delete]");
+      if(undoBtn){ undoPaathDelete(); return; }
       var sbl = e.target.closest("[data-paath-stop]");
       if(sbl){ stopPaathEverywhere(sbl.getAttribute("data-paath-stop")); return; }
       var saveBtn = e.target.closest("[data-paath-save]");
@@ -5678,7 +5986,7 @@
     state.prepending = true;
     var token = state.loadToken;
     var c = chunkFor(ang);
-    fetch(BASE + "/chunks/chunk-" + c[0] + "-" + c[1] + ".json").then(function(r){ if(!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    dataFetch(BASE + "/chunks/chunk-" + c[0] + "-" + c[1] + ".json").then(function(r){ if(!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
     .then(function(json){
       if(token !== state.loadToken || state.mode !== "ang"){ state.prepending = false; return null; }
       var data = json.angs && json.angs[String(ang)];
@@ -5898,7 +6206,7 @@
     if(state.streamBanis.indexOf(id) >= 0){ if(opts.play){ switchAudioToBani(id, true); if(opts.rollover) trackKick(); else scrollToBaniStart(id); } return; }
     state.appendingBani = true;
     var token = state.loadToken;
-    fetch(baniDataUrl(b)).then(function(r){ if(!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    dataFetch(baniDataUrl(b)).then(function(r){ if(!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
     .then(function(json){
       state.appendingBani = false;
       if(token !== state.loadToken || state.mode !== "bani") return;
@@ -5925,7 +6233,7 @@
     if(state.streamBanis.indexOf(id) >= 0) return;
     state.prependingBani = true;
     var token = state.loadToken;
-    fetch(baniDataUrl(b)).then(function(r){ if(!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    dataFetch(baniDataUrl(b)).then(function(r){ if(!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
     .then(function(json){
       state.prependingBani = false;
       if(token !== state.loadToken || state.mode !== "bani") return;
@@ -6131,6 +6439,83 @@
     if(audio.getAttribute("src")) audioLoadFailed();
   });
   function pauseAudio(){ if(!audio.paused) audio.pause(); }
+  /* ===== the play press and the lease choice (§2.7 rule 4) =====
+     Every press that would START playback goes through
+     requestPlay. The sync engine's gate answers first: a live
+     foreign lease on the current section means the press starts
+     NOTHING and opens the three-answer choice — the reader's
+     answer is what authorises a takeover, never the press
+     itself. The choice names the holder and their place; the
+     answers are: continue here from their place (jump to it,
+     take over, play), play from here (take over, play from this
+     device's own head), or cancel (nothing is written, nothing
+     starts). While the choice stands open the engine's rule-6
+     backstop is disengaged for the section
+     (window.__playChoiceSec). */
+  var playChoiceCtx = null;
+  window.__playChoice = { get open(){ return !!playChoiceCtx; }, get gate(){ return playChoiceCtx ? playChoiceCtx.gate : null; }, get section(){ return playChoiceCtx ? playChoiceCtx.sec : null; } };
+  function requestPlay(){
+    var sec = null; try{ sec = ReaderCore.curSection(); }catch(e){}
+    var gate = null;
+    if(sec && window.__readerSync && window.__readerSync.leaseGate){
+      try{ gate = window.__readerSync.leaseGate(sec); }catch(e){}
+    }
+    if(gate){ openPlayChoice(sec, gate); return; }
+    playAudio();
+  }
+  function openPlayChoice(sec, gate){
+    playChoiceCtx = { sec: sec, gate: gate };
+    window.__playChoiceSec = sec;
+    var name = gate.name || "another device";
+    $("pcTitle").textContent = "Playing on " + name;
+    $("pcBody").textContent = ReaderCore.secName(sec) + " is playing on " + name + " \u2014 at \u0A05\u0A70\u0A17 " + paNum(gate.item) + ", line " + (gate.idx + 1) + ".";
+    $("playChoice").hidden = false;
+    try{ rlog("info", "play.choice.open", { section: sec, holder: name, item: gate.item, idx: gate.idx }); }catch(e){}
+  }
+  function closePlayChoice(){
+    playChoiceCtx = null;
+    window.__playChoiceSec = null;
+    $("playChoice").hidden = true;
+  }
+  $("pcCancel").addEventListener("click", function(){
+    try{ rlog("info", "play.choice.answer", { answer: "cancel", section: playChoiceCtx ? playChoiceCtx.sec : null }); }catch(e){}
+    closePlayChoice();
+  });
+  $("pcHere").addEventListener("click", function(){
+    var ctx = playChoiceCtx; if(!ctx) return;
+    closePlayChoice();
+    try{ rlog("info", "play.choice.answer", { answer: "here", section: ctx.sec }); }catch(e){}
+    try{ window.__readerSync.takeover(ctx.sec); }catch(e){}
+    playAudio();   /* from this device's own head — playback starts the current section at its focus */
+  });
+  $("pcContinue").addEventListener("click", function(){
+    var ctx = playChoiceCtx; if(!ctx) return;
+    closePlayChoice();
+    try{ rlog("info", "play.choice.answer", { answer: "continue", section: ctx.sec, item: ctx.gate.item, idx: ctx.gate.idx }); }catch(e){}
+    try{ window.__readerSync.takeover(ctx.sec); }catch(e){}
+    /* jump to the holder's place through the ordinary jump
+       machinery (§2.7 rule 4a: "the ordinary jump to that line,
+       archiving per §1.2's jump rules, and then plays"). The seek
+       target is the place's own line start: the synced head
+       record's start when the head IS the gate place (the
+       uncalibrated case — the pushed head), else the loaded
+       timing table's start for the line (the calibrated case —
+       the tracked item is on screen). Playback then sounds from
+       that line, and follow stamps the head there. */
+    var t = null;
+    try{
+      var hr = ReaderCore.get(ctx.sec);
+      if(hr && hr.item === ctx.gate.item && hr.idx === ctx.gate.idx && typeof hr.start === "number") t = hr.start;
+    }catch(e){}
+    if(t == null){
+      try{
+        var base = state.angFirstLine[ctx.gate.item];
+        if(typeof base === "number" && state.flatLines[base + ctx.gate.idx] && typeof state.flatLines[base + ctx.gate.idx].start === "number") t = state.flatLines[base + ctx.gate.idx].start;
+      }catch(e){}
+    }
+    noteJumpGuarded({ mode: "ang", item: ctx.gate.item, idx: ctx.gate.idx });
+    restoreJump({ mode: "ang", item: ctx.gate.item, idx: ctx.gate.idx, t: t, playing: true });
+  });
   /* D11: one duration rule everywhere — the facade's duration wins
      when it is real (WebAudio: the decoded total), else the
      manifest's. syncProgress, the seek handlers and the pause
@@ -6472,7 +6857,7 @@
     if(qb) qb.setAttribute("aria-label", playing ? "Pause" : "Play");
   }
   playBtn.addEventListener("click", function(){
-    if(audio.paused){ playAudio(); } else { pauseAudio(); showBars(); }
+    if(audio.paused){ requestPlay(); } else { pauseAudio(); showBars(); }
   });
   /* the cluster's own play/pause — deliberately NOT the player's
      behaviour: pausing here must not drag the full UI up. The button
@@ -6481,7 +6866,7 @@
   var qcPlayBtn = $("qcPlay");
   if(qcPlayBtn) qcPlayBtn.addEventListener("click", function(){
     qcToggleAt = Date.now();
-    if(audio.paused){ playAudio(); showOrb(); } else { pauseAudio(); }
+    if(audio.paused){ requestPlay(); showOrb(); } else { pauseAudio(); }
   });
   /* any pause while the cluster is up (track end included) cancels a
      fade armed during playback — a paused cluster never times out */
@@ -6578,7 +6963,7 @@
     seekEl.addEventListener(ev, function(){ if(state.seeking && !seekEl.matches(":active")) state.seeking = false; });
   });
 
-  audio.addEventListener("play", function(){ setPlayIcon(true); audioSwitching = false; scheduleAutoHide(); trackKick(); paintMedia(); presPing(); rlog("info", "play", { mode: state.mode, item: state.mode === "ang" ? state.ang : state.id, at: Math.round(audio.currentTime || 0) }); try{ if("mediaSession" in navigator) navigator.mediaSession.playbackState = "playing"; }catch(e){} });
+  audio.addEventListener("play", function(){ setPlayIcon(true); audioSwitching = false; scheduleAutoHide(); trackKick(); paintMedia(); try{ if(window.__readerSync && window.__readerSync.leasePlay) window.__readerSync.leasePlay(ReaderCore.curSection()); }catch(e){} presPing(); try{ keepAwake(); }catch(e){} rlog("info", "play", { mode: state.mode, item: state.mode === "ang" ? state.ang : state.id, at: Math.round(audio.currentTime || 0) }); try{ if("mediaSession" in navigator) navigator.mediaSession.playbackState = "playing"; }catch(e){} });
   audio.addEventListener("pause", function(){
     presPing(); rlog("info", "pause", { mode: state.mode, item: state.mode === "ang" ? state.ang : state.id, at: Math.round(audio.currentTime || 0) });
     try{ if("mediaSession" in navigator) navigator.mediaSession.playbackState = "paused"; }catch(e){}
@@ -9971,7 +10356,7 @@
   function bookFetchLines(ang){
     if(bookCache[ang]) return bookCache[ang];
     var c = chunkFor(ang);
-    var p = fetch(BASE + "/chunks/chunk-" + c[0] + "-" + c[1] + ".json")
+    var p = dataFetch(BASE + "/chunks/chunk-" + c[0] + "-" + c[1] + ".json")
       .then(function(r){ if(!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
       .then(function(json){ var d = json.angs && json.angs[String(ang)]; if(!d || !d.lines) throw new Error("no lines"); return d.lines; })
       /* C8: a failed fetch must PROPAGATE (and un-cache itself) —
