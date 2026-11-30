@@ -1123,6 +1123,36 @@ tolerated; see that repo's docs/RESILIENCE-FIX.md). The search sheet's
 low-confidence threshold is 0.50, matched to that scoring — keep it in
 step with the standalone tool's `app.js`.
 
+**All-Banis search (2026-11-30).** The search corpus is no longer
+SGGS-only: the index now covers all 1,430 Angs **plus all 8 Banis**
+(64,364 panktis; design of record = the Pankti Search repo's
+`docs/DESIGN.md`, Amendment 2026-11-30). Bani rows carry `a:null`,
+`b:<bani id>`, `pa`/`en` names, `l` = flattened line index in the
+Reader's own `normalize()` order, and live in one extra shard
+(`shard-banis.json`, last in the manifest, ids from 60610). Matcher
+results carry `{ang, bani}` — exactly one set. Grouping collects
+locations (`angs[]` + `banis[]`) so a line standing both in SGGS and
+in a Bani shows both. A Bani hit shows the source-exact Bani name and
+lands like an Ang hit: `openBaniHit` writes that Bani's own slot
+(place + head for the hit line), sets `pendingRestore`
+(`mode:"bani"`, `fl.src:"view"`) and calls `loadBani` — the Paath
+world and every other Bani's place stay untouched. The boot
+deep-link handler likewise accepts `?bani=<id>&line=<l>` with the
+same detour contract as `?ang=&line=` (params stripped after
+landing). Proving the popup landing exposed a latent defect in
+`loadBani` itself: it reset the chain-stream maps (`baniFirstLine`
+& friends) **after** `render()`, while render's landing math assumes
+they hold nothing for the Bani being loaded — a chain append earlier
+in the session (e.g. Jaap appended during a Japji session at offset
+385) left a stale offset that pushed the landing line out of range,
+so the landing silently never happened. Fix, in the same change: the
+maps reset **before** `render()` in `loadBani`; the per-Bani fills
+after render are unchanged. (The twin reset in `loadAng` still sits
+after its render — same latent shape, not exercised by this change;
+recorded here as a known note, not silently left.) Proven by
+`tests/test_search_bani.py` (boot link + popup hit, both landing on
+the exact Jaap line).
+
 **Top-bar context line.** The line under "Gurbani Reader" always says
 where the reader is: a Bani shows its own name; an Ang in free
 reading shows ਸ੍ਰੀ ਗੁਰੂ ਗ੍ਰੰਥ ਸਾਹਿਬ ਜੀ; an Ang inside a Sehaj Paath

@@ -6117,10 +6117,20 @@
       var groups = normalize(json);
       if(!groups.length) throw new Error("empty");
       state.duration = json.duration || 0;
-      render(groups, {titlePa: json.bani_gurmukhi || b.pa, titleEn: b.en, location: json.location || ""});
-      /* register this Bani as the first section of a possible chain stream */
+      /* the stream maps reset BEFORE render, not after: render's
+         landing math reads them on the design's stated assumption
+         that they hold nothing for this Bani yet ("the first-line
+         maps are only filled in after render()") — a chain append
+         earlier in the session may have filled
+         baniFirstLine[<this Bani>] with a stream offset, and a
+         landing that trusts it computes its line out of range and
+         silently never lands (found 2026-11-30 via the Pankti Search
+         Bani landing: Japji session, Jaap appended at 385, a search
+         hit for Jaap line 248 never landed). */
       state.streamBanis = [b.id]; state.baniGroups = {}; state.baniFirstLine = {}; state.baniFirstWord = {};
       state.baniLineCount = {}; state.baniDur = {}; state.baniHeight = {};
+      render(groups, {titlePa: json.bani_gurmukhi || b.pa, titleEn: b.en, location: json.location || ""});
+      /* register this Bani as the first section of a possible chain stream */
       state.baniGroups[b.id] = groups;
       state.baniFirstLine[b.id] = 0; state.baniFirstWord[b.id] = 0;
       state.baniLineCount[b.id] = state.flatLines.length; state.baniDur[b.id] = json.duration || 0;
