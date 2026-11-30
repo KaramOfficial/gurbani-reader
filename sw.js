@@ -18,7 +18,7 @@
    NO durable app state lives in Cache Storage — heads, journal and
    settings are localStorage/ReaderStore only; these caches hold
    bytes, never truth. */
-var BUILD = "2026-11-30-v2-sync";
+var BUILD = "v5.6";
 var SHELL = "reader-shell-" + BUILD;
 var DATA = "reader-data-v1";
 var AUDIO = "reader-audio-v1";
