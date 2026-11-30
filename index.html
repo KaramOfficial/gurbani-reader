@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- reader-build:2026-11-29-v3.2.1 -->
+<!-- reader-build:2026-11-29-v4.0 -->
 <html lang="pa">
 <head>
 <meta charset="utf-8" />
@@ -346,6 +346,7 @@
   #stopFloat.show{transform:translate(-50%,0);opacity:1}
   #headFloat{position:fixed;top:calc(env(safe-area-inset-top,0px) + 12px);left:50%;transform:translate(-50%,-18px);opacity:0;pointer-events:none;transition:transform .28s ease,opacity .28s ease;z-index:121;background:var(--bg);color:var(--ink);border:1px solid var(--hairline);border-radius:16px;padding:10px 16px;font-size:13.5px;box-shadow:0 8px 24px rgba(0,0,0,.18);max-width:92vw;text-align:center;cursor:pointer}
   #headFloat.show{transform:translate(-50%,0);opacity:1;pointer-events:auto}
+  .lib-note{display:block;margin-top:6px;padding:8px 10px;border:1px solid var(--hairline);border-radius:10px;background:var(--bg2,rgba(127,127,127,.08));font-size:12.5px;line-height:1.45}
   #headFloat .hf-title{font-weight:700;display:block}
   #headFloat .hf-body{font-weight:500;opacity:.85;display:block;margin-top:2px}
   #headFloat.can-recenter .hf-body::after{content:" · Tap to go there";font-weight:700;opacity:1}
@@ -1145,7 +1146,8 @@
     <div class="menu-row">
       <div>
         <span class="menu-label">Sync</span>
-        <p class="menu-note" id="syncNote">Optional — sync your place, Sehaj Paaths &amp; settings across devices.</p>
+        <p class="menu-note" id="syncNote">Optional — sync your place &amp; Sehaj Paaths across devices. Settings stay on each device.</p>
+        <div id="libNotes"></div>
         <p class="menu-note"><button class="ang-go" id="logBtn" type="button" style="flex:none">View app logs</button> <button class="ang-go" id="syncNowBtn" type="button" style="flex:none">Sync now</button> <button class="ang-go" id="eraseBtn" type="button" style="flex:none">Erase this device's saved reading</button></p>
       </div>
       <span class="menu-spacer"></span>
@@ -1770,6 +1772,11 @@
       setAttribute: function(n, v){ if(n === "src") api.src = v; },
       load: function(){
         var url = pendingSrc; if(!url) return;
+        /* SS5.3 step 0's media stamp: the world generation in which
+           this track was loaded. A resume of the same track does not
+           restamp it -- a track loaded before an account swap keeps
+           its old stamp forever, and its follow ticks are ignored. */
+        window.__readerMediaWorld = window.__readerSwapGen || 0;
         mcSet("loading", "load");
         var myGen = ++gen;
         wantPlay = false; endedFlag = false; base = 0; buf = null; trk = null; vbase = 0; holdPos = false; srcRate = 1; srcStretch = false; useEl = false;
@@ -2269,6 +2276,37 @@
     }
     return null;
   }
+  /* ================= Library notes (DESIGN-FINAL) =================
+     The calm, persistent surface the design keeps pointing at: the
+     clock-skew note (§2.1), the foreign-build note (§2.3), the
+     reseed note (§4.4), the boot-integrity and quota notes (§5.7).
+     One note per key, rendered into the Library's Account area;
+     never a float, never stacked twice. The registry is a plain
+     global so the store (defined next) and the sync engine can
+     raise notes before/without the Library being open. */
+  window.__libNotes = {};
+  window.__libNote = {
+    set: function(key, text){
+      if(window.__libNotes[key] === text) return;
+      window.__libNotes[key] = text;
+      libNoteRender();
+    },
+    clear: function(key){
+      if(!(key in window.__libNotes)) return;
+      delete window.__libNotes[key];
+      libNoteRender();
+    }
+  };
+  function libNoteRender(){
+    var host = null;
+    try{ host = document.getElementById("libNotes"); }catch(e){}
+    if(!host) return;
+    var html = "";
+    for(var k in window.__libNotes) html += '<span class="lib-note" data-key="' + k + '">' + window.__libNotes[k] + "</span>";
+    host.innerHTML = html;
+  }
+  try{ document.addEventListener("DOMContentLoaded", libNoteRender); }catch(e){}
+
   /* ================= ReaderStore (v3.1, 2026-11-29) =================
      The one authoritative state store of DESIGN-V3.md §1 (v3.1 rev:
      selector freeze/clone, storage-event multi-tab invalidation,
@@ -2319,6 +2357,19 @@
     var INTENT = { tap: 1, assign: 1, nav: 1, jump: 1, undo: 1, redo: 1 };
     var ARCHIVE = { tap: 1, assign: 1, nav: 1, jump: 1, remote: 1 };
     var sections = null, journal = null, anchors = null, prefs = null, catCache = null, viewCache = null, inited = false, skewLoggedAt = 0, tabDirty = false;
+    /* compare-at-dispatch (§1.4, Gemini fold-in): sliceBytes holds
+       the exact stored string this tab last wrote or read, per
+       slice. Every dispatch re-reads the slices it is about to
+       touch and reloads any whose stored bytes differ — the
+       guarantee is the comparison at dispatch time, NOT the
+       storage event (a hint for repaint only). */
+    var sliceBytes = {};
+    var SLICE_KEYS = [SEC_KEY, J_KEY, ANC_KEY, PREF_KEY, CAT_KEY, VIEW_KEY];
+    function sliceNameOf(k){
+      return k === SEC_KEY ? "sections" : k === J_KEY ? "journal" : k === ANC_KEY ? "anchors" :
+        k === PREF_KEY ? "prefs" : k === CAT_KEY ? "catalogue" : k === VIEW_KEY ? "view" :
+        k === RC_KEY ? "recent" : k === CMETA_KEY ? "meta" : String(k);
+    }
     function clone(o){ if(o == null) return o; try{ return JSON.parse(JSON.stringify(o)); }catch(e){ return o; } }
     function deepFreeze(o){ if(o && typeof o === "object"){ try{ Object.freeze(o); }catch(e){} for(var k in o) deepFreeze(o[k]); } return o; }
     /* selectors never hand out a live reference (v3.1): a returned
@@ -2326,7 +2377,64 @@
        through it, invisibly to every grep gate */
     function frozen(o){ return o == null ? null : deepFreeze(clone(o)); }
     function lsR(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
-    function lsW(k, v){ try{ if(v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); }catch(e){ try{ rlog("error", "store.write", { key: k, msg: String(e && e.message || e).slice(0, 80) }); }catch(_){} } }
+    function isQuotaErr(e){ return !!e && (e.name === "QuotaExceededError" || e.code === 22 || e.code === 1014 || /quota/i.test(String((e && e.message) || e))); }
+    var shedBusy = false;
+    /* the journal's quota shed (§5.7 rule 6, step 3): oldest
+       non-max entries beyond the per-section floor of 10 — the
+       floor and the max-actTs immortality hold even here */
+    function journalShedToFloor(){
+      if(!journal) return false;
+      var removed = 0;
+      for(var sec in journal){
+        var arr = journal[sec]; if(!Array.isArray(arr)) continue;
+        var mx = -Infinity, mxIdx = -1;
+        arr.forEach(function(e, i){ if(e.actTs >= mx){ mx = e.actTs; mxIdx = i; } });
+        var i = 0;
+        while(arr.length > 10 && i < arr.length){
+          if(i !== mxIdx){ arr.splice(i, 1); removed++; if(i < mxIdx) mxIdx--; } else i++;
+        }
+        journal[sec] = arr;
+      }
+      return removed > 0;
+    }
+    /* a full store sheds in the §5.7 rule-6 order — log ring, then
+       view, then journal-to-floor — and retries; sections,
+       catalogue and meta are NEVER shed */
+    function quotaShed(failingKey){
+      if(shedBusy) return false;
+      shedBusy = true;
+      var shed = false;
+      try{
+        try{ if(window.__readerShedLog && window.__readerShedLog()) shed = true; }catch(e){}
+        if(failingKey !== VIEW_KEY){
+          try{ if(lsR(VIEW_KEY) != null){ localStorage.removeItem(VIEW_KEY); shed = true; } if(!viewDirty){ viewCache = {}; } sliceBytes[VIEW_KEY] = null; }catch(e){}
+        }
+        if(failingKey !== J_KEY){
+          try{ if(journalShedToFloor()){ try{ localStorage.setItem(J_KEY, JSON.stringify(journal)); sliceBytes[J_KEY] = lsR(J_KEY); }catch(e){} shed = true; } }catch(e){}
+        }
+        if(shed){
+          try{ rlog("warn", "store.quota.shed", { forKey: sliceNameOf(failingKey) }); }catch(e){}
+          try{ if(window.__libNote) window.__libNote.set("quota-note", "This device's storage filled up — the log and older reading history were trimmed so your places keep saving."); }catch(e){}
+        }
+      }catch(e){}
+      shedBusy = false;
+      return shed;
+    }
+    function lsW(k, v){
+      try{ if(v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); sliceBytes[k] = v; return; }
+      catch(e){
+        if(v != null && isQuotaErr(e) && quotaShed(k)){
+          try{ localStorage.setItem(k, v); sliceBytes[k] = v; return; }catch(e2){}
+        }
+        try{ rlog("error", "store.write", { key: k, msg: String(e && e.message || e).slice(0, 80) }); }catch(_){}
+        if(v != null && isQuotaErr(e) && (k === SEC_KEY || k === CAT_KEY || k === CMETA_KEY)){
+          /* a head that cannot persist is the one failure this
+             design refuses to make silent (§5.7 rule 6) */
+          try{ rlog("error", "store.write.fail", { slice: sliceNameOf(k), why: "quota" }); }catch(_){}
+          try{ if(window.__libNote) window.__libNote.set("quota", "This browser's storage is full — your place cannot be saved on this device until space is freed."); }catch(_){}
+        }
+      }
+    }
     function jparse(s){ try{ var v = JSON.parse(s || "null"); return v && typeof v === "object" ? v : null; }catch(e){ return null; } }
     function cid(){
       var m = jparse(lsR(SYNC_META)) || {};
@@ -2335,10 +2443,28 @@
       m.cid = c; lsW(SYNC_META, JSON.stringify(m));
       return c;
     }
+    /* estimatedServerNow, defined from server evidence only
+       (§2.1, Gemini fold-in): the last settled snapshot's server
+       time + the monotonic elapsed since that settle. Before any
+       settle it falls back to the PERSISTED offset (§9.1 step 3 —
+       refreshed on every settled snapshot, kept in sync meta, so
+       it survives reload); a device with neither is UNCALIBRATED
+       and its records carry no soff — the win rule prices that. */
+    var settleBase = null;   /* {serverMs, mono} */
+    function persistedOffset(){
+      var m = jparse(lsR(SYNC_META)) || {};
+      return (typeof m.serverOffsetMs === "number" && isFinite(m.serverOffsetMs)) ? m.serverOffsetMs : null;
+    }
+    function calibrated(){ return settleBase != null || persistedOffset() != null; }
+    function currentOffset(){
+      if(settleBase) return settleBase.serverMs + (performance.now() - settleBase.mono) - Date.now();
+      var p = persistedOffset();
+      return p != null ? p : 0;
+    }
     function estServerNow(){
-      var off = 0;
-      try{ off = Number(window.__readerServerOffsetMs) || 0; }catch(e){}
-      return Date.now() + off;
+      if(settleBase) return settleBase.serverMs + (performance.now() - settleBase.mono);
+      var p = persistedOffset();
+      return Date.now() + (p != null ? p : 0);
     }
     function saveSections(){ lsW(SEC_KEY, JSON.stringify(sections)); }
     function saveJournal(){ lsW(J_KEY, JSON.stringify(journal)); }
@@ -2394,9 +2520,19 @@
           jr[sec] = [{ item: g.item, mode: g.mode, idx: g.idx, start: g.start, actTs: rec.actTs, dev: rec.dev, reason: rec.reason, origin: "remote" }];
         };
         try{
-          (paathData.list || []).forEach(function(pp){ var sx = readCtx(pp.id); if(sx) seedFrom("paath:" + pp.id, sx.glf); });
+          /* the Paath list comes from the device's own catalogue
+             projection key, NOT the app-level paathData: the store
+             can init before the app populates that global, and an
+             adoption that depends on the ordering silently adopts
+             nothing (masked until the floor by W6's push-time
+             adoption; at the floor MIGRATE is the ONLY adoption —
+             §9.1 step 8 — so it must not depend on the ordering) */
+          var cat0 = jparse(lsR("gurbani-reader:paaths-v1")) || {};   /* the literal key: the store must not depend on app-level vars that may not have evaluated yet */
+          var list0 = Array.isArray(cat0.list) ? cat0.list : ((typeof paathData !== "undefined" && paathData && paathData.list) || []);
+          list0.forEach(function(pp){ var sx = readCtx(pp.id); if(sx) seedFrom("paath:" + pp.id, sx.glf); });
           var f0 = jparse(lsR(FOCUS_KEY));
-          if(f0 && f0.mode !== "bani" && paathData.current) seedFrom("paath:" + paathData.current, f0);
+          var cur0 = cat0.current || (typeof paathData !== "undefined" && paathData ? paathData.current : null);
+          if(f0 && f0.mode !== "bani" && cur0) seedFrom("paath:" + cur0, f0);
           var ds0 = readDetourStore();
           if(ds0){
             seedFrom("free", ds0.glf);
@@ -2443,14 +2579,93 @@
       var probeOkFlag = true;
       try{ localStorage.setItem("gurbani-reader:probe", "1"); localStorage.removeItem("gurbani-reader:probe"); }
       catch(e){ probeOkFlag = false; try{ rlog("error", "store.probe.fail", { msg: String(e && e.message || e).slice(0, 80) }); }catch(_){} }
+      var hadMetaPre = !!cm;   /* meta as found, before migrate() can create it */
       if(!cm || cm.schemaV !== SCHEMA_V) migrate();
+      /* boot integrity (§5.7): validate every slice's shape;
+         quarantine + rebuild whatever fails (see bootValidate) */
+      if(bootValidate(hadMetaPre).length){
+        sections = jparse(lsR(SEC_KEY)) || {};
+        journal = jparse(lsR(J_KEY)) || {};
+        anchors = jparse(lsR(ANC_KEY)) || {};
+        prefs = jparse(lsR(PREF_KEY)) || {};
+        catCache = jparse(lsR(CAT_KEY));
+        viewCache = jparse(lsR(VIEW_KEY)) || {};
+      }
+      SLICE_KEYS.forEach(function(k){ sliceBytes[k] = lsR(k); });
+    }
+    /* ---------- boot integrity (§5.7) ----------
+       A corrupt slice is quarantined (its bytes preserved under
+       a .corrupt-<ts> key), logged (store.validate.fail), and
+       rebuilt per its class; a slice that should exist (the v3
+       meta says this device has run before) but doesn't is
+       store.slice.missing. Rebuilds: sections/catalogue restore
+       from the cloud on the next settle (head pushes stay
+       gate-held until then); journal, anchors, view and recent
+       start fresh; prefs start fresh — post-C1 there is no cloud
+       copy of settings to rebuild from (design question DQ2,
+       logged in design/STATE.md). Exactly one Library note per
+       affected boot, cleared at the next clean boot; a genuinely
+       fresh device starts silently. */
+    function sliceShapeOk(name, v){
+      if(v == null || typeof v !== "object" || Array.isArray(v)) return false;
+      var s, r;
+      if(name === "sections"){ for(s in v){ r = v[s]; if(!r || typeof r !== "object" || typeof r.actTs !== "number") return false; } return true; }
+      if(name === "journal"){ for(s in v){ if(!Array.isArray(v[s])) return false; } return true; }
+      if(name === "anchors"){ for(s in v){ r = v[s]; if(!r || typeof r !== "object" || typeof r.actTs !== "number") return false; } return true; }
+      if(name === "catalogue") return Array.isArray(v.list);
+      return true;   /* prefs/view/recent: any plain object is a legal shape */
+    }
+    function bootValidate(hadMetaPre){
+      var hadMeta = !!hadMetaPre, bad = [], missing = [];
+      var specs = [
+        { key: SEC_KEY, name: "sections" }, { key: J_KEY, name: "journal" },
+        { key: ANC_KEY, name: "anchors" }, { key: PREF_KEY, name: "prefs" },
+        { key: CAT_KEY, name: "catalogue" }, { key: VIEW_KEY, name: "view" }, { key: RC_KEY, name: "recent" }
+      ];
+      specs.forEach(function(sp){
+        var raw = lsR(sp.key);
+        /* only the slices migrate() itself guarantees (sections,
+           journal, prefs, catalogue) can be "missing"; anchors,
+           view and recent are written lazily and may lawfully not
+           exist yet — they are corrupt-checked only */
+        if(raw == null){ if(hadMeta && (sp.name === "sections" || sp.name === "journal" || sp.name === "prefs" || sp.name === "catalogue")) missing.push(sp.name); return; }
+        var v = jparse(raw);
+        if(v == null || !sliceShapeOk(sp.name, v)){
+          try{ localStorage.setItem(sp.key + ".corrupt-" + Date.now(), raw); }catch(e){}
+          try{ localStorage.removeItem(sp.key); }catch(e){}
+          sliceBytes[sp.key] = null;
+          bad.push(sp.name);
+          try{ rlog("error", "store.validate.fail", { slice: sp.name, at: "boot" }); }catch(e){}
+        }
+      });
+      missing.forEach(function(name){
+        try{ rlog("error", "store.slice.missing", { slice: name }); }catch(e){}
+      });
+      var affected = bad.concat(missing);
+      try{
+        if(affected.length && window.__libNote)
+          window.__libNote.set("boot-integrity", "Some saved data on this device was damaged or missing (" + affected.join(", ") + ") and has been rebuilt — places restore from the cloud where they exist; settings and reading history start fresh on this device.");
+        else if(window.__libNote) window.__libNote.clear("boot-integrity");
+      }catch(e){}
+      return affected;
     }
     function get(sec){ init(); if(tabDirty) tabSync(); var r = sections[sec]; return (r && !r.deletedAt) ? frozen(r) : null; }
     function getRaw(sec){ init(); if(tabDirty) tabSync(); var r = sections[sec]; return (r && !r.deletedAt) ? r : null; }
     function tombstoneOf(sec){ init(); var r = sections[sec]; return (r && r.deletedAt) ? r : null; }
+    /* every live tombstone as the catalogue record's `deleted`
+       map (§2.1): {paathId: deletedAt} — deletion travels as data
+       beside the list, never as list absence alone */
+    function tombstones(){
+      init();
+      var out = {};
+      for(var sec in sections){ var r = sections[sec]; if(r && r.deletedAt && sec.indexOf("paath:") === 0) out[sec.slice(6)] = r.deletedAt; }
+      return out;
+    }
     function journalAppend(sec, rec, origin){
       var arr = journal[sec] || (journal[sec] = []);
-      arr.push({ item: rec.item, mode: rec.mode, idx: rec.idx, start: rec.start, actTs: rec.actTs, dev: rec.dev, reason: rec.reason, origin: origin });
+      var jent = { item: rec.item, mode: rec.mode, idx: rec.idx, start: rec.start, actTs: rec.actTs, dev: rec.dev, reason: rec.reason, origin: origin };
+      if(typeof rec.soff === "number") jent.soff = rec.soff;   /* journal entries carry the calibration marker too (§2.1) */
+      arr.push(jent);
       /* bounds: newest 50 per section, and the max-actTs entry is
          never pruned — it is the recovery value */
       if(arr.length > 50){
@@ -2458,12 +2673,37 @@
         arr = arr.slice(-50); if(arr.indexOf(best) < 0) arr.unshift(best);
         journal[sec] = arr;
       }
-      var total = 0; for(var k in journal) total += journal[k].length;
-      if(total > 400){
-        var secs = Object.keys(journal).sort(function(a, b){ var ma = 0, mb = 0; journal[a].forEach(function(e){ ma = Math.max(ma, e.actTs); }); journal[b].forEach(function(e){ mb = Math.max(mb, e.actTs); }); return ma - mb; });
-        for(var i = 0; i < secs.length && total > 400; i++){
-          var a2 = journal[secs[i]]; if(a2.length > 1){ total -= a2.length - 1; journal[secs[i]] = [a2[a2.length - 1]]; }
+      /* the global cap is a FORMULA, not a constant (§5.4, Audit
+         #2 P6): max(400, 40 × live sections) — the cap grows with
+         the household's own sections instead of flattening history
+         exactly when sections multiply. Trimming takes the oldest
+         entries beyond a per-section FLOOR of 10, never empties a
+         section, never removes a section's max-actTs entry, and
+         every trim logs the surviving depths (journal.trim) */
+      var total = 0, liveSecs = [];
+      for(var k in journal){ total += journal[k].length; if(journal[k].length) liveSecs.push(k); }
+      var cap = Math.max(400, 40 * liveSecs.length);
+      if(total > cap){
+        var excess = total - cap, flat = [];
+        liveSecs.forEach(function(s){
+          var mx = -Infinity; journal[s].forEach(function(e){ if(e.actTs > mx) mx = e.actTs; });
+          journal[s].forEach(function(e, i){ flat.push({ sec: s, idx: i, actTs: e.actTs, isMax: e.actTs === mx }); });
+        });
+        flat.sort(function(a, b){ return a.actTs - b.actTs; });
+        var dropIdx = {};
+        for(var di = 0; di < flat.length && excess > 0; di++){
+          var f = flat[di];
+          if(f.isMax) continue;
+          if(journal[f.sec].length - ((dropIdx[f.sec] || []).length) <= 10) continue;
+          (dropIdx[f.sec] = dropIdx[f.sec] || []).push(f.idx); excess--;
         }
+        var depths = {};
+        for(var ds in dropIdx){
+          var dropSet = {}; dropIdx[ds].forEach(function(i){ dropSet[i] = 1; });
+          journal[ds] = journal[ds].filter(function(e, i){ return !dropSet[i]; });
+        }
+        liveSecs.forEach(function(s){ depths[s] = journal[s].length; });
+        try{ rlog("info", "journal.trim", { depths: depths }); }catch(e){}
       }
       saveJournal();
     }
@@ -2567,22 +2807,37 @@
         if(rStamp <= cur.actTs && (opts.dev || cur.dev) === cur.dev){ mirror(sec, cur, opts.installLive !== false); return false; }
         var bumped = { v: 3, mode: cur.mode, item: cur.item, idx: cur.idx, start: cur.start, pv: cur.pv,
           actTs: Math.max(rStamp, cur.actTs), dev: opts.dev || cur.dev, reason: "remote", intentTs: cur.intentTs || 0 };
+        /* convergence (§0/C8): the stored record adopts the
+           winner's stamp AND its calibration/lease fields — after
+           the apply, this device's record IS the winner's record */
+        if(typeof opts.soff === "number") bumped.soff = opts.soff;
+        if(typeof opts.leaseAt === "number") bumped.leaseAt = opts.leaseAt;
         sections[sec] = bumped; saveSections();
         mirror(sec, bumped, opts.installLive !== false);
         syncDirty();
         return true;
       }
-      var stamp, dev = cid();
+      var stamp, dev = cid(), rawTs = Date.now(), soffVal = null;
       if(reason === "remote"){
         stamp = opts.actTs || (line.ts) || Date.now();
         dev = opts.dev || dev;
       } else {
-        var now = Date.now(), est = estServerNow();
+        /* §2.1 (Audit #2 P1): activity time is server-anchored by
+           construction — the stamp is deviceNow + the persisted
+           offset, so a device whose clock runs BEHIND stamps its
+           genuine reading in corrected time and can still win.
+           The raw device time rides as rawTs; the offset applied
+           rides as soff, and its ABSENCE marks an uncalibrated
+           writer (never settled) for the win rule to price. The
+           §0 clamp (never more than 30 s into the server's future)
+           remains the backstop for stamps minted elsewhere. */
+        var now = rawTs, est = estServerNow(), cal = calibrated();
         if(Math.abs(now - est) > 5000 && now - skewLoggedAt > 60000){
           skewLoggedAt = now;
           try{ rlog("warn", "clock.skew", { skewMs: now - est }); }catch(e){}
         }
-        stamp = Math.min(now, est + 30000);   /* Gemini §2: never mint a head more than 30 s into the server's future */
+        if(cal){ soffVal = currentOffset(); stamp = now + soffVal; if(stamp > est + 30000) stamp = est + 30000; }
+        else stamp = now;
         if(cur && stamp <= cur.actTs) stamp = cur.actTs + 1;
         if(cur && stamp > est + 30000 && cur.actTs > est + 30000) stamp = cur.actTs + 1;   /* a future-stamped record already exists: stay monotonic above it */
       }
@@ -2590,6 +2845,22 @@
         start: (typeof line.start === "number" ? line.start : (cur && sameLine ? cur.start : 0)),
         pv: line.pv || (sameLine && cur ? cur.pv : null), actTs: stamp, dev: dev, reason: reason,
         intentTs: INTENT[reason] ? stamp : (reason === "remote" ? Math.max(opts.intentTs || 0, cur ? (cur.intentTs || 0) : 0) : (cur ? (cur.intentTs || 0) : 0)) };
+      if(reason === "remote"){
+        /* a remote record keeps the calibration/lease fields its
+           own writer stamped — they are part of its identity */
+        if(typeof opts.soff === "number") rec.soff = opts.soff;
+        if(typeof opts.leaseAt === "number") rec.leaseAt = opts.leaseAt;
+      } else {
+        rec.rawTs = rawTs;
+        if(soffVal != null) rec.soff = soffVal;
+        if(reason === "follow"){
+          /* §2.7: a follow record carries the lease proof with it —
+             the `at` of the writer's own current presence entry —
+             so a receiver classifies the apply from the record
+             itself, never from listener arrival order */
+          try{ var lr = window.__readerLease; if(lr && lr.section === sec && typeof lr.at === "number") rec.leaseAt = lr.at; }catch(e){}
+        }
+      }
       /* the intent anchor (v3.1): every deliberate local move records
          the position it chose, with its stamp, in the anchors slice —
          it survives the loss of the sections slice itself, which is
@@ -2671,6 +2942,7 @@
     }
     function tombstone(sec){
       init();
+      compareSlices();
       sections[sec] = { v: 3, deletedAt: Date.now(), actTs: Date.now(), dev: cid() };
       saveSections();
       try{ rlog("info", "core.tombstone", { section: sec }); }catch(e){}
@@ -2679,7 +2951,38 @@
       if(typeof atMs !== "number" || !isFinite(atMs)) return;
       var off = atMs - Date.now();
       if(Math.abs(off) > 86400000) return;
+      var wasCal = calibrated();
+      settleBase = { serverMs: atMs, mono: performance.now() };
       try{ window.__readerServerOffsetMs = off; }catch(e){}
+      /* persist the offset (§9.1 step 3): a reopened device stamps
+         corrected time from its first line, not its first settle */
+      try{
+        var m = jparse(lsR(SYNC_META)) || {};
+        if(m.serverOffsetMs !== off){ m.serverOffsetMs = off; lsW(SYNC_META, JSON.stringify(m)); }
+      }catch(e){}
+      /* an anchor written while uncalibrated is re-based at the
+         first settle (§2.1): to the settle's server time if that
+         is later — calibration can only strengthen an anchor */
+      if(!wasCal && anchors){
+        var dirtyA = false;
+        for(var secA in anchors){
+          var anA = anchors[secA];
+          if(anA && typeof anA.actTs === "number" && anA.actTs < atMs){ anA.actTs = atMs; dirtyA = true; }
+        }
+        if(dirtyA) saveAnchors();
+      }
+      /* |skew| > 60 s is loud once per day per direction (§2.1) —
+         a Library note at the point of action, never a float */
+      if(Math.abs(off) > 60000){
+        try{
+          var dir = off > 0 ? "ahead" : "behind", day = new Date().toDateString();
+          var m2 = jparse(lsR(SYNC_META)) || {};
+          if(m2.skewNoteDay !== day || m2.skewNoteDir !== dir){
+            m2.skewNoteDay = day; m2.skewNoteDir = dir; lsW(SYNC_META, JSON.stringify(m2));
+            if(window.__libNote) window.__libNote.set("skew", "This device's clock is off by about " + Math.max(1, Math.round(Math.abs(off) / 60000)) + " minutes — places may not sync correctly until it's fixed.");
+          }
+        }catch(e){}
+      }
     }
     function winner(local, remote){
       if(!remote) return local;
@@ -2694,6 +2997,11 @@
     function remoteWins(local, remote){
       if(!remote) return false;
       if(!local) return true;
+      /* §2.1: a record from a never-calibrated device (no soff)
+         may fill an empty section but never displaces a record
+         written with calibration — otherwise a raw-clock device
+         could out-stamp corrected records on arrival order alone */
+      if(typeof local.soff === "number" && typeof remote.soff !== "number") return false;
       if(winner(local, remote) !== remote) return false;
       if((local.intentTs || 0) > (remote.actTs || 0)) return false;
       return true;
@@ -2702,7 +3010,7 @@
        the Core — the in-memory sections/journal must be dropped or
        the OUTGOING account's heads keep being served (and pushed)
        under the incoming account (Gemini §1, observed in test) */
-    function reset(){ inited = false; sections = null; journal = null; anchors = null; prefs = null; catCache = null; viewCache = null; tabDirty = false; }
+    function reset(){ inited = false; sections = null; journal = null; anchors = null; prefs = null; catCache = null; viewCache = null; tabDirty = false; sliceBytes = {}; settleBase = null; }
     /* project a section's record into the legacy stores on demand
        (the snapshot of record — bypasses the seed-provisional rule) */
     function project(sec){ init(); var rec = getRaw(sec); if(rec) mirror(sec, rec, true, true); }   /* installLive is safe to always request: mirror itself gates it on the section being the live one */
@@ -2718,6 +3026,7 @@
     function prefGet(key){ init(); return prefs ? prefs[key] : undefined; }
     function prefSet(key, value, source){
       init();
+      compareSlices();
       if(!prefs) prefs = {};
       var old = prefs[key];
       if(old === value) return false;
@@ -2731,6 +3040,7 @@
     function catalogue(){ init(); return frozen(catCache); }
     function setCatalogue(d){
       init();
+      compareSlices();
       catCache = { list: clone(d.list || []), current: d.current || null, defName: d.defName || null };
       lsW(CAT_KEY, JSON.stringify(catCache));
       var proj = { list: catCache.list, current: catCache.current };
@@ -2752,6 +3062,7 @@
     function flushView(){ if(viewDirty) persistView(); }
     function viewSet(worldKey, viewRec){
       init();
+      compareSlices();
       if(!viewCache) viewCache = {};
       viewCache[worldKey] = clone(viewRec);
       viewDirty = true;
@@ -2778,6 +3089,7 @@
        transaction/migration entry points of §5.3/§9. */
     function dispatch(action){
       if(!action || !action.type) return false;
+      compareSlices();   /* §1.4: no dispatch computes from state another tab has already replaced */
       switch(action.type){
         case "HEAD_SET": return setHead(action.section, action.line, action.reason, action.opts);
         case "HEAD_CONFIRM": { var c = getRaw(action.section); return !!(c && action.line && c.item === action.line.item && c.idx === action.line.idx); }
@@ -2808,15 +3120,37 @@
         try{ updateRecenter(); }catch(_){}
       });
     }catch(e){}
-    /* a dispatch that raced a cross-tab write re-reads the slices
-       it is about to touch (checked at the top of setHead) */
+    /* compare-at-dispatch (§1.4, as restated by the Gemini
+       fold-in): EVERY dispatch, before it mutates, re-reads the
+       slices it is about to touch and reloads any another tab has
+       replaced. The storage event is a repaint hint only — it is
+       not, and cannot be, the correctness mechanism. */
+    function reloadSlice(k){
+      var s = lsR(k);
+      sliceBytes[k] = s;
+      var v = jparse(s);
+      if(k === SEC_KEY) sections = v || sections || {};
+      else if(k === J_KEY) journal = v || journal || {};
+      else if(k === ANC_KEY) anchors = v || anchors || {};
+      else if(k === PREF_KEY) prefs = v || prefs || {};
+      else if(k === CAT_KEY) catCache = v;
+      else if(k === VIEW_KEY){ if(!viewDirty) viewCache = v || {}; }
+    }
+    var comparing = false;
+    function compareSlices(){
+      if(comparing || !inited) return;
+      comparing = true;
+      try{
+        for(var i = 0; i < SLICE_KEYS.length; i++){
+          var k = SLICE_KEYS[i], s = lsR(k);
+          if(s !== (sliceBytes[k] === undefined ? null : sliceBytes[k])) reloadSlice(k);
+        }
+      }catch(e){}
+      comparing = false;
+    }
     function tabSync(){
-      if(!tabDirty) return;
       tabDirty = false;
-      sections = jparse(lsR(SEC_KEY)) || sections || {};
-      journal = jparse(lsR(J_KEY)) || journal || {};
-      anchors = jparse(lsR(ANC_KEY)) || anchors || {};
-      prefs = jparse(lsR(PREF_KEY)) || prefs || {};
+      compareSlices();
     }
     return { get: get, getRaw: getRaw, setHead: setHead, dispatch: dispatch, installLive: installLive,
       probeOk: function(){ return probeOkFlag; },
@@ -2825,6 +3159,7 @@
       journalBest: journalBest, repairFromJournal: repairFromJournal, tombstone: tombstone,
       tombstoneOf: tombstoneOf, touchRecent: touchRecent, recent: recent, curSection: curSection,
       secName: secName, noteServerStamp: noteServerStamp, winner: winner, remoteWins: remoteWins,
+      estServerNow: estServerNow, calibrated: calibrated, tombstones: tombstones,
       abandonedAt: abandonedAt, glfToRec: glfToRec,
       recToGlf: recToGlf, cid: cid, reset: reset, project: project,
       prefGet: prefGet, prefSet: prefSet, prefsAll: prefsAll,
@@ -3457,8 +3792,21 @@
      DevTools still carries its own debug trail. */
   var RLOG_KEY = "gurbani-reader:log-v1", RLOG_CAP = 1200;   /* 1200 since 2026-11-29: at the ~2s push cadence of fast playback, the old 300-entry ring burned through in minutes and erased the very session a post-mortem needed */
   var RLOG_SID = "s" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);   /* one id per page load, stamped on every entry: exported logs from several sessions (phone overnight + desktop morning) must not blur into one undated stream */
-  var rlogBuf = null, rlogDirty = false, rlogTimer = null;
+  var rlogBuf = rlogBuf || null, rlogDirty = !!rlogDirty, rlogTimer = rlogTimer || null;   /* self-preserving: an rlog call from earlier in the script pass (store boot integrity) has already created this state; re-initialising it would silently drop those entries */
   function rlogLoad(){ if(rlogBuf) return rlogBuf; try{ rlogBuf = JSON.parse(localStorage.getItem(RLOG_KEY) || "[]"); if(!Array.isArray(rlogBuf)) rlogBuf = []; }catch(e){ rlogBuf = []; } return rlogBuf; }
+  /* the store's quota shed (§5.7 rule 6, step 1) calls this: the
+     log ring truncates to its newest 200 entries and persists
+     immediately, freeing space before anything else is touched */
+  window.__readerShedLog = function(){
+    try{
+      var buf = rlogLoad();
+      if(buf.length <= 200) return false;
+      rlogBuf = buf.slice(-200);
+      try{ localStorage.setItem(RLOG_KEY, JSON.stringify(rlogBuf)); }catch(e){}
+      rlogDirty = false;
+      return true;
+    }catch(e){ return false; }
+  };
   function rlogSave(){
     if(!rlogDirty) return; rlogDirty = false;
     try{
@@ -3642,7 +3990,7 @@
      toasts are night-damped (22:00-06:00 local): held, and
      released by the next user interaction. */
   var floatState = { now: null, queue: [], _night: null };
-  var FLOAT_PRIO = { head: 3, stop: 3, update: 2, toast: 1 };
+  var FLOAT_PRIO = { head: 3, stop: 3, update: 2, safety: 2, toast: 1 };
   function floatIsNight(){ if(floatState._night != null) return floatState._night; var h = new Date().getHours(); return h >= 22 || h < 6; }
   function floatRequest(kind, showFn, hideFn){
     var prio = FLOAT_PRIO[kind] || 1;
@@ -3695,6 +4043,17 @@
     var show = function(){ t.textContent = msg; t.classList.add("show"); if(toastTimer) clearTimeout(toastTimer); toastTimer = setTimeout(function(){ hide(); }, 2400); };
     var hide = function(){ t.classList.remove("show"); if(toastTimer) clearTimeout(toastTimer); floatDone("toast"); };
     floatRequest("toast", show, hide);
+  }
+  /* a SAFETY float (§6 rule 3, Audit #2 P12(i)): the small closed
+     class of messages that must reach the reader even at night —
+     a sync suspension, the budget limit. Priority 2 and never
+     night-damped (floatRequest damps priority 1 only); callers
+     fire it once per transition, repeats stay informational. */
+  function toastSafety(msg){
+    var t = $("msgToast"); if(!t) return;
+    var show = function(){ t.textContent = msg; t.classList.add("show"); if(toastTimer) clearTimeout(toastTimer); toastTimer = setTimeout(function(){ hide(); }, 3200); };
+    var hide = function(){ t.classList.remove("show"); if(toastTimer) clearTimeout(toastTimer); floatDone("safety"); };
+    floatRequest("safety", show, hide);
   }
   /* the pankti the reader is "on": the focus if there is one (it follows
      the audio / tap-to-play), else the pankti at the anchor */
@@ -6394,7 +6753,7 @@
     seekEl.addEventListener(ev, function(){ if(state.seeking && !seekEl.matches(":active")) state.seeking = false; });
   });
 
-  audio.addEventListener("play", function(){ setPlayIcon(true); audioSwitching = false; scheduleAutoHide(); trackKick(); paintMedia(); presPing(); try{ keepAwake(); }catch(e){} rlog("info", "play", { mode: state.mode, item: state.mode === "ang" ? state.ang : state.id, at: Math.round(audio.currentTime || 0) }); try{ if("mediaSession" in navigator) navigator.mediaSession.playbackState = "playing"; }catch(e){} });
+  audio.addEventListener("play", function(){ setPlayIcon(true); audioSwitching = false; scheduleAutoHide(); trackKick(); paintMedia(); presPing(); try{ if(window.__readerSync && window.__readerSync.leasePlay) window.__readerSync.leasePlay(ReaderCore.curSection()); }catch(e){} try{ keepAwake(); }catch(e){} rlog("info", "play", { mode: state.mode, item: state.mode === "ang" ? state.ang : state.id, at: Math.round(audio.currentTime || 0) }); try{ if("mediaSession" in navigator) navigator.mediaSession.playbackState = "playing"; }catch(e){} });
   audio.addEventListener("pause", function(){
     try{ releaseAwake(); }catch(e){}
     presPing(); rlog("info", "pause", { mode: state.mode, item: state.mode === "ang" ? state.ang : state.id, at: Math.round(audio.currentTime || 0) });
@@ -6471,7 +6830,11 @@
       if(nb) preloadBaniAudio(nb);
     }
   }
-  setInterval(function(){ if(!audio.paused) { syncProgress(); clearExpiredHighlight(); autoScrollToCurrentLine(); updateWordFollow(); maybePrefetch(); saveFocus(); } }, 300);
+  /* the follow ticker's head writes carry the swap generation of
+     the play that started this playback (§5.3 step 0): a track left
+     playing across an account swap can never write the incoming
+     account's heads — its stamp no longer matches */
+  setInterval(function(){ if(!audio.paused) { syncProgress(); clearExpiredHighlight(); autoScrollToCurrentLine(); updateWordFollow(); maybePrefetch(); if((window.__readerMediaWorld || 0) === (window.__readerSwapGen || 0)) saveFocus(); } }, 300);
 
   function syncProgress(){
     updateRecenter();
@@ -7455,19 +7818,22 @@
          that first account. A fresh account opens with a fresh
          library, and its cloud doc only ever receives its own data.
 
-     WHAT IS SHARED is durable progress, as per-record units:
-       * rec_paaths — the Sehaj Paath list ({id, name} only; which
-         Paath is "current" is this device's own business);
-       * rec_settings — the shared reading settings;
-       * rec_ctx_<id> — one record per Sehaj Paath: its HEAD alone
-         ({ glf } — the last focus line; no place, no scroll position,
-         ever). The current Paath's record is derived from the live
-         focus while this device is in the Paath world; in free
-         reading it is the parked snapshot, unchanged.
-     WHAT IS NEVER SHARED is session/presence state: free (Default)
-     reading's place and focus (detour-v1), the world this device is
-     in (mode-v1), and the live records themselves (last-v1,
-     focus-v1). Free reading is per-device, full stop.
+     WHAT IS SHARED is durable progress, as per-record units
+     (DESIGN-FINAL §2.1, floor 2026-11-29-v4.0):
+       * rec_paaths — the Sehaj Paath catalogue ({list, deleted};
+         which Paath is "current" is this device's own business);
+       * sec_paath_<id> / sec_bani_<id> / sec_free — one head record
+         per section: the last focus line alone (no place, no
+         scroll position, ever), stamped in server-anchored
+         activity time (actTs, with rawTs/soff/leaseAt per §2.1
+         and §2.7).
+     Settings are NEVER shared (§2.1/C1): every setting is
+     device-local; rec_settings is retired. Presence, stops and
+     budget reports live on their own document, presence/{uid}
+     (§2.3) — never on the progress doc.
+     WHAT IS NEVER SHARED is session state: the world this device
+     is in (mode-v1) and the live records themselves (last-v1,
+     focus-v1).
 
      Applying a record is IN PLACE and can never reload the page,
      close a surface, or move the reader (the Kindle rule); the one
@@ -7493,7 +7859,7 @@
     try{ if(db && typeof db.settings === "function") db.settings({ experimentalAutoDetectLongPolling: true }); }catch(e){}
     try{ if(db && typeof db.enablePersistence === "function"){ var pp0 = db.enablePersistence({ synchronizeTabs: true }); if(pp0 && typeof pp0.catch === "function") pp0.catch(function(){}); } }catch(e){}
     var META = "gurbani-reader:sync-v1";
-    var user = null, applying = false, unsub = null, pushRetries = 0, retryTimer = null;
+    var user = null, applying = false, unsub = null, unsubPres = null, pushRetries = 0, retryTimer = null;
     /* server hydration gate (Readest's pull-on-open gate, in Firestore
        terms): until the listener's first NON-CACHE snapshot has been
        handled, this device has not seen the cloud — every push is held
@@ -7569,7 +7935,7 @@
       var b = budgetMeta();
       setMeta({ budgetDay: b.day, budgetUsed: Math.max(b.used, budgetCapEff()), budgetProbeNext: Date.now() + 1800000 + Math.round(Math.random() * 600000 - 300000) });
       try{ rlog("warn", "sync.budget", { state: "exhausted", why: why }); }catch(e){}
-      if(!budgetFloatShown){ budgetFloatShown = true; toastMsg("Sync paused — today’s free limit is reached. Everything is saved on this device and syncs when the limit resets."); }
+      if(!budgetFloatShown){ budgetFloatShown = true; toastSafety("Sync paused — today’s free limit is reached. Everything is saved on this device and syncs when the limit resets."); }   /* §6 rule 3: the budget limit is a safety-class message — it reaches the reader even at night, once */
       paintSyncHealth();
     }
     /* ---------- error classification (design §2.6, v3.1) ---------- */
@@ -7578,6 +7944,11 @@
         if(meta().syncBlocked !== "permission"){
           setMeta({ syncBlocked: "permission" });
           try{ rlog("error", "sync.error", { tag: tag, code: code, class: "permission" }); }catch(e){}
+          /* §6 rule 3 (Audit #2 P12(i)): the FIRST transition into
+             a permission suspension is safety-class — it reaches
+             the reader even at night. Repeats while the same
+             suspension continues stay informational. */
+          try{ toastSafety("Sync is suspended — this device can't reach your account's sync. Your reading is safe on this device."); }catch(e){}
           paintSyncHealth();
         }
         return "permission";
@@ -7731,7 +8102,15 @@
        listener attaches, under its own identity. */
     function switchDatasetTo(slot){
       applying = true;
+      /* §5.3 step 0, before anything is parked: pause the audio,
+         bump BOTH generations (in-flight callbacks of the outgoing
+         session die; a still-playing element's follow ticks can
+         never write the incoming account's heads), and flush the
+         pending debounced view write under the OUTGOING account */
+      syncGen++;
+      window.__readerSwapGen = (window.__readerSwapGen || 0) + 1;
       try{ if(audio) audio.pause(); }catch(e){}
+      try{ ReaderStore.flushView(); }catch(e){}
       if(parkDataset(meta().ownerUid) === false){
         applying = false;
         toastMsg("Couldn't switch accounts — nothing was changed");
@@ -7821,7 +8200,7 @@
     /* decision helpers + sync4 state, exposed for the test harness
        (the live sync paths need a real account and cannot run in a
        sandbox) */
-    window.__readerSync = { flushPush: flushPush, budgetToday: budgetToday, settingsKeyOf: settingsKeyOf, placeTsOf: placeTsOf, keysPristine: keysPristine, keysRich: keysRich, canonKeys: canonKeys, canonRec: canonRec, presPing: presPingSync, presLeave: presLeaveSync, stopPaath: stopPaathSync, errClass: classifySyncError, budgetState: budgetStateEff,
+    window.__readerSync = { flushPush: flushPush, budgetToday: budgetToday, settingsKeyOf: settingsKeyOf, placeTsOf: placeTsOf, keysPristine: keysPristine, keysRich: keysRich, canonKeys: canonKeys, canonRec: canonRec, presPing: presPingSync, presLeave: presLeaveSync, stopPaath: stopPaathSync, leasePlay: leasePlay, errClass: classifySyncError, budgetState: budgetStateEff,
       reconcile: function(){ reconcileNow(false); }, core: ReaderCore,
       state: function(){ return { inFlight: pushInFlight, recovering: recovering, owner: meta().ownerUid || null, everAccount: !!meta().everAccount }; } };
     function setNote(s){ if(note) note.textContent = s; }
@@ -7840,8 +8219,8 @@
     }
     function failNote(tag, e){ syncErr(tag, e); syncTrouble = true; paintSyncHealth(); }   /* sync notes have ONE writer (design §10.4): trouble state in, paintSyncHealth renders */
     function paint(){
-      if(user){ btn.textContent = "Sign out"; setNote("Signed in as " + (user.email || "") + " — place, Paaths & settings sync to your account."); }
-      else { btn.textContent = "Sign in with Google"; setNote("Optional — sync your place, Sehaj Paaths & settings across devices."); }
+      if(user){ btn.textContent = "Sign out"; setNote("Signed in as " + (user.email || "") + " — place & Paaths sync to your account. Settings stay on each device."); }
+      else { btn.textContent = "Sign in with Google"; setNote("Optional — sync your place & Sehaj Paaths across devices. Settings stay on each device."); }
     }
     function syncedNote(){
       /* derived, not asserted (audit S12): a clean apply or a settled
@@ -7851,18 +8230,27 @@
       setNote("Synced ✓ — signed in as " + (user.email || ""));
     }
 
-    /* ---------- records: identity, local value, doc fields ---------- */
-    var SETTINGS_KEYS = ["gurbani-reader:fontsize-v1", "gurbani-reader:speed-v1", "gurbani-reader:hlmode-v1", "gurbani-reader:appearance-v1", "gurbani-reader:advanced-v1", "gurbani-reader:autoscroll-v1", "gurbani-reader:parahead-v1", "gurbani-reader:falloff-v1"];
-    function fieldOf(recId){ return recId === "paaths" ? "rec_paaths" : recId === "settings" ? "rec_settings" : "rec_ctx_" + recId.slice(4); }
+    /* ---------- records: identity, local value, doc fields ----------
+       DESIGN-FINAL floor (2026-11-29-v4.0): the synced record set
+       is the catalogue (rec_paaths, with its `deleted` tombstone
+       map) and the section heads (sec_*), nothing else. Settings
+       are device-local (§2.1/C1) — rec_settings is retired, never
+       written and never read. The legacy ctx channel (rec_ctx_*)
+       died at the floor with W5/W6 (§9.1 step 8): sub-floor
+       records were adopted once by MIGRATE; a rec_ctx_* field
+       arriving now is ignored like any unknown field. */
+    var SETTINGS_KEYS = ["gurbani-reader:fontsize-v1", "gurbani-reader:speed-v1", "gurbani-reader:hlmode-v1", "gurbani-reader:appearance-v1", "gurbani-reader:advanced-v1", "gurbani-reader:autoscroll-v1", "gurbani-reader:parahead-v1", "gurbani-reader:falloff-v1"];   /* MIGRATE's adoption list only — no longer a synced record */
+    function fieldOf(recId){ return "rec_paaths"; }   /* the catalogue is the only non-section record left */
     /* field grammars — ONE definition each (design §10.5): section
        fields via the store's pair; presence/stop/budget via these
-       constructors; settings keys via settingsKeyOf. No call site
-       builds these strings by hand. */
-    function presField(id){ return "pres_" + id; }
-    function stopField(id){ return "stop_" + id; }
+       constructors (they live on the PRESENCE doc, §2.3); settings
+       keys via settingsKeyOf (MIGRATE only). No call site builds
+       these strings by hand. */
+    function presEntryField(cid){ return "p_" + cid; }
+    function stopEntryField(cid){ return "s_" + cid; }
     function budField(cid){ return "bud_" + cid; }
     function settingsKeyOf(lsKey){ var m = /gurbani-reader:([\w-]+)-v1/.exec(lsKey || ""); return m ? m[1] : null; }
-    function recIdOfField(f){ return f === "rec_paaths" ? "paaths" : f === "rec_settings" ? "settings" : "ctx:" + f.slice(8); }
+    function recIdOfField(f){ return f === "rec_paaths" ? "paaths" : null; }
     /* the canonical synced form of a record: a deep copy with the
        volatile fields removed. For a Paath record that is the focus
        line's audio position `t` — where within the line's audio this
@@ -7879,91 +8267,36 @@
       if(!data || typeof data !== "object") return data;
       var out = null;
       try{ out = JSON.parse(JSON.stringify(data)); }catch(e){ return data; }
-      if(recId.indexOf("ctx:") === 0 && out.glf && typeof out.glf === "object") delete out.glf.t;
-      /* the live marker is presence, not position: it rides the
-         wire but never takes part in the sent-baseline comparison,
-         or a receiver would push its marker-less copy over the
-         playing device's record and the player would re-push it
-         back — the exact ping-pong the canonical form exists to
-         prevent (same reasoning as glf.t above) */
-      if(recId.indexOf("ctx:") === 0) delete out.live;
       /* the writer's human name rides the wire (audit S4: a heal
          float must be able to NAME the device) but is not part of
-         the record's identity — stripped from the canon like t */
+         the record's identity — stripped from the canon */
       delete out.__byName;
       return out;
     }
 
     /* ---------- records: what this device would send ----------
-       A Paath record is that Paath's HEAD — its last focus line
-       (glf) — and nothing else (owner, Nov 25): scroll position is
-       never stored in a Paath record and never synced. The
-       free/Default reading state is NEVER part of a record — it
-       stays per-device by design. The list record is the shared
-       list only: which Paath THIS device is reading is a
-       per-device fact and is not synced. */
-    function deriveCtx(id){
-      if(id === paathData.current && !detour){
-        /* the head, read fresh from its storage key (writeFocus keeps
-           the key and the in-memory copy in step; reading the key is
-           the same discipline readPlace always used, and can never
-           serve a stale in-memory head) */
-        var g = null;
-        try{ g = JSON.parse(lsGet(FOCUS_KEY) || "null"); }catch(e){}
-        if(!g) g = glf;
-        if(g && g.mode === "bani"){ var prev = readCtx(id); g = prev ? prev.glf : null; }
-        return { glf: g };
-      }
-      return readCtx(id) || { glf: null };
-    }
+       The floor record set (§2.1): the catalogue — the shared
+       list plus its `deleted` tombstone map, so a deletion travels
+       as data and a stale list can never resurrect a deleted
+       Paath by absence — and one head record per section, read
+       from the store alone. Which Paath THIS device is reading is
+       a per-device fact and is not synced. W6 (the bounded legacy
+       adoption that used to live in this function) died at the
+       floor: adoption happens exactly once, at MIGRATE. */
     function localRecord(recId){
-      if(recId === "paaths") return { list: paathData.list.map(function(p){ return { id: p.id, name: p.name }; }) };
-      if(recId === "settings"){ var o = {}; SETTINGS_KEYS.forEach(function(k){ var v = lsGet(k); if(v !== null) o[k] = v; }); o.__byName = sessionName(); return o; }
-      /* the record is derived from the ReaderStore (the one home of
-         the head). One bounded exception, kept deliberately (v3.1
-         amendment, DESIGN-V3 §1.4 note): a ctx/focus head written
-         OUTSIDE the store — an older build sharing this dataset, a
-         restored backup — that is strictly NEWER by activity time
-         than the store record is adopted here, through setHead, so
-         the adoption is decided, journaled and logged like any
-         other head move (store.adopt). Anything older, or merely
-         view-shaped, is a dead letter: a projection can never
-         demote the store, and no other path adopts at all. */
-      var secId = "paath:" + recId.slice(4);
-      var coreRec = ReaderCore.get(secId);
-      try{
-        var legacyR = deriveCtx(recId.slice(4));
-        if(legacyR && legacyR.glf && typeof legacyR.glf.ts === "number"){
-          var lgR = ReaderCore.glfToRec(legacyR.glf, "remote");
-          if(lgR && (!coreRec || lgR.actTs > coreRec.actTs) && !ReaderCore.tombstoneOf(secId)){
-            if(ReaderCore.setHead(secId, { mode: lgR.mode, item: lgR.item, idx: lgR.idx, start: lgR.start, pv: lgR.pv }, "remote", { actTs: lgR.actTs, dev: lgR.dev, silent: true })){
-              coreRec = ReaderCore.get(secId);
-              try{ rlog("info", "store.adopt", { section: secId, item: lgR.item, idx: lgR.idx, actTs: lgR.actTs }); }catch(e){}
-            }
-          }
-        }
-      }catch(e){}
-      var rec = canonRec(recId, coreRec ? { glf: ReaderCore.recToGlf(coreRec, null) } : deriveCtx(recId.slice(4)));
-      if(rec) rec.__byName = sessionName();
-      /* presence rides the record (owner, Nov 26): while THIS
-         device is playing this Paath, the record carries a live
-         marker — playback pushes keep the record's server stamp
-         fresh, so other devices can see the Paath is mid-reading
-         elsewhere and warn before a set-pankti it would
-         overwrite. No extra writes: the marker hitches on the
-         pushes playback already makes, and the pause save (which
-         pushes anyway) clears it. */
-      try{
-        if(rec && rec.glf && recId.slice(4) === paathData.current && !detour &&
-           state.mode === "ang" && audio && !audio.paused && !audio.ended)
-          rec.live = { by: CID };
-      }catch(e){}
-      return rec;
+      if(recId !== "paaths") return null;
+      var o = { list: paathData.list.map(function(p){ return { id: p.id, name: p.name }; }) };
+      var del = {};
+      try{ del = ReaderCore.tombstones() || {}; }catch(e){}
+      if(Object.keys(del).length) o.deleted = del;
+      o.__byName = sessionName();
+      return o;
     }
-    function recIdsLocal(){
-      var ids = ["paaths", "settings"];
-      paathData.list.forEach(function(p){ ids.push("ctx:" + p.id); });
-      return ids;
+    function allSections(){
+      var secs = paathData.list.map(function(p){ return "paath:" + p.id; });
+      BANIS.forEach(function(b){ secs.push("bani:" + b.id); });
+      secs.push("free");
+      return secs;
     }
 
     /* ---------- sync state ----------
@@ -8050,38 +8383,49 @@
          reading into another account's document */
       try{ if(meta().ownerUid !== user.uid) return; }catch(e){ return; }
       if(meta().syncBlocked === "permission") return;   /* §2.6: suspended until the auth state changes */
+      if(reseedPending) return;   /* §4.4: while a reseed decision is outstanding, ordinary pushes hold — the transaction decides what the doc becomes */
       var probeOnly = false;
       if(budgetStateEff() === "exhausted"){ if(!budgetProbeDue()) return; probeOnly = true; }   /* §2.5: exhausted — only the jittered heads-only probe round runs */
       if(pushInFlight){ pushWanted = true; return; }
-      var upd = {}, sentJson = {};
-      recIdsLocal().forEach(function(recId){
-        if(probeOnly && recId.indexOf("ctx:") !== 0) return;   /* an exhausted probe round is heads-only */
-        /* HEAD records stay locked until this session's first settled
-           pull (headSettled) — no timer can lift this (design I5) */
-        if(recId.indexOf("ctx:") === 0 && !headSettled) return;
-        var data = localRecord(recId); if(!data) return;
-        if(recId.indexOf("ctx:") === 0 && !data.glf) return;
-        var json = JSON.stringify(data);
-        if(sentMap()[recId] === JSON.stringify(canonRec(recId, data))) return;
-        var f = fieldOf(recId);
-        upd[f] = json;
-        upd[f + "_at"] = firebase.firestore.FieldValue.serverTimestamp();
-        upd[f + "_by"] = CID;
-        sentJson[recId] = JSON.stringify(canonRec(recId, data));   /* baseline is canonical; the wire (upd) keeps the full record, live marker included */
-        /* dual-write the v2 section field (design §4.10): the same
-           head in the section record shape, so a v2 reader prefers
-           it and a legacy reader keeps converging on rec_ctx_ */
-        if(recId.indexOf("ctx:") === 0){
-          var coreRec2 = ReaderCore.get("paath:" + recId.slice(4));
-          if(coreRec2){
-            var sf = ReaderCore.secFieldOf("paath:" + recId.slice(4));
-            upd[sf] = JSON.stringify(coreRec2);
-            upd[sf + "_at"] = firebase.firestore.FieldValue.serverTimestamp();
-            upd[sf + "_by"] = CID;
+      var upd = {}, sentJson = {}, secSent = {};
+      /* the catalogue round (skipped by a heads-only probe) */
+      if(!probeOnly){
+        var ldata = localRecord("paaths");
+        if(ldata){
+          var lcanon = JSON.stringify(canonRec("paaths", ldata));
+          if(sentMap()["paaths"] !== lcanon){
+            upd["rec_paaths"] = JSON.stringify(ldata);
+            upd["rec_paaths_at"] = firebase.firestore.FieldValue.serverTimestamp();
+            upd["rec_paaths_by"] = CID;
+            sentJson["paaths"] = lcanon;   /* baseline is canonical; the wire keeps the full record */
           }
         }
-      });
-      /* Paaths deleted from the list lose their cloud record too */
+      }
+      /* HEAD records stay locked until this session's first settled
+         pull (headSettled) — no timer can lift this (design I5).
+         One unified loop over every section (§2.1): catalogue
+         Paaths, Banis, free — each under its own canon guard. */
+      if(headSettled){
+        allSections().forEach(function(sec){
+          var rec = ReaderCore.get(sec); if(!rec) return;
+          if(ReaderCore.tombstoneOf(sec)) return;
+          /* §2.7 stop-block: a stop addressed to me covers this
+             section — I do not publish a follow record whose lease
+             proof predates the stop and my own presence stamp */
+          var stp = stopForMe[sec];
+          if(stp && rec.reason === "follow" && typeof rec.leaseAt === "number" && stp.n >= rec.leaseAt && stp.n >= (myPres.at || 0)) return;
+          var key = "secf:" + sec;
+          var json = JSON.stringify(rec);
+          if(sentMap()[key] === json) return;
+          var f = ReaderCore.secFieldOf(sec);
+          upd[f] = json; upd[f + "_at"] = firebase.firestore.FieldValue.serverTimestamp(); upd[f + "_by"] = CID;
+          secSent[key] = json;
+        });
+      }
+      /* Paaths deleted from the list lose their cloud fields too —
+         the section field and, for as long as sub-floor builds may
+         still read it, the legacy ctx field (deletes only: the
+         floor never WRITES a rec_ctx_ record again) */
       var cur = {}; paathData.list.forEach(function(p){ cur[p.id] = 1; });
       (meta().knownCtx || []).forEach(function(id){
         if(cur[id]) return;
@@ -8094,22 +8438,6 @@
         upd[sf2 + "_at"] = firebase.firestore.FieldValue.delete();
         upd[sf2 + "_by"] = firebase.firestore.FieldValue.delete();
       });
-      /* v3 envelope (§2.1): Bani + free heads ride as sec_* fields
-         under the same canon guard as the Paath records */
-      var secSent = {};
-      if(headSettled){
-        var secPairs = BANIS.map(function(b){ return ["bani:" + b.id, ReaderCore.secFieldOf("bani:" + b.id)]; });
-        secPairs.push(["free", ReaderCore.secFieldOf("free")]);
-        secPairs.forEach(function(pair){
-          var rec = ReaderCore.get(pair[0]); if(!rec) return;
-          if(ReaderCore.tombstoneOf(pair[0])) return;
-          var key = "secf:" + pair[0];
-          var json = JSON.stringify(rec);
-          if(sentMap()[key] === json) return;
-          upd[pair[1]] = json; upd[pair[1] + "_at"] = firebase.firestore.FieldValue.serverTimestamp(); upd[pair[1] + "_by"] = CID;
-          secSent[key] = json;
-        });
-      }
       if(!Object.keys(upd).length){ pushWanted = false; return; }
       lastPushAt = Date.now();
       pushInFlight = true; pushWanted = false;
@@ -8130,16 +8458,16 @@
          now names the head it carried, like sync.recv does — and
          the push's duration and failure code are logged with it. */
       var pushHeads = {};
-      Object.keys(sentJson).forEach(function(recId){
-        if(recId.indexOf("ctx:") !== 0) return;
-        try{ var pj = JSON.parse(sentJson[recId]); if(pj && pj.glf) pushHeads[recId.slice(4)] = { item: pj.glf.item, idx: pj.glf.idx }; }catch(e){}
+      Object.keys(secSent).forEach(function(key){
+        var sec = key.slice(5);
+        try{ var pj = JSON.parse(secSent[key]); if(pj) pushHeads[sec] = { item: pj.item, idx: pj.idx, actTs: pj.actTs }; }catch(e){}
       });
       var pushStartedAt = Date.now();
       if(budgetOnline()) budgetCount(1);   /* §2.5 (v3.1): the counter moves exactly here — a set() issued while online */
       db.collection("progress").doc(user.uid).set(upd, { merge: true }).then(function(){
         if(flight !== flightSeq || gen0 !== syncGen) return;   /* abandoned flight (or a prior auth session's — Gemini §1): its echo reconciles */
         flightDone();
-        try{ rlog("info", "sync.push", { recs: Object.keys(sentJson), heads: pushHeads, ms: Date.now() - pushStartedAt }); }catch(e){}
+        try{ rlog("info", "sync.push", { recs: Object.keys(sentJson).concat(Object.keys(secSent)), heads: pushHeads, ms: Date.now() - pushStartedAt }); }catch(e){}
         Object.keys(sentJson).forEach(function(recId){ markSent(recId, sentJson[recId]); });
         Object.keys(secSent).forEach(function(k){ markSent(k, secSent[k]); });
         setMeta({ knownCtx: paathData.list.map(function(p){ return p.id; }) });
@@ -8153,7 +8481,7 @@
         var pcode = syncErr("push", e);
         syncTrouble = true; paintSyncHealth();
         setNote("Couldn't sync (" + pcode + ") — your reading is safe on this device and will retry.");
-        try{ rlog("info", "sync.push.fail", { recs: Object.keys(sentJson), heads: pushHeads, ms: Date.now() - pushStartedAt, code: pcode }); }catch(_){}
+        try{ rlog("info", "sync.push.fail", { recs: Object.keys(sentJson).concat(Object.keys(secSent)), heads: pushHeads, ms: Date.now() - pushStartedAt, code: pcode }); }catch(_){}
         retryPush();
       });
     }
@@ -8262,83 +8590,76 @@
          write carries the same value the record just landed. */
       try{ var ph = pg("parahead"); if(ph){ var own = ph === "own"; if(own !== paraHdrOwn) setParaHdr(own); } }catch(e){}
     }
-    /* the ONE decision for a Paath head (design §4.5/§4.6): a pure
-       comparison of (local record, remote candidate) by ACTIVITY
-       time — server stamps never decide. Returns "applied" when the
+    /* the ONE decision for a head (design §2.1, unified at the
+       floor): a pure comparison of (local record, remote
+       candidate) by ACTIVITY time — server stamps never decide.
+       The candidate is the v3 head record itself, for every
+       section kind — Paath, Bani, free. Returns "applied" when the
        remote head won and was installed via setHead, else "keep".
-       Idempotent: any delivery, any number of times, converges. */
-    function applyCtxWinner(id, cand){
-      if(!cand || !cand.glf) return "keep";   /* a "not started" record never erases a started journey */
-      var sec = "paath:" + id;
-      var local = ReaderCore.get(sec);   /* the store alone (v3.1): no legacy adoption on any decision path */
-      if(local) ReaderCore.project(sec);   /* the projections are the store's shadow, re-asserted on every decision: a legacy key clobbered out from under the store converges back to the record here — keep or apply (this is the repair half of the deleted importLegacy, kept as a store behaviour) */
-      var remote = ReaderCore.glfToRec(cand.glf, "remote");
-      if(cand.by) remote.dev = cand.by;
-      if(typeof cand.intentTs === "number") remote.intentTs = cand.intentTs;   /* intent travels on the wire (§2.1) */
+       Idempotent: any delivery, any number of times, converges.
+       (W5 — the separate ctx delivery path this replaces — died
+       at the floor, §9.1 step 8.) */
+    var lastStream = {};   /* sec -> newest leaseAt applied as a stream (§2.7) */
+    function applySectionWinner(sec, remote, byName){
+      if(!remote || typeof remote.idx !== "number" || remote.item == null) return "keep";   /* a "not started" record never erases a started journey */
+      var local = ReaderCore.get(sec);   /* the store alone: no legacy adoption on any decision path */
+      if(local) ReaderCore.project(sec);   /* the projections are the store's shadow, re-asserted on every decision: a legacy key clobbered out from under the store converges back to the record here — keep or apply */
       var tomb = ReaderCore.tombstoneOf(sec);
-      if(tomb && remote.actTs <= tomb.deletedAt){
+      if(tomb && (remote.actTs || 0) <= tomb.deletedAt){
         try{ rlog("info", "sync.keep", { section: sec, why: "tombstone", item: remote.item, idx: remote.idx }); }catch(e){}
         return "keep";
       }
-      /* the abandoned-position clause (§2.1, v3.1): a republication
-         of a position this device's user deliberately left — its
-         actTs inside the clock-clamp allowance of the intent kill
-         stamp — is kept off; a genuinely new read re-stamps and
-         wins on its next action */
+      /* the abandoned-position clause (§2.1): a republication of a
+         position this device's user deliberately left — its actTs
+         inside the clock-clamp allowance of the intent kill stamp
+         — is kept off; a genuinely new read re-stamps and wins on
+         its next action */
       var ab = ReaderCore.abandonedAt(sec, remote.item, remote.idx);
-      if(ab && remote.actTs <= ab + 30000){
-        try{ rlog("info", "sync.keep", { section: sec, why: "intent-anchor", item: remote.item, idx: remote.idx, killTs: ab, remoteTs: remote.actTs }); }catch(e){}
+      if(ab && (remote.actTs || 0) <= ab + 30000){
+        try{ rlog("info", "sync.keep", { section: sec, why: "intent-anchor", item: remote.item, idx: remote.idx, killTs: ab, remoteTs: remote.actTs || 0 }); }catch(e){}
         return "keep";
       }
       if(local && !ReaderCore.remoteWins(local, remote)){
         if(local.item !== remote.item || local.idx !== remote.idx)
-          try{ rlog("info", "sync.keep", { section: sec, why: (local.intentTs || 0) > remote.actTs ? "intent-anchor" : "local-newer", localTs: local.actTs, remoteTs: remote.actTs }); }catch(e){}
+          try{ rlog("info", "sync.keep", { section: sec, why: (local.intentTs || 0) > (remote.actTs || 0) ? "intent-anchor" : "local-newer", localTs: local.actTs, remoteTs: remote.actTs || 0 }); }catch(e){}
         return "keep";
       }
-      var playing = false;
-      try{ playing = !!(audio && !audio.paused && !audio.ended); }catch(e){}
-      var isCur = (id === paathData.current && !detour);
-      var changed = ReaderCore.setHead(sec, { mode: remote.mode, item: remote.item, idx: remote.idx, start: remote.start, pv: remote.pv },
-        "remote", { actTs: remote.actTs, dev: remote.dev, intentTs: remote.intentTs, byName: cand.byName || null, installLive: isCur && !playing, silent: isCur && playing });
-      if(changed){
-        try{ rlog("info", "sync.apply", { section: sec, item: remote.item, idx: remote.idx, actTs: remote.actTs, live: isCur && !playing }); }catch(e){}
-        if(isCur && !playing){
-          /* the live place is re-derived from the head, and the
-             Recenter verdict is re-asked NOW (owner, Nov 26) */
-          lsSet(LAST_KEY, JSON.stringify(placeFromFocus(ReaderCore.recToGlf(remote, null))));
-          try{ updateRecenter(); }catch(e){}
-        } else if(isCur && playing){
-          /* S7: the record changed now; the head takes over at pause —
-             say so, at both moments */
-          toastMsg(ReaderCore.secName(sec) + " has a newer place from " + (cand.byName || "another device") + " \u2014 it will resume there");
-        }
-      }
-      return changed ? "applied" : "keep";
-    }
-    /* the same ONE decision for a Bani or free head (design §2.1):
-       the candidate is the v3 head record itself, intentTs and all.
-       Pure comparison, store-only, idempotent — like Paath heads. */
-    function applySectionWinner(sec, remote, byName){
-      if(!remote || typeof remote.idx !== "number" || remote.item == null) return "keep";
-      var local = ReaderCore.get(sec);
-      if(local) ReaderCore.project(sec);
-      var tomb = ReaderCore.tombstoneOf(sec);
-      if(tomb && (remote.actTs || 0) <= tomb.deletedAt) return "keep";
-      var ab = ReaderCore.abandonedAt(sec, remote.item, remote.idx);
-      if(ab && (remote.actTs || 0) <= ab + 30000){
-        try{ rlog("info", "sync.keep", { section: sec, why: "intent-anchor", item: remote.item, idx: remote.idx }); }catch(e){}
-        return "keep";
-      }
-      if(local && !ReaderCore.remoteWins(local, remote)){
-        try{ rlog("info", "sync.keep", { section: sec, why: (local.intentTs || 0) > (remote.actTs || 0) ? "intent-anchor" : "local-newer", localTs: local.actTs, remoteTs: remote.actTs || 0 }); }catch(e){}
-        return "keep";
-      }
+      /* stream classification (§2.7): from the RECORD, never from
+         the presence listener — a follow record whose lease proof
+         is live (within the presence window of estimated server
+         now) and not older than the last stream stamp applied for
+         this section is a stream apply: silent, no float, no
+         toast, and the head.move log witnesses it. Everything
+         else is a discrete apply under §2.4's float law. */
+      var isStream = false;
+      if(remote.reason === "follow" && typeof remote.leaseAt === "number" &&
+         Math.abs(ReaderCore.estServerNow() - remote.leaseAt) < 150000 &&
+         remote.leaseAt >= (lastStream[sec] || 0)) isStream = true;
       var playing = false;
       try{ playing = !!(audio && !audio.paused && !audio.ended); }catch(e){}
       var isCur = (sec === ReaderCore.curSection());
       var changed = ReaderCore.setHead(sec, { mode: remote.mode, item: remote.item, idx: remote.idx, start: remote.start, pv: remote.pv || null },
-        "remote", { actTs: remote.actTs || 0, dev: remote.dev || "", intentTs: remote.intentTs || 0, byName: byName || null, installLive: isCur && !playing, silent: isCur && playing });
-      if(changed) try{ rlog("info", "sync.apply", { section: sec, item: remote.item, idx: remote.idx, actTs: remote.actTs || 0, live: isCur && !playing }); }catch(e){}
+        "remote", { actTs: remote.actTs || 0, dev: remote.dev || "", intentTs: remote.intentTs || 0,
+          soff: (typeof remote.soff === "number" ? remote.soff : undefined), leaseAt: (typeof remote.leaseAt === "number" ? remote.leaseAt : undefined),
+          byName: byName || null, installLive: isCur && !playing, silent: isStream || (isCur && playing) });
+      if(changed){
+        if(isStream){
+          lastStream[sec] = remote.leaseAt;   /* witnessed by head.move; no sync.apply line per pankti (§2.7) */
+        } else {
+          try{ rlog("info", "sync.apply", { section: sec, item: remote.item, idx: remote.idx, actTs: remote.actTs || 0, live: isCur && !playing }); }catch(e){}
+          if(isCur && !playing){
+            /* the live place is re-derived from the head, and the
+               Recenter verdict is re-asked NOW (owner, Nov 26) —
+               the LAST_KEY place record is a Paath-world record */
+            if(sec.indexOf("paath:") === 0){ try{ lsSet(LAST_KEY, JSON.stringify(placeFromFocus(ReaderCore.recToGlf(remote, null)))); }catch(e){} }
+            try{ updateRecenter(); }catch(e){}
+          } else if(isCur && playing){
+            /* the record changed now; the head takes over at pause —
+               say so, at both moments */
+            toastMsg(ReaderCore.secName(sec) + " has a newer place from " + (byName || "another device") + " \u2014 it will resume there");
+          }
+        }
+      }
       return changed ? "applied" : "keep";
     }
     function applyListRecord(data){
@@ -8347,10 +8668,21 @@
       paathData.list.forEach(function(p){ oldNames[p.id] = p.name; });
       /* anti-resurrection (Gemini §6): a Paath tombstoned on this
          device stays out of an applied list — a stale device's old
-         list cannot bring it back */
+         list cannot bring it back. The record's own `deleted` map
+         (§2.1) is the same law travelling as data: a tombstone in
+         the record newer than the local head removes the Paath
+         here too (the removal loop below then tombstones and
+         announces it like any remote deletion) */
+      var wireDel = (data.deleted && typeof data.deleted === "object") ? data.deleted : {};
       var incoming = data.list.filter(function(p){
         var tomb = ReaderCore.tombstoneOf("paath:" + p.id);
-        return !(tomb && !oldNames[p.id]);   /* PERMANENT (v3.1): no expiry, no pruning horizon — a device offline for a year cannot resurrect what was deleted */
+        if(tomb && !oldNames[p.id]) return false;   /* PERMANENT (v3.1): no expiry, no pruning horizon — a device offline for a year cannot resurrect what was deleted */
+        var wd = wireDel[p.id];
+        if(typeof wd === "number"){
+          var lh = ReaderCore.get("paath:" + p.id);
+          if(!lh || wd >= (lh.actTs || 0)) return false;
+        }
+        return true;
       });
       var newIds = {};
       incoming.forEach(function(p){ newIds[p.id] = 1; });
@@ -8384,18 +8716,9 @@
       syncMute.on = true;
       try{
         if(recId === "paaths") applyListRecord(data);
-        else if(recId === "settings"){
-          /* S3: a remote settings apply is announced — one note
-             naming the device and only the keys that changed */
-          var beforeS = {}; SETTINGS_KEYS.forEach(function(k){ beforeS[k] = lsGet(k); });
-          SETTINGS_KEYS.forEach(function(k){ if(k in data){ var mk = settingsKeyOf(k); if(mk) ReaderStore.prefSet(mk, data[k], "remote"); else { rlog("warn", "prefs.map.fail", { key: k }); lsSet(k, data[k]); } } });   /* PREF_SET (§1.2): the one action for a pref change in either direction — slice + projection + one prefs.change event; settingsKeyOf is the ONE mapper (design §10.5) */
-          rehydrateSettings();
-          var labelS = { fontsize: "text size", speed: "speed", hlmode: "highlight", appearance: "appearance", falloff: "dim", parahead: "headers", autoscroll: "auto-scroll", advanced: "advanced speeds" };
-          var changedS = [];
-          SETTINGS_KEYS.forEach(function(k){ if(k in data && data[k] !== beforeS[k]){ var mk2 = settingsKeyOf(k); if(mk2) changedS.push(labelS[mk2] || mk2); } });
-          if(changedS.length) toastMsg("Settings updated from " + (data.__byName || "another device") + " \u2014 " + changedS.join(", "));
-        }
-        else if(recId.indexOf("ctx:") === 0) applyCtxWinner(recId.slice(4), { glf: data.glf || null, by: null, byName: data.__byName || null });
+        /* settings and ctx records no longer exist at the floor:
+           settings are device-local (§2.1/C1) and heads arrive as
+           sec_* fields decided by applySectionWinner */
         markSeen(recId, at);
         markSent(recId, JSON.stringify(canonRec(recId, data)));
         buildPaathLists();
@@ -8423,9 +8746,9 @@
       setMeta({ worldFor: user.uid });
       var bestId = null, bestAt = -1;
       Object.keys(d).forEach(function(f){
-        if(f.indexOf("rec_ctx_") !== 0 || /_(at|by)$/.test(f)) return;
+        if(f.indexOf("sec_paath_") !== 0 || /_(at|by)$/.test(f)) return;
         var at = atOf(d[f + "_at"]); if(at == null) return;
-        if(at > bestAt){ bestAt = at; bestId = f.slice(8); }
+        if(at > bestAt){ bestAt = at; bestId = f.slice(10); }
       });
       if(bestId && paathById(bestId) && paathData.current !== bestId){
         var cp = paathById(bestId);
@@ -8470,112 +8793,349 @@
     /* presence + stop commands (owner, Nov 26): side fields on the
        same doc, written directly (they are not head records, so
        they bypass the record engine and its sent/seen guards) */
-    var presSeen = {};        /* last pres map received per Paath, own entry included */
-    var presLogSig = {};      /* last LOGGED presence signature per Paath (playing:screens) */
-    var presState = {};       /* per Paath: {at, playing} of our last presence write */
-    var presLastId = null;
-    var stopPrimed = false;   /* the session's first doc delivery only primes stopSeen — a stop that predates this session is history, not a command */
+    /* ---------- presence, the lease, and stops (§2.3 + §2.7) ----------
+       Presence lives on its OWN document, presence/{uid} — never
+       again fields on the progress doc, where every heartbeat
+       re-delivered every head record to every listener. Fields are
+       PER-CID: p_<cid> is one device's whole entry {playing,
+       section, item, idx, name, at, build}, written with update()
+       and single-field paths so two devices writing at the same
+       moment touch disjoint fields and never overwrite each other
+       (the whole-map read-modify-write this replaces lost exactly
+       that race, repeatedly). A stop is s_<cid> — addressed to the
+       HOLDER's cid, carrying a per-sender monotonic n. Budget
+       reports ride the same doc as bud_<cid>. Entries are the
+       lease's evidence, never its mechanism: the lease itself is
+       proven by leaseAt inside the follow records (§2.7). */
+    var presEntries = {};       /* cid -> entry, from the presence doc (own entry included) */
+    var presDocSeen = false;    /* this session has had a presence delivery (stop priming) */
+    var myPres = { playing: false, section: null, item: null, idx: null, at: 0, sig: "" };
+    var stopForMe = {};         /* sec -> {n, by, byName}: the newest stop addressed to me per section */
+    var stopSeenN = {};         /* sec -> n already acted on (per session, primed by the first delivery) */
+    var presJanitorAt = 0;
+    var presIdsFed = {};        /* Paath ids notePres has been fed, to clear vanished ones */
+    function presRef(){ return db.collection("presence").doc(user.uid); }
+    function presUpdate(upd){
+      /* the pinned call shape (§2.3): update() with dot-notation
+         leaf paths. update() fails not-found when the doc does not
+         exist yet — a stop write, a first presence write or a
+         janitor delete can legitimately meet that doc — so the
+         designed fallback retries ONCE as set(merge) carrying the
+         SAME leaf paths, and logs presence.fallback {field} */
+      return presRef().update(upd).then(function(){}, function(e){
+        if(e && (e.code === "not-found" || /not-found|no document/i.test(String(e.code || e.message || "")))){
+          try{ rlog("info", "presence.fallback", { field: Object.keys(upd)[0] || "" }); }catch(_){}
+          return presRef().set(upd, { merge: true });
+        }
+        throw e;
+      });
+    }
+    /* one entry's fields as dot-notation leaf paths (§2.3): a
+       {merge:true} write of the whole p_<cid> map would overwrite
+       the map, not its subfields — leaf paths are the only shape
+       that can never clobber another device's entry */
+    function presLeaf(upd, cid, e){
+      var P = presEntryField(cid) + ".";
+      upd[P + "playing"] = e.playing;
+      upd[P + "section"] = e.section;
+      upd[P + "item"] = e.item;
+      upd[P + "idx"] = e.idx;
+      upd[P + "name"] = e.name;
+      upd[P + "at"] = e.at;
+      upd[P + "build"] = e.build;
+    }
+    function myEntry(now){
+      var sec = ReaderCore.curSection();
+      var rec = sec ? ReaderCore.get(sec) : null;
+      var playing = !!(audio && !audio.paused && !audio.ended);
+      return { playing: playing, section: sec, item: rec ? rec.item : null, idx: rec ? rec.idx : null,
+        name: sessionName(), at: now, build: BUILD };
+    }
     function presWrite(remove){
       if(!user || !db) return;
-      if(!remove && budgetStateEff() === "exhausted") return;   /* §2.5: presence is a publication state too — exhaustion stills it (removals still leave) */
-      var id = remove ? presLastId : paathData.current;
-      if(!id) return;
-      var now = Date.now();
-      var playing = !remove && !detour && state.mode === "ang" && !!(audio && !audio.paused && !audio.ended);
-      var last = presState[id];
-      if(!remove && last && last.playing === playing && now - last.at < 10000) return;
-      if(!remove && last && last.playing === playing && budgetStateEff() === "conserving" && now - last.at < 180000) return;   /* §2.5 Conserving: heartbeats at 4x spacing, and presence stops entirely while not playing (the same rule — an unchanged not-playing state writes nothing) */
+      if(!remove && budgetStateEff() === "exhausted") return;   /* §2.5: exhaustion stills presence too (removals still leave) */
       if(!remove && !hydrated) return;
-      presState[id] = { at: now, playing: playing };
-      if(!remove) presLastId = id;
-      var map = {};
-      var seen = presSeen[id] || {};
-      Object.keys(seen).forEach(function(k){ var e = seen[k]; if(e && typeof e.at === "number" && now - e.at < 150000) map[k] = e; });
-      if(remove || detour || state.mode !== "ang") delete map[CID];
-      else map[CID] = { name: sessionName(), playing: playing, at: now };
-      presSeen[id] = map;
-      var upd = {};
-      upd[presField(id)] = JSON.stringify(map);
-      upd[presField(id) + "_at"] = firebase.firestore.FieldValue.serverTimestamp();
-      upd[presField(id) + "_by"] = CID;
-      /* the household budget report (§2.5, v3.1): this device's
-         counter, change-only, riding the presence write it was
-         already making — the household state is the sum of the
-         same-day reports on the doc */
+      var now = Date.now();
+      var FV = firebase.firestore.FieldValue;
+      if(remove){
+        var updR = {}; updR[presEntryField(CID)] = FV.delete();
+        presUpdate(updR).then(function(){}, function(e){ syncErr("pres", e); });
+        myPres = { playing: false, section: null, item: null, idx: null, at: now, sig: "" };
+        try{ window.__readerLease = null; }catch(e){}
+        return;
+      }
+      var e = myEntry(now);
+      var sig = e.playing + "|" + e.section + "|" + e.item + "|" + e.idx;
+      var stateChanged = sig !== myPres.sig;
+      if(!stateChanged){
+        /* the heartbeat cadence (§2.3): 60 s while playing, 300 s
+           visible-and-idle, stopped when hidden or idle > 5 min.
+           Conserving stretches the spacings ×4 (§2.5), and an
+           unchanged not-playing state writes nothing there */
+        var mult = budgetStateEff() === "conserving" ? 4 : 1;
+        if(!e.playing && mult > 1) return;
+        if(document.hidden) return;
+        var idleFor = now - (window.__readerLastActivity || now);
+        if(!e.playing && idleFor > 300000) return;
+        var iv = (e.playing ? 60000 : 300000) * mult;
+        if(now - myPres.at < iv) return;
+      }
+      var wasPlaying = myPres.playing;
+      myPres = { playing: e.playing, section: e.section, item: e.item, idx: e.idx, at: now, sig: sig };
+      /* the lease bridge (§2.7): the store stamps follow records
+         with the `at` of this device's current presence entry */
+      try{ window.__readerLease = e.playing ? { section: e.section, at: now } : null; }catch(err){}
+      if(wasPlaying && !e.playing) try{ rlog("info", "sync.lease", { event: "release", section: e.section, by: CID }); }catch(err){}
+      var upd = {}; presLeaf(upd, CID, e);
+      /* the janitor (§2.3): any device performing a presence write
+         also field-deletes entries whose at is older than 24 h —
+         they are dead by the prune rule many times over, and the
+         deletion costs the same round the write already pays (at
+         most one sweep an hour per device) */
+      if(now - presJanitorAt > 3600000){
+        var staleC = Object.keys(presEntries).filter(function(cid){ var en = presEntries[cid]; return en && typeof en.at === "number" && now - en.at > 86400000; });
+        if(staleC.length){
+          presJanitorAt = now;
+          staleC.forEach(function(cid){ upd[presEntryField(cid)] = FV.delete(); });
+          try{ rlog("info", "pres.janitor", { removed: staleC.length }); }catch(err){}
+        }
+      }
+      /* the household budget report (§2.5): this device's counter,
+         change-only, riding the presence write it was already
+         making — the household state is the sum of the same-day
+         reports on THIS doc now */
       var bm = budgetMeta();
       var budJson = JSON.stringify({ used: bm.used, day: bm.day });
-      if(presBudReported !== budJson){ upd[budField(CID)] = budJson; upd[budField(CID) + "_at"] = firebase.firestore.FieldValue.serverTimestamp(); presBudReported = budJson; }
+      if(presBudReported !== budJson){ upd[budField(CID)] = budJson; presBudReported = budJson; }
       if(budgetOnline()) budgetCount(1);
-      db.collection("progress").doc(user.uid).set(upd, { merge: true }).then(function(){}, function(e){ syncErr("pres", e); });
-      /* log presence only when the playing state or the screens
-         count actually changed — the 90s tick otherwise filled the
-         ring with identical lines (2026-11-29 logging pass) */
-      var presSig = playing + ":" + Object.keys(map).length;
-      if(presLogSig[id] !== presSig){ presLogSig[id] = presSig; try{ rlog("info", "pres.write", { id: id, playing: playing, screens: Object.keys(map).length }); }catch(e){} }
-      try{ var foreign = {}; Object.keys(map).forEach(function(k){ if(k !== CID) foreign[k] = map[k]; }); notePres(id, foreign); }catch(e){}
+      presUpdate(upd).then(function(){}, function(err2){ syncErr("pres", err2); });
+      if(stateChanged) try{ rlog("info", "pres.write", { section: e.section, playing: e.playing }); }catch(err){}
     }
     function presPingSync(){ presWrite(false); }
     function presLeaveSync(){ presWrite(true); }
+    /* a stop, addressed to one holder (§2.7): {n, by, byName,
+       section, at} under s_<holderCid> on the presence doc */
+    function sendStop(holderCid, sec){
+      var n = Date.now();
+      var upd = {}; upd[stopEntryField(holderCid)] = { n: n, by: CID, byName: sessionName(), section: sec, at: n };
+      if(budgetOnline()) budgetCount(1);
+      presUpdate(upd).then(function(){}, function(e){ syncErr("stop", e); });
+      return n;
+    }
     function stopPaathSync(id){
       if(!user || !db || !id) return false;   /* B9: the caller toasts success only when a command actually left the device */
-      var upd = {};
-      upd[stopField(id)] = JSON.stringify({ n: Date.now(), by: CID, name: sessionName() });
-      upd[stopField(id) + "_at"] = firebase.firestore.FieldValue.serverTimestamp();
-      upd[stopField(id) + "_by"] = CID;
-      if(budgetOnline()) budgetCount(1);
-      db.collection("progress").doc(user.uid).set(upd, { merge: true }).then(function(){}, function(e){ syncErr("stop", e); });
-      try{ rlog("warn", "stop.sent", { id: id, from: sessionName() }); }catch(e){}
+      var sec = "paath:" + id, now = Date.now(), sent = 0;
+      Object.keys(presEntries).forEach(function(cid){
+        if(cid === CID) return;
+        var e = presEntries[cid];
+        if(e && e.section === sec && typeof e.at === "number" && now - e.at < 150000){ sendStop(cid, sec); sent++; }
+      });
+      if(!sent) return false;   /* no live screen is on that Paath — nothing was commanded, and the caller must not claim otherwise */
+      try{ rlog("warn", "stop.sent", { id: id, from: sessionName(), targets: sent }); }catch(e){}
       return true;
     }
-    /* B6: the refresh cadence (45 s) must stay INSIDE the playing
-       window screensOn uses (60 s) — at 90 s a playing screen read
-       as idle for ~30 s of every cycle and the assign warning could
-       be skipped in exactly the gap it exists for */
-    setInterval(function(){ if(document.visibilityState === "visible") presWrite(false); }, 45000);
-    var lastAdopted = [], lastKept = [];
-    /* one Paath head delivery, decided by ACTIVITY time (design
-       §4.6): the candidate is the newer of the legacy rec_ctx_ field
-       and the v2 sec_ field; own echoes only refresh the baseline.
-       Pure comparison — re-delivering the same doc any number of
-       times converges to the same state, and an already-seen record
-       heals a locally clobbered head because the comparison, not the
-       delivery bookkeeping, decides. */
-    function handleCtxDelivery(recId, d, rawCtx){
-      var id = recId.slice(4), f = fieldOf(recId);
-      var cand = null;
-      if(rawCtx != null){
-        var data = null; try{ data = JSON.parse(rawCtx); }catch(e){}
-        if(data) cand = { glf: data.glf || null, by: d[f + "_by"], byName: data.__byName || null, at: atOf(d[f + "_at"]) };
+    /* pressing play is a lease claim (§2.7): a live foreign holder
+       of the same section is stopped BY NAME (the lease takeover);
+       a stale claim is noted in the log; no holder is a plain
+       take. Either way this device then publishes its own playing
+       presence promptly — the claim IS the presence write. */
+    function leasePlay(sec){
+      if(!user || !db || !sec) { presWrite(false); return; }
+      if(myPres.playing && myPres.section === sec) return;   /* already holding this section's lease */
+      var now = Date.now(), holder = null, stale = false;
+      Object.keys(presEntries).forEach(function(cid){
+        if(cid === CID) return;
+        var e = presEntries[cid];
+        if(!e || e.section !== sec || !e.playing || typeof e.at !== "number") return;
+        if(now - e.at < 150000) holder = { cid: cid, name: e.name };
+        else stale = true;
+      });
+      if(holder){
+        sendStop(holder.cid, sec);
+        try{ rlog("info", "sync.lease", { event: "takeover", section: sec, by: CID, from: holder.name || holder.cid }); }catch(e){}
+      } else {
+        try{ rlog("info", "sync.lease", { event: stale ? "stale" : "take", section: sec, by: CID }); }catch(e){}
       }
-      var sf = "sec_paath_" + id;
-      if(d[sf] != null){
-        var v2 = null; try{ v2 = JSON.parse(d[sf]); }catch(e){}
-        if(v2 && typeof v2.idx === "number"){
-          var v2glf = { mode: v2.mode, item: v2.item, idx: v2.idx, start: v2.start, t: 0, ts: v2.actTs, pv: v2.pv || null };
-          if(!cand || !cand.glf || (v2.actTs || 0) >= (cand.glf.ts || 0))
-            cand = { glf: v2glf, by: d[sf + "_by"] || (cand && cand.by), byName: cand && cand.byName, at: atOf(d[sf + "_at"]), intentTs: (typeof v2.intentTs === "number" ? v2.intentTs : (cand && cand.intentTs)) };
+      presWrite(false);
+    }
+    /* the presence doc's one handler: entries in, derived state
+       out — notePres maps for the Library, stops addressed to me,
+       household budget accounting, the old-build note, and the
+       24 h janitor (the fix for entries accumulating forever) */
+    function handlePresenceDoc(doc){
+      var d = (doc && doc.exists) ? (doc.data() || {}) : {};
+      var entries = {}, fed = {};
+      Object.keys(d).forEach(function(f){
+        if(f.indexOf("p_") === 0){
+          var e = d[f];
+          if(e && typeof e === "object") entries[f.slice(2)] = e;
+        }
+      });
+      presEntries = entries;
+      /* per-Paath foreign maps for the Library (notePres) */
+      Object.keys(entries).forEach(function(cid){
+        if(cid === CID) return;
+        var e = entries[cid];
+        if(e && typeof e.section === "string" && e.section.indexOf("paath:") === 0){
+          var pid = e.section.slice(6);
+          (fed[pid] = fed[pid] || {})[cid] = { name: e.name, playing: e.playing, at: e.at };
+        }
+      });
+      Object.keys(fed).forEach(function(pid){ try{ notePres(pid, fed[pid]); }catch(e){} });
+      Object.keys(presIdsFed).forEach(function(pid){ if(!fed[pid]){ try{ notePres(pid, {}); }catch(e){} } });
+      presIdsFed = {}; Object.keys(fed).forEach(function(pid){ presIdsFed[pid] = 1; });
+      /* household budget accounting (§2.5): the same-day reports
+         on THIS doc now */
+      householdUsed = 0; var devs = {};
+      Object.keys(d).forEach(function(f){
+        if(f.indexOf("bud_") === 0){
+          try{ var bj = JSON.parse(d[f]); if(bj && bj.day === budgetToday()){ householdUsed += (bj.used || 0); devs[f] = 1; } }catch(e){}
+        }
+      });
+      devicesSeen = Math.max(1, Object.keys(devs).length);
+      window.__budDevs = devs;
+      /* stops addressed to ME: the session's first delivery only
+         primes — a stop that predates this session is history */
+      var myStop = d[stopEntryField(CID)];
+      if(myStop && typeof myStop === "object" && typeof myStop.n === "number" && myStop.section){
+        stopForMe[myStop.section] = { n: myStop.n, by: myStop.by, byName: myStop.byName };
+        if(!presDocSeen){ stopSeenN[myStop.section] = myStop.n; }
+        else if(myStop.n > (stopSeenN[myStop.section] || 0)){
+          stopSeenN[myStop.section] = myStop.n;
+          if(myStop.section.indexOf("paath:") === 0){ try{ onRemoteStop(myStop.section.slice(6), myStop.byName); }catch(e){} }
         }
       }
-      if(!cand || !cand.glf) return;
-      if(cand.at != null) markSeen(recId, cand.at);
-      if(cand.by === CID){
-        /* own echo: the baseline becomes the echoed record's canon */
-        markSent(recId, JSON.stringify(canonRec(recId, { glf: cand.glf })));
-        try{ rlog("info", "sync.skip", { rec: recId, reason: "own-echo", item: cand.glf.item, idx: cand.glf.idx }); }catch(e){}
-        return;
+      presDocSeen = true;
+      /* the old-build note (§2.3): a foreign live entry whose
+         build sorts below this build is named once per build per
+         day in the Library — the stale tab itself cannot be
+         force-updated, but it is never invisible either */
+      try{
+        var oldBuilds = {};
+        Object.keys(entries).forEach(function(cid){
+          if(cid === CID) return;
+          var e = entries[cid];
+          if(e && e.build && String(e.build) < BUILD && typeof e.at === "number" && Date.now() - e.at < 150000) oldBuilds[e.build] = 1;
+        });
+        var ob = Object.keys(oldBuilds);
+        if(ob.length){
+          var day = new Date().toDateString(), noted = meta().oldBuildNoted || {};
+          var fresh = ob.filter(function(b){ return noted[b] !== day; });
+          if(fresh.length){
+            fresh.forEach(function(b){ noted[b] = day; });
+            setMeta({ oldBuildNoted: noted });
+            if(window.__libNote) window.__libNote.set("oldbuild", "Another device is running an older Reader (" + ob.join(", ") + ") — update it there so its places sync fully.");
+          }
+        } else if(window.__libNote) window.__libNote.clear("oldbuild");
+      }catch(e){}
+    }
+    /* the heartbeat tick: presWrite's own cadence gates decide
+       whether a write is owed (60 s playing / 300 s idle) — the
+       tick only has to be finer than the finest cadence */
+    setInterval(function(){ presWrite(false); }, 30000);
+    var lastAdopted = [], lastKept = [];
+    /* user activity, for the presence idle rule (§2.3): the
+       heartbeat stops when the user has been idle over 5 minutes */
+    try{
+      var actTouch = function(){ window.__readerLastActivity = Date.now(); };
+      window.__readerLastActivity = Date.now();
+      window.addEventListener("pointerdown", actTouch, { passive: true });
+      window.addEventListener("keydown", actTouch);
+    }catch(e){}
+    /* ---------- the conditional reseed (§4.4) ----------
+       Trigger: the account's progress doc is ABSENT, or present
+       but holds no record fields at all (the wiped-doc case — an
+       absent-doc-only check would leave a wiped doc unhealed
+       forever, because ordinary reconcile treats present-but-empty
+       as a young account). Response: the ONE device that may
+       republish is the dataset's owner device (meta ownerUid is
+       this account) holding a NON-EMPTY store — and it republishes
+       inside a transaction that re-reads the doc, so two devices
+       racing a wiped doc produce exactly one reseed: the loser
+       sees the winner's records at commit time, logs
+       sync.reseed {suppressed} and falls back to ordinary
+       reconcile. While the decision is outstanding, ordinary
+       pushes hold (pushNow checks reseedPending). An empty-store
+       device NEVER reseeds — it has nothing to republish and
+       everything to learn. */
+    var reseedPending = false;
+    function storeNonEmpty(){
+      try{
+        var secs = allSections();
+        for(var i = 0; i < secs.length; i++){ if(ReaderCore.get(secs[i])) return true; }
+      }catch(e){}
+      return listCustomised(localRecord("paaths"));
+    }
+    function buildFullUpdate(){
+      var upd = {}, sentJson = {}, secSent = {};
+      var ldata = localRecord("paaths");
+      if(ldata){
+        upd["rec_paaths"] = JSON.stringify(ldata);
+        upd["rec_paaths_at"] = firebase.firestore.FieldValue.serverTimestamp();
+        upd["rec_paaths_by"] = CID;
+        sentJson["paaths"] = JSON.stringify(canonRec("paaths", ldata));
       }
-      var known = {}; paathData.list.forEach(function(p){ known[p.id] = 1; });
-      if(!known[id]){ try{ rlog("info", "sync.skip", { rec: recId, reason: "unknown-paath", item: cand.glf.item, idx: cand.glf.idx }); }catch(e){} return; }   /* a Paath this device's list does not carry — left unseen so a later list that names it evaluates it fresh */
-      try{ rlog("info", "sync.recv", { rec: recId, by: cand.by, item: cand.glf.item, idx: cand.glf.idx }); }catch(e){}
-      var res = applyCtxWinner(id, cand);
-      if(res === "applied"){
-        markSent(recId, JSON.stringify(canonRec(recId, localRecord(recId))));
-        lastAdopted.push(recId);
-        try{ window.__applyCount = (window.__applyCount || 0) + 1; }catch(e){}   /* the suite's apply observability: one count per record that actually changed local state */
-      } else {
-        var lr = ReaderCore.get("paath:" + id);
-        if(lr && (lr.item !== cand.glf.item || lr.idx !== cand.glf.idx)) lastKept.push(recId);
-      }
+      allSections().forEach(function(sec){
+        var rec = ReaderCore.get(sec); if(!rec) return;
+        if(ReaderCore.tombstoneOf(sec)) return;
+        var f = ReaderCore.secFieldOf(sec), json = JSON.stringify(rec);
+        upd[f] = json; upd[f + "_at"] = firebase.firestore.FieldValue.serverTimestamp(); upd[f + "_by"] = CID;
+        secSent["secf:" + sec] = json;
+      });
+      return { upd: upd, sentJson: sentJson, secSent: secSent };
+    }
+    function docHasRecords(d){
+      if(!d) return false;
+      return Object.keys(d).some(function(f){ return f === "rec_paaths" || (f.indexOf("sec_") === 0 && !/_(at|by)$/.test(f)); });
+    }
+    function maybeReseed(d){
+      if(reseedPending || !user || !db) return;
+      if(meta().ownerUid !== user.uid) return;   /* only the dataset's owner device may republish */
+      /* the doc's absence must mean LOSS, not novelty: a device
+         that has never established a world with this account
+         (worldFor unset) is looking at a new account's empty doc —
+         ordinary first publish is its path, and the "restored"
+         toast on a first-ever sign-in would be a false claim */
+      if(meta().worldFor !== user.uid) return;
+      if(!storeNonEmpty()) return;               /* an empty store has nothing to republish */
+      reseedPending = true;
+      /* the sent canon resets: after a wipe, "already sent" is a
+         lie — whatever the transaction decides, the next ordinary
+         round must compare against the doc as it actually is */
+      setMeta({ sent: {} });
+      var built = buildFullUpdate();
+      var ref = db.collection("progress").doc(user.uid);
+      var g0 = syncGen;
+      var done = function(){ reseedPending = false; };
+      if(budgetOnline()) budgetCount(1);
+      db.runTransaction(function(tx){
+        return tx.get(ref).then(function(snap){
+          var dd = (snap && snap.exists) ? (snap.data() || {}) : {};
+          if(docHasRecords(dd)) return "suppressed";
+          tx.set(ref, built.upd, { merge: true });
+          return "committed";
+        });
+      }).then(function(res){
+        if(g0 !== syncGen) { done(); return; }
+        if(res === "suppressed"){
+          try{ rlog("info", "sync.reseed", { suppressed: true }); }catch(e){}
+          done();
+          schedulePush();   /* ordinary reconcile takes it from here */
+          return;
+        }
+        Object.keys(built.sentJson).forEach(function(k){ markSent(k, built.sentJson[k]); });
+        Object.keys(built.secSent).forEach(function(k){ markSent(k, built.secSent[k]); });
+        var nSecs = Object.keys(built.secSent).length;
+        try{ rlog("info", "sync.reseed", { sections: nSecs }); }catch(e){}
+        toastMsg("This device restored your places to the cloud from its own records");
+        try{ if(window.__libNote) window.__libNote.set("reseed", "This device restored your places to the cloud from its own records."); }catch(e){}
+        done();
+        schedulePush();
+      }, function(e){
+        done();
+        syncErr("reseed", e);
+        schedulePush();
+      });
     }
     function handleDoc(doc){
       /* cache-only deliveries are this device's own disk state, not
@@ -8601,15 +9161,16 @@
         if(dd0) for(var fk in dd0){ if(/_at$/.test(fk)){ var av0 = atOf(dd0[fk]); if(av0 != null) ReaderCore.noteServerStamp(av0); } }
         paintSyncHealth();
       }
-      if(!doc || !doc.exists){ schedulePush(); return; }   /* new account: publish what this device has */
+      if(!doc || !doc.exists){ maybeReseed(null); if(!reseedPending) schedulePush(); return; }   /* absent doc: the conditional reseed (§4.4) decides before any ordinary publish */
       var d = doc.data() || {};
+      if(!docHasRecords(d)) maybeReseed(d);   /* a present-but-recordless doc is the wiped case (§4.4) — an absent-only check would leave it unhealed forever */
+      else { try{ if(window.__libNote) window.__libNote.clear("reseed"); }catch(e){} }   /* the reseed note clears at the next ordinary settle (§4.4) */
       /* doc growth guard (§5.4, v3.1): the progress doc is ~7 KB by
          construction (a handful of sections, compact tombstones) —
          a doc approaching the 1 MiB Firestore limit is a design
          break, and it is logged the moment it is seen */
       try{ var dsz = JSON.stringify(d).length; if(dsz > 700000 && Math.abs(dsz - (meta().docSize || 0)) > 50000){ setMeta({ docSize: dsz }); rlog("warn", "sync.doc.size", { bytes: dsz }); } }catch(e){}
-      householdUsed = 0; window.__budDevs = {};   /* recomputed from THIS doc's budget reports in the field loop below */
-      if(!handleDoc._unkLogged){ Object.keys(d).forEach(function(f){ if((f.indexOf("rec_") === 0 || f.indexOf("sec_") === 0) && !/_(at|by)$/.test(f) && f !== "rec_paaths" && f !== "rec_settings" && f.indexOf("rec_ctx_") !== 0 && !ReaderCore.secFromField(f)){ rlog("warn", "sync.field.unknown", { field: f }); handleDoc._unkLogged = true; } }); }   /* a field from a newer build is noticed once, never silently skipped (design §10.5) */
+      if(!handleDoc._unkLogged){ Object.keys(d).forEach(function(f){ if((f.indexOf("rec_") === 0 || f.indexOf("sec_") === 0) && !/_(at|by)$/.test(f) && f !== "rec_paaths" && !ReaderCore.secFromField(f)){ rlog("warn", "sync.field.unknown", { field: f }); handleDoc._unkLogged = true; } }); }   /* a field from a newer build is noticed once, never silently skipped (design §10.5) — at the floor that includes rec_ctx_* and rec_settings: the legacy-channel exemption died with the channels */
       /* reconcile R2 (design §4.6): on the first settled pull of a
          session, repair every section's local record from its
          journal BEFORE any cloud comparison — a local accident the
@@ -8630,20 +9191,10 @@
           }
         });
       }
-      recIdsLocal().forEach(function(recId){
-        if(d[fieldOf(recId)] == null && seenMap()[recId] != null) forgetSent(recId);
-      });
-      var ids = ["paaths", "settings"];
-      Object.keys(d).forEach(function(f){
-        if(f.indexOf("rec_ctx_") !== 0 && f.indexOf("sec_paath_") !== 0) return;
-        if(/_(at|by)$/.test(f)) return;
-        var recId = f.indexOf("sec_paath_") === 0 ? "ctx:" + ReaderCore.secFromField(f).slice(6) : recIdOfField(f);
-        if(ids.indexOf(recId) < 0) ids.push(recId);
-      });
-      ids.forEach(function(recId){
+      if(d[fieldOf("paaths")] == null && seenMap()["paaths"] != null) forgetSent("paaths");
+      ["paaths"].forEach(function(recId){
         var f = fieldOf(recId);
         var raw = d[f];
-        if(recId.indexOf("ctx:") === 0){ handleCtxDelivery(recId, d, raw); return; }
         if(raw == null) return;
         var at = atOf(d[f + "_at"]);
         if(at == null) return;
@@ -8676,50 +9227,37 @@
              re-marks sent[] with this record's canon, so the push that
              follows is a no-op, not a loop. When the local record
              still matches, this stays the cheap skip it always was. */
-          return;   /* list/settings keep the stamp skip — heads no longer pass through here at all: they are decided by activity time in handleCtxDelivery, where an already-seen record CAN heal (the 2026-11-29 lesson) */
+          return;   /* the catalogue keeps the stamp skip — heads do not pass through here at all: they are decided by activity time in applySectionWinner, where an already-seen record CAN heal (the 2026-11-29 lesson) */
         }
         try{ rlog("info", "sync.recv", { rec: recId, by: d[f + "_by"] }); }catch(e){}
         applyRecord(recId, data, at);
       });
-      /* presence maps + stop commands arriving on the same doc */
+      /* section fields (§2.1): EVERY head — Paath, Bani, free —
+         arrives as a sec_* field and is decided by the same pure
+         comparison in applySectionWinner; own echoes only refresh
+         the sent baseline. Presence, stops and budget reports no
+         longer ride this doc at all (§2.3: the presence doc). */
       Object.keys(d).forEach(function(f){
-        if(f.indexOf("sec_bani_") === 0 || f === "sec_free"){
-          /* v3 section fields (§2.1): Bani + free heads — the same
-             pure comparison decides; own echoes only refresh the
-             sent baseline. intentTs rides inside the record. */
-          var msec = ReaderCore.secFromField(f);
-          if(d[f + "_by"] === CID){ if(sentMap()["secf:" + msec] !== d[f]) markSent("secf:" + msec, d[f]); }
-          else{
-            var srec = null; try{ srec = JSON.parse(d[f]); }catch(e){}
-            if(srec && applySectionWinner(msec, srec, null) === "applied"){
-              window.__applyCount = (window.__applyCount || 0) + 1;
-              var appliedRec = ReaderCore.get(msec);
-              if(appliedRec) markSent("secf:" + msec, JSON.stringify(appliedRec));
-            }
-          }
-        }
-        if(f.indexOf("bud_") === 0){
-          /* household budget accounting (§2.5, v3.1): sum the
-             same-day reports; the household state backstops the
-             device state */
-          try{ var bj = JSON.parse(d[f]); if(bj && bj.day === budgetToday()){ householdUsed += (bj.used || 0); window.__budDevs[f] = 1; devicesSeen = Math.max(1, Object.keys(window.__budDevs).length); } }catch(e){}
-        }
-        if(f.indexOf("pres_") === 0 && !/_(at|by)$/.test(f)){
-          var pid = f.slice(5), pmap = null;
-          try{ pmap = JSON.parse(d[f]); }catch(e){}
-          if(pmap){ presSeen[pid] = pmap; var foreign = {}; Object.keys(pmap).forEach(function(k){ if(k !== CID) foreign[k] = pmap[k]; }); try{ notePres(pid, foreign); }catch(e){} }
-        }
-        if(f.indexOf("stop_") === 0 && !/_(at|by)$/.test(f)){
-          var sid = f.slice(5), scmd = null;
-          try{ scmd = JSON.parse(d[f]); }catch(e){}
-          if(scmd && scmd.by && scmd.by !== CID && typeof scmd.n === "number"){
-            var ss = meta().stopSeen || {};
-            if(!stopPrimed){ if(ss[sid] == null || scmd.n > ss[sid]){ ss[sid] = scmd.n; setMeta({ stopSeen: ss }); } }
-            else if(ss[sid] == null || scmd.n > ss[sid]){ ss[sid] = scmd.n; setMeta({ stopSeen: ss }); try{ onRemoteStop(sid, scmd.name); }catch(e){} }
-          }
+        if(f.indexOf("sec_") !== 0 || /_(at|by)$/.test(f)) return;
+        var msec = ReaderCore.secFromField(f);
+        if(!msec) return;
+        if(d[f + "_by"] === CID){ if(sentMap()["secf:" + msec] !== d[f]) markSent("secf:" + msec, d[f]); return; }
+        var srec = null; try{ srec = JSON.parse(d[f]); }catch(e){}
+        if(!srec) return;
+        try{ rlog("info", "sync.recv", { rec: "secf:" + msec, by: d[f + "_by"], item: srec.item, idx: srec.idx }); }catch(e){}
+        var byName = null;
+        try{ var be = presEntries[d[f + "_by"]]; if(be && be.name) byName = be.name; }catch(e){}
+        var res = applySectionWinner(msec, srec, byName);
+        if(res === "applied"){
+          lastAdopted.push("secf:" + msec);
+          window.__applyCount = (window.__applyCount || 0) + 1;   /* the suite's apply observability: one count per record that actually changed local state */
+          var appliedRec = ReaderCore.get(msec);
+          if(appliedRec) markSent("secf:" + msec, JSON.stringify(appliedRec));
+        } else {
+          var lr2 = ReaderCore.get(msec);
+          if(lr2 && (lr2.item !== srec.item || lr2.idx !== srec.idx)) lastKept.push("secf:" + msec);
         }
       });
-      stopPrimed = true;
       maybeClaimWorld(d);
       if(user){
         if(doc.metadata && doc.metadata.hasPendingWrites){
@@ -8766,6 +9304,12 @@
       if(meta().syncBlocked) setMeta({ syncBlocked: null });   /* §2.6: a permission suspension lasts until the auth state changes — this is that change */
       syncGen++;   /* abort every in-flight callback of the prior session (Gemini §1) */
       if(unsub){ try{ unsub(); }catch(e){} unsub = null; }
+      if(unsubPres){ try{ unsubPres(); }catch(e){} unsubPres = null; }
+      /* presence session state resets with the identity (§2.3):
+         the first presence delivery of the new session primes
+         stops again, and no reseed decision outlives its session */
+      presDocSeen = false; stopForMe = {}; stopSeenN = {}; presEntries = {}; reseedPending = false;
+      try{ window.__readerLease = null; }catch(e){}
       hydrated = false; headSettled = false; pendingSince = 0; paintSyncHealth();
       /* any push still in flight belonged to the previous identity —
          abandon it; its late settle is a no-op by flight token */
@@ -8796,6 +9340,10 @@
          listener can stay silent on the very transition that settles
          the note */
       unsub = db.collection("progress").doc(user.uid).onSnapshot({ includeMetadataChanges: true }, handleDoc, function(e){ failNote("listen", e); });
+      /* the presence doc's listener rides the same session (§2.3):
+         attached at sign-in, detached at sign-out/switch */
+      unsubPres = db.collection("presence").doc(user.uid).onSnapshot(handlePresenceDoc, function(e){ syncErr("pres-listen", e); });
+      presWrite(false);
       schedulePush();
     });
 
@@ -8808,7 +9356,7 @@
        (throttled) the page fetches its own URL bypassing cache and
        compares. A mismatch never forces a reload mid-reading — it
        names itself in the Account note so the reader refreshes. */
-    var BUILD = "2026-11-29-v3.2.1", buildCheckedAt = 0, updShown = false;
+    var BUILD = "2026-11-29-v4.0", buildCheckedAt = 0, updShown = false;
     try{ rlog("info", "app.build", { build: BUILD, sid: RLOG_SID }); }catch(e){}   /* the build token belongs in every session's log: a stale cached build caused losses before and was invisible in exports */
     /* build identity has ONE representation (the token) and ONE
        parser, and a served build is announced at most once, ever

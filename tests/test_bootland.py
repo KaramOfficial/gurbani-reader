@@ -1,0 +1,161 @@
+import asyncio, json, re, sys
+import os as _os
+sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+from test_modes import browser, URL, LS, CH, JAPJI, V2, SILENT
+from playwright.async_api import async_playwright
+
+# Harness pieces copied from test_replays.py (which runs its suite at
+# import and so cannot be imported): the STUB4 fake-Firestore route.
+STUB4 = b"""
+if(!window.firebase){
+  window.__fakeDb = { docs: {}, listeners: {}, setCalls: 0, setCallsByUid: {}, hangNextSets: 0,
+                      netOff: 0, netOn: 0, settingsSeen: null, persistenceSeen: false };
+  window.__fakeUser = { uid: "uid-a", email: "a@example.com" };
+  window.__fakeClock = 1900000000000;
+  window.__fakeSnap = function(uid){ var d = window.__fakeDb.docs[uid] || null; return { exists: !!d, metadata: { hasPendingWrites: false, fromCache: false }, data: function(){ return d || {}; } }; };
+  window.__fakeNotify = function(uid){ var s = window.__fakeSnap(uid); (window.__fakeDb.listeners[uid] || []).slice().forEach(function(cb){ cb(s); }); };
+  var authFn = function(){ return {
+    onAuthStateChanged: function(cb){ window.__authCb = cb; setTimeout(function(){ cb(window.__fakeUser); }, 0); },
+    signInWithPopup: function(){ return Promise.resolve(); },
+    signInWithRedirect: function(){ return Promise.resolve(); },
+    signOut: function(){ window.__authCb(null); }
+  }; };
+  authFn.GoogleAuthProvider = function(){};
+  var fsFn = function(){ return {
+    settings: function(s){ window.__fakeDb.settingsSeen = s; },
+    enablePersistence: function(o){ window.__fakeDb.persistenceSeen = o; return Promise.resolve(); },
+    disableNetwork: function(){ window.__fakeDb.netOff++; return Promise.resolve(); },
+    enableNetwork: function(){ window.__fakeDb.netOn++; return Promise.resolve(); },
+    collection: function(){ return { doc: function(uid){ return {
+      get: function(){ return Promise.resolve(window.__fakeSnap(uid)); },
+      set: function(obj){ window.__fakeDb.setCalls++; window.__fakeDb.setCallsByUid[uid] = (window.__fakeDb.setCallsByUid[uid] || 0) + 1;
+        if(window.__fakeDb.hangNextSets > 0){ window.__fakeDb.hangNextSets--; return new Promise(function(){}); }
+        var cur = window.__fakeDb.docs[uid] || {}; for(var k in obj){ if(obj[k] === "__DELETE__") delete cur[k]; else cur[k] = obj[k]; } window.__fakeDb.docs[uid] = cur;
+        window.__fakeNotify(uid); return Promise.resolve(); },
+      onSnapshot: function(a, b, c){ var cb = (typeof a === 'function') ? a : b; (window.__fakeDb.listeners[uid] = window.__fakeDb.listeners[uid] || []).push(cb); setTimeout(function(){ cb(window.__fakeSnap(uid)); }, 0); return function(){}; }
+    }; }}; }
+  }; };
+  fsFn.FieldValue = { serverTimestamp: function(){ window.__fakeClock += 1000; return window.__fakeClock; }, delete: function(){ return "__DELETE__"; } };
+  window.firebase = { initializeApp: function(){}, auth: authFn, firestore: fsFn };
+}
+"""
+
+async def route_stub4(route):
+    u = route.request.url
+    if "firebasejs" in u: await route.fulfill(status=200, content_type="application/javascript", body=STUB4); return
+    m = re.search(r"chunk-(\d+-\d+)\.json", u)
+    if m and m.group(1) in CH: await route.fulfill(status=200, content_type="application/json", headers={"Access-Control-Allow-Origin": "*"}, body=CH[m.group(1)]); return
+    if "japji_sahib.json" in u: await route.fulfill(status=200, content_type="application/json", headers={"Access-Control-Allow-Origin": "*"}, body=JAPJI); return
+    if re.search(r"ang\d+\.v2\.json", u): await route.fulfill(status=200, content_type="application/json", headers={"Access-Control-Allow-Origin": "*"}, body=V2); return
+    if u.endswith(".mp3"): await route.fulfill(status=200, headers={"Accept-Ranges": "bytes"}, content_type="audio/mpeg", body=SILENT); return
+    if u.startswith("https://fonts.g"): await route.abort(); return
+    await route.continue_()
+
+async def spage4(pw, seed=None):
+    b = await browser(pw)
+    ctx = await b.new_context(viewport={"width": 412, "height": 880})
+    pg = await ctx.new_page()
+    init = "sessionStorage.setItem('__loads', String((+sessionStorage.getItem('__loads') || 0) + 1));"
+    if seed:
+        init += "(() => { if(!sessionStorage.getItem('__tseed')){ sessionStorage.setItem('__tseed','1'); const s = %s; for (const k in s) localStorage.setItem(k, s[k]); } })()" % json.dumps(seed)
+    await pg.add_init_script(init)
+    await pg.route("**/*", route_stub4)
+    await pg.goto(URL)
+    await pg.wait_for_timeout(4500)
+    return b, pg
+
+def J(s): return json.loads(s) if s else None
+
+PAATHS = json.dumps({"list": [{"id": "p1", "name": "Sehaj Paath ੧"}, {"id": "p2", "name": "Sehaj Paath ੨"}, {"id": "p3", "name": "Sehaj Paath ੩"}, {"id": "p4", "name": "Sehaj Paath ੪"}], "current": "p1"})
+
+def head(ang, idx, ts, start=40.0):
+    return {"mode": "ang", "item": ang, "idx": idx, "start": start, "t": 0, "ts": ts, "pv": None}
+
+def seed_base(ctx_g, focus_g, view=None):
+    s = {
+        "gurbani-reader:paaths-v1": PAATHS,
+        "gurbani-reader:mode-v1": "paath",
+        "gurbani-reader:recent-v1": json.dumps({"world": "paath", "mode": "ang", "id": "p1", "ts": 1760000000000}),
+        "gurbani-reader:ctx-p1": json.dumps({"glf": ctx_g}),
+        "gurbani-reader:focus-v1": json.dumps(focus_g),
+    }
+    if view: s["gurbani-reader:last-v1"] = json.dumps(view)
+    return s
+
+def inject_ctx(pg, glf, stamp=1900000099000, by="dforeignphone"):
+    js = ("() => { const d = window.__fakeDb.docs['uid-a'] = window.__fakeDb.docs['uid-a'] || {};"
+          " d['rec_ctx_p1'] = %s; d['rec_ctx_p1_at'] = %d; d['rec_ctx_p1_by'] = '%s';"
+          " window.__fakeNotify('uid-a'); }") % (json.dumps(json.dumps({"glf": glf})), stamp, by)
+    return pg.evaluate(js)
+
+async def ctx_focus(pg):
+    ls = await pg.evaluate(LS)
+    c = J(ls.get("gurbani-reader:ctx-p1")); f = J(ls.get("gurbani-reader:focus-v1"))
+    return (c and c.get("glf")), f
+
+async def cloud_ctx(pg):
+    doc = await pg.evaluate("() => window.__fakeDb.docs['uid-a']")
+    if not doc or not doc.get("rec_ctx_p1"): return None
+    return J(doc["rec_ctx_p1"]).get("glf")
+
+# PHASE 0 BLOCKING REPLAY — incident #2 (2026-11-29 evening):
+# the desktop's head (local + cloud) is {199,44}; its saved VIEW is
+# {196,39}. On v3.1.1 a boot wrote the view line as the head through
+# the jump-landing path and pushed the clobber. The design law
+# (§10.9): a landing is a CONFIRM — it can never move the head or
+# reach the cloud — and a boot renders AT THE HEAD.
+
+fails = []
+def check(name, cond, extra=""):
+    print(("PASS " if cond else "FAIL ") + name + ((" | " + str(extra)) if extra else ""))
+    if not cond: fails.append(name)
+
+async def log_entries(pg):
+    ls = await pg.evaluate("() => localStorage.getItem('gurbani-reader:log-v1')")
+    try: return json.loads(ls) if ls else []
+    except Exception: return []
+
+async def main():
+    async with async_playwright() as pw:
+        view196 = {"mode": "ang", "id": None, "ang": 196, "y": 1200, "t": 0, "ts": 1760000000000,
+                   "fl": {"item": 196, "idx": 39, "start": 236.7, "src": "view"}}
+        b, pg = await spage4(pw, seed=seed_base(head(199, 44, 1760003600000, 300.0), head(199, 44, 1760003600000, 300.0), view196))
+        # the cloud already holds 199/44 (the phone pushed it; the
+        # desktop applied it before this refresh)
+        await inject_ctx(pg, head(199, 44, 1760003600000, 300.0))
+        await pg.wait_for_timeout(4000)
+        doc0 = await pg.evaluate("() => window.__fakeDb.docs['uid-a']['rec_ctx_p1']")
+        calls0 = await pg.evaluate("() => window.__fakeDb.setCalls")
+        # the refresh that clobbered on v3.1.1
+        await pg.reload(); await pg.wait_for_timeout(6000)
+        doc1 = await pg.evaluate("() => window.__fakeDb.docs['uid-a'] && window.__fakeDb.docs['uid-a']['rec_ctx_p1']")
+        calls1 = await pg.evaluate("() => window.__fakeDb.setCalls")
+        # idle window: nothing may be written late either
+        await pg.wait_for_timeout(20000)
+        doc2 = await pg.evaluate("() => window.__fakeDb.docs['uid-a'] && window.__fakeDb.docs['uid-a']['rec_ctx_p1']")
+        calls2 = await pg.evaluate("() => window.__fakeDb.setCalls")
+        c, f = await ctx_focus(pg); cl = await cloud_ctx(pg)
+        entries = await log_entries(pg)
+        moves = [e for e in entries if e.get("ev") == "head.move" and ((e.get("d") or {}).get("to") or {}).get("item") == 196]
+        pushes = [e for e in entries if e.get("ev") == "sync.push" and "196" in json.dumps(e.get("d") or {})]
+        bootland = [e for e in entries if e.get("ev") == "land.head" and (e.get("d") or {}).get("decision") == "boot-at-head"]
+        screen_ang = await pg.evaluate("() => { var el = document.querySelector('[id^=\"ang-sep-\"]'); return el ? el.id : null; }")
+        check("R-bootclobber: head stays 199/44 locally (ctx + focus)",
+              bool(c and c["item"] == 199 and c["idx"] == 44 and f and f["item"] == 199 and f["idx"] == 44), (c, f))
+        # the harness's fake cloud is per-page-load, so across the
+        # reload the assertion is: whatever the refreshed tab writes
+        # (or leaves) in the cloud is the true head or nothing —
+        # never the view line. (Pre-reload cloud held 199/44: doc0.)
+        check("R-bootclobber: cloud never carries the clobber (post-refresh head absent or 199/44)",
+              bool(doc0 and (cl is None or (cl["item"] == 199 and cl["idx"] == 44))), (doc0, cl))
+        check("R-bootclobber: no head.move toward 196 in the log", not moves, moves[:2])
+        check("R-bootclobber: no sync.push carrying 196 in the log", not pushes, pushes[:2])
+        check("R-bootland: boot landed at the head (land.head boot-at-head logged)", bool(bootland), bootland[:1])
+        check("R-bootland: screen renders the head's Ang (199), not the view's (196)",
+              screen_ang == "ang-sep-199", screen_ang)
+        print("setCalls boot=%s after-refresh=%s after-idle=%s" % (calls0, calls1, calls2))
+        await b.close()
+    print("\nRESULT: " + ("ALL PASS" if not fails else "FAILURES: " + ", ".join(fails)))
+    return 1 if fails else 0
+
+sys.exit(asyncio.run(main()))
