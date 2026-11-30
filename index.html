@@ -2645,6 +2645,15 @@
         catCache = jparse(lsR(CAT_KEY));
         viewCache = jparse(lsR(VIEW_KEY)) || {};
       }
+      /* session end spends the undelete archive (§1.2, row 96):
+         it is a same-session affordance — a boot that finds one
+         clears it before the Library paints, and the tombstone it
+         belonged to stands alone from then on */
+      if(catCache && catCache.undoArchive){
+        catCache.undoArchive = null;
+        try{ lsW(CAT_KEY, JSON.stringify(catCache)); }catch(e){}
+        try{ rlog("info", "core.undoarchive.clear", { why: "session-end" }); }catch(e){}
+      }
       SLICE_KEYS.forEach(function(k){ sliceBytes[k] = lsR(k); });
     }
     /* ---------- boot integrity (§5.7) ----------
@@ -3153,14 +3162,88 @@
     }
     function prefsAll(){ init(); return frozen(prefs || {}); }
     function catalogue(){ init(); return frozen(catCache); }
-    function setCatalogue(d){
-      init();
-      compareSlices();
-      catCache = { list: clone(d.list || []), current: d.current || null, defName: d.defName || null };
+    function persistCatalogue(){
       lsW(CAT_KEY, JSON.stringify(catCache));
       var proj = { list: catCache.list, current: catCache.current };
       if(catCache.defName) proj.defName = catCache.defName;   /* projection keeps the v2 byte-shape: an absent key stays absent (design §10.8) */
       lsW(PAATHS_KEY, JSON.stringify(proj));   /* the projection the boot chain + Library read */
+    }
+    function setCatalogue(d){
+      init();
+      compareSlices();
+      /* catalogue.undoArchive (§1.1/§1.2, row 96) is a device-local
+         field of THIS slice: it never rides the wire (the wire
+         record is built from the list alone) and no LIST_SET may
+         spend it silently. It survives every catalogue write and
+         is cleared ONLY by a conflicting apply — the incoming list
+         carries the archived id, or re-creates/renames into the
+         archived entry's name — or at session end (init). */
+      var arch = (catCache && catCache.undoArchive) || null;
+      var newList = clone(d.list || []);
+      if(arch && arch.entry){
+        var conflict = newList.some(function(p){ return p && (p.id === arch.entry.id || p.name === arch.entry.name); });
+        if(conflict){ arch = null; try{ rlog("info", "core.undoarchive.clear", { why: "conflict" }); }catch(e){} }
+      }
+      catCache = { list: newList, current: d.current || null, defName: d.defName || null };
+      if(arch) catCache.undoArchive = arch;
+      persistCatalogue();
+    }
+    /* ---------- undelete (row 96, §1.2) ----------
+       The archive is a single-entry {entry, head, deletedAt}. It
+       is written BEFORE the tombstone it belongs to lands — at the
+       local delete site (sectionDelete) and at the remote-delete
+       site (archiveRemoteDelete, called by the sync engine's list
+       apply before it tombstones) — so no delete, from this device
+       or any other, retires a held Paath without leaving the way
+       back on every device that held it. */
+    function setUndoArchive(entry, head, via){
+      if(!entry) return false;
+      if(!catCache) catCache = { list: [], current: null, defName: null };
+      catCache.undoArchive = { entry: { id: entry.id, name: entry.name },
+        head: head ? { mode: head.mode, item: head.item, idx: head.idx, start: head.start, pv: head.pv || null, actTs: head.actTs || 0, dev: head.dev || null } : null,
+        deletedAt: Date.now() };
+      try{ rlog("info", "core.undoarchive.archive", { via: via, id: entry.id, hasHead: !!head }); }catch(e){}
+      return true;
+    }
+    function archiveRemoteDelete(entry, head){
+      init();
+      compareSlices();
+      if(!setUndoArchive(entry, head, "remote")) return false;
+      persistCatalogue();
+      return true;
+    }
+    function undoArchiveGet(){ init(); return frozen(catCache ? (catCache.undoArchive || null) : null); }
+    function clearUndoArchive(why){
+      init();
+      if(catCache && catCache.undoArchive){
+        catCache.undoArchive = null;
+        persistCatalogue();
+        try{ rlog("info", "core.undoarchive.clear", { why: why || "explicit" }); }catch(e){}
+        return true;
+      }
+      return false;
+    }
+    /* SECTION_DELETE (§1.2) is the whole act in one dispatch:
+       archive, tombstone, catalogue retirement — atomic across
+       the slices it touches, persisted before it returns. A
+       non-Paath section has no catalogue entry to retire; the
+       tombstone alone is its delete. */
+    function sectionDelete(sec){
+      init();
+      compareSlices();
+      if(sec.indexOf("paath:") !== 0){ tombstone(sec); return true; }
+      var id = sec.slice(6), entry = null;
+      if(catCache && Array.isArray(catCache.list)) catCache.list.forEach(function(p){ if(p.id === id) entry = { id: p.id, name: p.name }; });
+      var head = getRaw(sec);
+      if(entry) setUndoArchive(entry, head, "local");
+      tombstone(sec);
+      if(entry && catCache && Array.isArray(catCache.list)){
+        catCache.list = catCache.list.filter(function(p){ return p.id !== id; });
+        if(catCache.current === id) catCache.current = catCache.list.length ? catCache.list[0].id : null;
+        persistCatalogue();
+      }
+      try{ rlog("info", "core.section.delete", { section: sec, archived: !!entry }); }catch(e){}
+      return true;
     }
     /* view persistence is COALESCED (design §10.10): the in-memory
        slice updates immediately — every reader sees the fresh view —
@@ -3209,7 +3292,7 @@
         case "HEAD_SET": return setHead(action.section, action.line, action.reason, action.opts);
         case "HEAD_CONFIRM": { var c = getRaw(action.section); return !!(c && action.line && c.item === action.line.item && c.idx === action.line.idx); }
         case "SECTION_ENTER": return installLive(action.section);
-        case "SECTION_DELETE": tombstone(action.section); return true;
+        case "SECTION_DELETE": return sectionDelete(action.section);
         case "LIST_SET": setCatalogue(action.data || {}); return true;
         case "RESTORE": return restoreFromFile(action.file);
         case "PREF_SET": return prefSet(action.key, action.value, action.source);
@@ -3280,7 +3363,8 @@
       abandonedAt: abandonedAt, glfToRec: glfToRec,
       recToGlf: recToGlf, cid: cid, reset: reset, project: project,
       prefGet: prefGet, prefSet: prefSet, prefsAll: prefsAll,
-      catalogue: catalogue, setCatalogue: setCatalogue, viewSet: viewSet, viewGet: viewGet, flushView: flushView,
+      catalogue: catalogue, setCatalogue: setCatalogue, undoArchive: undoArchiveGet, archiveRemoteDelete: archiveRemoteDelete,
+      clearUndoArchive: clearUndoArchive, sectionDelete: sectionDelete, viewSet: viewSet, viewGet: viewGet, flushView: flushView,
       lsBytes: lsBytesTotal,
       layoutGet: layoutGet, layoutSet: layoutSet,
       writeKey: lsW, readKey: lsR, tabSync: tabSync };
@@ -5109,11 +5193,20 @@
           html += '<span class="paath-text"><span class="paath-name" title="' + esc(name) + '">' + esc(name) + '</span><span class="paath-sub">' + esc(paathPlaceLabel(id)) + '</span>' + (pv2 ? '<span class="paath-pv">' + esc(pv2) + '</span>' : '') + paathLiveHTML(id) + '</span>';
           html += '<button class="paath-edit" data-paath-edit aria-label="Rename ' + esc(name) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4.2 1.2L5 16Z"/></svg></button>';
           if(inLib) html += '<button class="ang-go" data-pin="paath:' + id + '" type="button" style="flex:none">Keep on this device</button><span class="pin-state" data-pin-state="paath:' + id + '"></span>';
+          if(inLib) html += '<button class="ang-go" data-paath-del="' + id + '" type="button" style="flex:none">Delete</button>';
         }
         html += '</div>';
       };
       html += '<div class="paath-row paath-free' + (detour ? " current" : "") + '" data-paath-free><span class="paath-text"><span class="paath-name">Default</span><span class="paath-sub">Just reading · not a Paath</span></span></div>';
       paathData.list.forEach(function(pt){ row(pt.id, pt.name); });
+      if(inLib){
+        /* the undelete affordance (§1.2, row 96): while the archive
+           stands, the Library names the deleted Paath and offers
+           its way back — a re-creation under a new id, never a
+           resurrection of the tombstoned one */
+        var arch = null; try{ arch = ReaderStore.undoArchive(); }catch(e){}
+        if(arch && arch.entry) html += '<div class="paath-row deleted-row"><span class="paath-text"><span class="paath-name">Deleted \u201C' + esc(arch.entry.name) + '\u201D</span><span class="paath-sub">Gone from every device \u2014 Undo brings it back as a new Paath</span></span><button class="ang-go" data-undo-delete type="button" style="flex:none">Undo</button></div>';
+      }
       lists[c].innerHTML = html;
       if(inLib) paintPinStates();
     }
@@ -5228,9 +5321,63 @@
     paathEditing = null;
     buildPaathLists();
   }
+  /* ---------- Paath delete + undelete (row 96, §1.2) ----------
+     Delete is a two-tap act (the app's destructive-action
+     pattern, as on the cloud-record delete): the first tap arms
+     the button, the second performs the store's SECTION_DELETE —
+     which archives {entry, head}, tombstones the section and
+     retires the catalogue entry in one dispatch. paathData then
+     follows the store's catalogue projection, exactly as after a
+     remote removal. The tombstone pushes on the next round:
+     the deletion travels as data, immediately. */
+  var paathDelArm = null, paathDelArmTimer = null;
+  function armOrDeletePaath(btn){
+    var id = btn.getAttribute("data-paath-del");
+    if(paathDelArm === id){ clearTimeout(paathDelArmTimer); paathDelArm = null; deletePaath(id); return; }
+    paathDelArm = id;
+    btn.textContent = "Tap again to delete";
+    clearTimeout(paathDelArmTimer);
+    paathDelArmTimer = setTimeout(function(){ paathDelArm = null; buildPaathLists(); }, 4000);
+  }
+  function reloadPaathData(){
+    try{ var pd = JSON.parse(localStorage.getItem(PAATHS_KEY) || "null"); if(pd && Array.isArray(pd.list)){ paathData.list = pd.list; paathData.current = pd.current || null; paathData.defName = pd.defName || null; } }catch(e){}
+  }
+  function deletePaath(id){
+    var pt = paathById(id); if(!pt) return;
+    var name = pt.name;
+    ReaderStore.dispatch({ type: "SECTION_DELETE", section: "paath:" + id });
+    reloadPaathData();
+    buildPaathLists();
+    syncDirty();
+    try{ rlog("info", "paath.delete", { id: id }); }catch(e){}
+    toastMsg("Deleted \u201C" + name + "\u201D");
+  }
+  /* Undo is a re-creation, not a resurrection (§1.2): a LIST_SET
+     add under a NEW id — which spends the archive by its own
+     conflict rule, the name being back — plus a HEAD_SET at the
+     archived line (fresh-stamped, intent-marked) when a head was
+     archived. The old tombstone stands forever under the old id. */
+  function undoPaathDelete(){
+    var arch = null; try{ arch = ReaderStore.undoArchive(); }catch(e){}
+    if(!arch || !arch.entry) return;
+    var nid = "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    paathData.list.push({ id: nid, name: arch.entry.name });
+    if(!paathData.current) paathData.current = nid;
+    savePaathData();
+    if(arch.head) ReaderStore.setHead("paath:" + nid, { mode: arch.head.mode, item: arch.head.item, idx: arch.head.idx, start: arch.head.start, pv: arch.head.pv || null }, "assign");
+    try{ ReaderStore.clearUndoArchive("undo"); }catch(e){}
+    buildPaathLists();
+    syncDirty();
+    try{ rlog("info", "paath.undelete", { from: arch.entry.id, to: nid }); }catch(e){}
+    toastMsg("\u201C" + arch.entry.name + "\u201D is back");
+  }
   var paathLists = document.querySelectorAll("[data-paath-list]");
   for(var pl2=0;pl2<paathLists.length;pl2++){
     paathLists[pl2].addEventListener("click", function(e){
+      var delBtn = e.target.closest("[data-paath-del]");
+      if(delBtn){ armOrDeletePaath(delBtn); return; }
+      var undoBtn = e.target.closest("[data-undo-delete]");
+      if(undoBtn){ undoPaathDelete(); return; }
       var sbl = e.target.closest("[data-paath-stop]");
       if(sbl){ stopPaathEverywhere(sbl.getAttribute("data-paath-stop")); return; }
       var saveBtn = e.target.closest("[data-paath-save]");
@@ -8149,12 +8296,22 @@
     window.__freshLand = { pending: true, navigated: false, bootAt: Date.now() };
     try{ openSheet(); showMenuPanel("library"); }catch(e){}
     try{ rlog("info", "land.fresh.open", {}); }catch(e){}
+  } else {
+    /* boot-world (B) for established devices (§5.2, row 101 —
+       owner-ruled 2026-11-30): boot has opened this device's own
+       world (above); at the first settle the sync engine re-judges
+       it against the household's latest place (bootWorldCheck,
+       beside freshLandCheck) and lands the boot there when it is
+       clearly newer. Armed here with the booted world snapshotted;
+       the judgement itself needs the settled picture. */
+    window.__bootWorld = { pending: true, navigated: false, bootAt: Date.now(), ownSection: null };
+    try{ window.__bootWorld.ownSection = ReaderCore.curSection(); }catch(e){}
   }
   document.addEventListener("click", function(ev){
-    var fl = window.__freshLand;
-    if(!fl || !fl.pending) return;
+    var fl = window.__freshLand, bw = window.__bootWorld;
+    if((!fl || !fl.pending) && (!bw || !bw.pending)) return;
     var t = ev.target;
-    if(t && t.closest && t.closest("[data-paath-row],[data-paath-free],.bani-btn,#angGo,#libraryBack,.sheet-close,[data-pin]")) fl.navigated = true;
+    if(t && t.closest && t.closest("[data-paath-row],[data-paath-free],.bani-btn,#angGo,#libraryBack,.sheet-close,[data-pin]")){ if(fl) fl.navigated = true; if(bw) bw.navigated = true; }
   }, true);
   window.__freshLandTo = function(sec, rec){
     try{
@@ -8162,13 +8319,17 @@
       else if(sec.indexOf("paath:") === 0){ detour = false; paathData.current = sec.slice(6); savePaathData(); }
       ReaderCore.installLive(sec);
       try{ ReaderCore.touchRecent(sec); }catch(e){}   /* the landed section is now this device's own current world, as a switch would leave it */
-      var kind = rec.itemKind === "bani" ? "bani" : "ang";
+      var kind = (rec.mode === "bani" || rec.itemKind === "bani") ? "bani" : "ang";   /* the record's mode is authoritative — itemKind is a legacy field no record carries; a Bani winner misread as an Ang landed on Ang 1 */
       var pl = { mode: kind, ang: kind === "ang" ? rec.item : null, id: kind === "bani" ? rec.item : null, y: 0, t: rec.t || rec.start || 0, ts: Date.now(), fl: { item: rec.item, idx: rec.idx, start: rec.start, src: "view" } };
       closeSheet();
       restoreFromPlace(pl);
       buildPaathLists();
     }catch(e){ try{ rlog("error", "land.fresh.fail", { msg: String(e && e.message || e).slice(0, 80) }); }catch(_){} }
   };
+  /* the boot-world landing IS the fresh landing's mechanism
+     (§5.2, row 101): arrive at the section's head through the
+     restore primitives, minting nothing */
+  window.__bootWorldTo = window.__freshLandTo;
 
   /* ---------- Google sign-in + cloud sync (sync4) ----------
      Optional, and invisible when unused. localStorage stays the source
@@ -9295,6 +9456,12 @@
       var removedCur = null;
       paathData.list.forEach(function(p){
         if(!newIds[p.id]){
+          /* the undelete archive comes FIRST (§1.2, N1-companion):
+             a remote delete archives this device's {entry, head}
+             into catalogue.undoArchive before the tombstone lands,
+             so the way back exists on this device too — including
+             when the deleting device was hostile (§4.5, S3b) */
+          try{ ReaderCore.archiveRemoteDelete({ id: p.id, name: p.name }, ReaderCore.get("paath:" + p.id)); }catch(e){}
           /* S6: a remote deletion is announced, and the local head
              record is KEPT (tombstoned, restorable) — never silently
              deleted as a side effect of a list apply */
@@ -9924,7 +10091,7 @@
         if(dd0) for(var fk in dd0){ if(/_at$/.test(fk)){ var av0 = atOf(dd0[fk]); if(av0 != null) ReaderCore.noteServerStamp(av0); } }
         paintSyncHealth();
       }
-      if(!doc || !doc.exists){ maybeReseed(null); if(!reseedPending){ schedulePush(); if(firstSettle) try{ freshLandCheck(); }catch(e){} } return; }   /* absent doc: the conditional reseed (§4.4) decides before any ordinary publish; a fresh device's landing is decided here too — this path IS its settle (no doc = an empty household), and it never reaches the reconcile block below */
+      if(!doc || !doc.exists){ maybeReseed(null); if(!reseedPending){ schedulePush(); if(firstSettle){ try{ freshLandCheck(); }catch(e){} try{ bootWorldCheck(); }catch(e){} } } return; }   /* absent doc: the conditional reseed (§4.4) decides before any ordinary publish; a fresh device's landing is decided here too — this path IS its settle (no doc = an empty household), and it never reaches the reconcile block below */
       var d = doc.data() || {};
       if(!docHasRecords(d)) maybeReseed(d);   /* a present-but-recordless doc is the wiped case (§4.4) — an absent-only check would leave it unhealed forever */
       else { try{ if(window.__libNote) window.__libNote.clear("reseed"); }catch(e){} }   /* the reseed note clears at the next ordinary settle (§4.4) */
@@ -10040,6 +10207,7 @@
       }
       if(firstSettle) try{ rlog("info", "sync.reconcile", { healed: healedSecs, adopted: lastAdopted, published: lastKept }); }catch(e){}
       if(firstSettle) try{ freshLandCheck(); }catch(e){}
+      if(firstSettle) try{ bootWorldCheck(); }catch(e){}
       schedulePush();
     }
     /* fresh-device landing (§5.2, row 95): runs once, at the first
@@ -10086,6 +10254,42 @@
       if(typeof window.__freshLandTo === "function") window.__freshLandTo(bestSec, best);
     }
     window.__freshLandCheck = freshLandCheck;
+    /* boot-world (B) (§5.2, row 101 — owner-ruled 2026-11-30):
+       the established device's settle-time re-judgement of the
+       world its boot opened. The household's latest place is the
+       max-actTs head across the settled store — this device's own
+       records INCLUDED in the comparison (unlike the fresh
+       landing, whose own records are boot machinery): when this
+       device's world is itself the household's latest, the answer
+       is "same world" and nothing moves. The wide margin is the
+       design's close-call guard carried as one constant
+       (STATE, decision #1: the interpretation is 1 hour). The
+       landing goes through the fresh landing's restore primitives
+       — at the head, minting nothing, pushing nothing. */
+    var BOOT_WORLD_MARGIN_MS = 3600000;
+    function bootWorldCheck(){
+      var bw = window.__bootWorld;
+      if(!bw || !bw.pending) return;
+      bw.pending = false;
+      if(bw.navigated){ try{ rlog("info", "land.bootworld.skip", { why: "navigated" }); }catch(e){} return; }
+      var ownSec = bw.ownSection, ownRec = null, best = null, bestSec = null, localStart = false;
+      allSections().forEach(function(sec){
+        var rec = null; try{ rec = ReaderCore.get(sec); }catch(e){}
+        if(!rec) return;
+        if(sec === ownSec) ownRec = rec;
+        if(rec.dev === CID && typeof rec.rawTs === "number" && rec.rawTs > bw.bootAt &&
+           (rec.reason === "assign" || rec.reason === "jump" || rec.reason === "follow" || rec.reason === "tap" || rec.reason === "nav")) localStart = true;
+        if(!best || rec.actTs > best.actTs){ best = rec; bestSec = sec; }
+      });
+      if(localStart){ try{ rlog("info", "land.bootworld.skip", { why: "local-start" }); }catch(e){} return; }
+      if(!best){ try{ rlog("info", "land.bootworld.skip", { why: "empty" }); }catch(e){} return; }
+      if(bestSec === ownSec){ try{ rlog("info", "land.bootworld.skip", { why: "same-world" }); }catch(e){} return; }
+      var gap = best.actTs - (ownRec ? (ownRec.actTs || 0) : 0);
+      if(ownRec && gap <= BOOT_WORLD_MARGIN_MS){ try{ rlog("info", "land.bootworld.skip", { why: "close-call", gapMs: gap }); }catch(e){} return; }
+      try{ rlog("info", "land.bootworld", { section: bestSec, gapMs: gap }); }catch(e){}
+      if(typeof window.__bootWorldTo === "function") window.__bootWorldTo(bestSec, best);
+    }
+    window.__bootWorldCheck = bootWorldCheck;
 
     /* ---------- sign-in ---------- */
     btn.addEventListener("click", function(){
