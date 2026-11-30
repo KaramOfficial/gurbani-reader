@@ -1321,7 +1321,7 @@
     if(item == null || typeof idx !== "number") return;
     var pv = previewText(lineTextAt(item, idx));
     if(!pv && glf && glf.item === item && glf.idx === idx) pv = glf.pv || null;
-    var frec = { mode: state.mode, item: item, idx: idx, start: start, t: tsec || 0, ts: Date.now(), pv: pv };
+    var frec = { mode: state.mode, item: item, idx: idx, start: start, t: tsec || 0, ts: Date.now(), pv: pv, pl: (audio && !audio.paused && !audio.ended) ? 1 : 0 };
     if(detour){ detourGlf = frec; var dsf = readDetourStore() || {}; dsf.glf = frec; writeDetourStore(dsf); return; }
     glf = frec;
     try{ localStorage.setItem(FOCUS_KEY, JSON.stringify(glf)); }catch(e){}
@@ -4602,6 +4602,10 @@
         setRecMeta(recId, { s: ch, at: (at != null ? at : rm.at) });
         return;
       }
+      if((recId === "free" || recId.indexOf("ctx:") === 0) && data.glf && typeof data.glf.ts === "number"){
+        var rpOld = remotePlay[recId];
+        if(!rpOld || data.glf.ts >= rpOld.ts) remotePlay[recId] = { pl: data.glf.pl ? 1 : 0, ts: data.glf.ts, by: by || null };
+      }
       if(!fromGet){
         if(at == null) return;   /* unresolved server stamp — the resolved delivery follows */
         if(rm.at != null && at < rm.at) return;
@@ -4886,6 +4890,7 @@
       return e.section === "paath" && e.secId === recId.slice(4);
     }
     var pres = { unsub: null, entries: {}, lastWrite: 0, lastSig: "", playAt: 0, lastPos: 0, started: false, bothUntil: 0 };
+    var remotePlay = {};   /* recId -> {pl, ts, by}: playing/paused as the realtime records themselves report it */
     function presSig(){
       var sec = presSection();
       var playing = !!(audio && !audio.paused && !audio.ended);
@@ -4928,15 +4933,13 @@
       return e && e.name ? e.name : "your other device";
     }
     function presOtherPlaying(){
-      var sec = presSection(), now = serverNow(), best = null;
-      Object.keys(pres.entries).forEach(function(cid){
-        if(cid === CID) return;
-        var e = pres.entries[cid];
-        if(!e || !e.playing || typeof e.at !== "number" || now - e.at > 60000) return;
-        var same = (sec.section === "free" && e.section === "free") || (sec.section === "paath" && e.section === "paath" && e.secId === sec.secId);
-        if(same && (!best || (e.playAt || 0) > (best.playAt || 0))) best = e;
-      });
-      return best;
+      var sec = presSection();
+      var recId = sec.section === "free" ? "free" : "ctx:" + sec.secId;
+      var rp = remotePlay[recId];
+      if(!rp || rp.pl !== 1) return null;
+      if(serverNow() - rp.ts > 120000) return null;
+      var pe = rp.by ? pres.entries[rp.by] : null;
+      return { cid: rp.by, name: (pe && pe.name) || "another device", secName: sectionNameOf(recId), playAt: rp.ts, both: pe ? pe.both : null, playing: true };
     }
     function presCheckStop(){
       var me = pres.entries[CID];
@@ -4984,9 +4987,17 @@
         });
       });
     }
+    function flipStamp(){
+      var g = effFocus(); if(!g || g.item == null) return;
+      writeFocus(g.item, g.idx, g.start, g.t);
+      if(audio && !audio.paused && !audio.ended) pres.playAt = Date.now();
+      maybePush();
+      presWrite("event");
+    }
     function presStart(){
       if(pres.started || !user || !db) return;
       pres.started = true;
+      ["play", "pause", "ended"].forEach(function(ev){ audio.addEventListener(ev, flipStamp); });
       pres.unsub = db.collection("presence").doc(user.uid).collection("devices")
         .onSnapshot(function(snap){
           var entries = {};
