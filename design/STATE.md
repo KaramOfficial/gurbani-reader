@@ -1,6 +1,18 @@
 # STATE — Gurbani Reader design corpus (handoff note)
 
-*This folder is the record. Any agent picking the work up cold starts here, then reads DESIGN-V3.md (the current design, incl. §10 coverage completion and §10.9/§11 the landing law + entry-point inventory). The workspace copies in `~/workspace/reader-sync-review/` are working copies; this repo copy is canonical and is updated in the same or paired commits as code.*
+*This folder is the record. Any agent picking the work up cold starts here, then reads DESIGN-FINAL.md (the design of record — DESIGN-V3 completed by the Audit #2 fold-in). DESIGN-V3.md remains as the historical base it was folded from. The workspace copies in `~/workspace/reader-sync-review/` are working copies; this repo copy is canonical and is updated in the same or paired commits as code.*
+
+## Design status (2026-11-30)
+- **DESIGN-FINAL.md is COMPLETE** — every DESIGN-AUDIT-2 finding (C1–C9, P1–P12) is solved in its text or carries an explicit accepted-risk disposition (Annex B). §8 matrix now runs to row 88.
+- **Next gate: the Gemini adversarial pass on DESIGN-FINAL** (parent agent runs it via the browser route), findings folded in, **then** implementation. No code changes are authorised by DESIGN-FINAL until that pass lands.
+- **Decisions on record (Audit #2):**
+  - **Build floor (§9.1 step 8):** the DESIGN-FINAL implementation release is the legacy-channel floor — W5/W6 + `rec_ctx_*` reading + `rec_settings` reading all die in it. Record the floor's BUILD token here when it ships: *(pending)*.
+  - **P4 mirror (row 34):** Bani audio set + timing chunk data → second host. Owner: hosting task (not the app build). Due: with the DESIGN-FINAL implementation release. Status: not started.
+  - **Account-recovery posture (P4):** the GitHub + Google accounts behind the app/data/cloud have 2FA on and recovery codes held by the owner. *(Owner to confirm codes are stored — the design assumes it.)*
+  - **Blaze threshold (P3):** pre-decided money gate — if `resource-exhausted` Exhausted states recur on **3+ days in any 30** with the household inside its Reader envelope, the answer is the Blaze upgrade, executed without re-debate mid-incident. Below that, Spark + the §2.5 ladder is the designed posture.
+  - **§3.6 iOS background audio** is designed but **household-untested**: R-ios-bg has never run on a real iPhone (no iOS device in the household yet). Standing note until one does.
+- **Gate quarantine list (§12) — count: 1.** `test_sync4` "sync.push names the head it carried (201/3)" — sandbox log-order sensitivity in the suite, fails identically on pristine builds; disposition per DESIGN-FINAL §12: rewrite the assertion order-insensitive; quarantined here until that rewrite lands. (test_v31 R-buildnotice (b) is **not** quarantined — its disposition is a rewrite to assert §10.1's designed throttle, part of the implementation track.)
+- **Test corpus move (C9):** the proving suites still live in the workspace (`~/workspace/test_*.py`); moving them into the repo under `tests/` is part of the DESIGN-FINAL implementation track — a matrix row whose test is not in the repo counts as a blank cell from that release on.
 
 ## Current live build
 - **v3.2.1 — scroll-performance + resource-budget fix (§10.10/§10.11)**, token `2026-11-29-v3.2.1` (HTML comment line 2 + JS `BUILD` + `sw.js` `BUILD` — three copies, byte-equal). Previous build v3.2, commit `0450758`.
@@ -21,7 +33,7 @@ The complete app implemented fresh from DESIGN-V3 (the §10 code fixes completed
 - Suites run with `TZ=America/Toronto`: the harness browser otherwise runs UTC, where §10.4's device-local night damping (22:00–06:00) holds toasts the suites expect — an environment correction, not an assertion change.
 
 **Not at parity (named, never silently dropped):**
-- §3.4's Web-Worker WSOLA + head-window fast start: the shipped pitch mechanism is the verified sliced-main-thread renderer (the pitch set STATE has long declared FINAL — `stWant`/`stRender`/`stretchInfo`); worker rendering remains a design aspiration, not built.
+- §3.4's Web-Worker WSOLA + head-window fast start: the shipped pitch mechanism is the verified sliced-main-thread renderer (the pitch set STATE has long declared FINAL — `stWant`/`stRender`/`stretchInfo`). **Resolved by DESIGN-FINAL (Audit #2 C4):** the design now names the shipped renderer as the normative mechanism and demotes the worker/head-window variant to an explicitly optional future optimisation — this is no longer a parity gap.
 - Row 22's ninth Bani (ਰੱਖਿਆ ਦੇ ਸਬਦ): Checker-host data dependency — not buildable from this repo.
 - Row 34 Bani-audio second source: a hosting task; §10.7 marks it DEFERRED.
 
@@ -42,9 +54,9 @@ The complete app implemented fresh from DESIGN-V3 (the §10 code fixes completed
 - Design-first pipeline for every change: design → full-angle audit → property inventory → adversarial (Gemini) review of the DESIGN → promise-to-path matrix as the ship gate.
 
 ## Open / next steps (in the owner's current priority order)
-1. **DESIGN-FINAL track** (now the head of the queue — SHIP #2 is live): complete DESIGN-FINAL.md claiming all 82 COVERAGE-SWEEP mechanisms + 12 format contracts with property + mechanism, time-windowed properties, full-angle audit, Gemini adversarial review. Partial fold-in already exists as DESIGN-V3 §10 (rows 43–70) + §10.9 (rows 69–70) + §11 — DESIGN-FINAL absorbs and completes it.
+1. **Gemini adversarial pass on DESIGN-FINAL** (parent, browser route) → fold findings → **implementation of DESIGN-FINAL** (incl. the §9.1 step-8 legacy floor, the `tests/` corpus move, and the two §12 suite rewrites). The live build stays v3.2.1 until that implementation passes the full gate.
 2. Owner's own acceptance checks still owed (from v2/v3): real two-device acceptance test; Paath-3 cloud write check; fresh-sign-in claim check; Firefox phone ear test (Ang 196 lines 4/5); lock-screen/MediaSession glance under pure WebAudio. Plus the two manual place recoveries from Nov 29: Sehaj Paath 1 to **Ang 200 line 9** (morning loss), and confirm Paath 1 at Ang 199 idx 44 via the desktop's Undo arrow (evening landing) if not already done.
-3. Known pre-existing sandbox flake: test_sync4 "sync.push names the head it carried (201/3)" fails intermittently in the 1.5-CPU sandbox on pristine builds too — verify against pristine before attributing. Same for test_v31's R-buildnotice (b) vs §10.1's designed focus throttle.
+3. Known pre-existing sandbox flake: test_sync4 "sync.push names the head it carried (201/3)" — now on the §12 quarantine list above with its disposition (suite rewrite, order-insensitive assertion); verify against pristine before attributing anything new to it. test_v31's R-buildnotice (b) vs §10.1's designed focus throttle — disposition is a suite rewrite to encode the design (§12), not a flake.
 
 ## Test harness (workspace, not in repo)
 `~/workspace/test_*.py`, run as `READER_DIR=<tree> qa-venv/bin/python test_<name>.py` from `~/workspace` (Playwright; suites stub Firebase in-page; run sequentially, never parallel with edits). Suites: test_replays, test_sync4, test_sync, test_modes, test_fixes, test_stretch, test_bootland, test_v31 (partially written).
