@@ -336,6 +336,8 @@
   .paath-text{flex:1;min-width:0;display:flex;flex-direction:column}
   .paath-name{font-size:14.5px;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .paath-sub{font-size:12px;color:var(--muted);margin-top:1px;font-family:"Noto Sans Gurmukhi",sans-serif}
+  .pin-state{font-size:12px;color:var(--muted);align-self:center}
+  .paath-row.offered{box-shadow:inset 0 0 0 2px var(--accent,#b8860b)}
   .paath-pv{font-family:"Noto Serif Gurmukhi",serif;font-size:13.5px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .paath-live{display:inline-flex;align-items:center;gap:6px;margin-left:8px;vertical-align:middle}
   .paath-live-n{font-size:11px;font-weight:700;line-height:1;color:var(--accent-strong);background:var(--accent-soft);border-radius:999px;padding:3px 7px;white-space:nowrap}
@@ -569,6 +571,7 @@
   .line + .line{margin-top:2px}
   .line.lite{background:color-mix(in srgb, var(--accent) 10%, transparent);box-shadow:0 0 0 5px color-mix(in srgb, var(--accent) 10%, transparent);border-radius:8px}
   .line.current{background:var(--line-hl)}
+  .line.projected{background:var(--line-hl)}
   /* Mool Mantar — its own ceremonial line (owner-corrected Nov 24: NO
      frame, NO special background; the special place comes from standing
      alone, centred, with air around it — never inline with the flow,
@@ -1054,7 +1057,7 @@
 <div id="headFloat" role="status"><span class="hf-title"></span><span class="hf-body"></span></div>
 <div id="updFloat" role="status">A newer Reader is ready — tap to refresh</div>
 <button id="syncDot" aria-label="Sync paused — tap for details" title="Sync paused">⟳</button>
-<div id="logOverlay" hidden><div class="log-card"><div class="log-head"><span>App logs</span><span><button class="ang-go" id="logCopy" type="button">Copy</button><button class="ang-go" id="logDownload" type="button">Download</button><button class="ang-go" id="logClear" type="button">Clear</button><button class="ang-go" id="logClose" type="button">Close</button></span></div><pre id="logText"></pre></div></div>
+<div id="logOverlay" hidden><div class="log-card"><div class="log-head"><span>App logs</span><span><button class="ang-go" id="logCopy" type="button">Copy</button><button class="ang-go" id="logDownload" type="button">Download</button><button class="ang-go" id="logFull" type="button">Full log</button><button class="ang-go" id="logClear" type="button">Clear</button><button class="ang-go" id="logClose" type="button">Close</button></span></div><p class="menu-note" style="margin:6px 0">Copy and Download share a safe copy — device ids hidden, times shifted. The full log shows your reading times and places exactly.</p><pre id="logText"></pre></div></div>
 <div class="quick" id="quickCtl">
   <button class="orb" id="qcPlay" aria-label="Pause"><svg id="qcPlayIcon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="display:none"><path d="M8 5.5v13l11-6.5z"/></svg><svg id="qcPauseIcon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg></button>
   <button class="qc-speed" id="qcSpeed" aria-label="Playback speed">1×</button>
@@ -1149,6 +1152,11 @@
         <p class="menu-note" id="syncNote">Optional — sync your place &amp; Sehaj Paaths across devices. Settings stay on each device.</p>
         <div id="libNotes"></div>
         <p class="menu-note"><button class="ang-go" id="logBtn" type="button" style="flex:none">View app logs</button> <button class="ang-go" id="syncNowBtn" type="button" style="flex:none">Sync now</button> <button class="ang-go" id="eraseBtn" type="button" style="flex:none">Erase this device's saved reading</button></p>
+        <p class="menu-note"><button class="ang-go" id="recordBtn" type="button" style="flex:none">Download my reading record</button> <button class="ang-go" id="restoreBtn" type="button" style="flex:none">Restore from backup file</button> <button class="ang-go" id="cloudDelBtn" type="button" style="flex:none">Delete my cloud record</button></p>
+        <p class="menu-note" id="lastExportNote"></p>
+        <p class="menu-note" id="datasetOwner"></p>
+        <div id="datasetList"></div>
+        <input type="file" id="restoreFile" accept=".json,application/json" hidden />
       </div>
       <span class="menu-spacer"></span>
       <button class="ang-go" id="syncBtn" style="flex:none">Sign in with Google</button>
@@ -1174,6 +1182,7 @@
       </button>
       <div class="nitnem-body" data-nitnem-body hidden>
         <div class="bani-grid" id="baniGrid"></div>
+        <div id="baniPins"></div>
       </div>
     </div>
     <div class="nitnem">
@@ -2356,7 +2365,7 @@
     var REASONS = { follow: 1, tap: 1, assign: 1, nav: 1, seed: 1, jump: 1, undo: 1, redo: 1, remote: 1 };
     var INTENT = { tap: 1, assign: 1, nav: 1, jump: 1, undo: 1, redo: 1 };
     var ARCHIVE = { tap: 1, assign: 1, nav: 1, jump: 1, remote: 1 };
-    var sections = null, journal = null, anchors = null, prefs = null, catCache = null, viewCache = null, inited = false, skewLoggedAt = 0, tabDirty = false;
+    var sections = null, journal = null, anchors = null, prefs = null, catCache = null, viewCache = null, inited = false, skewLoggedAt = 0, tabDirty = false, bootFreshFlag = false;
     /* compare-at-dispatch (§1.4, Gemini fold-in): sliceBytes holds
        the exact stored string this tab last wrote or read, per
        slice. Every dispatch re-reads the slices it is about to
@@ -2420,8 +2429,47 @@
       shedBusy = false;
       return shed;
     }
+    /* the aggregate byte budget (§5.4, row 89 — platform G1):
+       entry counts bound shape; only bytes bound the wall the
+       store actually lives behind (Web Storage's ≈5 MiB cap). The
+       store measures the serialised byte length of EVERYTHING it
+       holds — all slices, the log ring, the sync meta, every parked
+       dataset — and holds the aggregate under a 4 MiB soft budget:
+       crossing it fires §5.7 rule 6's shed order BY THE BUDGET,
+       before the platform ever throws. storage.estimate() cannot
+       measure this (it reports the quota-managed tier — caches —
+       and does not include Web Storage at all), so the figure is
+       counted here, from the serialised strings themselves. */
+    var LS_SOFT_BUDGET = 4 * 1024 * 1024;
+    var lsEncoder = (typeof TextEncoder !== "undefined") ? new TextEncoder() : null;
+    function byteLen(s){ if(s == null) return 0; if(lsEncoder) return lsEncoder.encode(s).length; return s.length; }
+    function lsBytesTotal(){
+      var total = 0;
+      try{
+        for(var i = 0; i < localStorage.length; i++){
+          var k = localStorage.key(i);
+          if(k && k.indexOf("gurbani-reader:") === 0) total += byteLen(localStorage.getItem(k)) + k.length;
+        }
+      }catch(e){}
+      return total;
+    }
+    var budgetShedBusy = false, budgetShedArmed = true;
+    function budgetCheck(failingKey){
+      if(budgetShedBusy || shedBusy) return;
+      var total = 0;
+      try{ total = lsBytesTotal(); }catch(e){ return; }
+      if(total < LS_SOFT_BUDGET * 0.95) budgetShedArmed = true;   /* re-arm only once safely back under */
+      if(total < LS_SOFT_BUDGET || !budgetShedArmed) return;
+      budgetShedArmed = false;
+      budgetShedBusy = true;
+      try{
+        try{ rlog("warn", "store.budget.shed", { lsBytes: total, budget: LS_SOFT_BUDGET }); }catch(e){}
+        quotaShed(failingKey);
+      }catch(e){}
+      budgetShedBusy = false;
+    }
     function lsW(k, v){
-      try{ if(v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); sliceBytes[k] = v; return; }
+      try{ if(v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); sliceBytes[k] = v; budgetCheck(k); return; }
       catch(e){
         if(v != null && isQuotaErr(e) && quotaShed(k)){
           try{ localStorage.setItem(k, v); sliceBytes[k] = v; return; }catch(e2){}
@@ -2580,6 +2628,12 @@
       try{ localStorage.setItem("gurbani-reader:probe", "1"); localStorage.removeItem("gurbani-reader:probe"); }
       catch(e){ probeOkFlag = false; try{ rlog("error", "store.probe.fail", { msg: String(e && e.message || e).slice(0, 80) }); }catch(_){} }
       var hadMetaPre = !!cm;   /* meta as found, before migrate() can create it */
+      /* a FRESH device (§5.2, row 95): no store meta, no Paath list,
+         no focus record — nothing of the reader's own exists here
+         yet. Computed before migrate() can create any of it. */
+      bootFreshFlag = !hadMetaPre && !lsR("gurbani-reader:paaths-v1") && !lsR("gurbani-reader:focus-v1")
+        && !lsR("gurbani-reader:last-v1") && !lsR("gurbani-reader:recent-v1")
+        && !(sections && Object.keys(sections).length);
       if(!cm || cm.schemaV !== SCHEMA_V) migrate();
       /* boot integrity (§5.7): validate every slice's shape;
          quarantine + rebuild whatever fails (see bootValidate) */
@@ -2788,6 +2842,15 @@
       if(!sec || !line || typeof line.idx !== "number" || line.item == null) return false;
       if(sec.indexOf("paath:") === 0 && line.mode === "bani") return false;   /* a Bani line is never a Paath head */
       if(reason === "seed" && !opts.userOpen){ try{ rlog("warn", "core.sethead", { why: "seed-not-user-open", section: sec }); }catch(e){} return false; }
+      /* a tombstone is permanent at this door (§1.2): no write of
+         any reason lands on a deleted section — not a local move,
+         not a remote record, not a journal repair, not a restore
+         (restore filters first, and this is its backstop). The
+         only doors that touch a tombstoned section are tombstone()
+         itself and restoreTombstone (W9); undelete, when the owner
+         rules it in (row 96), re-creates under a NEW id and never
+         writes here either */
+      if(tombstoneOf(sec)){ try{ rlog("warn", "core.sethead", { why: "tombstoned", section: sec }); }catch(e){} return false; }
       var cur = getRaw(sec);
       var sameLine = !!(cur && cur.mode === line.mode && cur.item === line.item && cur.idx === line.idx);
       /* a CONFIRM is not activity: writing the head to the line it
@@ -2947,6 +3010,58 @@
       saveSections();
       try{ rlog("info", "core.tombstone", { section: sec }); }catch(e){}
     }
+    /* RESTORE's tombstone door (§4.5, W9): re-apply a backup
+       file's tombstone WITH its own stamp — a tombstone is a fact
+       with a time, and re-applying it means installing that fact,
+       not minting a fresh deletion. A newer local fact (a head or
+       a tombstone stamped at/after it) stands. */
+    function restoreTombstone(sec, deletedAt, dev){
+      init();
+      compareSlices();
+      if(typeof deletedAt !== "number" || !isFinite(deletedAt)) return false;
+      var cur = sections[sec];
+      if(cur && (cur.actTs || 0) >= deletedAt) return false;
+      sections[sec] = { v: 3, deletedAt: deletedAt, actTs: deletedAt, dev: dev || cid() };
+      saveSections();
+      try{ rlog("info", "core.tombstone", { section: sec, via: "restore" }); }catch(e){}
+      return true;
+    }
+    /* RESTORE (§1.2, §4.5 — W9, a genuine-user writer): the
+       owner's picked backup file, validated WHOLE before anything
+       is applied (an invalid file changes nothing), then applied
+       through the ordinary doors — tombstones re-applied first
+       (they filter the heads), the catalogue via LIST_SET's
+       setCatalogue, heads via the remote door with their own
+       stamps/reasons, under the ordinary winner rule (a newer
+       local head stands). Journal bests ride the file as archive
+       (§4.5's archive rule); they are not re-applied — the journal
+       is a recovery mechanism, not a record. */
+    function restoreFromFile(file){
+      if(!file || typeof file !== "object" || Array.isArray(file) || file.kind !== "gurbani-reader-record" || file.v !== 1) return { ok: false, why: "not-a-record" };
+      var cat = file.catalogue, secs = file.sections, del = file.deleted || {};
+      if(!cat || typeof cat !== "object" || !Array.isArray(cat.list)) return { ok: false, why: "catalogue" };
+      for(var i = 0; i < cat.list.length; i++){ var p = cat.list[i]; if(!p || typeof p.id !== "string" || typeof p.name !== "string") return { ok: false, why: "catalogue" }; }
+      if(!secs || typeof secs !== "object" || Array.isArray(secs)) return { ok: false, why: "sections" };
+      for(var sec in secs){ var r = secs[sec]; if(!r || typeof r !== "object" || typeof r.idx !== "number" || r.item == null || typeof r.actTs !== "number") return { ok: false, why: "sections" }; }
+      if(!del || typeof del !== "object" || Array.isArray(del)) return { ok: false, why: "deleted" };
+      for(var did in del){ if(typeof del[did] !== "number") return { ok: false, why: "deleted" }; }
+      var applied = [], kept = [];
+      for(var dId in del) restoreTombstone("paath:" + dId, del[dId], file.dev || null);
+      setCatalogue({ list: cat.list, current: cat.current || null, defName: cat.defName || null });
+      for(var sec2 in secs){
+        var rec = secs[sec2];
+        var tomb = tombstoneOf(sec2);
+        if(tomb && (rec.actTs || 0) <= tomb.deletedAt){ kept.push(sec2); continue; }   /* a restored picture cannot resurrect a deleted Paath */
+        var local = getRaw(sec2);
+        if(local && (local.actTs || 0) >= (rec.actTs || 0)){ kept.push(sec2); continue; }
+        var okH = setHead(sec2, { mode: rec.mode, item: rec.item, idx: rec.idx, start: rec.start, pv: rec.pv || null }, "remote",
+          { actTs: rec.actTs, dev: rec.dev || "", intentTs: rec.intentTs || 0,
+            soff: (typeof rec.soff === "number" ? rec.soff : undefined), leaseAt: (typeof rec.leaseAt === "number" ? rec.leaseAt : undefined), silent: true });
+        (okH ? applied : kept).push(sec2);
+      }
+      try{ rlog("info", "store.restore", { applied: applied.length, kept: kept.length }); }catch(e){}
+      return { ok: true, applied: applied, kept: kept };
+    }
     function noteServerStamp(atMs){
       if(typeof atMs !== "number" || !isFinite(atMs)) return;
       var off = atMs - Date.now();
@@ -3096,6 +3211,7 @@
         case "SECTION_ENTER": return installLive(action.section);
         case "SECTION_DELETE": tombstone(action.section); return true;
         case "LIST_SET": setCatalogue(action.data || {}); return true;
+        case "RESTORE": return restoreFromFile(action.file);
         case "PREF_SET": return prefSet(action.key, action.value, action.source);
         case "VIEW_SET": viewSet(action.worldKey, action.view); return true;
         case "JOURNAL_REPAIR": return repairFromJournal(action.section);
@@ -3154,9 +3270,10 @@
     }
     return { get: get, getRaw: getRaw, setHead: setHead, dispatch: dispatch, installLive: installLive,
       probeOk: function(){ return probeOkFlag; },
+      bootFresh: function(){ return bootFreshFlag; },
       secFieldOf: function(sec){ return sec === "free" ? "sec_free" : (sec.indexOf("paath:") === 0 ? "sec_paath_" + sec.slice(6) : "sec_bani_" + sec.slice(5)); },
       secFromField: function(f){ if(f === "sec_free") return "free"; if(f.indexOf("sec_paath_") === 0) return "paath:" + f.slice(10); if(f.indexOf("sec_bani_") === 0) return "bani:" + f.slice(9); return null; },
-      journalBest: journalBest, repairFromJournal: repairFromJournal, tombstone: tombstone,
+      journalBest: journalBest, repairFromJournal: repairFromJournal, tombstone: tombstone, restoreTombstone: restoreTombstone,
       tombstoneOf: tombstoneOf, touchRecent: touchRecent, recent: recent, curSection: curSection,
       secName: secName, noteServerStamp: noteServerStamp, winner: winner, remoteWins: remoteWins,
       estServerNow: estServerNow, calibrated: calibrated, tombstones: tombstones,
@@ -3164,6 +3281,7 @@
       recToGlf: recToGlf, cid: cid, reset: reset, project: project,
       prefGet: prefGet, prefSet: prefSet, prefsAll: prefsAll,
       catalogue: catalogue, setCatalogue: setCatalogue, viewSet: viewSet, viewGet: viewGet, flushView: flushView,
+      lsBytes: lsBytesTotal,
       layoutGet: layoutGet, layoutSet: layoutSet,
       writeKey: lsW, readKey: lsR, tabSync: tabSync };
   })();
@@ -3398,6 +3516,7 @@
     });
   }
   buildBaniGrid(grid, closeSheet);
+  paintBaniPins();
   buildBaniGrid($("popBaniGrid"), closeAngPop);
   /* ---------- viewed-item tracking + the island ----------
      While the reader browses the stream by hand, the pager centre and a
@@ -3816,7 +3935,15 @@
       var stored = [];
       try{ stored = JSON.parse(localStorage.getItem(RLOG_KEY) || "[]"); if(!Array.isArray(stored)) stored = []; }catch(e){}
       var seenK = {}, merged = [];
-      stored.concat(rlogBuf).forEach(function(e){ if(!e) return; var k = (e.t || 0) + "|" + (e.sid || ""); if(seenK[k]) return; seenK[k] = 1; merged.push(e); });
+      /* the dedupe key must identify the ENTRY, not just its
+         millisecond: a settle burst logs several different events
+         inside one millisecond of one session, and a (t, sid) key
+         silently ate every one after the first (found by the
+         row-95 gate — land.fresh vanished from the ring whenever
+         it shared a millisecond with a sibling). Identical
+         duplicates (same t, sid, ev and payload) are still merged,
+         which is all the cross-tab case ever produces */
+      stored.concat(rlogBuf).forEach(function(e){ if(!e) return; var k = (e.t || 0) + "|" + (e.sid || "") + "|" + (e.ev || "") + "|" + JSON.stringify(e.d || null); if(seenK[k]) return; seenK[k] = 1; merged.push(e); });
       merged.sort(function(a, b){ return (a.t || 0) - (b.t || 0); });
       rlogBuf = merged.slice(-RLOG_CAP);
       localStorage.setItem(RLOG_KEY, JSON.stringify(rlogBuf));
@@ -3857,14 +3984,59 @@
     });
     return [head].concat(lines).join("\n");
   }
+  /* the share-safe tier (§7, row 94): the DEFAULT share action.
+     A full export is a complete practice diary — second-by-second
+     play/pause events with Bani and position, persistent writer
+     CIDs that link sessions across files, device fingerprints.
+     The forensic tier stays (debugging runs on it), but sharing
+     produces this tier unless the owner deliberately chooses the
+     full one: CIDs/dev/device names are replaced by pseudonyms
+     consistent WITHIN THIS FILE ONLY, the UA is dropped to its
+     platform class ("Chrome · Android"), and every timestamp is
+     shifted by one per-file random offset — relative intervals
+     preserved, absolutes obscured. Redaction is automatic in the
+     share path, never a manual step. */
+  function logTextSafe(){
+    var p2 = function(x){ return String(x).padStart(2, "0"); };
+    var offMin = -new Date().getTimezoneOffset();
+    var offStr = "UTC" + (offMin < 0 ? "-" : "+") + p2(Math.floor(Math.abs(offMin) / 60)) + ":" + p2(Math.abs(offMin) % 60);
+    var shift = Math.round((2 + Math.random() * 70) * 3600000) * (Math.random() < 0.5 ? -1 : 1);
+    var pseudo = {}, pseudoN = 0;
+    var pseud = function(v){ if(typeof v !== "string" || !v) return v; if(!pseudo[v]) pseudo[v] = "device-" + (++pseudoN); return pseudo[v]; };
+    var platformClass = function(ua){
+      var s = String(ua || "");
+      var br = /Edg\//.test(s) ? "Edge" : /OPR\//.test(s) ? "Opera" : /Chrome\//.test(s) ? "Chrome" : /Firefox\//.test(s) ? "Firefox" : /Safari\//.test(s) ? "Safari" : "Browser";
+      var os = /Android/.test(s) ? "Android" : /iPhone/.test(s) ? "iPhone" : /iPad/.test(s) ? "iPad" : /Windows/.test(s) ? "Windows" : /Macintosh|Mac OS/.test(s) ? "Mac" : /Linux/.test(s) ? "Linux" : "";
+      return os ? (br + " · " + os) : br;
+    };
+    var cleanD = function(d){
+      if(!d || typeof d !== "object") return d;
+      var out = {};
+      for(var k in d){
+        if(k === "dev" || k === "cid" || k === "by" || k === "from" || k === "name") out[k] = pseud(d[k]);
+        else if(k === "ua") out[k] = platformClass(d[k]);
+        else out[k] = d[k];
+      }
+      return out;
+    };
+    var head = "# Gurbani Reader log (share-safe) — device ids replaced, times shifted by a fixed offset · all times UTC · device offset " + offStr + " · exported " + new Date(Date.now() + shift).toISOString();
+    var lines = rlogLoad().map(function(e){
+      var dt = new Date((e.t || 0) + shift);
+      return dt.getUTCFullYear() + "-" + p2(dt.getUTCMonth() + 1) + "-" + p2(dt.getUTCDate()) + " " +
+        p2(dt.getUTCHours()) + ":" + p2(dt.getUTCMinutes()) + ":" + p2(dt.getUTCSeconds()) +
+        " [" + (e.sid || "?") + "] " + String(e.lv).toUpperCase() + " " + e.ev + (e.d ? " " + JSON.stringify(cleanD(e.d)) : "");
+    });
+    return [head].concat(lines).join("\n");
+  }
+  window.__readerLogSafe = logTextSafe;
   function openLogs(){ var o = $("logOverlay"), t = $("logText"); if(!o || !t) return; rlogSave(); t.textContent = logText() || "(no logs yet)"; o.hidden = false; }
   function closeLogs(){ var o = $("logOverlay"); if(o) o.hidden = true; }
   (function(){
     var b = $("logBtn"); if(b) b.addEventListener("click", openLogs);
     var c = $("logClose"); if(c) c.addEventListener("click", closeLogs);
-    var cp = $("logCopy"); if(cp) cp.addEventListener("click", function(){ var t = logText(); if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function(){ toastMsg("Logs copied"); }, function(){ toastMsg("Copy failed"); }); });
+    var cp = $("logCopy"); if(cp) cp.addEventListener("click", function(){ var t = logTextSafe(); if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function(){ toastMsg("Logs copied (share-safe)"); }, function(){ toastMsg("Copy failed"); }); });
     var dl = $("logDownload"); if(dl) dl.addEventListener("click", function(){
-      var t = logText(); if(!t){ toastMsg("No logs yet"); return; }
+      var t = logTextSafe(); if(!t){ toastMsg("No logs yet"); return; }
       try{
         var now = new Date(), p2 = function(x){ return String(x).padStart(2, "0"); };
         var fname = "gurbani-reader-log-" + now.getUTCFullYear() + p2(now.getUTCMonth() + 1) + p2(now.getUTCDate()) + "-" + p2(now.getUTCHours()) + p2(now.getUTCMinutes()) + ".txt";   /* the filename is UTC too (row 54) */
@@ -3872,8 +4044,23 @@
         var a = document.createElement("a"); a.href = url; a.download = fname;
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
-        toastMsg("Log downloaded");
+        toastMsg("Log downloaded (share-safe)");
       }catch(e){ toastMsg("Download failed — use Copy"); }
+    });
+    var lf = $("logFull"); if(lf) lf.addEventListener("click", function(){
+      /* the full tier is a DELIBERATE choice (§7): the overlay's
+         note names its sensitivity — this file shows your reading
+         times and places exactly as they happened */
+      var t = logText(); if(!t){ toastMsg("No logs yet"); return; }
+      try{
+        var now = new Date(), p2 = function(x){ return String(x).padStart(2, "0"); };
+        var fname = "gurbani-reader-log-full-" + now.getUTCFullYear() + p2(now.getUTCMonth() + 1) + p2(now.getUTCDate()) + "-" + p2(now.getUTCHours()) + p2(now.getUTCMinutes()) + ".txt";
+        var url = URL.createObjectURL(new Blob([t], { type: "text/plain" }));
+        var a = document.createElement("a"); a.href = url; a.download = fname;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+        toastMsg("Full log downloaded");
+      }catch(e){ toastMsg("Download failed"); }
     });
     var cl = $("logClear"), logClearArm = false, logClearArmTimer = null;
     if(cl) cl.addEventListener("click", function(){
@@ -3892,6 +4079,79 @@
     var o = $("logOverlay"); if(o) o.addEventListener("click", function(e){ if(e.target === o) closeLogs(); });
   })();
   rlog("info", "app.boot", { sid: RLOG_SID, name: (typeof sessionName === "function" ? sessionName() : ""), ua: String(navigator.userAgent || "").slice(0, 80) });
+  /* the boot storage witness (§7, row 89): lsBytes is the store's
+     own measured aggregate (§5.4 — serialised bytes, counted by the
+     store); the estimate() figures ride beside it, labelled by
+     their presence as what they are — the quota-managed tier
+     (caches), never the store's size. persisted is read back, not
+     assumed (§5.5's per-engine row). */
+  try{
+    var bootLsBytes = (typeof ReaderCore !== "undefined" && ReaderCore.lsBytes) ? ReaderCore.lsBytes() : 0;
+    if(navigator.storage && navigator.storage.estimate){
+      navigator.storage.estimate().then(function(est){
+        var prP = null;
+        try{ prP = navigator.storage.persisted ? navigator.storage.persisted() : null; }catch(e){}
+        Promise.resolve(prP).then(function(p){
+          try{ rlog("info", "storage.estimate", { usage: (est && est.usage) || 0, quota: (est && est.quota) || 0, persisted: !!p, lsBytes: bootLsBytes }); }catch(e){}
+        }, function(){ try{ rlog("info", "storage.estimate", { usage: (est && est.usage) || 0, quota: (est && est.quota) || 0, lsBytes: bootLsBytes }); }catch(e){} });
+      }, function(){ try{ rlog("info", "storage.estimate", { lsBytes: bootLsBytes }); }catch(e){} });
+    } else {
+      rlog("info", "storage.estimate", { lsBytes: bootLsBytes });
+    }
+  }catch(e){}
+  /* private / ephemeral browsing (§5.5, row 99): no cross-boot
+     detection exists or is kept — private storage is wiped between
+     boots, so no counter could ever distinguish "repeatedly
+     privately booting" from a first normal boot (the round-1
+     formulation was withdrawn as unimplementable). The judgement
+     is made on THIS boot, from evidence this boot itself produces:
+     the §10.6 storage probe's result + the persistence heuristics
+     (the persisted() read-back and the estimate()/quota shape for
+     the engine). An ephemeral boot is told on THIS visit, while
+     there is still time to act on it; a normal profile's first
+     boot judges durable and shows nothing. */
+  var storageJudge = {
+    signals: function(){
+      var s = { probeOk: true, persisted: null, quota: 0 };
+      try{ s.probeOk = (typeof ReaderCore !== "undefined" && ReaderCore.probeOk) ? ReaderCore.probeOk() : true; }catch(e){}
+      return s;
+    },
+    judge: function(s){
+      if(!s || s.probeOk === false) return { ephemeral: true, why: "probe" };
+      if(s.persisted === false && s.quota > 0 && s.quota < 512 * 1024 * 1024) return { ephemeral: true, why: "quota-shape" };
+      return { ephemeral: false, why: "durable" };
+    },
+    _set: null,   /* designed test handle (the R-nightperm pattern): substitutes this boot's signal set — environment signals are not something a test's wall clock can provide */
+    state: null,
+    rerun: null
+  };
+  window.__readerStorageJudge = storageJudge;
+  try{
+    var judgeRun = function(){
+      var s = storageJudge._set || storageJudge.signals();
+      var finish = function(){
+        var v = storageJudge.judge(s);
+        storageJudge.state = { ephemeral: v.ephemeral, why: v.why };
+        try{ rlog(v.ephemeral ? "warn" : "info", "storage.judge", { ephemeral: v.ephemeral, why: v.why }); }catch(e){}
+        try{
+          if(window.__libNote){
+            if(v.ephemeral) window.__libNote.set("storage-ephemeral", "This window won't keep your places after it closes — reading works, but anything saved here goes away with the window.");
+            else window.__libNote.clear("storage-ephemeral");
+          }
+        }catch(e){}
+      };
+      if(storageJudge._set){ finish(); return; }
+      if(navigator.storage && navigator.storage.estimate){
+        navigator.storage.estimate().then(function(est){
+          s.quota = (est && est.quota) || 0;
+          var prP = null; try{ prP = navigator.storage.persisted ? navigator.storage.persisted() : null; }catch(e){}
+          Promise.resolve(prP).then(function(p){ s.persisted = (p == null ? null : !!p); finish(); }, function(){ finish(); });
+        }, function(){ finish(); });
+      } else finish();
+    };
+    storageJudge.rerun = judgeRun;
+    judgeRun();
+  }catch(e){}
   /* which Paaths are playing on OTHER devices right now, learned
      from their records as they land (see notePresence): recId ->
      {by, at} with at = the record's server stamp; a marker older
@@ -4715,18 +4975,131 @@
     return previewText(lineTextAt(g.item, g.idx));
   }
   var paathEditing = null, paathEditList = null;
+  /* cache-first data read (§4.2): a pinned section's data file is
+     consulted in Cache Storage before the network, so a kept
+     section opens offline; an unpinned file simply misses the
+     cache and loads exactly as it always did */
+  function dataFetch(url){
+    if(!("caches" in window)) return fetch(url);
+    return caches.open("reader-data-v1").then(function(c){ return c.match(url, { ignoreSearch: true }); }).then(function(r){
+      return r || fetch(url);
+    }, function(){ return fetch(url); });
+  }
+  /* ---------- pinning (§4.2 tier (3), row 100) ----------
+     "Keep on this device" makes the pin explicit: the section's
+     reading media is written to Cache Storage NOW, at full size,
+     and held until unpinned or erased. The flag is device-local
+     and never synced (§2.1 — a pin is a fact about THIS device).
+     A pin names the section's CURRENT reading media: a Bani's
+     audio + data; a Paath's current-Ang audio, the next Ang's
+     audio, and the Ang's data chunk. (A whole 1,430-Ang Paath
+     cannot be pinned under §4.1's own 400 MB ceiling — the pin
+     keeps the section's place.) The cached/not-cached state shown
+     on the row is READ from Cache Storage, never asserted from
+     the flag: an evicted pin shows as not-kept, by name. */
+  var PINS_KEY = "gurbani-reader:pins-v1";
+  function pinsLoad(){ try{ return JSON.parse(lsGet(PINS_KEY) || "{}") || {}; }catch(e){ return {}; } }
+  function pinsSave(p){ try{ lsSet(PINS_KEY, JSON.stringify(p)); }catch(e){} }
+  function pinTargets(sec){
+    var out = [];
+    if(sec.indexOf("bani:") === 0){
+      var b = baniById(sec.slice(5)); if(!b) return out;
+      out.push({ url: baniAudioUrl(b), cache: "reader-audio-v1" });
+      out.push({ url: baniDataUrl(b), cache: "reader-data-v1" });
+    } else if(sec.indexOf("paath:") === 0){
+      var rec = null; try{ rec = ReaderCore.get(sec); }catch(e){}
+      var item = (rec && rec.item) || 1;
+      out.push({ url: angAudioUrl(item), cache: "reader-audio-v1" });
+      if(item < 1430) out.push({ url: angAudioUrl(item + 1), cache: "reader-audio-v1" });
+      out.push({ url: chunkJsonUrl(chunkFor(item)), cache: "reader-data-v1" });
+    }
+    return out;
+  }
+  function pinCachedState(sec){   /* Promise<true|false|null>: null = this engine has no Cache Storage */
+    if(!("caches" in window)) return Promise.resolve(null);
+    var tg = pinTargets(sec); if(!tg.length) return Promise.resolve(false);
+    return Promise.all(tg.map(function(t){
+      return caches.open(t.cache).then(function(c){ return c.match(t.url, { ignoreSearch: true }); }).then(function(r){ return !!r; }, function(){ return false; });
+    })).then(function(rs){ return rs.every(function(x){ return x; }); }, function(){ return false; });
+  }
+  function pinSection(sec){
+    if(!("caches" in window)) return Promise.resolve(false);
+    var tg = pinTargets(sec); if(!tg.length) return Promise.resolve(false);
+    return Promise.all(tg.map(function(t){
+      return fetch(t.url).then(function(r){ if(!r.ok) throw new Error("http " + r.status); return caches.open(t.cache).then(function(c){ return c.put(t.url, r); }); });
+    })).then(function(){
+      var p = pinsLoad(); p[sec] = true; pinsSave(p);
+      try{ rlog("info", "cache.pin", { section: sec, files: tg.length }); }catch(e){}
+      return true;
+    });
+  }
+  function unpinSection(sec){
+    var tg = pinTargets(sec);
+    var p = pinsLoad(); delete p[sec]; pinsSave(p);
+    if(!("caches" in window)) return Promise.resolve(true);
+    return Promise.all(tg.map(function(t){
+      return caches.open(t.cache).then(function(c){ return c.delete(t.url, { ignoreSearch: true }); }).then(function(){}, function(){});
+    })).then(function(){ try{ rlog("info", "cache.unpin", { section: sec }); }catch(e){} return true; });
+  }
+  window.__readerPins = { load: pinsLoad, targets: pinTargets, state: pinCachedState, pin: pinSection, unpin: unpinSection };
+  function paintPinStates(){
+    var pins = pinsLoad();
+    var els = document.querySelectorAll("[data-pin-state]");
+    for(var i = 0; i < els.length; i++){
+      (function(el){
+        var sec = el.getAttribute("data-pin-state");
+        pinCachedState(sec).then(function(st){
+          var txt = st === null ? "can't be kept on this browser" : st ? "kept on this device ✓" : (pins[sec] ? "not kept — tap Keep to try again" : "not kept on this device");
+          el.textContent = el.classList.contains("paath-sub") ? txt : (" · " + txt);
+        });
+      })(els[i]);
+    }
+    var btns = document.querySelectorAll("[data-pin]");
+    for(var j = 0; j < btns.length; j++) btns[j].textContent = pins[btns[j].getAttribute("data-pin")] ? "Stop keeping" : "Keep on this device";
+  }
+  document.addEventListener("click", function(ev){
+    var b = ev.target && ev.target.closest ? ev.target.closest("[data-pin]") : null;
+    if(!b) return;
+    var sec = b.getAttribute("data-pin");
+    if(pinsLoad()[sec]){ unpinSection(sec).then(function(){ paintPinStates(); toastMsg("No longer kept on this device"); }); }
+    else {
+      b.textContent = "Keeping…";
+      pinSection(sec).then(function(ok){ paintPinStates(); toastMsg(ok ? "Kept on this device" : "Couldn't keep it — check your connection"); }, function(){ paintPinStates(); toastMsg("Couldn't keep it — check your connection"); });
+    }
+  });
+  function paintBaniPins(){
+    var host = $("baniPins"); if(!host) return;
+    host.innerHTML = "";
+    BANIS.forEach(function(b){
+      var sec = "bani:" + b.id;
+      var row = document.createElement("div"); row.className = "paath-row";
+      var txt = document.createElement("span"); txt.className = "paath-text";
+      var nm = document.createElement("span"); nm.className = "paath-name"; nm.textContent = b.en;
+      var sub = document.createElement("span"); sub.className = "paath-sub"; sub.setAttribute("data-pin-state", sec);
+      txt.appendChild(nm); txt.appendChild(sub);
+      var btn = document.createElement("button"); btn.className = "ang-go"; btn.type = "button"; btn.style.flex = "none";
+      btn.setAttribute("data-pin", sec); btn.textContent = "Keep on this device";
+      row.appendChild(txt); row.appendChild(btn);
+      host.appendChild(row);
+    });
+    paintPinStates();
+  }
   function buildPaathLists(){
     var notes = document.querySelectorAll("[data-paath-note]");
     var cur = paathData.current ? paathById(paathData.current) : null;
     for(var n=0;n<notes.length;n++) notes[n].textContent = detour ? "Default — just reading · not in a Paath" : ("Current · " + (cur ? cur.name : ""));
     var lists = document.querySelectorAll("[data-paath-list]");
     for(var c=0;c<lists.length;c++){
+      var inLib = !!lists[c].closest(".sheet");   /* pin controls live on the Library's rows (§13 row 100), not in the switcher popups */
+      var offeredDone = false;
       var html = "";
       var row = function(id, name){
         /* in free reading the Default row above is the current one —
            the underlying tracker is not (the popup guards the same way) */
         var isCur = !detour && paathData.current === id;
-        html += '<div class="paath-row' + (isCur ? " current" : "") + '" data-paath-row="' + (id || "") + '">';
+        var isOffered = !offeredDone && !!(window.__freshLand && window.__freshLand.offer);
+        if(isOffered) offeredDone = true;
+        html += '<div class="paath-row' + (isCur ? " current" : "") + (isOffered ? " offered" : "") + '" data-paath-row="' + (id || "") + '">';
         html += '<span class="paath-dot" aria-hidden="true"></span>';
         if(paathEditing !== null && paathEditing === id){
           html += '<input class="paath-input" data-paath-input maxlength="40" value="' + esc(name) + '" aria-label="Paath name" />';
@@ -4735,12 +5108,14 @@
           var pv2 = paathPreview(id);
           html += '<span class="paath-text"><span class="paath-name" title="' + esc(name) + '">' + esc(name) + '</span><span class="paath-sub">' + esc(paathPlaceLabel(id)) + '</span>' + (pv2 ? '<span class="paath-pv">' + esc(pv2) + '</span>' : '') + paathLiveHTML(id) + '</span>';
           html += '<button class="paath-edit" data-paath-edit aria-label="Rename ' + esc(name) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4.2 1.2L5 16Z"/></svg></button>';
+          if(inLib) html += '<button class="ang-go" data-pin="paath:' + id + '" type="button" style="flex:none">Keep on this device</button><span class="pin-state" data-pin-state="paath:' + id + '"></span>';
         }
         html += '</div>';
       };
       html += '<div class="paath-row paath-free' + (detour ? " current" : "") + '" data-paath-free><span class="paath-text"><span class="paath-name">Default</span><span class="paath-sub">Just reading · not a Paath</span></span></div>';
       paathData.list.forEach(function(pt){ row(pt.id, pt.name); });
       lists[c].innerHTML = html;
+      if(inLib) paintPinStates();
     }
     if(paathEditing){
       /* both lists render an input while editing — focus the one in
@@ -5511,7 +5886,7 @@
     state.titlePa = b.pa; state.titleEn = b.en;
     pauseAudio(); setLoading(b.pa); window.scrollTo(0,0); showBars();
     var url = BASE + "/data/" + b.folder + "/" + b.file + ".json";
-    fetch(url).then(function(r){ if(!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    dataFetch(url).then(function(r){ if(!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
     .then(function(json){
       if(token !== state.loadToken) return;
       var groups = normalize(json);
@@ -5783,7 +6158,7 @@
     var token = state.loadToken;
     var c = chunkFor(ang);
     var url = chunkJsonUrl(c);
-    fetch(url).then(function(r){ if(!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    dataFetch(url).then(function(r){ if(!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
     .then(function(json){
       if(token !== state.loadToken || state.mode !== "ang"){ state.appending = false; return null; }
       var data = json.angs && json.angs[String(ang)];
@@ -5830,7 +6205,7 @@
     state.prepending = true;
     var token = state.loadToken;
     var c = chunkFor(ang);
-    fetch(chunkJsonUrl(c)).then(function(r){ if(!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    dataFetch(chunkJsonUrl(c)).then(function(r){ if(!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
     .then(function(json){
       if(token !== state.loadToken || state.mode !== "ang"){ state.prepending = false; return null; }
       var data = json.angs && json.angs[String(ang)];
@@ -6052,7 +6427,7 @@
     if(state.streamBanis.indexOf(id) >= 0){ if(opts.play){ switchAudioToBani(id, true); if(opts.rollover) trackKick(); else scrollToBaniStart(id); } return; }
     state.appendingBani = true;
     var token = state.loadToken;
-    fetch(baniDataUrl(b)).then(function(r){ if(!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    dataFetch(baniDataUrl(b)).then(function(r){ if(!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
     .then(function(json){
       state.appendingBani = false;
       if(token !== state.loadToken || state.mode !== "bani") return;
@@ -6079,7 +6454,7 @@
     if(state.streamBanis.indexOf(id) >= 0) return;
     state.prependingBani = true;
     var token = state.loadToken;
-    fetch(baniDataUrl(b)).then(function(r){ if(!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    dataFetch(baniDataUrl(b)).then(function(r){ if(!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
     .then(function(json){
       state.prependingBani = false;
       if(token !== state.loadToken || state.mode !== "bani") return;
@@ -6213,7 +6588,7 @@
     pauseAudio(); setLoading(paTitle); window.scrollTo(0,0); showBars();
     var c = chunkFor(ang);
     var url = chunkJsonUrl(c);
-    fetch(url).then(function(r){ if(!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    dataFetch(url).then(function(r){ if(!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
     .then(function(json){
       if(token !== state.loadToken) return null;
       var data = json.angs && json.angs[String(ang)];
@@ -6744,6 +7119,10 @@
        the playing interval or a later pause to catch up, so a seek
        made while paused was lost on refresh/navigation. */
     if(destLi != null) saveFocusLine(destLi, "jump");
+    /* row 91 (§2.2 as amended): the seek-bar commit is seek-class —
+       its publication coalesces to the 5 s scheduled floor, so a
+       scrubbing session cannot burn the day's budget at flush pace */
+    try{ if(window.__readerSync && window.__readerSync.seekFlush) window.__readerSync.seekFlush(); }catch(e){}
     state.seeking = false;
   });
   /* a drag released off the control (or a cancelled gesture) can end
@@ -7756,6 +8135,40 @@
      world the reader is in — rebuild them now so the DOM agrees with
      the booted world even before any surface opens */
   buildPaathLists();
+  /* fresh-device first screen (§5.2, row 95 — the decision-
+     independent part): a device with nothing of its own opens on
+     the Library, not on a blank first Bani, and when the household
+     picture settles the sync engine lands it on the household's
+     most recent place (the max-actTs head) — arriving AT the head
+     through the normal restore primitives, minting no head and
+     pushing nothing (see freshLandCheck in the sync engine). If
+     the reader navigates first, or starts a head of his own here,
+     no landing happens. Which world an ESTABLISHED device opens
+     in is the separate boot-world decision — untouched here. */
+  if(ReaderCore.bootFresh && ReaderCore.bootFresh()){
+    window.__freshLand = { pending: true, navigated: false, bootAt: Date.now() };
+    try{ openSheet(); showMenuPanel("library"); }catch(e){}
+    try{ rlog("info", "land.fresh.open", {}); }catch(e){}
+  }
+  document.addEventListener("click", function(ev){
+    var fl = window.__freshLand;
+    if(!fl || !fl.pending) return;
+    var t = ev.target;
+    if(t && t.closest && t.closest("[data-paath-row],[data-paath-free],.bani-btn,#angGo,#libraryBack,.sheet-close,[data-pin]")) fl.navigated = true;
+  }, true);
+  window.__freshLandTo = function(sec, rec){
+    try{
+      if(sec === "free"){ detour = true; }
+      else if(sec.indexOf("paath:") === 0){ detour = false; paathData.current = sec.slice(6); savePaathData(); }
+      ReaderCore.installLive(sec);
+      try{ ReaderCore.touchRecent(sec); }catch(e){}   /* the landed section is now this device's own current world, as a switch would leave it */
+      var kind = rec.itemKind === "bani" ? "bani" : "ang";
+      var pl = { mode: kind, ang: kind === "ang" ? rec.item : null, id: kind === "bani" ? rec.item : null, y: 0, t: rec.t || rec.start || 0, ts: Date.now(), fl: { item: rec.item, idx: rec.idx, start: rec.start, src: "view" } };
+      closeSheet();
+      restoreFromPlace(pl);
+      buildPaathLists();
+    }catch(e){ try{ rlog("error", "land.fresh.fail", { msg: String(e && e.message || e).slice(0, 80) }); }catch(_){} }
+  };
 
   /* ---------- Google sign-in + cloud sync (sync4) ----------
      Optional, and invisible when unused. localStorage stays the source
@@ -7899,11 +8312,19 @@
        Firestore Spark: 20,000 writes/day for the PROJECT, shared
        with the Nitnem Tracker (reserve 5,000) and a safety margin
        (1,000) — the Reader household envelope is 14,000/day, the
-       per-device cap 6,000, derated by the number of devices seen.
-       The counter increments ONLY when a set() is actually issued
+       per-device cap a flat 6,000. (Round-1 synthesis, adjudication
+       A3: the household derate + presence report-summing layer is
+       DELETED — it manufactured false exhaustion from yesterday's
+       ghost devices; the whole enforcement is this per-device
+       counter, the three states, and server-exhaustion detection.
+       Devices report no budget figures on presence at all.)
+       The counter increments ONLY when a write is actually issued
        while the engine believes it is online (v3.1) — a deferred,
-       canon-empty, gate-held or offline round costs zero. */
-    var householdUsed = 0, devicesSeen = 1, presBudReported = null, lastBudgetState = "normal", budgetFloatShown = false;
+       canon-empty, gate-held or offline round costs zero — and the
+       counted event is ANY document write, whatever verb issued it
+       (row 90, data F4): a set(), an update() (presence, stop,
+       janitor), or a transaction commit (the §4.4 reseed). */
+    var lastBudgetState = "normal", budgetFloatShown = false;
     function budgetToday(){ /* the budget day is the QUOTA's day: the America/Los_Angeles calendar date (Firestore resets at midnight Pacific), built from Intl parts so no locale's string format can shift it (design §10.6) */
       try{ var parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date()); var y = "", mo = "", dy = ""; parts.forEach(function(p){ if(p.type === "year") y = p.value; else if(p.type === "month") mo = p.value; else if(p.type === "day") dy = p.value; }); if(y) return y + "-" + mo + "-" + dy; }catch(e){}
       return new Date().toDateString(); }
@@ -7912,13 +8333,10 @@
       if(m.budgetDay !== today) return { day: today, used: 0 };
       return { day: today, used: m.budgetUsed || 0 };
     }
-    function budgetCapEff(){ return Math.min(6000, Math.floor(14000 / Math.max(2, devicesSeen))); }
+    function budgetCapEff(){ return 6000; }   /* §2.5 as amended (A3): the per-device rail is flat — no household derate */
     function budgetStateEff(){
       var b = budgetMeta(), cap = budgetCapEff();
-      var st = b.used >= cap ? "exhausted" : (b.used >= cap * 0.7 ? "conserving" : "normal");
-      if(householdUsed >= 14000) st = "exhausted";
-      else if(householdUsed >= 9800 && st === "normal") st = "conserving";
-      return st;
+      return b.used >= cap ? "exhausted" : (b.used >= cap * 0.7 ? "conserving" : "normal");
     }
     function budgetCount(n){
       var b = budgetMeta();
@@ -8200,7 +8618,7 @@
     /* decision helpers + sync4 state, exposed for the test harness
        (the live sync paths need a real account and cannot run in a
        sandbox) */
-    window.__readerSync = { flushPush: flushPush, budgetToday: budgetToday, settingsKeyOf: settingsKeyOf, placeTsOf: placeTsOf, keysPristine: keysPristine, keysRich: keysRich, canonKeys: canonKeys, canonRec: canonRec, presPing: presPingSync, presLeave: presLeaveSync, stopPaath: stopPaathSync, leasePlay: leasePlay, errClass: classifySyncError, budgetState: budgetStateEff,
+    window.__readerSync = { flushPush: flushPush, seekFlush: seekFlush, exportRecord: buildRecordExport, budgetToday: budgetToday, settingsKeyOf: settingsKeyOf, placeTsOf: placeTsOf, keysPristine: keysPristine, keysRich: keysRich, canonKeys: canonKeys, canonRec: canonRec, presPing: presPingSync, presLeave: presLeaveSync, stopPaath: stopPaathSync, leasePlay: leasePlay, errClass: classifySyncError, budgetState: budgetStateEff,
       reconcile: function(){ reconcileNow(false); }, core: ReaderCore,
       state: function(){ return { inFlight: pushInFlight, recovering: recovering, owner: meta().ownerUid || null, everAccount: !!meta().everAccount }; } };
     function setNote(s){ if(note) note.textContent = s; }
@@ -8221,6 +8639,8 @@
     function paint(){
       if(user){ btn.textContent = "Sign out"; setNote("Signed in as " + (user.email || "") + " — place & Paaths sync to your account. Settings stay on each device."); }
       else { btn.textContent = "Sign in with Google"; setNote("Optional — sync your place & Sehaj Paaths across devices. Settings stay on each device."); }
+      try{ paintRecordRow(); }catch(e){}
+      try{ paintDatasets(); }catch(e){}
     }
     function syncedNote(){
       /* derived, not asserted (audit S12): a clean apply or a settled
@@ -8248,7 +8668,6 @@
        these strings by hand. */
     function presEntryField(cid){ return "p_" + cid; }
     function stopEntryField(cid){ return "s_" + cid; }
-    function budField(cid){ return "bud_" + cid; }
     function settingsKeyOf(lsKey){ var m = /gurbani-reader:([\w-]+)-v1/.exec(lsKey || ""); return m ? m[1] : null; }
     function recIdOfField(f){ return f === "rec_paaths" ? "paaths" : null; }
     /* the canonical synced form of a record: a deep copy with the
@@ -8341,17 +8760,38 @@
     var pushTimer = null, lastPushAt = 0;
     var pushInFlight = false, pushWanted = false, inFlightTimer = null, flightSeq = 0;
     var recovering = false, lastRecoverAt = 0, recoveries = 0;
+    /* seek-class coalescing (§2.2 rule 1 as amended, row 91, data
+       F5): a seek commit is not the durability class — the store
+       persists it locally at the transition (§5.1) regardless of
+       publication — so in Normal state a seek-class flush coalesces
+       to the 5 s scheduled floor instead of riding the 2 s flush
+       floor; a scrubbing session can no longer reach ~30 rounds/min.
+       seekHoldUntil is that floor as a deadline: pushNow defers
+       (once, to the deadline) while it stands, and only a genuine
+       flush-class call (pause/hide/switch/sign-out, via flushPush)
+       bypasses it — those keep the 2 s floor. In Conserving the
+       uniform 10 s flush floor already governs every class. */
+    var seekHoldUntil = 0, flushUrgent = false;
     function schedulePush(){
       if(pushTimer) return;
       var wait = Math.max(0, 1500 - (Date.now() - lastPushAt));
+      pushTimer = setTimeout(function(){ pushTimer = null; pushNow(); }, wait);
+    }
+    function seekFlush(){
+      var floor = budgetStateEff() === "conserving" ? 10000 : 5000;
+      var until = lastPushAt + floor;
+      if(until > seekHoldUntil) seekHoldUntil = until;
+      if(pushTimer){ clearTimeout(pushTimer); pushTimer = null; }
+      var wait = seekHoldUntil - Date.now();
+      if(wait <= 0){ seekHoldUntil = 0; pushNow(); return; }
       pushTimer = setTimeout(function(){ pushTimer = null; pushNow(); }, wait);
     }
     function flushPush(){
       var floor = budgetStateEff() === "conserving" ? 10000 : 2000;   /* §2.2: flush requests never fire inside the floor (10 s conserving, 2 s normal) */
       var wait = Math.max(0, floor - (Date.now() - lastPushAt));
       if(pushTimer){ clearTimeout(pushTimer); pushTimer = null; }
-      if(wait > 0){ pushTimer = setTimeout(function(){ pushTimer = null; pushNow(); }, wait); return; }
-      pushNow();
+      if(wait > 0){ pushTimer = setTimeout(function(){ pushTimer = null; flushUrgent = true; try{ pushNow(); } finally { flushUrgent = false; } }, wait); return; }
+      flushUrgent = true; try{ pushNow(); } finally { flushUrgent = false; }
     }
     function retryPush(){ if(retryTimer) return; retryTimer = setTimeout(function(){ retryTimer = null; pushNow(); }, 20000); }
     /* actively restart the Firestore transport: the standard cure
@@ -8377,6 +8817,17 @@
     }
     function pushNow(){
       if(!user || !db || applying || !hydrated) return;
+      if(cutActive()) return;   /* §5.3 step 6b: the deliberate cloud deletion stands until new activity postdates it */
+      /* row 91: a standing seek hold defers ordinary rounds to its
+         deadline; flush-class calls (flushUrgent) bypass it */
+      if(seekHoldUntil && !flushUrgent){
+        var shWait = seekHoldUntil - Date.now();
+        if(shWait > 0){
+          if(!pushTimer) pushTimer = setTimeout(function(){ pushTimer = null; pushNow(); }, shWait);
+          return;
+        }
+        seekHoldUntil = 0;
+      }
       /* Gemini §1, enforced at the door: the live dataset must
          BELONG to the signed-in account before anything leaves —
          a push that fires mid-switch can never carry one account's
@@ -8543,10 +8994,57 @@
     }
     var snb = $("syncNowBtn");
     if(snb) snb.addEventListener("click", function(){ reconcileNow(true); toastMsg("Syncing now…"); });
-    /* D13 (§5.3): erase THIS device's saved reading — the live
-       dataset only; other accounts' parked datasets and the cloud
-       are untouched. Two taps, the second within 4 s, so it can
-       never be a slip. */
+    /* ---------- erase, completed (§5.3 step 6, row 97) ----------
+       Erase is a real deletion, in the designed order: datasets
+       (the live dataset AND every parked dataset) → Firebase
+       sign-out → auth-storage clear. The order matters: an erase
+       that leaves the auth session in place is undone by the app's
+       own sync — the next settle pulls the cloud picture down and
+       silently repopulates the dataset just erased. The action
+       therefore does not report completion until the sign-out is
+       CONFIRMED by the auth listener; an erase that cannot confirm
+       sign-out says so and does not claim the device is clean.
+       Two taps, the second within 4 s, so it can never be a slip. */
+    var signOutWaiters = [];
+    function clearAuthStorage(){
+      try{
+        var ks = [];
+        for(var i = 0; i < localStorage.length; i++){ var k = localStorage.key(i); if(k && (k.indexOf("firebase:") === 0 || k.indexOf("firebaseui::") === 0)) ks.push(k); }
+        ks.forEach(function(k){ try{ localStorage.removeItem(k); }catch(e){} });
+      }catch(e){}
+      try{ if(window.indexedDB) indexedDB.deleteDatabase("firebaseLocalStorageDb"); }catch(e){}
+    }
+    function stashSlots(){
+      var out = [];
+      try{ for(var i = 0; i < localStorage.length; i++){ var k = localStorage.key(i); if(k && k.indexOf(ACCT_PREFIX) === 0 && !/:tmp$/.test(k)) out.push(k.slice(ACCT_PREFIX.length)); } }catch(e){}
+      return out;
+    }
+    function eraseDevice(){
+      stashSlots().forEach(function(slot){ try{ localStorage.removeItem(stashKey(slot)); localStorage.removeItem(stashKey(slot) + ":tmp"); }catch(e){} });
+      datasetKeys().forEach(function(k){ lsSet(k, null); });
+      ReaderCore.reset();
+      try{ rlog("warn", "account.erase", {}); }catch(e){}
+      var finish = function(confirmed){
+        clearAuthStorage();
+        if(confirmed){
+          reenterWorld();
+          toastMsg("This device's saved reading was erased");
+        } else {
+          /* not clean, and it says so: still signed in, the cloud
+             picture will sync back — the erase is not claimed */
+          try{ if(window.__libNote) window.__libNote.set("erase", "Erase didn't finish — sign-out couldn't be confirmed, so this device is still signed in and its places will sync back."); }catch(e){}
+          toastMsg("Erase didn't finish — sign-out couldn't be confirmed");
+          reenterWorld();
+        }
+        paintDatasets();
+      };
+      if(user && auth){
+        var done = false;
+        var to = setTimeout(function(){ if(!done){ done = true; finish(false); } }, 5000);
+        signOutWaiters.push(function(){ if(!done){ done = true; clearTimeout(to); finish(true); } });
+        try{ auth.signOut(); }catch(e){ if(!done){ done = true; clearTimeout(to); finish(false); } }
+      } else finish(true);
+    }
     var eb = $("eraseBtn"), eraseArm = false, eraseArmTimer = null;
     if(eb) eb.addEventListener("click", function(){
       if(!eraseArm){
@@ -8555,12 +9053,119 @@
         return;
       }
       clearTimeout(eraseArmTimer); eraseArm = false; eb.textContent = "Erase this device's saved reading";
-      datasetKeys().forEach(function(k){ lsSet(k, null); });
-      ReaderCore.reset();
-      try{ rlog("warn", "account.erase", {}); }catch(e){}
-      reenterWorld();
-      toastMsg("This device's saved reading was erased");
+      eraseDevice();
     });
+    /* "Delete my cloud record" (§5.3 step 6b): cloud deletion is
+       an app action, never a console errand — both docs for the
+       signed-in uid, behind the same two-tap discipline. The
+       residue is named where the act is confirmed (step 6c):
+       tombstone stubs if the doc is later re-created, logs already
+       exported from any device, and the other app's data in the
+       shared project are NOT removed by this. */
+    var cdb = $("cloudDelBtn"), cloudArm = false, cloudArmTimer = null;
+    if(cdb) cdb.addEventListener("click", function(){
+      if(!user || !db){ toastMsg("Sign in first — the cloud record belongs to your account"); return; }
+      if(!cloudArm){
+        cloudArm = true; cdb.textContent = "Tap again to delete";
+        cloudArmTimer = setTimeout(function(){ cloudArm = false; cdb.textContent = "Delete my cloud record"; }, 4000);
+        return;
+      }
+      clearTimeout(cloudArmTimer); cloudArm = false; cdb.textContent = "Delete my cloud record";
+      var uid = user.uid;
+      /* the cut is planted BEFORE the deletes are issued: the
+         deletion's own snapshot echo must meet an engine that
+         already knows this absence was deliberate (see cutActive) */
+      cloudCutAt = 0; try{ cloudCutAt = ReaderCore.estServerNow(); }catch(e){ cloudCutAt = Date.now(); }
+      try{ setMeta({ cloudCutAt: cloudCutAt }); }catch(e){}
+      if(budgetOnline()) budgetCount(2);   /* row 90: deletes are issued writes too */
+      Promise.all([ db.collection("progress").doc(uid).delete(), db.collection("presence").doc(uid).delete() ]).then(function(){
+        try{ rlog("warn", "account.clouddelete", {}); }catch(e){}
+        try{ if(window.__libNote) window.__libNote.set("clouddelete", "Your cloud record was deleted. This does not remove logs already exported from any device, or the other app's data in the shared project."); }catch(e){}
+        toastMsg("Your cloud record was deleted");
+      }, function(e){
+        cloudCutAt = 0; try{ setMeta({ cloudCutAt: 0 }); }catch(e){}   /* the deletion did not happen — no cut stands */
+        toastMsg("Couldn't delete the cloud record (" + ((e && e.code) || "error") + ") — try again");
+      });
+    });
+    /* the reading record (§4.5, row 93): download + restore, and
+       the last-export date as a visible fact beside the action */
+    function paintRecordRow(){
+      var el = $("lastExportNote"); if(!el) return;
+      var t = 0; try{ t = Number(lsGet("gurbani-reader:last-export-v1") || 0); }catch(e){}
+      el.textContent = t ? ("Reading record last downloaded " + new Date(t).toLocaleDateString() + " — that file is your backup, outside Google's custody.") : "No reading record downloaded yet — the downloaded file is your backup, outside Google's custody.";
+    }
+    var rb = $("recordBtn");
+    if(rb) rb.addEventListener("click", function(){
+      try{
+        var text = JSON.stringify(buildRecordExport(), null, 2);
+        var now = new Date(), p2 = function(x){ return String(x).padStart(2, "0"); };
+        var fname = "gurbani-reader-record-" + now.getUTCFullYear() + p2(now.getUTCMonth() + 1) + p2(now.getUTCDate()) + ".json";
+        var url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+        var a = document.createElement("a"); a.href = url; a.download = fname;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+        try{ lsSet("gurbani-reader:last-export-v1", String(Date.now())); }catch(e){}
+        paintRecordRow();
+        toastMsg("Reading record downloaded");
+      }catch(e){ toastMsg("Couldn't build the record file"); }
+    });
+    var rsb = $("restoreBtn"), rfile = $("restoreFile");
+    if(rsb && rfile){
+      rsb.addEventListener("click", function(){ rfile.click(); });
+      rfile.addEventListener("change", function(){
+        var f = rfile.files && rfile.files[0]; rfile.value = "";
+        if(!f) return;
+        var rd = new FileReader();
+        rd.onload = function(){
+          var obj = null;
+          try{ obj = JSON.parse(String(rd.result || "")); }catch(e){}
+          if(!obj){ toastMsg("That file isn't a Reader backup — nothing was changed"); return; }
+          var res = null;
+          try{ res = ReaderCore.dispatch({ type: "RESTORE", file: obj }); }catch(e){}
+          if(!res || !res.ok){ toastMsg("That file isn't a Reader backup — nothing was changed"); return; }
+          /* the catalogue moved under the app: re-read the list
+             projection exactly as a dataset re-entry does */
+          try{ var pd = JSON.parse(lsGet(PAATHS_KEY) || "null"); if(pd && Array.isArray(pd.list)){ paathData.list = pd.list; paathData.current = pd.current || paathData.current; paathData.defName = pd.defName || null; } }catch(e){}
+          buildPaathLists();
+          schedulePush();
+          try{ rlog("info", "account.restore", { applied: (res.applied || []).length, kept: (res.kept || []).length }); }catch(e){}
+          toastMsg("Backup restored — " + (res.applied || []).length + " places applied");
+        };
+        rd.onerror = function(){ toastMsg("Couldn't read that file"); };
+        rd.readAsText(f);
+      });
+    }
+    /* whose data is on screen, and every parked dataset named with
+       its own erase (§5.3 step 6d) */
+    function datasetLabel(slot){
+      if(!slot || slot === "guest") return "Guest";
+      var labels = meta().datasetLabels || {};
+      return labels[slot] || ("Account …" + String(slot).slice(-4));
+    }
+    function paintDatasets(){
+      var ownerEl = $("datasetOwner");
+      if(ownerEl) ownerEl.textContent = "On screen now: " + (user ? ("the dataset of " + (user.email || datasetLabel(meta().ownerUid))) : "the Guest dataset (not signed in)");
+      var listEl = $("datasetList"); if(!listEl) return;
+      listEl.innerHTML = "";
+      stashSlots().forEach(function(slot){
+        var row = document.createElement("p"); row.className = "menu-note";
+        var sz = 0; try{ sz = (lsGet(stashKey(slot)) || "").length; }catch(e){}
+        var span = document.createElement("span");
+        span.textContent = "Saved copy — " + datasetLabel(slot) + (sz ? " (" + Math.max(1, Math.round(sz / 1024)) + " KB)" : "");
+        var b = document.createElement("button"); b.className = "ang-go"; b.type = "button"; b.style.flex = "none"; b.textContent = "Erase";
+        var armed = false, armT = null;
+        b.addEventListener("click", function(){
+          if(!armed){ armed = true; b.textContent = "Tap again to erase"; armT = setTimeout(function(){ armed = false; b.textContent = "Erase"; }, 4000); return; }
+          clearTimeout(armT);
+          try{ localStorage.removeItem(stashKey(slot)); localStorage.removeItem(stashKey(slot) + ":tmp"); }catch(e){}
+          try{ rlog("warn", "account.dataset.erase", { slot: String(slot) }); }catch(e){}
+          toastMsg("Saved copy erased");
+          paintDatasets();
+        });
+        row.appendChild(span); row.appendChild(document.createTextNode(" ")); row.appendChild(b);
+        listEl.appendChild(row);
+      });
+    }
 
     /* ---------- apply: the snapshot listener is the only reader.
        Applying is IN PLACE and can never reload the page, close a
@@ -8643,6 +9248,7 @@
           soff: (typeof remote.soff === "number" ? remote.soff : undefined), leaseAt: (typeof remote.leaseAt === "number" ? remote.leaseAt : undefined),
           byName: byName || null, installLive: isCur && !playing, silent: isStream || (isCur && playing) });
       if(changed){
+        if(remote.reason === "follow") projOnPush(sec, remote);   /* row 92: a mid-projection push repaints the display — unless stale against pos.lineStart */
         if(isStream){
           lastStream[sec] = remote.leaseAt;   /* witnessed by head.move; no sync.apply line per pankti (§2.7) */
         } else {
@@ -8798,13 +9404,15 @@
        again fields on the progress doc, where every heartbeat
        re-delivered every head record to every listener. Fields are
        PER-CID: p_<cid> is one device's whole entry {playing,
-       section, item, idx, name, at, build}, written with update()
+       section, item, idx, name, at, build, pos}, written with update()
        and single-field paths so two devices writing at the same
        moment touch disjoint fields and never overwrite each other
        (the whole-map read-modify-write this replaces lost exactly
        that race, repeatedly). A stop is s_<cid> — addressed to the
-       HOLDER's cid, carrying a per-sender monotonic n. Budget
-       reports ride the same doc as bud_<cid>. Entries are the
+       HOLDER's cid, carrying a per-sender monotonic n. (Budget
+       reports no longer ride this doc — the report-summing layer
+       was deleted by adjudication A3; §2.5's counter is per-device
+       and presence carries none of it.) Entries are the
        lease's evidence, never its mechanism: the lease itself is
        proven by leaseAt inside the follow records (§2.7). */
     var presEntries = {};       /* cid -> entry, from the presence doc (own entry included) */
@@ -8834,7 +9442,7 @@
        {merge:true} write of the whole p_<cid> map would overwrite
        the map, not its subfields — leaf paths are the only shape
        that can never clobber another device's entry */
-    function presLeaf(upd, cid, e){
+    function presLeaf(upd, cid, e, FV){
       var P = presEntryField(cid) + ".";
       upd[P + "playing"] = e.playing;
       upd[P + "section"] = e.section;
@@ -8843,13 +9451,35 @@
       upd[P + "name"] = e.name;
       upd[P + "at"] = e.at;
       upd[P + "build"] = e.build;
+      /* pos rides as ONE leaf (§2.3 shape discipline): the whole
+         {lineStart, rate} sub-object is replaced atomically, or
+         deleted when this device has none to publish — a stale pos
+         must never outlive the state that produced it */
+      upd[P + "pos"] = e.pos ? e.pos : FV.delete();
     }
     function myEntry(now){
       var sec = ReaderCore.curSection();
       var rec = sec ? ReaderCore.get(sec) : null;
       var playing = !!(audio && !audio.paused && !audio.ended);
-      return { playing: playing, section: sec, item: rec ? rec.item : null, idx: rec ? rec.idx : null,
-        name: sessionName(), at: now, build: BUILD };
+      var e = { playing: playing, section: sec, item: rec ? rec.item : null, idx: rec ? rec.idx : null,
+        name: sessionName(), at: now, build: BUILD, pos: null };
+      /* projected position (§2.3, adjudication A4, row 92): pos is
+         the estimatedServerNow-basis stamp of when the sounding
+         line started + the rate it is sounding at — published ONLY
+         while playing AND calibrated: an uncalibrated lineStart is
+         a stamp from a clock the design does not trust, and the
+         entry then carries no pos at all (trackers follow pushes) */
+      if(playing && rec && ReaderCore.calibrated()){
+        try{
+          var mi = (audio && audio.mcInfo) ? audio.mcInfo() : null;
+          var rate = (mi && mi.rate) || (typeof speedRate === "number" && speedRate) || 1;
+          var ct = (audio && typeof audio.currentTime === "number") ? audio.currentTime : 0;
+          var start = (typeof rec.start === "number") ? rec.start : 0;
+          var elapsedMedia = Math.max(0, ct - start);
+          e.pos = { lineStart: Math.round(ReaderCore.estServerNow() - (elapsedMedia / rate) * 1000), rate: rate };
+        }catch(err){ e.pos = null; }
+      }
+      return e;
     }
     function presWrite(remove){
       if(!user || !db) return;
@@ -8859,6 +9489,7 @@
       var FV = firebase.firestore.FieldValue;
       if(remove){
         var updR = {}; updR[presEntryField(CID)] = FV.delete();
+        if(budgetOnline()) budgetCount(1);   /* row 90: the removal update() is a counted write too */
         presUpdate(updR).then(function(){}, function(e){ syncErr("pres", e); });
         myPres = { playing: false, section: null, item: null, idx: null, at: now, sig: "" };
         try{ window.__readerLease = null; }catch(e){}
@@ -8886,7 +9517,7 @@
          with the `at` of this device's current presence entry */
       try{ window.__readerLease = e.playing ? { section: e.section, at: now } : null; }catch(err){}
       if(wasPlaying && !e.playing) try{ rlog("info", "sync.lease", { event: "release", section: e.section, by: CID }); }catch(err){}
-      var upd = {}; presLeaf(upd, CID, e);
+      var upd = {}; presLeaf(upd, CID, e, FV);
       /* the janitor (§2.3): any device performing a presence write
          also field-deletes entries whose at is older than 24 h —
          they are dead by the prune rule many times over, and the
@@ -8900,14 +9531,7 @@
           try{ rlog("info", "pres.janitor", { removed: staleC.length }); }catch(err){}
         }
       }
-      /* the household budget report (§2.5): this device's counter,
-         change-only, riding the presence write it was already
-         making — the household state is the sum of the same-day
-         reports on THIS doc now */
-      var bm = budgetMeta();
-      var budJson = JSON.stringify({ used: bm.used, day: bm.day });
-      if(presBudReported !== budJson){ upd[budField(CID)] = budJson; presBudReported = budJson; }
-      if(budgetOnline()) budgetCount(1);
+      if(budgetOnline()) budgetCount(1);   /* row 90: the presence update() is a counted write, like every verb */
       presUpdate(upd).then(function(){}, function(err2){ syncErr("pres", err2); });
       if(stateChanged) try{ rlog("info", "pres.write", { section: e.section, playing: e.playing }); }catch(err){}
     }
@@ -8960,7 +9584,7 @@
     }
     /* the presence doc's one handler: entries in, derived state
        out — notePres maps for the Library, stops addressed to me,
-       household budget accounting, the old-build note, and the
+       the old-build note, and the
        24 h janitor (the fix for entries accumulating forever) */
     function handlePresenceDoc(doc){
       var d = (doc && doc.exists) ? (doc.data() || {}) : {};
@@ -8984,16 +9608,6 @@
       Object.keys(fed).forEach(function(pid){ try{ notePres(pid, fed[pid]); }catch(e){} });
       Object.keys(presIdsFed).forEach(function(pid){ if(!fed[pid]){ try{ notePres(pid, {}); }catch(e){} } });
       presIdsFed = {}; Object.keys(fed).forEach(function(pid){ presIdsFed[pid] = 1; });
-      /* household budget accounting (§2.5): the same-day reports
-         on THIS doc now */
-      householdUsed = 0; var devs = {};
-      Object.keys(d).forEach(function(f){
-        if(f.indexOf("bud_") === 0){
-          try{ var bj = JSON.parse(d[f]); if(bj && bj.day === budgetToday()){ householdUsed += (bj.used || 0); devs[f] = 1; } }catch(e){}
-        }
-      });
-      devicesSeen = Math.max(1, Object.keys(devs).length);
-      window.__budDevs = devs;
       /* stops addressed to ME: the session's first delivery only
          primes — a stop that predates this session is history */
       var myStop = d[stopEntryField(CID)];
@@ -9029,6 +9643,107 @@
         } else if(window.__libNote) window.__libNote.clear("oldbuild");
       }catch(e){}
     }
+    /* ---------- projected position (§2.3 A4, row 92) ----------
+       While another device holds this section's lease and plays, a
+       quiet tracker renders where the holder's ear is BETWEEN
+       pushes: from the entry's pos {lineStart, rate}, the sounding
+       line's duration in the timing data THIS device already holds,
+       and its own estimatedServerNow. Projection is display-only,
+       by stated boundary: it never writes a head, never enters the
+       win rule, never classifies a lease. The pushed head remains
+       the truth — when the two disagree the display repaints from
+       the record, with one monotonic guard: a pushed head stamped
+       OLDER than pos.lineStart never moves the display backward
+       mid-projection (the record is still stored and stays the
+       sync truth; only the paint is guarded). Stop condition (N4):
+       projection runs only while the holder's entry shows
+       playing:true with a fresh at; on pause/stop or staleness past
+       the 150 s prune window it FREEZES at the last projected line
+       until a push supersedes. An uncalibrated holder carries no
+       pos — nothing to project from; trackers follow pushes only. */
+    var projState = { section: null, item: null, idx: null, lineStart: 0, frozen: true, paintedIdx: null };
+    function projFirstLine(item){
+      if(item == null || typeof state === "undefined" || !state || !state.flatLines) return null;
+      var map = state.mode === "bani" ? state.baniFirstLine : state.angFirstLine;
+      var base = map ? map[item] : null;
+      return (typeof base === "number") ? base : null;
+    }
+    function projPaint(){
+      try{
+        var prev = contentEl.querySelector(".line.projected");
+        if(prev) prev.classList.remove("projected");
+        if(projState.item == null || projState.idx == null) return;
+        var base = projFirstLine(projState.item);
+        if(base == null) return;
+        var el = contentEl.querySelector('.line[data-li="' + (base + projState.idx) + '"]');
+        if(el) el.classList.add("projected");
+      }catch(e){}
+    }
+    function projClear(){
+      projState = { section: null, item: null, idx: null, lineStart: 0, frozen: true, paintedIdx: null };
+      projPaint();
+    }
+    function projTick(){
+      /* a stream re-render drops the painted class; re-assert it */
+      if(projState.idx != null){
+        try{
+          var base0 = projFirstLine(projState.item);
+          var cur = contentEl.querySelector(".line.projected");
+          if(base0 != null && (!cur || cur.getAttribute("data-li") !== String(base0 + projState.idx))) projPaint();
+        }catch(e){}
+      }
+      var now = Date.now();
+      var mySec = null; try{ mySec = ReaderCore.curSection(); }catch(e){}
+      var holder = null;
+      Object.keys(presEntries).forEach(function(cid){
+        if(holder || cid === CID) return;
+        var e = presEntries[cid];
+        if(e && e.playing && e.section && e.section === mySec && typeof e.at === "number" && now - e.at < 150000 && e.pos && typeof e.pos.lineStart === "number") holder = e;
+      });
+      var iAmPlaying = false;
+      try{ iAmPlaying = !!(audio && !audio.paused && !audio.ended); }catch(e){}
+      if(!holder || iAmPlaying){
+        if(projState.section && projState.section !== mySec) projClear();
+        else if(projState.section) projState.frozen = true;   /* freeze: the paint stands, nothing advances */
+        return;
+      }
+      var base = projFirstLine(holder.item);
+      if(base == null || !state.flatLines[base + (holder.idx || 0)] || typeof state.flatLines[base + holder.idx].start !== "number"){
+        projState.frozen = true;   /* the timing data is not held on this device: pushes only */
+        return;
+      }
+      var lineStartAudio = state.flatLines[base + holder.idx].start;
+      var rate = holder.pos.rate || 1;
+      var target = lineStartAudio + ((ReaderCore.estServerNow() - holder.pos.lineStart) / 1000) * rate;
+      var idx = holder.idx, li = base + idx;
+      while(true){
+        var nxt = state.flatLines[li + 1];
+        if(!nxt || state.lineAng[li + 1] !== holder.item || typeof nxt.start !== "number" || nxt.start > target) break;
+        li++; idx++;
+      }
+      /* monotonic within one lineStart: the painted line never
+         regresses until the holder's pos re-bases (a new lineStart
+         — an advance or a seek — resets the baseline) */
+      if(projState.lineStart === holder.pos.lineStart && projState.item === holder.item && projState.paintedIdx != null && idx < projState.paintedIdx) idx = projState.paintedIdx;
+      var changed = projState.idx !== idx || projState.item !== holder.item || projState.section !== holder.section;
+      projState.section = holder.section; projState.item = holder.item; projState.idx = idx;
+      projState.lineStart = holder.pos.lineStart; projState.frozen = false; projState.paintedIdx = idx;
+      if(changed) projPaint();
+    }
+    /* a pushed head landing mid-projection (§2.3's guard): the
+       record always applies to the store first (the sync truth);
+       the DISPLAY repaints from it only when the push is not stale
+       against the projection's own basis */
+    function projOnPush(sec, rec){
+      if(!projState.section || sec !== projState.section || projState.frozen) return;
+      if(!rec || typeof rec.actTs !== "number") return;
+      if(rec.actTs < projState.lineStart) return;   /* stale against pos.lineStart: the display stays unmoved */
+      projState.item = rec.item; projState.idx = rec.idx; projState.paintedIdx = rec.idx;
+      projPaint();
+    }
+    setInterval(projTick, 500);
+    window.__readerProj = { state: function(){ return { section: projState.section, item: projState.item, idx: projState.idx, frozen: projState.frozen, lineStart: projState.lineStart }; }, tick: projTick };
+
     /* the heartbeat tick: presWrite's own cadence gates decide
        whether a write is owed (60 s playing / 300 s idle) — the
        tick only has to be finer than the finest cadence */
@@ -9088,8 +9803,56 @@
       if(!d) return false;
       return Object.keys(d).some(function(f){ return f === "rec_paaths" || (f.indexOf("sec_") === 0 && !/_(at|by)$/.test(f)); });
     }
+    /* ---------- the owner-held reading record (§4.5, row 93) ----------
+       "Download my reading record": one plain-JSON file holding
+       the full progress picture — every section head, the
+       catalogue, the tombstone set — plus this device's journal
+       bests, in the §4.4 reseed payload's shape (the export IS a
+       reseed kit). Its twin, RESTORE (store dispatch, W9), brings
+       it home. The Library shows the last-export date beside the
+       action, so the archive's freshness is a visible fact. */
+    function buildRecordExport(){
+      var o = { kind: "gurbani-reader-record", v: 1, exportedAt: Date.now(), by: sessionName(), dev: CID,
+        catalogue: { list: paathData.list.map(function(p){ return { id: p.id, name: p.name }; }),
+          current: paathData.current || null, defName: paathData.defName || null },
+        deleted: {}, sections: {}, journalBests: {} };
+      try{ o.deleted = ReaderCore.tombstones() || {}; }catch(e){}
+      allSections().forEach(function(sec){
+        var rec = null; try{ rec = ReaderCore.get(sec); }catch(e){}
+        if(rec) o.sections[sec] = rec;
+        var jb = null; try{ jb = ReaderCore.journalBest(sec); }catch(e){}
+        if(jb) o.journalBests[sec] = jb;
+      });
+      return o;
+    }
+    /* a deliberate cloud deletion (§5.3 step 6b) is not a loss:
+       until genuinely new activity postdates the cut, this device
+       neither reseeds (§4.4 — its absence-means-loss premise does
+       not hold for an owner's deliberate act) nor re-publishes the
+       picture that was just deleted. New activity clears the cut
+       and publishing resumes; the doc is then re-created by use,
+       which is exactly the residue §5.3 step 6c names. The cut is
+       persisted in sync meta so a reload cannot mistake the
+       deliberate absence for a loss either. */
+    var cloudCutAt = 0;
+    function anyLocalNewerThan(ts){
+      var newer = false;
+      allSections().forEach(function(sec){
+        if(newer) return;
+        var rec = null; try{ rec = ReaderCore.get(sec); }catch(e){}
+        if(rec && rec.actTs > ts) newer = true;
+      });
+      return newer;
+    }
+    function cutActive(){
+      if(!cloudCutAt){ var m = 0; try{ m = meta().cloudCutAt || 0; }catch(e){} if(m) cloudCutAt = m; }
+      if(!cloudCutAt) return false;
+      if(anyLocalNewerThan(cloudCutAt)){ cloudCutAt = 0; try{ setMeta({ cloudCutAt: 0 }); }catch(e){} return false; }
+      return true;
+    }
     function maybeReseed(d){
       if(reseedPending || !user || !db) return;
+      if(cutActive()) return;   /* a deliberate deletion is not a loss — never reseeded over */
       if(meta().ownerUid !== user.uid) return;   /* only the dataset's owner device may republish */
       /* the doc's absence must mean LOSS, not novelty: a device
          that has never established a world with this account
@@ -9161,7 +9924,7 @@
         if(dd0) for(var fk in dd0){ if(/_at$/.test(fk)){ var av0 = atOf(dd0[fk]); if(av0 != null) ReaderCore.noteServerStamp(av0); } }
         paintSyncHealth();
       }
-      if(!doc || !doc.exists){ maybeReseed(null); if(!reseedPending) schedulePush(); return; }   /* absent doc: the conditional reseed (§4.4) decides before any ordinary publish */
+      if(!doc || !doc.exists){ maybeReseed(null); if(!reseedPending){ schedulePush(); if(firstSettle) try{ freshLandCheck(); }catch(e){} } return; }   /* absent doc: the conditional reseed (§4.4) decides before any ordinary publish; a fresh device's landing is decided here too — this path IS its settle (no doc = an empty household), and it never reaches the reconcile block below */
       var d = doc.data() || {};
       if(!docHasRecords(d)) maybeReseed(d);   /* a present-but-recordless doc is the wiped case (§4.4) — an absent-only check would leave it unhealed forever */
       else { try{ if(window.__libNote) window.__libNote.clear("reseed"); }catch(e){} }   /* the reseed note clears at the next ordinary settle (§4.4) */
@@ -9276,8 +10039,53 @@
         }
       }
       if(firstSettle) try{ rlog("info", "sync.reconcile", { healed: healedSecs, adopted: lastAdopted, published: lastKept }); }catch(e){}
+      if(firstSettle) try{ freshLandCheck(); }catch(e){}
       schedulePush();
     }
+    /* fresh-device landing (§5.2, row 95): runs once, at the first
+       settle — the moment the household picture is actually known.
+       Lands the fresh device on the max-actTs head across the
+       household, through the app's restore primitives (which mint
+       nothing and push nothing). Skipped when the reader already
+       navigated, or already started a head of his own on this
+       device since boot; with no household heads at all the device
+       simply stays on the Library with the first Paath offered. */
+    function freshLandCheck(){
+      var fl = window.__freshLand;
+      if(!fl || !fl.pending) return;
+      fl.pending = false;
+      if(fl.navigated){ try{ rlog("info", "land.fresh.skip", { why: "navigated" }); }catch(e){} return; }
+      var best = null, bestSec = null, localStart = false;
+      allSections().forEach(function(sec){
+        var rec = null; try{ rec = ReaderCore.get(sec); }catch(e){}
+        if(!rec || rec.deletedAt) return;
+        if(rec.dev === CID){
+          /* this device's OWN records never count as the
+             household's latest place: on a fresh device they are
+             either the boot's own machinery (the landing seed it
+             plants, stamped around boot — never the household's
+             picture) or a genuine local start by the reader
+             (assign/jump/follow/tap/switch), which skips the
+             landing instead */
+          if(rec.reason === "assign" || rec.reason === "jump" || rec.reason === "follow" || rec.reason === "tap" || rec.reason === "switch") localStart = true;
+          return;
+        }
+        if(!best || rec.actTs > best.actTs){ best = rec; bestSec = sec; }
+      });
+      if(localStart){ try{ rlog("info", "land.fresh.skip", { why: "local-start" }); }catch(e){} return; }
+      if(!best){
+        /* no household place to land on: stay on the Library and
+           offer the first Paath — a flag the row builder consults,
+           so the offer survives the lists' rebuilds */
+        fl.offer = true;
+        try{ buildPaathLists(); }catch(e){}
+        try{ rlog("info", "land.fresh.empty", {}); }catch(e){}
+        return;
+      }
+      try{ rlog("info", "land.fresh", { section: bestSec }); }catch(e){}
+      if(typeof window.__freshLandTo === "function") window.__freshLandTo(bestSec, best);
+    }
+    window.__freshLandCheck = freshLandCheck;
 
     /* ---------- sign-in ---------- */
     btn.addEventListener("click", function(){
@@ -9332,8 +10140,9 @@
         if(m0.uid) setMeta({ uid: null, sent: {}, seen: {}, knownCtx: [] });
       }
       user = u || null;
+      if(user && u.email){ var lb = meta().datasetLabels || {}; if(lb[user.uid] !== u.email){ lb[user.uid] = u.email; setMeta({ datasetLabels: lb }); } }   /* §5.3 step 6d: parked datasets are named by their owner where the device learned it */
       paint();
-      if(!user) return;
+      if(!user){ var w = signOutWaiters; signOutWaiters = []; w.forEach(function(fn){ try{ fn(); }catch(e){} }); return; }
       setNote("Syncing…");
       /* includeMetadataChanges: the Account note is driven by
          hasPendingWrites, a metadata-only change — without this the
@@ -9515,7 +10324,7 @@
   function bookFetchLines(ang){
     if(bookCache[ang]) return bookCache[ang];
     var c = chunkFor(ang);
-    var p = fetch(chunkJsonUrl(c))
+    var p = dataFetch(chunkJsonUrl(c))
       .then(function(r){ if(!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
       .then(function(json){ var d = json.angs && json.angs[String(ang)]; if(!d || !d.lines) throw new Error("no lines"); return d.lines; })
       /* C8: a failed fetch must PROPAGATE (and un-cache itself) —
