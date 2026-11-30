@@ -307,6 +307,10 @@
   .ang-pop-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:2px}
   .ang-pop-head h2{font-size:16.5px;margin:0;font-weight:700}
   .ang-pop-cur{font-size:13px;color:var(--muted);margin:0 0 11px;font-family:"Noto Sans Gurmukhi",sans-serif;white-space:pre-line}
+  .pc-actions{display:flex;flex-direction:column;gap:8px}
+  .pc-btn{appearance:none;border:1px solid var(--hairline);background:var(--accent-soft);color:var(--ink);border-radius:12px;padding:12px 14px;font-size:14.5px;font-weight:600;text-align:left;cursor:pointer}
+  .pc-btn:active{transform:scale(.99)}
+  .pc-cancel{background:transparent;color:var(--ink-soft);font-weight:500}
   .step-row{display:flex;gap:8px;margin-top:10px}
   .step-btn{
     flex:1;border:1px solid var(--hairline);background:var(--paper);min-height:38px;
@@ -339,6 +343,7 @@
   .pin-state{font-size:12px;color:var(--muted);align-self:center}
   .paath-row.offered{box-shadow:inset 0 0 0 2px var(--accent,#b8860b)}
   .paath-pv{font-family:"Noto Serif Gurmukhi",serif;font-size:13.5px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .play-elsewhere{font-size:11.5px;font-weight:600;color:var(--accent-strong);text-align:center;padding:3px 0 1px;letter-spacing:.01em}
   .paath-live{display:inline-flex;align-items:center;gap:6px;margin-left:8px;vertical-align:middle}
   .paath-live-n{font-size:11px;font-weight:700;line-height:1;color:var(--accent-strong);background:var(--accent-soft);border-radius:999px;padding:3px 7px;white-space:nowrap}
   .paath-live-n.idle{color:var(--ink-soft);background:var(--hairline)}
@@ -1234,6 +1239,19 @@
   </div>
 </div>
 <div class="pop-scrim" id="popScrim"></div>
+<div class="ang-pop" id="playChoice" role="dialog" aria-modal="true" aria-label="This Paath is playing on another device" hidden>
+  <div class="ang-pop-card">
+    <div class="ang-pop-head">
+      <h2 id="pcTitle">Playing on another device</h2>
+    </div>
+    <p class="ang-pop-cur" id="pcBody"></p>
+    <div class="pc-actions">
+      <button class="pc-btn" id="pcContinue" type="button">Continue here from their place</button>
+      <button class="pc-btn" id="pcHere" type="button">Play from here</button>
+      <button class="pc-btn pc-cancel" id="pcCancel" type="button">Cancel</button>
+    </div>
+  </div>
+</div>
 <div class="ang-pop" id="angPop" role="dialog" aria-modal="true" aria-label="Ang switcher" hidden>
   <div class="ang-pop-card">
     <div class="ang-pop-head">
@@ -1318,6 +1336,7 @@
       <button class="skip-btn auto-btn active" id="autoScrollBtn" aria-label="Auto-scroll with audio" aria-pressed="true" title="Auto-scroll — follow the audio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16"/><path d="M4 10h13"/><path d="m8.5 15.5 3.5 3.5 3.5-3.5"/></svg></button>
       <div class="now-playing" id="nowPlaying"><span class="np-title">ਜਪੁਜੀ ਸਾਹਿਬ</span><small>Double-tap a word to listen from there</small></div>
     </div>
+    <div class="play-elsewhere" id="playElsewhere" hidden></div>
   </div>
 </div>
 
@@ -2967,6 +2986,18 @@
       syncDirty();
       return true;
     }
+    /* the live-arrival notification (§10.4, owner ruling
+       2026-11-30 — §15 item 2): a discrete remote apply requests
+       exactly one notification and never moves the view. The
+       on-screen section gets the priority-3 head float (device,
+       section, to-Ang/line, Recenter attached); any other section
+       gets one informational toast naming the same facts (no
+       Recenter — it belongs to the on-screen section), night-
+       damped by the coordinator as priority 1. Several discrete
+       changes to one section inside a settle converge through
+       the coordinator's same-kind replacement (§10.4): the
+       visible surface ends up naming the winning record. Stream
+       applies never reach here (setHead is called silent). */
     function notifyRemote(sec, rec, opts){
       try{
         var isCur = (sec === curSection());
@@ -2977,8 +3008,8 @@
           showHeadFloat({ section: sec, title: (opts.healed ? "Place restored" : "Place updated") + " \u2014 " + name,
             body: where + (rec.pv ? " \u00B7 " + rec.pv : "") + " \u2014 from " + from, recenter: true });
           try{ updateRecenter(); }catch(e){}
-        } else if(sec.indexOf("paath:") === 0){
-          toastMsg(name + " updated from " + from);
+        } else {
+          toastMsg(name + " updated \u2014 " + where + (rec.pv ? " \u00B7 " + rec.pv : "") + " \u2014 from " + from);
         }
       }catch(e){}
     }
@@ -3800,6 +3831,7 @@
   function updateRecenter(){
     paintBrandSub();
     paintNightFalloff();
+    try{ paintPlayElsewhere(); }catch(e){}   /* the playing-elsewhere verdict (§2.3) repaints with the island's own cadence — change-only inside */
     var btn = $("recenterBtn"); if(!btn) return;
     /* the assign (bookmark) button exists only where assigning means
        something: an Ang pankti can become a Paath's place; a Bani is
@@ -3873,12 +3905,44 @@
       if(k < 1) requestAnimationFrame(step); else { holdAutoUntilSettled(); if(autoScrollOn && !audio.paused) trackKick(); if(onDone) onDone(); }
     })(t0);
   }
+  /* noteJump with the §10.9 dedupe: when the remote apply already
+     archived the line he sits on (archiveDisplaced, inside the
+     writer), the Recenter press must not stack a second copy */
+  function noteJumpGuarded(dest){
+    try{
+      var p = jumpPos(); if(!p){ noteJump(dest); return; }
+      var st = jumpStack(); var top = st.u[st.u.length - 1];
+      if(top && top.mode === p.mode && top.item === p.item && top.idx === p.idx) return;
+      noteJump(dest);
+    }catch(e){}
+  }
   $("recenterBtn").addEventListener("click", function(){
     var fg = effFocus();   /* normal Recenter — in a detour it answers to the detour's own focus */
     try{ rlog("info", "recenter.click", { fgMode: fg ? fg.mode : null, fgItem: fg ? fg.item : null, fgIdx: fg ? fg.idx : null, mode: state.mode, item: state.mode === "ang" ? state.ang : state.id, detour: !!detour }); }catch(e){}
     if(!fg) return;
     manualHold = false;
     $("recenterBtn").classList.remove("show");
+    /* §2.7 rule 7 (GAP-2): while THIS device is playing and the
+       current section's head is a remote place this device is not
+       sounding (a discrete move landed on the playing section),
+       Recenter seeks PLAYBACK to the head and plays on from there
+       — the one case where Recenter moves the sounding line,
+       because the reader chose the other device's place. The line
+       he leaves is archived first (§10.9's returnable jump). */
+    var secNow = null, headNow = null;
+    try{ secNow = ReaderCore.curSection(); headNow = secNow ? ReaderCore.get(secNow) : null; }catch(e){}
+    if(headNow && !audio.paused && headNow.mode === fg.mode && (headNow.item !== fg.item || headNow.idx !== fg.idx)){
+      noteJumpGuarded({ mode: headNow.mode, item: headNow.item, idx: headNow.idx });
+      restoreJump({ mode: headNow.mode, item: headNow.item, idx: headNow.idx, t: headNow.start || 0, playing: true });
+      try{ rlog("info", "recenter.seekplay", { section: secNow, item: headNow.item, idx: headNow.idx }); }catch(e){}
+      return;
+    }
+    /* §10.9 (row 103): the place he is SITTING on — a view line
+       that was never his head — goes into the section's jump
+       history before the move, so Undo returns him to it.
+       noteJump records the viewed line and itself records nothing
+       when the destination is the line he is already on. */
+    noteJumpGuarded({ mode: fg.mode, item: fg.item, idx: fg.idx });
     var audioItem = state.mode === "ang" ? state.ang : state.id;
     var el = (fg.mode === state.mode && audioItem === fg.item) ? focusLineEl(fg) : null;
     if(el){
@@ -4270,20 +4334,35 @@
     var os = /Android/.test(ua) ? "Android" : /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Macintosh|Mac OS/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : /Linux/.test(ua) ? "Linux" : "";
     return os ? br + " \u00B7 " + os : br;
   }
-  var presWasPlaying = {};
   function notePres(id, map){
     presMap[id] = map || {};
-    /* S10: another screen STARTING to play the Paath he is reading
-       changes the overwrite risk on his own head — say so, once per
-       transition, where he is looking */
-    var nowPlaying = screensOn(id).playing;
-    if(nowPlaying && !presWasPlaying[id] && id === paathData.current && !detour){
-      var s = screensOn(id);
-      showHeadFloat({ title: ReaderCore.secName("paath:" + id) + " is now playing on " + (s.names[0] || "another device"), body: "Its place will keep updating while it plays there.", recenter: false });
-    }
-    presWasPlaying[id] = nowPlaying;
+    /* playing-elsewhere is an AMBIENT state (§2.3, §6 rule 7 —
+       owner ruling 2026-11-30): it is painted where the reader
+       looks (the Library row, the section's play affordance) and
+       NEVER raised as a float — the S10 transition float that
+       used to fire here is deleted by that ruling. The state
+       surface is the whole of the communication until he acts. */
     if(!paathEditing){ try{ buildPaathLists(); }catch(e){} }
+    try{ paintPlayElsewhere(); }catch(e){}
     var pp = $("paathPop"); if(pp && !pp.hidden){ try{ buildPaathPop(); }catch(e){} }
+  }
+  /* the section's own play affordance carries the playing-
+     elsewhere state (§2.3): while a foreign device is live-playing
+     the current Paath (the 60 s shown-as-playing judgement,
+     screensOn), the player bar names it — "Playing on <device>".
+     Pressing play in that state is the continue-here act: it
+     opens §2.7 rule 4's choice (requestPlay), never a silent
+     start. No element is shown for Bani/free sections — the
+     lease is Paath-shaped (§2.7 rule 5). */
+  function paintPlayElsewhere(){
+    var el = $("playElsewhere"); if(!el) return;
+    var show = false, name = "";
+    if(!detour && paathData.current){
+      var s = screensOn(paathData.current);
+      if(s.playing){ show = true; name = s.names[0] || "another device"; }
+    }
+    el.hidden = !show;
+    if(show){ var tx = "Playing on " + name; if(el.textContent !== tx) el.textContent = tx; }
   }
   function screensOn(id){
     var m = presMap[id] || {}, now = Date.now(), n = 0, playing = false, names = [];
@@ -4298,7 +4377,15 @@
     var s = screensOn(id);
     if(!s.n) return "";
     var label = s.names.length ? s.names.join(", ") : "another device";
-    return '<span class="paath-live"><span class="paath-live-n' + (s.playing ? "" : " idle") + '" title="' + esc(label) + '">' + (s.playing ? "\u25CF " : "\u25CB ") + s.n + '</span>' +
+    /* the playing-elsewhere surface (§2.3): while a foreign
+       device is live-playing this Paath, the row SAYS so — the
+       calm state the reader sees when he looks; the screens
+       count + stop stay for the not-playing case (the Nov 26/27
+       session-control surface) */
+    var chip = s.playing
+      ? '<span class="paath-live-n" title="' + esc(label) + '">Playing on ' + esc(s.names[0] || "another device") + '</span>'
+      : '<span class="paath-live-n idle" title="' + esc(label) + '">\u25CB ' + s.n + '</span>';
+    return '<span class="paath-live">' + chip +
       '<button class="paath-stop" data-paath-stop="' + esc(id) + '" aria-label="Stop this Paath on other devices" title="Stop on other devices"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button></span>';
   }
   function stopPaathEverywhere(id){
@@ -6807,6 +6894,66 @@
     if(audio.getAttribute("src")) audioLoadFailed();
   });
   function pauseAudio(){ if(!audio.paused) audio.pause(); }
+  /* ===== the play press and the lease choice (§2.7 rule 4) =====
+     Every press that would START playback goes through
+     requestPlay. The sync engine's gate answers first: a live
+     foreign lease on the current section means the press starts
+     NOTHING and opens the three-answer choice — the reader's
+     answer is what authorises a takeover, never the press
+     itself. The choice names the holder and their place; the
+     answers are: continue here from their place (jump to it,
+     take over, play), play from here (take over, play from this
+     device's own head), or cancel (nothing is written, nothing
+     starts). While the choice stands open the engine's rule-6
+     backstop is disengaged for the section
+     (window.__playChoiceSec). */
+  var playChoiceCtx = null;
+  window.__playChoice = { get open(){ return !!playChoiceCtx; }, get gate(){ return playChoiceCtx ? playChoiceCtx.gate : null; }, get section(){ return playChoiceCtx ? playChoiceCtx.sec : null; } };
+  function requestPlay(){
+    var sec = null; try{ sec = ReaderCore.curSection(); }catch(e){}
+    var gate = null;
+    if(sec && window.__readerSync && window.__readerSync.leaseGate){
+      try{ gate = window.__readerSync.leaseGate(sec); }catch(e){}
+    }
+    if(gate){ openPlayChoice(sec, gate); return; }
+    playAudio();
+  }
+  function openPlayChoice(sec, gate){
+    playChoiceCtx = { sec: sec, gate: gate };
+    window.__playChoiceSec = sec;
+    var name = gate.name || "another device";
+    $("pcTitle").textContent = "Playing on " + name;
+    $("pcBody").textContent = ReaderCore.secName(sec) + " is playing on " + name + " \u2014 at \u0A05\u0A70\u0A17 " + paNum(gate.item) + ", line " + (gate.idx + 1) + ".";
+    $("playChoice").hidden = false;
+    try{ rlog("info", "play.choice.open", { section: sec, holder: name, item: gate.item, idx: gate.idx }); }catch(e){}
+  }
+  function closePlayChoice(){
+    playChoiceCtx = null;
+    window.__playChoiceSec = null;
+    $("playChoice").hidden = true;
+  }
+  $("pcCancel").addEventListener("click", function(){
+    try{ rlog("info", "play.choice.answer", { answer: "cancel", section: playChoiceCtx ? playChoiceCtx.sec : null }); }catch(e){}
+    closePlayChoice();
+  });
+  $("pcHere").addEventListener("click", function(){
+    var ctx = playChoiceCtx; if(!ctx) return;
+    closePlayChoice();
+    try{ rlog("info", "play.choice.answer", { answer: "here", section: ctx.sec }); }catch(e){}
+    try{ window.__readerSync.takeover(ctx.sec); }catch(e){}
+    playAudio();   /* from this device's own head — playback starts the current section at its focus */
+  });
+  $("pcContinue").addEventListener("click", function(){
+    var ctx = playChoiceCtx; if(!ctx) return;
+    closePlayChoice();
+    try{ rlog("info", "play.choice.answer", { answer: "continue", section: ctx.sec, item: ctx.gate.item, idx: ctx.gate.idx }); }catch(e){}
+    try{ window.__readerSync.takeover(ctx.sec); }catch(e){}
+    /* jump to the holder's place through the ordinary jump
+       machinery — the local head it displaces is archived by the
+       writer (jumpIntent: continue-playing) and playback starts
+       there */
+    restoreJump({ mode: "ang", item: ctx.gate.item, idx: ctx.gate.idx, t: 0, playing: true });
+  });
   /* D11: one duration rule everywhere — the facade's duration wins
      when it is real (WebAudio: the decoded total), else the
      manifest's. syncProgress, the seek handlers and the pause
@@ -7158,7 +7305,7 @@
     if(qb) qb.setAttribute("aria-label", playing ? "Pause" : "Play");
   }
   playBtn.addEventListener("click", function(){
-    if(audio.paused){ playAudio(); } else { pauseAudio(); showBars(); }
+    if(audio.paused){ requestPlay(); } else { pauseAudio(); showBars(); }
   });
   /* the cluster's own play/pause — deliberately NOT the player's
      behaviour: pausing here must not drag the full UI up. The button
@@ -7167,7 +7314,7 @@
   var qcPlayBtn = $("qcPlay");
   if(qcPlayBtn) qcPlayBtn.addEventListener("click", function(){
     qcToggleAt = Date.now();
-    if(audio.paused){ playAudio(); showOrb(); } else { pauseAudio(); }
+    if(audio.paused){ requestPlay(); showOrb(); } else { pauseAudio(); }
   });
   /* any pause while the cluster is up (track end included) cancels a
      fade armed during playback — a paused cluster never times out */
@@ -8298,12 +8445,14 @@
     try{ rlog("info", "land.fresh.open", {}); }catch(e){}
   } else {
     /* boot-world (B) for established devices (§5.2, row 101 —
-       owner-ruled 2026-11-30): boot has opened this device's own
-       world (above); at the first settle the sync engine re-judges
-       it against the household's latest place (bootWorldCheck,
-       beside freshLandCheck) and lands the boot there when it is
-       clearly newer. Armed here with the booted world snapshotted;
-       the judgement itself needs the settled picture. */
+       owner-ruled 2026-11-30, §15: no margin): boot has opened
+       this device's own world (above); at the first settle the
+       sync engine re-judges it against the household's latest
+       place (bootWorldCheck, beside freshLandCheck) and lands
+       the boot there whenever the household's latest section is
+       a different one. Armed here with the booted world
+       snapshotted; the judgement itself needs the settled
+       picture. */
     window.__bootWorld = { pending: true, navigated: false, bootAt: Date.now(), ownSection: null };
     try{ window.__bootWorld.ownSection = ReaderCore.curSection(); }catch(e){}
   }
@@ -8319,8 +8468,8 @@
       else if(sec.indexOf("paath:") === 0){ detour = false; paathData.current = sec.slice(6); savePaathData(); }
       ReaderCore.installLive(sec);
       try{ ReaderCore.touchRecent(sec); }catch(e){}   /* the landed section is now this device's own current world, as a switch would leave it */
-      var kind = (rec.mode === "bani" || rec.itemKind === "bani") ? "bani" : "ang";   /* the record's mode is authoritative — itemKind is a legacy field no record carries; a Bani winner misread as an Ang landed on Ang 1 */
-      var pl = { mode: kind, ang: kind === "ang" ? rec.item : null, id: kind === "bani" ? rec.item : null, y: 0, t: rec.t || rec.start || 0, ts: Date.now(), fl: { item: rec.item, idx: rec.idx, start: rec.start, src: "view" } };
+      var kind = rec.mode === "bani" ? "bani" : "ang";   /* the head record's mode (§1.1) is the only kind field the design defines — the code reads no other (conformance F1/F2: the itemKind fallback and the viewRecord-shaped t read are deleted; a head record's line time is its start) */
+      var pl = { mode: kind, ang: kind === "ang" ? rec.item : null, id: kind === "bani" ? rec.item : null, y: 0, t: rec.start || 0, ts: Date.now(), fl: { item: rec.item, idx: rec.idx, start: rec.start, src: "view" } };
       closeSheet();
       restoreFromPlace(pl);
       buildPaathLists();
@@ -8779,7 +8928,7 @@
     /* decision helpers + sync4 state, exposed for the test harness
        (the live sync paths need a real account and cannot run in a
        sandbox) */
-    window.__readerSync = { flushPush: flushPush, seekFlush: seekFlush, exportRecord: buildRecordExport, budgetToday: budgetToday, settingsKeyOf: settingsKeyOf, placeTsOf: placeTsOf, keysPristine: keysPristine, keysRich: keysRich, canonKeys: canonKeys, canonRec: canonRec, presPing: presPingSync, presLeave: presLeaveSync, stopPaath: stopPaathSync, leasePlay: leasePlay, errClass: classifySyncError, budgetState: budgetStateEff,
+    window.__readerSync = { flushPush: flushPush, seekFlush: seekFlush, exportRecord: buildRecordExport, budgetToday: budgetToday, settingsKeyOf: settingsKeyOf, placeTsOf: placeTsOf, keysPristine: keysPristine, keysRich: keysRich, canonKeys: canonKeys, canonRec: canonRec, presPing: presPingSync, presLeave: presLeaveSync, stopPaath: stopPaathSync, leasePlay: leasePlay, leaseGate: leaseGate, takeover: takeover, errClass: classifySyncError, budgetState: budgetStateEff,
       reconcile: function(){ reconcileNow(false); }, core: ReaderCore,
       state: function(){ return { inFlight: pushInFlight, recovering: recovering, owner: meta().ownerUid || null, everAccount: !!meta().everAccount }; } };
     function setNote(s){ if(note) note.textContent = s; }
@@ -9407,7 +9556,7 @@
       var changed = ReaderCore.setHead(sec, { mode: remote.mode, item: remote.item, idx: remote.idx, start: remote.start, pv: remote.pv || null },
         "remote", { actTs: remote.actTs || 0, dev: remote.dev || "", intentTs: remote.intentTs || 0,
           soff: (typeof remote.soff === "number" ? remote.soff : undefined), leaseAt: (typeof remote.leaseAt === "number" ? remote.leaseAt : undefined),
-          byName: byName || null, installLive: isCur && !playing, silent: isStream || (isCur && playing) });
+          byName: byName || null, installLive: isCur && !playing, silent: isStream });
       if(changed){
         if(remote.reason === "follow") projOnPush(sec, remote);   /* row 92: a mid-projection push repaints the display — unless stale against pos.lineStart */
         if(isStream){
@@ -9420,11 +9569,13 @@
                the LAST_KEY place record is a Paath-world record */
             if(sec.indexOf("paath:") === 0){ try{ lsSet(LAST_KEY, JSON.stringify(placeFromFocus(ReaderCore.recToGlf(remote, null)))); }catch(e){} }
             try{ updateRecenter(); }catch(e){}
-          } else if(isCur && playing){
-            /* the record changed now; the head takes over at pause —
-               say so, at both moments */
-            toastMsg(ReaderCore.secName(sec) + " has a newer place from " + (byName || "another device") + " \u2014 it will resume there");
           }
+          /* isCur && playing (§2.7 rule 7, GAP-2): the §10.4 float
+             setHead just requested IS the whole response — installLive
+             stayed false, so the live focus and the sounding line are
+             untouched, playback plays on, and the remote record stands
+             in the store + journal. Recenter, if pressed, seeks
+             playback to it (the Recenter handler's playing case). */
         }
       }
       return changed ? "applied" : "keep";
@@ -9589,6 +9740,8 @@
     var stopSeenN = {};         /* sec -> n already acted on (per session, primed by the first delivery) */
     var presJanitorAt = 0;
     var presIdsFed = {};        /* Paath ids notePres has been fed, to clear vanished ones */
+    var offlineTakeSec = null;  /* a section this device started playing on an offline press (a plain take, §2.7 rule 4): its takeover stop is owed to any live holder and publishes at the reconnect settle */
+    var stopSentFor = {};       /* holder cid -> {at, sentAt}: stops THIS device has written under rule 4 — rule 6's backstop never engages against a pair the stop already arbitrates */
     function presRef(){ return db.collection("presence").doc(user.uid); }
     function presUpdate(upd){
       /* the pinned call shape (§2.3): update() with dot-notation
@@ -9725,29 +9878,124 @@
       try{ rlog("warn", "stop.sent", { id: id, from: sessionName(), targets: sent }); }catch(e){}
       return true;
     }
-    /* pressing play is a lease claim (§2.7): a live foreign holder
-       of the same section is stopped BY NAME (the lease takeover);
-       a stale claim is noted in the log; no holder is a plain
-       take. Either way this device then publishes its own playing
-       presence promptly — the claim IS the presence write. */
-    function leasePlay(sec){
-      if(!user || !db || !sec) { presWrite(false); return; }
-      if(myPres.playing && myPres.section === sec) return;   /* already holding this section's lease */
-      var now = Date.now(), holder = null, stale = false;
+    /* the live foreign holder of a section, if any (§2.7 rule 1's
+       test: a foreign entry playing this section with `at` inside
+       the 150 s prune window); the freshest entry wins the name */
+    function liveHolder(sec){
+      var now = Date.now(), holder = null;
       Object.keys(presEntries).forEach(function(cid){
         if(cid === CID) return;
         var e = presEntries[cid];
         if(!e || e.section !== sec || !e.playing || typeof e.at !== "number") return;
-        if(now - e.at < 150000) holder = { cid: cid, name: e.name };
-        else stale = true;
+        if(now - e.at >= 150000) return;
+        if(!holder || e.at > holder.entry.at) holder = { cid: cid, entry: e };
       });
-      if(holder){
-        sendStop(holder.cid, sec);
-        try{ rlog("info", "sync.lease", { event: "takeover", section: sec, by: CID, from: holder.name || holder.cid }); }catch(e){}
-      } else {
+      return holder;
+    }
+    /* the play-press gate (§2.7 rule 4, as refined 2026-11-30):
+       the app asks BEFORE anything starts. A live foreign lease
+       on the same section returns the holder + the continue place
+       and the press opens the choice; every other press returns
+       null and starts ordinarily — a different Paath (the lease
+       is per-section), a stale holder (no lease at all), a
+       signed-out press (no lease can be known), and an OFFLINE
+       press (a plain take: the take is registered and its stop
+       publishes at the reconnect settle, in handlePresenceDoc).
+       The continue place's source order is the design's: the
+       holder's entry idx, refined by pos projection while the
+       holder is calibrated (projState is this device's live
+       projection of that entry), else the synced head record. */
+    function leaseGate(sec){
+      if(!sec || !user || !db) return null;
+      if(typeof navigator !== "undefined" && navigator.onLine === false){
+        offlineTakeSec = sec;
+        try{ rlog("info", "sync.lease", { event: "take", section: sec, by: CID, via: "offline" }); }catch(e){}
+        return null;
+      }
+      offlineTakeSec = null;   /* an online press supersedes any registered offline take — its own gate decides this press */
+      var holder = liveHolder(sec);
+      if(!holder) return null;
+      var item = holder.entry.item, idx = holder.entry.idx;
+      try{
+        if(holder.entry.pos && projState.section === sec && !projState.frozen && projState.idx != null){
+          item = projState.item; idx = projState.idx;
+        }
+      }catch(e){}
+      if(idx == null){ var hr = null; try{ hr = ReaderCore.get(sec); }catch(e){} if(hr){ item = hr.item; idx = hr.idx; } }
+      return { cid: holder.cid, name: holder.entry.name || null, item: item, idx: idx };
+    }
+    /* a play answer was chosen (§2.7 rule 4): the takeover
+       completes as it always has — the stop field is written to
+       the holder, BY CID — and the pair is recorded so rule 6's
+       backstop never arbitrates what the stop already governs */
+    function takeover(sec){
+      var holder = liveHolder(sec);
+      if(!holder) return false;
+      sendStop(holder.cid, sec);
+      stopSentFor[holder.cid] = { at: holder.entry.at, sentAt: Date.now() };
+      try{ rlog("info", "sync.lease", { event: "takeover", section: sec, by: CID, from: holder.entry.name || holder.cid }); }catch(e){}
+      return true;
+    }
+    /* pressing play publishes the lease claim (§2.7): the claim
+       IS the presence write. leasePlay NEVER stops a holder on
+       its own — under rule 4 as refined, a stop is written only
+       by the reader's answered choice (takeover above), by the
+       reconnect publication of an offline take
+       (handlePresenceDoc), or by the Library stop button
+       (stopPaathSync). A live holder behind an ungated start is
+       a race the design arbitrates by rule 6's self-stop, not by
+       this function reaching for the stop field. A stale claim
+       is noted in the log; no holder is a plain take. */
+    function leasePlay(sec){
+      if(!user || !db || !sec) { presWrite(false); return; }
+      if(myPres.playing && myPres.section === sec) return;   /* already holding this section's lease */
+      if(!liveHolder(sec)){
+        var stale = false;
+        Object.keys(presEntries).forEach(function(cid){
+          if(cid === CID) return;
+          var e = presEntries[cid];
+          if(e && e.section === sec && e.playing) stale = true;
+        });
         try{ rlog("info", "sync.lease", { event: stale ? "stale" : "take", section: sec, by: CID }); }catch(e){}
       }
       presWrite(false);
+    }
+    /* dual play resolves by deterministic self-stop (§2.7 rule 6,
+       GAP-1): while this device plays a Paath, a fresher LIVE
+       foreign playing entry for the same section makes THIS
+       device the loser when its own presence is the older one
+       (CID order breaks an `at` tie — the smaller CID is older).
+       The yield is an ordinary local pause: no stop field is
+       written, presence republishes not-playing, and row 74's
+       float names the winner. Bounds, per the design: never
+       against a pair a rule-4 stop already arbitrates (mine to
+       them, or an unacted stop of theirs to me), and never while
+       a rule-4 choice for the section stands open here. */
+    function leaseYieldCheck(){
+      try{
+        if(!myPres.playing || !myPres.section) return;
+        var sec = myPres.section;
+        if(sec.indexOf("paath:") !== 0) return;   /* the lease is Paath-shaped (§2.7 rule 5) */
+        if(window.__playChoiceSec && window.__playChoiceSec === sec) return;
+        var myEntry = presEntries[CID];
+        var myAt = (myEntry && typeof myEntry.at === "number") ? myEntry.at : myPres.at;
+        var now = Date.now(), winner = null;
+        Object.keys(presEntries).forEach(function(cid){
+          if(cid === CID || winner) return;
+          var e = presEntries[cid];
+          if(!e || e.section !== sec || !e.playing || typeof e.at !== "number") return;
+          if(now - e.at >= 150000) return;                       /* live entries only (rule 1's test) */
+          var sf = stopSentFor[cid];
+          if(sf && now - sf.sentAt < 150000) return;             /* I stopped this holder under rule 4 — the stop arbitrates */
+          if(stopForMe[sec] && stopForMe[sec].by === cid && stopForMe[sec].n > (stopSeenN[sec] || 0)) return;   /* their unacted stop to me owns the pause + float */
+          if(e.at > myAt || (e.at === myAt && cid > CID)) winner = { cid: cid, entry: e };
+        });
+        if(!winner) return;
+        try{ rlog("info", "sync.lease", { event: "yield", section: sec, by: CID, winner: winner.entry.name || winner.cid }); }catch(e){}
+        try{ pauseAudio(); }catch(e){}
+        try{ onRemoteStop(sec.slice(6), winner.entry.name || null); }catch(e){}
+        presWrite(false);
+      }catch(e){}
     }
     /* the presence doc's one handler: entries in, derived state
        out — notePres maps for the Library, stops addressed to me,
@@ -9787,6 +10035,23 @@
         }
       }
       presDocSeen = true;
+      /* the offline take's publication (§2.7 rule 4): a press made
+         offline was a plain take — if a live holder is in fact
+         there, the takeover publishes at this first contact after
+         the reconnect, as part of this device's takeover
+         publication. No holder: nothing is owed, the take stands
+         as an ordinary one. */
+      if(offlineTakeSec && myPres.playing && myPres.section === offlineTakeSec){
+        var oh = liveHolder(offlineTakeSec);
+        if(oh){
+          sendStop(oh.cid, offlineTakeSec);
+          stopSentFor[oh.cid] = { at: oh.entry.at, sentAt: Date.now() };
+          try{ rlog("info", "sync.lease", { event: "takeover", section: offlineTakeSec, by: CID, from: oh.entry.name || oh.cid, via: "reconnect" }); }catch(e){}
+        }
+        offlineTakeSec = null;
+      }
+      /* dual play, if it arose, resolves here (§2.7 rule 6) */
+      leaseYieldCheck();
       /* the old-build note (§2.3): a foreign live entry whose
          build sorts below this build is named once per build per
          day in the Library — the stale tab itself cannot be
@@ -10254,19 +10519,21 @@
       if(typeof window.__freshLandTo === "function") window.__freshLandTo(bestSec, best);
     }
     window.__freshLandCheck = freshLandCheck;
-    /* boot-world (B) (§5.2, row 101 — owner-ruled 2026-11-30):
-       the established device's settle-time re-judgement of the
-       world its boot opened. The household's latest place is the
-       max-actTs head across the settled store — this device's own
-       records INCLUDED in the comparison (unlike the fresh
-       landing, whose own records are boot machinery): when this
-       device's world is itself the household's latest, the answer
-       is "same world" and nothing moves. The wide margin is the
-       design's close-call guard carried as one constant
-       (STATE, decision #1: the interpretation is 1 hour). The
-       landing goes through the fresh landing's restore primitives
-       — at the head, minting nothing, pushing nothing. */
-    var BOOT_WORLD_MARGIN_MS = 3600000;
+    /* boot-world (B) (§5.2, row 101 — owner-ruled 2026-11-30,
+       refined the same day, §15 item 1): the established device's
+       settle-time re-judgement of the world its boot opened. The
+       household's latest place is the max-actTs head across the
+       settled store — this device's own records INCLUDED in the
+       comparison (unlike the fresh landing, whose own records are
+       boot machinery): when this device's world is itself the
+       household's latest, the answer is "same world" and nothing
+       moves. There is NO margin and no recency test of any kind:
+       any different latest section wins, however small the gap —
+       devices stay in sync, simply. The only guards are the
+       reader-yield guards (navigated-first, own-genuine-start):
+       his act after the refresh outranks the landing. The landing
+       goes through the fresh landing's restore primitives — at
+       the head, minting nothing, pushing nothing. */
     function bootWorldCheck(){
       var bw = window.__bootWorld;
       if(!bw || !bw.pending) return;
@@ -10285,7 +10552,6 @@
       if(!best){ try{ rlog("info", "land.bootworld.skip", { why: "empty" }); }catch(e){} return; }
       if(bestSec === ownSec){ try{ rlog("info", "land.bootworld.skip", { why: "same-world" }); }catch(e){} return; }
       var gap = best.actTs - (ownRec ? (ownRec.actTs || 0) : 0);
-      if(ownRec && gap <= BOOT_WORLD_MARGIN_MS){ try{ rlog("info", "land.bootworld.skip", { why: "close-call", gapMs: gap }); }catch(e){} return; }
       try{ rlog("info", "land.bootworld", { section: bestSec, gapMs: gap }); }catch(e){}
       if(typeof window.__bootWorldTo === "function") window.__bootWorldTo(bestSec, best);
     }
