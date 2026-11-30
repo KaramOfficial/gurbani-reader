@@ -6,12 +6,17 @@
 // Pulled verbatim from the Firebase console on 2026-11-29 (console version
 // dated Nov 25, 2026) for the row-98 rules audit — see
 // design/STATE.md and the RULES-AUDIT completion record.
-// Changes are deployed via the Firebase console and then re-committed here in
-// the same change, so this file never drifts from what is live.
+// Updated 2026-11-30: the /presence/{uid} grant (the design's separate
+// presence document, §2.3) was added in the console, published, read back
+// verbatim from the deployed rules, and this file updated to match in the
+// same change, so this file never drifts from what is live.
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     match /progress/{uid} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+    match /presence/{uid} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
     }
   }
