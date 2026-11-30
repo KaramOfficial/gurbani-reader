@@ -946,7 +946,7 @@
 <script src="firebasejs/10.12.5/firebase-auth-compat.js"></script>
 <script src="firebasejs/10.12.5/firebase-firestore-compat.js"></script>
 <script src="search-transliterate.js?v=20251125-2"></script>
-<script src="search-matcher.js?v=20261130-1"></script>
+<script src="search-matcher.js?v=20261130-2"></script>
 <script>
 (function(){
   "use strict";
@@ -5170,6 +5170,41 @@
     if(!sheetEl || !input) return;
     var matcher = null, panktis = [], shardRanges = [], shardLoaded = {}, shardPromises = {}, initPromise = null;
 
+    /* Bani id -> source-exact pa name (seeded from the Reader's own
+       BANIS, overlaid from the index manifest in ensureIndex; Tav
+       Prasad Savaiye and Kirtan Sohila carry NO "Sahib" — never add it) */
+    var BANI_PA = {};
+    BANIS.forEach(function(b){ BANI_PA[b.id] = b.pa; });
+    function paOf(id){ return BANI_PA[id] || id; }
+    function baniNames(ids, exclude){
+      var out = [];
+      (ids || []).forEach(function(id){ if(id !== exclude && out.indexOf(paOf(id)) === -1) out.push(paOf(id)); });
+      return out;
+    }
+    /* Primary location label, with the index's per-line metadata
+       (ported from the Pankti Search app): source book + Ang / Dasam
+       page, then EVERY Bani this line belongs to — e.g. "Sri Guru
+       Granth Sahib Ji · Ang 917 · ਅਨੰਦੁ ਸਾਹਿਬ, ਰਹਰਾਸਿ ਸਾਹਿਬ" or
+       "Sri Dasam Granth Sahib Ji · Page 1386 · ਚੌਪਈ ਸਾਹਿਬ, ਰਹਰਾਸਿ ਸਾਹਿਬ" */
+    function locLabel(r){
+      var p = panktis[r.id];
+      var bn = (p && p.bn) || r.bn || [];
+      var isDasam = (p && p.src === "D") || r.src === "D";
+      var dp = (p && p.dp) || r.dp;
+      var src;
+      if(isDasam){
+        src = "Sri Dasam Granth Sahib Ji" + (dp ? " · Page " + dp : "");
+      } else if(r.bani){
+        src = p && p.a != null ? "Sri Guru Granth Sahib Ji · Ang " + p.a : null;
+      } else {
+        src = "Sri Guru Granth Sahib Ji · Ang " + r.ang;
+      }
+      var names = baniNames(bn, r.bani);
+      if(r.bani) names.unshift((p && p.pa) || paOf(r.bani));
+      if(!src) return names.join(", ");   /* Bani line with no known Ang */
+      return names.length ? src + " · " + names.join(", ") : src;
+    }
+
     function setStatus(msg){ statusEl.textContent = msg || ""; }
     function fetchJSON(url){ return fetch(url).then(function(r){ if(!r.ok) throw new Error("HTTP " + r.status); return r.json(); }); }
     function ensureIndex(){
@@ -5179,6 +5214,7 @@
       initPromise = Promise.all([fetchJSON(VS_BASE + "manifest.json"), fetchJSON(VS_BASE + "vocab.json"), fetchJSON(VS_BASE + "trigrams.json")])
         .then(function(parts){
           var manifest = parts[0], next = 0;
+          (manifest.banis || []).forEach(function(b){ BANI_PA[b.id] = b.pa; });
           manifest.shards.forEach(function(sh){ shardRanges.push({ file: sh.file, fromId: next, toId: next + sh.panktis - 1 }); next += sh.panktis; });
           matcher = new window.PanktiMatcher.Matcher(parts[1], panktis, parts[2]);
           setStatus("Type a few words, or tap the mic and recite.");
@@ -5200,12 +5236,31 @@
         if(!byKey[key]){ byKey[key] = { best: r, angs: [], banis: [] }; order.push(key); }
         var g = byKey[key];
         if(r.score > g.best.score) g.best = r;
-        /* locations are collected separately: a line standing both in
-           SGGS and in a Bani keeps BOTH */
-        if(r.bani){ if(!g.banis.some(function(x){ return x.id === r.bani; })) g.banis.push({ id: r.bani, pa: (p && p.pa) || r.bani, line: r.line }); }
-        else if(g.angs.indexOf(r.ang) === -1) g.angs.push(r.ang);
+        /* locations are collected separately (with their metadata):
+           a line standing both in SGGS and in a Bani keeps BOTH */
+        var bn = (p && p.bn) || r.bn || [];
+        if(r.bani){
+          var ex = null;
+          g.banis.forEach(function(x){ if(x.id === r.bani) ex = x; });
+          if(!ex){
+            g.banis.push({ id: r.bani, pa: (p && p.pa) || paOf(r.bani), line: r.line,
+                           a: p && p.a != null ? p.a : null,
+                           src: (p && p.src) || r.src || null,
+                           dp: (p && p.dp) || r.dp || null, bn: bn.slice() });
+          } else {
+            bn.forEach(function(id){ if(ex.bn.indexOf(id) === -1) ex.bn.push(id); });
+            if(ex.a == null && p && p.a != null) ex.a = p.a;
+            if(!ex.dp && ((p && p.dp) || r.dp)) ex.dp = (p && p.dp) || r.dp;
+          }
+        } else {
+          var ea = null;
+          g.angs.forEach(function(x){ if(x.ang === r.ang) ea = x; });
+          if(!ea) g.angs.push({ ang: r.ang, bn: bn.slice() });
+          else bn.forEach(function(id){ if(ea.bn.indexOf(id) === -1) ea.bn.push(id); });
+        }
       });
-      return order.map(function(k){ return byKey[k]; }).sort(function(a, b){ return b.best.score - a.best.score; }).slice(0, 10);
+      return order.map(function(k){ var g = byKey[k]; g.angs.sort(function(a, b){ return a.ang - b.ang; }); return g; })
+        .sort(function(a, b){ return b.best.score - a.best.score; }).slice(0, 10);
     }
     function cleanText(t){
       return String(t || "").split(/\s+/).map(function(tok){ return tok.replace(/[;.,]/g, ""); }).filter(Boolean).join(" ");
@@ -5248,14 +5303,26 @@
         b.className = "search-hit";
         var t = document.createElement("span"); t.className = "sh-text"; t.textContent = cleanText(p.t);
         var m = document.createElement("span"); m.className = "sh-meta";
-        /* the best location names the hit; every other location of the
-           same line is named too — a Bani location is never collapsed
-           into an Ang, nor an Ang into a Bani */
-        var main = r.bani ? ((p && p.pa) || r.bani) : "ਅੰਗ " + paNum(r.ang);
+        /* the best location names the hit, with its source book, Ang /
+           Dasam page and every Bani it belongs to; every other location
+           of the same line is named too — a Bani location is never
+           collapsed into an Ang, nor an Ang into a Bani */
         var others = [];
-        g.angs.forEach(function(x){ if(r.bani || x !== r.ang) others.push("ਅੰਗ " + paNum(x)); });
-        g.banis.forEach(function(x){ if(!r.bani || x.id !== r.bani) others.push(x.pa); });
-        m.textContent = main + (others.length ? " · also in " + others.join(", ") : "");
+        g.angs.forEach(function(x){
+          if(!r.bani && x.ang === r.ang) return;
+          var names = baniNames(x.bn, null);
+          others.push("Ang " + x.ang + (names.length ? " · " + names.join(", ") : ""));
+        });
+        g.banis.forEach(function(x){
+          if(r.bani && x.id === r.bani) return;
+          var bits = [];
+          if(x.src === "D") bits.push("Sri Dasam Granth Sahib Ji" + (x.dp ? " · Page " + x.dp : ""));
+          else if(x.a != null) bits.push("Ang " + x.a);
+          var names = baniNames(x.bn, x.id);
+          if(names.length) bits.push(names.join(", "));
+          others.push(x.pa + (bits.length ? " (" + bits.join(" · ") + ")" : ""));
+        });
+        m.textContent = locLabel(r) + (others.length ? " · also in " + others.join(", ") : "");
         b.appendChild(t); b.appendChild(m);
         b.addEventListener("click", function(){ if(r.bani) openBaniHit(r.bani, r.line); else openHit(r.ang, r.line); });
         resultsEl.appendChild(b);
