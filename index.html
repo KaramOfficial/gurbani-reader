@@ -5820,6 +5820,27 @@
       .catch(function(){ return data; });
   }
   /* ---------- infinite Ang stream (only while auto-scroll is on) ---------- */
+  function normalizePaathName(name){
+    var s = String(name == null ? "" : name).trim();
+    var m = /^Sehaj Paath\s+(.+)$/i.exec(s);
+    if(m){
+      var tok = m[1].trim(), digits = "";
+      for(var i = 0; i < tok.length; i++){
+        var ch = tok[i], gi = "੦੧੨੩੪੫੬੭੮੯".indexOf(ch);
+        if(ch >= "0" && ch <= "9") digits += ch;
+        else if(gi >= 0) digits += String(gi);
+        else { digits = ""; break; }
+      }
+      if(digits) return "Sehaj Paath " + paNum(parseInt(digits, 10));
+    }
+    return s;
+  }
+  /* B13: a failed stream fetch used to die silently — the Ang just
+     never arrived and the tail observer never re-armed visibly.
+     Say so (throttled), and log it; the observer retries on the
+     next pass since the appending flags are cleared. */
+  var streamFailAt = 0;
+  var streamFailByItem = {};
   function paNum(n){ return String(n).split("").map(function(d){ return "੦੧੨੩੪੫੬੭੮੯"[Number(d)]; }).join(""); }
   /* B13: a failed stream fetch used to die silently — the Ang just
      never arrived and the tail observer never re-armed visibly.
@@ -9079,7 +9100,16 @@
        Paath's stored resume point (and, if it is this device's
        current Paath and playback is paused, the live records
        underneath) — the view is never yanked (Kindle rule). ------- */
-    function rehydrateSettings(){
+    function ensureSpeedOption(v){
+    var s = $("speed"); if(!s || v == null || v === "") return;
+    v = String(v);
+    if(s.querySelector('option[value="' + v + '"]')) return;
+    var o = document.createElement("option"); o.value = v; o.textContent = v + "×";
+    var n = Number(v), placed = false;
+    for(var i = 0; i < s.options.length; i++){ if(Number(s.options[i].value) > n){ s.insertBefore(o, s.options[i]); placed = true; break; } }
+    if(!placed) s.appendChild(o);
+  }
+  function rehydrateSettings(){
       var pg = function(k){ var v = ReaderStore.prefGet(k); return v != null ? v : lsGet("gurbani-reader:" + k + "-v1"); };   /* the prefs slice is the truth (§1.1); the projection key is only a pre-migration fallback */
       /* B1: the font system is FS[]/fsIdx/applyFs — the old branch
          addressed a phantom model (FONT_STEPS/fontStep/--reader-font)
