@@ -5485,14 +5485,23 @@
              record. */
           var efL = effFocus();
           var efIsHead = !!(efL && efL.mode === state.mode && efL.item === rit && efL.idx === focusLi - focusBase);
-          if(rit != null && (!efL || efIsHead)){
-            /* the gate's decision is logged either way (2026-11-29):
-               this exact decision once destroyed a night's reading
-               invisibly — a landing that writes the head, and one
-               that refuses to because a head stands elsewhere, must
-               both be reconstructable from the app log */
-            try{ rlog("info", "land.head", { decision: "write", why: efL ? "confirm" : "seed", mode: state.mode, item: rit, idx: focusLi - focusBase, head: efL ? { item: efL.item, idx: efL.idx } : null }); }catch(e){}
-            writeFocus(rit, focusLi - focusBase, state.flatLines[focusLi].start, pendingSeek || state.flatLines[focusLi].start, efL ? "landing" : "seed", false);
+          if(rit != null && efIsHead){
+            /* a landing ON the head's own line is a pure CONFIRM
+               (design §10.9): render + mark + park, and NO write —
+               setHead is unreachable from a landing. The old
+               confirm-WRITE re-stamped the head and, worse, its
+               side effects dissolved the intent-anchor protection
+               a deliberate undo relies on (replay R-e). The
+               decision is still logged: it must stay
+               reconstructable from the app log. */
+            try{ rlog("info", "land.head", { decision: "confirm", why: "is-head", mode: state.mode, item: rit, idx: focusLi - focusBase, head: { item: efL.item, idx: efL.idx } }); }catch(e){}
+          }
+          else if(rit != null && !efL){
+            /* no head exists in this world yet: the landing SEEDS
+               it — a genuine first write, the one write a landing
+               may make */
+            try{ rlog("info", "land.head", { decision: "write", why: "seed", mode: state.mode, item: rit, idx: focusLi - focusBase, head: null }); }catch(e){}
+            writeFocus(rit, focusLi - focusBase, state.flatLines[focusLi].start, pendingSeek || state.flatLines[focusLi].start, "seed", false);
           }
           else if(rit != null && efL){
             try{ rlog("info", "land.head", { decision: "skip", why: "head-elsewhere", mode: state.mode, item: rit, idx: focusLi - focusBase, head: { item: efL.item, idx: efL.idx } }); }catch(e){}
@@ -5689,7 +5698,7 @@
     state.titlePa = b.pa; state.titleEn = b.en;
     pauseAudio(); setLoading(b.pa); window.scrollTo(0,0); showBars();
     var url = BASE + "/data/" + b.folder + "/" + b.file + ".json";
-    fetch(url).then(function(r){ if(!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    dataFetch(url).then(function(r){ if(!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
     .then(function(json){
       if(token !== state.loadToken) return;
       var groups = normalize(json);
@@ -5940,7 +5949,7 @@
     var token = state.loadToken;
     var c = chunkFor(ang);
     var url = BASE + "/chunks/chunk-" + c[0] + "-" + c[1] + ".json";
-    fetch(url).then(function(r){ if(!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    dataFetch(url).then(function(r){ if(!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
     .then(function(json){
       if(token !== state.loadToken || state.mode !== "ang"){ state.appending = false; return null; }
       var data = json.angs && json.angs[String(ang)];
@@ -6369,7 +6378,7 @@
     pauseAudio(); setLoading(paTitle); window.scrollTo(0,0); showBars();
     var c = chunkFor(ang);
     var url = BASE + "/chunks/chunk-" + c[0] + "-" + c[1] + ".json";
-    fetch(url).then(function(r){ if(!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    dataFetch(url).then(function(r){ if(!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
     .then(function(json){
       if(token !== state.loadToken) return null;
       var data = json.angs && json.angs[String(ang)];
