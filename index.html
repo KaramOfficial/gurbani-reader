@@ -4065,6 +4065,36 @@
     window.scrollTo(0, window.scrollY + h);
     setTimeout(function(){ if(!trackMoving) autoScrolling = false; }, 60);
   }
+  /* Swap compensation (owner fix, 2026-12-01): a prune/rehydrate swap
+     entirely ABOVE the viewport whose real height differs from the
+     placeholder's by any amount shifts everything the reader is
+     looking at — the post-fling jumps. Heights are measured fresh at
+     the swap, never cached, so rotation / font-size / width changes
+     cannot stale them (the prepend path's own pattern, generalised
+     to both signs). beginSwapWatch(node) is called with the swap
+     region's LAST node before the swap; endSwapWatch(ctx) after it.
+     A swap at or below the viewport top cannot move what is on
+     screen and is left alone. */
+  function swapAnchorAfter(node){
+    var el = node ? node.nextElementSibling : null;
+    while(el && !el.matches('section[data-ang], section[data-bani], .ang-spacer')) el = el.nextElementSibling;
+    return el;
+  }
+  function beginSwapWatch(lastNode){
+    if(!lastNode) return null;
+    if(lastNode.getBoundingClientRect().bottom > 0) return null; /* not fully above the viewport */
+    var a = swapAnchorAfter(lastNode); if(!a) return null;
+    return { el: a, top: a.getBoundingClientRect().top };
+  }
+  function endSwapWatch(ctx){
+    if(!ctx || !ctx.el.parentNode) return;
+    var d = ctx.el.getBoundingClientRect().top - ctx.top;
+    if(!d) return;
+    resizeSettleUntil = Date.now() + 250; /* bars/tracker/view stand down for the shift */
+    autoScrolling = true;
+    window.scrollTo(0, window.scrollY + d);
+    setTimeout(function(){ if(!trackMoving) autoScrolling = false; }, 60);
+  }
   function prependAng(ang){
     if(state.mode !== "ang" || state.appending || state.prepending || !ang || ang < 1) return;
     if(state.streamAngs.indexOf(ang) >= 0) return;
@@ -4181,8 +4211,10 @@
       var spacer = document.createElement("div");
       spacer.className = "ang-spacer"; spacer.id = "ang-spacer-" + a;
       spacer.setAttribute("data-ang", a); spacer.style.height = h + "px";
+      var swapCtx = beginSwapWatch(sec);
       if(sep){ sep.replaceWith(spacer); } else { sec.replaceWith(spacer); }
       if(sep && sec.parentNode) sec.remove();
+      endSwapWatch(swapCtx);
       spacerObserver.observe(spacer);
       rend = renderedAngs();
     });
@@ -4195,7 +4227,9 @@
     wrap.innerHTML = (a === state.streamAngs[0] ? "" : sepHTML(a)) +
       '<section class="section' + (a === state.streamAngs[0] ? "" : " stream-sec") + '" data-ang="' + a + '">' +
       buildLinesInnerAt(lines, a) + '</section>';
+    var swapCtx = beginSwapWatch(spacer);
     spacer.replaceWith.apply(spacer, Array.prototype.slice.call(wrap.childNodes));
+    endSwapWatch(swapCtx);
     observeTail();
   }
   var spacerObserver = ("IntersectionObserver" in window) ? new IntersectionObserver(function(entries){
@@ -4369,8 +4403,10 @@
       var spacer = document.createElement("div");
       spacer.className = "ang-spacer"; spacer.id = "bani-spacer-" + id;
       spacer.setAttribute("data-bani", id); spacer.style.height = h + "px";
+      var swapCtx = beginSwapWatch(sec);
       if(sep){ sep.replaceWith(spacer); } else { sec.replaceWith(spacer); }
       if(sep && sec.parentNode) sec.remove();
+      endSwapWatch(swapCtx);
       baniSpacerObserver.observe(spacer);
       rend = renderedBanis();
     });
@@ -4382,7 +4418,9 @@
     if(!groups || !b){ baniSpacerObserver.unobserve(spacer); return; }
     var wrap = document.createElement("div");
     wrap.innerHTML = sepBaniHTML(b) + '<section class="section stream-sec" data-bani="' + id + '">' + buildBaniInnerAt(groups, id) + '</section>';
+    var swapCtx = beginSwapWatch(spacer);
     spacer.replaceWith.apply(spacer, Array.prototype.slice.call(wrap.childNodes));
+    endSwapWatch(swapCtx);
     observeBaniTail();
   }
   var baniSpacerObserver = ("IntersectionObserver" in window) ? new IntersectionObserver(function(entries){
