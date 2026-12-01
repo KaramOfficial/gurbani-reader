@@ -1251,7 +1251,7 @@
 <script src="firebasejs/10.12.5/firebase-auth-compat.js"></script>
 <script src="firebasejs/10.12.5/firebase-firestore-compat.js"></script>
 <script src="search-transliterate.js?v=20251125-2"></script>
-<script src="search-matcher.js?v=20251125-2"></script>
+<script src="search-matcher.js?v=20261130-2"></script>
 <script>
 (function(){
   "use strict";
@@ -1736,7 +1736,42 @@
   var detour = null;
   var DETOUR_KEY = "gurbani-reader:detour-v1";
   function readDetourStore(){ try{ var v = JSON.parse(localStorage.getItem(DETOUR_KEY) || "null"); return v && typeof v === "object" ? v : null; }catch(e){ return null; } }
-  function writeDetourStore(s){ try{ if(s) localStorage.setItem(DETOUR_KEY, JSON.stringify(s)); else localStorage.removeItem(DETOUR_KEY); }catch(e){} }
+  /* UNIVERSAL STORE RULE: detour-v1 is ONE multi-slot record — the
+     top-level place/glf are free ANG reading's slot, banis{} holds one
+     slot per Nitnem Bani, lastFree points at the slot free reading
+     last used. No write may ever drop a slot it did not mean to touch:
+     a caller that builds a fresh object for one slot (a search landing
+     writing only the Ang place/glf did exactly this, 2026-11-29) used
+     to erase every Bani's saved place + head with it, so the Bani then
+     "resumed" at its first pankti and Recenter answered to a fresh
+     idx-0 head. This writer is the single chokepoint every detour
+     write funnels through, so the preservation lives HERE: any slot
+     the incoming object does not mention is carried over from the
+     stored record. Only an explicit null write (dataset parking)
+     clears the store. */
+  function writeDetourStore(s){
+    try{
+      if(!s){ localStorage.removeItem(DETOUR_KEY); return; }
+      var prev = readDetourStore();
+      if(prev){
+        if(s.place === undefined && prev.place) s.place = prev.place;
+        if(s.glf === undefined && prev.glf) s.glf = prev.glf;
+        if(s.banis === undefined && prev.banis) s.banis = prev.banis;
+        if(s.lastFree === undefined && prev.lastFree) s.lastFree = prev.lastFree;
+      }
+      localStorage.setItem(DETOUR_KEY, JSON.stringify(s));
+    }catch(e){}
+  }
+  /* write ONLY free ANG reading's slot (its place + head, and the
+     lastFree pointer at it) — every Bani slot rides through untouched.
+     This is the only way a landing in free Ang reading (a Pankti
+     Search hit, in-Reader or via a ?ang=&line= link) may record
+     itself; building a fresh store object for it is the bug above. */
+  function writeFreeAngSlot(place, glfRec){
+    var ds = readDetourStore() || {};
+    ds.place = place; ds.glf = glfRec; ds.lastFree = { kind: "ang" };
+    writeDetourStore(ds);
+  }
   /* each Nitnem Bani keeps its OWN place + head in its own slot of
      the free store (owner, Nov 27) — the store's top-level place/glf
      belong to free ANG reading (Default) alone, so a Bani can never
@@ -1838,17 +1873,36 @@
          own session record only; Paath records store the focus
          line alone and sync never sees this.) */
       var flNow = focusedLine();
-      var inBani = !!(detour && state.mode === "bani" && state.id);
-      var prevPlace = detour ? (inBani ? (baniSlot(state.id) || {}).place : (readDetourStore() || {}).place) : readPlace();
-      var samePos = !!(prevPlace && prevPlace.mode === state.mode && prevPlace.id === state.id && prevPlace.ang === state.ang
+      /* ACTIVE-SECTION RULE (owner, Nov 29): every section keeps
+         updating ITS OWN record while it is the section being read —
+         preservation never depends on an exit save. In the Bani
+         chain stream the screen can sit inside a neighbouring Bani
+         while state.id still names the audio's Bani, so a Bani place
+         is routed by the pankti actually on screen (flNow.item):
+         the viewed Bani's slot updates continuously while it is
+         active, and the audio Bani's slot is never polluted with a
+         foreign line (its head is kept separately, by writeFocus,
+         routed by the spoken line's own item). */
+      var activeBaniId = null;
+      if(detour && state.mode === "bani" && state.id) activeBaniId = (flNow && flNow.item && baniById(flNow.item)) ? flNow.item : state.id;
+      var inBani = !!activeBaniId;
+      var prevPlace = detour ? (inBani ? (baniSlot(activeBaniId) || {}).place : (readDetourStore() || {}).place) : readPlace();
+      var samePos = !!(prevPlace && prevPlace.mode === state.mode && prevPlace.id === (inBani ? activeBaniId : state.id) && prevPlace.ang === state.ang
         && ((prevPlace.fl == null && flNow == null) || (prevPlace.fl && flNow && prevPlace.fl.item === flNow.item && prevPlace.fl.idx === flNow.idx)));
       var placeRec = {
         mode: state.mode, id: state.id, ang: state.ang,
         y: window.scrollY || 0, t: (audio && audio.currentTime) || 0, ts: (samePos && prevPlace.ts) ? prevPlace.ts : Date.now(),
         fl: flNow
       };
+      if(inBani && activeBaniId !== state.id){
+        /* the screen is in a chain neighbour: that Bani's place is
+           its own — its audio second is its line's start, not the
+           playing Bani's clock */
+        placeRec = { mode: "bani", id: activeBaniId, ang: null,
+          y: window.scrollY || 0, t: (flNow && typeof flNow.start === "number") ? flNow.start : 0, ts: placeRec.ts, fl: flNow };
+      }
       if(detour){
-        if(inBani){ var dspB = baniSlot(state.id) || {}; dspB.place = placeRec; writeBaniSlot(state.id, dspB); }
+        if(inBani){ var dspB = baniSlot(activeBaniId) || {}; dspB.place = placeRec; writeBaniSlot(activeBaniId, dspB); }
         else { var dsp = readDetourStore() || {}; dsp.place = placeRec; dsp.lastFree = { kind: "ang" }; writeDetourStore(dsp); }
       }
       else localStorage.setItem(LAST_KEY, JSON.stringify(placeRec));
@@ -1930,7 +1984,8 @@
     /* the throttle only applies within the same item — when the audio has
        moved to a new item (a rollover), the record is stale by definition
        and updates immediately */
-    if(!force && glf && glf.mode === state.mode && glf.item === item && saveFocus._at && Date.now() - saveFocus._at < 3000) return;
+    var prevFocus = detour ? detourGlf : glf;   /* the throttle answers to THIS world's head — the other world's record must never suppress a save here */
+    if(!force && prevFocus && prevFocus.mode === state.mode && prevFocus.item === item && saveFocus._at && Date.now() - saveFocus._at < 3000) return;
     saveFocus._at = Date.now();
     writeFocus(item, found.li - first, state.flatLines[found.li].start, audio.currentTime || 0);
   }
@@ -1942,7 +1997,7 @@
     writeFocus(item, li - first, state.flatLines[li].start, state.flatLines[li].start);
   }
   function focusLineEl(f){
-    var fg = f || glf;
+    var fg = f || effFocus();   /* never the other world's head by default */
     if(!fg || fg.mode !== state.mode) return null;
     var base = state.mode === "ang" ? state.angFirstLine[fg.item] : state.baniFirstLine[fg.item];
     if(typeof base !== "number") return null;
@@ -2336,7 +2391,6 @@
   function enterFree(){
     closeSheet(); closeAngPop(); closePaathPop();
     if(detour) return;
-    try{ savePlace(); }catch(e){}
     snapshotCurrentPaath();
     detour = { resumed: true };
     var ds = readDetourStore();
@@ -3095,7 +3149,6 @@
       }
       return;
     }
-    try{ savePlace(); }catch(e){}
     snapshotCurrentPaath();
     paathData.current = id; savePaathData(); setMode("paath"); markRecentSection("paath", "ang", id);
     var snap = readCtx(id);
@@ -3533,7 +3586,24 @@
            keeps offering the way back. */
         if(parkedAtLine){
           var rit = pr.fl ? pr.fl.item : (state.mode === "ang" ? pr.ang : pr.id);
-          if(rit != null && (!glf || (glf.mode === state.mode && glf.item === rit)))
+          /* UNIVERSAL HEAD RULE: a landing may only ever CONFIRM the
+             head — never move it. The gate answers to the EFFECTIVE
+             focus of the world being landed in (effFocus: the detour's
+             own head in free reading, the global head in a Paath), and
+             the write goes through only when there is no head for this
+             item yet, or the landed line IS the head's line. The old
+             gate read the Paath world's glf even inside a detour —
+             where glf is null or another world's record — so a Bani
+             resume landing on its saved VIEW line (the anchor line a
+             scroll-save last sampled, which need not be the head)
+             silently promoted that view line to head, and Recenter
+             then answered to a pankti the reader never chose
+             (2026-11-29). A view line is where his eyes were; the head
+             is where the audio/tap put him — a landing keeps both,
+             each in its own record. */
+          var efL = effFocus();
+          var efIdx = (efL && efL.mode === state.mode && efL.item === rit) ? efL.idx : null;
+          if(rit != null && (efIdx === null || efIdx === focusLi - focusBase))
             writeFocus(rit, focusLi - focusBase, state.flatLines[focusLi].start, pendingSeek || state.flatLines[focusLi].start);
         }
         setTimeout(function(){
@@ -3673,19 +3743,15 @@
          (Ang state only) and the Bani opens in Default free reading,
          where its own resume lives — Nitnem is never tracked as a
          Sehaj Paath */
-      try{ savePlace(); }catch(e){}
       snapshotCurrentPaath();
       detour = { resumed: true };
       setMode("free");
     }
-    /* leaving one Bani for another: the outgoing Bani's place is
-       saved into its own slot first (the scroll saver may not have
-       fired since the last move) */
-    if(detour && state.mode === "bani" && state.id && state.id !== b.id && state.flatLines && state.flatLines.length){ try{ savePlace(true); }catch(e){} }
-    /* the section gate comes AFTER the outgoing save above: that save
-       still describes the outgoing Bani, and its derived recent-write
-       would otherwise land after this gate and overwrite the new
-       Bani with the old one */
+    /* NO exit save (owner, Nov 29): a section's place and head are
+       kept by that section itself, continuously, while it is active —
+       a switch never saves the section it leaves. What the outgoing
+       section's slot holds at this moment is simply what its own
+       tracking last wrote, and that is the design. */
     markRecentSection("free", "bani", b.id);
     /* the Bani's OWN head + place (owner, Nov 27): seeded from its
        slot, never from the shared free-Ang head — Recenter inside
@@ -3727,10 +3793,16 @@
       var groups = normalize(json);
       if(!groups.length) throw new Error("empty");
       state.duration = json.duration || 0;
-      render(groups, {titlePa: json.bani_gurmukhi || b.pa, titleEn: b.en, location: json.location || ""});
-      /* register this Bani as the first section of a possible chain stream */
+      /* the stream maps reset BEFORE render, not after (309c2e9): a
+         chain append earlier in the session may have filled
+         baniFirstLine[<this Bani>] with a stream offset, and a landing
+         that trusts the stale map computes its line out of range and
+         silently never lands (found via the Pankti Search Bani
+         landing, 2026-11-30) */
       state.streamBanis = [b.id]; state.baniGroups = {}; state.baniFirstLine = {}; state.baniFirstWord = {};
       state.baniLineCount = {}; state.baniDur = {}; state.baniHeight = {};
+      render(groups, {titlePa: json.bani_gurmukhi || b.pa, titleEn: b.en, location: json.location || ""});
+      /* register this Bani as the first section of a possible chain stream */
       state.baniGroups[b.id] = groups;
       state.baniFirstLine[b.id] = 0; state.baniFirstWord[b.id] = 0;
       state.baniLineCount[b.id] = state.flatLines.length; state.baniDur[b.id] = json.duration || 0;
@@ -5547,14 +5619,33 @@
   /* ---------- start: ?ang=N deep link (e.g. from Pankti Voice Search) wins
      over the saved place; then reopen last opened page if saved ---------- */
   (function(){
-    var linkAng = null, linkLine = null;
+    var linkAng = null, linkLine = null, linkBani = null;
     try{
       var qs = new URLSearchParams(window.location.search);
       var qa = parseInt(qs.get("ang"), 10);
       if(qa >= 1 && qa <= 1430) linkAng = qa;
       var ql = parseInt(qs.get("line"), 10);
       if(linkAng && ql >= 0 && ql <= 500) linkLine = ql;
+      var qb = qs.get("bani");
+      if(qb && baniById(qb)){ linkBani = qb; if(ql >= 0 && ql <= 5000) linkLine = ql; }
     }catch(e){}
+    if(linkBani){
+      /* a Bani link lands exactly like an in-Reader Bani search hit:
+         the line becomes THAT Bani's own slot place + head (this
+         shell keeps Bani places in banis{} slots — never the top-level
+         free-Ang slot), no Paath is disturbed */
+      try{ var ub = new URL(window.location.href); ub.searchParams.delete("bani"); ub.searchParams.delete("line"); history.replaceState(null, "", ub.href); }catch(e){}
+      var lb = baniById(linkBani);
+      detour = { id: linkBani, idx: linkLine };
+      setMode("free");
+      detourGlf = { mode: "bani", item: linkBani, idx: linkLine, start: null, t: 0, ts: Date.now(), pv: null };
+      var lslot = baniSlot(linkBani) || {};
+      lslot.place = { mode: "bani", id: linkBani, ang: null, y: 0, t: 0, ts: Date.now(), fl: { item: linkBani, idx: linkLine, src: "view" } };
+      lslot.glf = detourGlf;
+      writeBaniSlot(linkBani, lslot);
+      pendingRestore = { mode: "bani", ang: null, id: linkBani, y: 0, t: 0, fl: { item: linkBani, idx: linkLine, src: "view" } };
+      loadBani(lb); return;
+    }
     if(linkAng){
       /* the link wins for this landing only: strip it from the address bar, so a
          later refresh reopens the saved place (wherever the reader has since
@@ -5568,9 +5659,10 @@
            stay untouched until the reader goes back to his Paath */
         detour = { ang: linkAng, idx: linkLine };
         setMode("free");
+        markRecentSection("free", "ang", null);
         detourGlf = { mode: "ang", item: linkAng, idx: linkLine, start: null, t: 0, ts: Date.now(), pv: null };
-        writeDetourStore({ place: { mode: "ang", id: null, ang: linkAng, y: 0, t: 0, ts: Date.now(),
-          fl: { item: linkAng, idx: linkLine, src: "view" } }, glf: detourGlf });
+        writeFreeAngSlot({ mode: "ang", id: null, ang: linkAng, y: 0, t: 0, ts: Date.now(),
+          fl: { item: linkAng, idx: linkLine, src: "view" } }, detourGlf);
         pendingRestore = { mode: "ang", ang: linkAng, id: null, y: 0, t: 0,
           fl: { item: linkAng, idx: linkLine, src: "view" } };
       } else if(modeIsFree() || !readPlace()){
@@ -6749,10 +6841,13 @@
       var byKey = {}, order = [];
       raw.forEach(function(r){
         var p = panktis[r.id]; var key = p ? p.t : String(r.id);
-        if(!byKey[key]){ byKey[key] = { best: r, angs: [] }; order.push(key); }
+        if(!byKey[key]){ byKey[key] = { best: r, angs: [], banis: [] }; order.push(key); }
         var g = byKey[key];
         if(r.score > g.best.score) g.best = r;
-        if(g.angs.indexOf(r.ang) === -1) g.angs.push(r.ang);
+        /* locations are collected separately: a line standing both in
+           SGGS and in a Bani keeps BOTH (3321595) */
+        if(r.bani){ if(!g.banis.some(function(x){ return x.id === r.bani; })) g.banis.push({ id: r.bani, pa: (p && p.pa) || r.bani, line: r.line }); }
+        else if(r.ang != null && g.angs.indexOf(r.ang) === -1) g.angs.push(r.ang);
       });
       return order.map(function(k){ return byKey[k]; }).sort(function(a, b){ return b.best.score - a.best.score; }).slice(0, 10);
     }
@@ -6763,12 +6858,40 @@
       closeSearch();
       detour = { ang: ang, idx: line };
       setMode("free");
+      markRecentSection("free", "ang", null);
       detourGlf = { mode: "ang", item: ang, idx: line, start: null, t: 0, ts: Date.now(), pv: null };
-      writeDetourStore({ place: { mode: "ang", id: null, ang: ang, y: 0, t: 0, ts: Date.now(),
-        fl: { item: ang, idx: line, src: "view" } }, glf: detourGlf });
+      writeFreeAngSlot({ mode: "ang", id: null, ang: ang, y: 0, t: 0, ts: Date.now(),
+        fl: { item: ang, idx: line, src: "view" } }, detourGlf);
       pendingRestore = { mode: "ang", ang: ang, id: null, y: 0, t: 0,
         fl: { item: ang, idx: line, src: "view" } };
       loadAng(ang);
+    }
+    /* the Bani twin of openHit: the hit line becomes that Bani's OWN
+       slot place + head — mirroring the ?bani= boot landing above;
+       no Paath and no other Bani slot is disturbed */
+    function openBaniHit(baniId, line){
+      var b = baniById(baniId); if(!b) return;
+      closeSearch();
+      detour = { id: baniId, idx: line };
+      setMode("free");
+      detourGlf = { mode: "bani", item: baniId, idx: line, start: null, t: 0, ts: Date.now(), pv: null };
+      var slot = baniSlot(baniId) || {};
+      slot.place = { mode: "bani", id: baniId, ang: null, y: 0, t: 0, ts: Date.now(), fl: { item: baniId, idx: line, src: "view" } };
+      slot.glf = detourGlf;
+      writeBaniSlot(baniId, slot);
+      pendingRestore = { mode: "bani", ang: null, id: baniId, y: 0, t: 0, fl: { item: baniId, idx: line, src: "view" } };
+      loadBani(b);
+    }
+    /* per-line source metadata (c18044b): the book the line stands in,
+       its Ang (SGGS) or Dasam page, and every Bani it belongs to.
+       Fields (bn/src/dp) arrive on the matcher result when the served
+       index carries them; absent fields degrade to the Ang label. */
+    function locLabel(r, p){
+      var banis = [];
+      (r.bn || (r.bani ? [r.bani] : [])).forEach(function(id){ var bb = baniById(id); if(bb && banis.indexOf(bb.pa) === -1) banis.push(bb.pa); });
+      if(r.src === "D") return "Sri Dasam Granth Sahib Ji" + (r.dp ? " \u00b7 Page " + r.dp : "") + (banis.length ? " \u00b7 " + banis.join(", ") : "");
+      if(r.bani && r.ang == null) return ((p && p.pa) || r.bani);
+      return "Sri Guru Granth Sahib Ji \u00b7 \u0a05\u0a70\u0a17 " + paNum(r.ang) + (banis.length ? " \u00b7 " + banis.join(", ") : "");
     }
     function renderGroups(groups, foldedChars){
       resultsEl.innerHTML = "";
@@ -6777,20 +6900,28 @@
       setStatus((foldedChars < 8 || top < 0.50) ? "Best guesses — a few more words would sharpen it:" : groups.length + (groups.length === 1 ? " match" : " matches"));
       groups.forEach(function(g){
         var p = panktis[g.best.id]; if(!p) return;
+        var r = g.best;
         var b = document.createElement("button");
         b.className = "search-hit";
         var t = document.createElement("span"); t.className = "sh-text"; t.textContent = cleanText(p.t);
         var m = document.createElement("span"); m.className = "sh-meta";
-        m.textContent = "ਅੰਗ " + paNum(p.a) + (g.angs.length > 1 ? " · also on " + (g.angs.length - 1) + " more" : "");
+        /* the best location names the hit; every other location of
+           the same line is named too — a Bani location is never
+           collapsed into an Ang, nor an Ang into a Bani */
+        var others = [];
+        g.angs.forEach(function(x){ if(r.bani || x !== r.ang) others.push("\u0a05\u0a70\u0a17 " + paNum(x)); });
+        g.banis.forEach(function(x){ if(!r.bani || x.id !== r.bani) others.push(x.pa); });
+        m.textContent = locLabel(r, p) + (others.length ? " \u00b7 also in " + others.join(", ") : "");
         b.appendChild(t); b.appendChild(m);
-        b.addEventListener("click", function(){ openHit(p.a, p.l); });
+        b.addEventListener("click", function(){ if(r.bani) openBaniHit(r.bani, r.line); else openHit(r.ang, r.line); });
         resultsEl.appendChild(b);
       });
     }
-    var searching = false;
+    var searching = false, queuedQuery = null;
     function runSearch(text){
       text = (text || "").trim();
-      if(!text || searching) return;
+      if(!text) return;
+      if(searching){ queuedQuery = text; return; }
       ensureIndex().then(function(){
         if(!matcher) return;
         searching = true; setStatus("Searching…");
@@ -6803,7 +6934,7 @@
           var raw = matcher.search(text, 30).filter(function(r){ return panktis[r.id]; });
           renderGroups(groupResults(raw), heard.join("").length);
         }).catch(function(){ setStatus("Search failed — check your connection and try again."); })
-        .then(function(){ searching = false; });
+        .then(function(){ searching = false; if(queuedQuery){ var q = queuedQuery; queuedQuery = null; runSearch(q); } });
       });
     }
 
