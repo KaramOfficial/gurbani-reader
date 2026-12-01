@@ -319,6 +319,8 @@
   .paath-stop svg{width:11px;height:11px}
   #stopFloat{position:fixed;top:calc(env(safe-area-inset-top,0px) + 12px);left:50%;transform:translate(-50%,-18px);opacity:0;pointer-events:none;transition:transform .28s ease,opacity .28s ease;z-index:120;background:var(--bg);color:var(--ink);border:1px solid var(--hairline);border-radius:999px;padding:9px 16px;font-size:13.5px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.18);max-width:92vw;text-align:center}
   #stopFloat.show{transform:translate(-50%,0);opacity:1}
+  #remoteFloat{position:fixed;top:calc(env(safe-area-inset-top,0px) + 12px);left:50%;transform:translate(-50%,-18px);opacity:0;pointer-events:none;transition:transform .28s ease,opacity .28s ease;z-index:120;background:var(--bg);color:var(--ink);border:1px solid var(--hairline);border-radius:999px;padding:9px 16px;font-size:13.5px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.18);max-width:92vw;text-align:center}
+  #remoteFloat.show{transform:translate(-50%,0);opacity:1}
   #logOverlay{position:fixed;inset:0;z-index:130;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:14px}
   #logOverlay[hidden]{display:none}
   .log-card{background:var(--bg);color:var(--ink);border-radius:16px;max-width:640px;width:100%;max-height:82vh;display:flex;flex-direction:column;padding:12px;border:1px solid var(--hairline)}
@@ -1000,6 +1002,7 @@
 </div>
 <div class="pv-toast msg-toast" id="msgToast" role="status"></div>
 <div id="stopFloat" role="status"></div>
+<div id="remoteFloat" role="status"></div>
 <div id="logOverlay" hidden><div class="log-card"><div class="log-head"><span>App logs</span><span><button class="ang-go" id="logCopy" type="button">Copy</button><button class="ang-go" id="logCopySafe" type="button">Copy safe</button><button class="ang-go" id="logDownload" type="button">Download</button><button class="ang-go" id="logClear" type="button">Clear</button><button class="ang-go" id="logClose" type="button">Close</button></span></div><pre id="logText"></pre></div></div>
 <div class="quick" id="quickCtl">
   <button class="orb" id="qcPlay" aria-label="Pause"><svg id="qcPlayIcon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="display:none"><path d="M8 5.5v13l11-6.5z"/></svg><svg id="qcPauseIcon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg></button>
@@ -1080,7 +1083,7 @@
     <div class="menu-row">
       <div>
         <span class="menu-label">Sync</span>
-        <p class="menu-note" id="syncNote">Optional — sync your place, Sehaj Paaths &amp; settings across devices.</p>
+        <p class="menu-note" id="syncNote">Optional — sync your place &amp; Sehaj Paaths across devices.</p>
         <p class="menu-note"><button class="ang-go" id="logBtn" type="button" style="flex:none">View app logs</button></p>
       </div>
       <span class="menu-spacer"></span>
@@ -6054,15 +6057,15 @@
     }
     function failNote(tag, e){ setNote("Couldn't sync (" + syncErr(tag, e) + ") — your reading is safe on this device and will retry."); }
     function paint(){
-      if(user){ btn.textContent = "Sign out"; setNote("Signed in as " + (user.email || "") + " — place, Paaths & settings sync to your account."); }
-      else { btn.textContent = "Sign in with Google"; setNote("Optional — sync your place, Sehaj Paaths & settings across devices."); }
+      if(user){ btn.textContent = "Sign out"; setNote("Signed in as " + (user.email || "") + " — place & Paaths sync to your account."); }
+      else { btn.textContent = "Sign in with Google"; setNote("Optional — sync your place & Sehaj Paaths across devices."); }
     }
     function syncedNote(){ if(user) setNote("Synced ✓ — signed in as " + (user.email || "")); }
 
     /* ---------- records: identity, local value, doc fields ---------- */
     var SETTINGS_KEYS = ["gurbani-reader:fontsize-v1", "gurbani-reader:speed-v1", "gurbani-reader:hlmode-v1", "gurbani-reader:appearance-v1", "gurbani-reader:advanced-v1", "gurbani-reader:autoscroll-v1", "gurbani-reader:parahead-v1"];
-    function fieldOf(recId){ return recId === "paaths" ? "rec_paaths" : recId === "settings" ? "rec_settings" : "rec_ctx_" + recId.slice(4); }
-    function recIdOfField(f){ return f === "rec_paaths" ? "paaths" : f === "rec_settings" ? "settings" : "ctx:" + f.slice(8); }
+    function fieldOf(recId){ return recId === "paaths" ? "rec_paaths" : recId === "free" ? "rec_free" : "rec_ctx_" + recId.slice(4); }
+    function recIdOfField(f){ return f === "rec_paaths" ? "paaths" : f === "rec_free" ? "free" : "ctx:" + f.slice(8); }
     /* the canonical synced form of a record: a deep copy with the
        volatile fields removed. For a Paath record that is the focus
        line's audio position `t` — where within the line's audio this
@@ -6080,6 +6083,7 @@
       var out = null;
       try{ out = JSON.parse(JSON.stringify(data)); }catch(e){ return data; }
       if(recId.indexOf("ctx:") === 0 && out.glf && typeof out.glf === "object") delete out.glf.t;
+      if(recId === "free" && out.glf && typeof out.glf === "object") delete out.glf.t;   /* the free head canonicalises like a Paath head (Piece 1) */
       /* the live marker is presence, not position: it rides the
          wire but never takes part in the sent-baseline comparison,
          or a receiver would push its marker-less copy over the
@@ -6094,10 +6098,13 @@
        A Paath record is that Paath's HEAD — its last focus line
        (glf) — and nothing else (owner, Nov 25): scroll position is
        never stored in a Paath record and never synced. The
-       free/Default reading state is NEVER part of a record — it
-       stays per-device by design. The list record is the shared
-       list only: which Paath THIS device is reading is a
-       per-device fact and is not synced. */
+       free/Default reading state IS a record of its own (rec_free,
+       Piece 1, Nov 30 — superseding the Nov 25 per-device rule):
+       its top-level Ang place + head, Bani slots excluded (a Bani
+       place is that Bani's own fact and rides the slot, not the
+       record). The list record is the shared list only: which
+       Paath THIS device is reading is a per-device fact and is
+       not synced. */
     function deriveCtx(id){
       if(id === paathData.current && !detour){
         /* the head, read fresh from its storage key (writeFocus keeps
@@ -6114,7 +6121,7 @@
     }
     function localRecord(recId){
       if(recId === "paaths") return { list: paathData.list.map(function(p){ return { id: p.id, name: p.name }; }) };
-      if(recId === "settings"){ var o = {}; SETTINGS_KEYS.forEach(function(k){ var v = lsGet(k); if(v !== null) o[k] = v; }); return o; }
+      if(recId === "free") return deriveFree();   /* the active free slot: the Ang slot, or the Bani slot while free reading is inside a Bani */
       var rec = canonRec(recId, deriveCtx(recId.slice(4)));
       /* presence rides the record (owner, Nov 26): while THIS
          device is playing this Paath, the record carries a live
@@ -6132,7 +6139,7 @@
       return rec;
     }
     function recIdsLocal(){
-      var ids = ["paaths", "settings"];
+      var ids = ["paaths", "free"];   /* settings are NOT a record: prefs are device-local (owner, Nov 29 — font/theme/speed/layout never sync); the synced set is exactly {heads, catalogue, presence} */
       paathData.list.forEach(function(p){ ids.push("ctx:" + p.id); });
       return ids;
     }
@@ -6300,6 +6307,64 @@
       try{ var av = lsGet("gurbani-reader:advanced-v1") === "1"; if(av !== advancedMode) setAdvanced(av); }catch(e){}
       try{ var asv = lsGet("gurbani-reader:autoscroll-v1"); if(asv !== null){ var aon = asv === "1"; if(aon !== autoScrollOn){ autoScrollOn = aon; var ab = $("autoScrollBtn"); if(ab){ ab.classList.toggle("active", aon); ab.setAttribute("aria-pressed", aon ? "true" : "false"); } } } }catch(e){}
     }
+    /* the free record's local form: free reading's top-level slot —
+       place + head for Ang reading, or the active Bani's slot when
+       free reading is inside a Bani (Piece 1 shape, adapted to this
+       shell's banis{} slots) */
+    function deriveFree(){
+      var ds = readDetourStore(); if(!ds) return null;
+      if(detour && state.mode === "bani" && state.id){
+        var slot = ds.banis && ds.banis[state.id];
+        return slot ? { mode: "bani", id: state.id, place: slot.place || null, glf: slot.glf || null } : null;
+      }
+      return (ds.place || ds.glf) ? { place: ds.place || null, glf: ds.glf || null } : null;
+    }
+    function applyFreeRecord(data){
+      if(!data) return;
+      if(data.mode === "bani" && data.id){
+        var localB = deriveFree();
+        if((data.place || data.glf) || !(localB && (localB.place || localB.glf))){
+          var slot = baniSlot(data.id) || {};
+          if(data.place) slot.place = data.place;
+          if(data.glf) slot.glf = data.glf;
+          writeBaniSlot(data.id, slot);
+        }
+        return;
+      }
+      var local = localRecord("free");
+      if(!data.place && !data.glf && local) return;   /* an unstarted free record never erases a started one */
+      var ds = readDetourStore() || {};
+      ds.place = data.place || null; ds.glf = data.glf || null;
+      writeDetourStore(ds);
+      if(detour && state.mode === "ang"){
+        detourGlf = ds.glf || null;
+        try{ updateRecenter(); }catch(e){}
+      }
+    }
+    /* ---------- notifications (Piece 1 float coordinator, minimal) --
+       A remote head change on the section THIS device is showing
+       raises ONE float naming the move (Recenter — re-asked by the
+       apply itself — is how he goes there; the float never moves
+       the view). A change on another section toasts once. Follows
+       from the device holding the playback lease (the record's live
+       marker names it) stay silent. */
+    var remoteFloatTimer = null;
+    function notifyRemote(recId, data, sender){
+      if(!data || !data.glf) return;
+      if(data.live && sender && data.live.by === sender) return;   /* lease follow: silent */
+      var onScreen = (recId === "free" && !!detour) || (recId === "ctx:" + paathData.current && !detour);
+      var label = recId === "free" ? "Default reading" : (paathById(recId.slice(4)) || {}).name || "a Paath";
+      if(onScreen){
+        var t = $("remoteFloat"); if(!t) return;
+        t.textContent = "Place updated from another device \u2014 " + label + (data.glf.item != null ? ", \u0a05\u0a70\u0a17 " + paNum(data.glf.item) : "") + " \u00b7 Recenter takes you there";
+        t.classList.add("show");
+        if(remoteFloatTimer) clearTimeout(remoteFloatTimer);
+        remoteFloatTimer = setTimeout(function(){ t.classList.remove("show"); }, 9000);
+      } else {
+        try{ toastMsg("Place updated from another device \u2014 " + label); }catch(e){}
+      }
+      try{ rlog("info", "sync.notify", { rec: recId, onScreen: onScreen }); }catch(e){}
+    }
     function applyCtxRecord(id, data){
       if(!data) return;
       var local = deriveCtx(id);
@@ -6342,7 +6407,8 @@
     function applyRecord(recId, data, at){
       applying = true;
       if(recId === "paaths") applyListRecord(data);
-      else if(recId === "settings"){ SETTINGS_KEYS.forEach(function(k){ if(k in data) lsSet(k, data[k]); }); rehydrateSettings(); }
+      else if(recId === "free") applyFreeRecord(data);
+      /* a legacy rec_settings field is never applied: prefs are device-local (Piece 1) */
       else if(recId.indexOf("ctx:") === 0) applyCtxRecord(recId.slice(4), data);
       markSeen(recId, at);
       markSent(recId, JSON.stringify(canonRec(recId, data)));
@@ -6381,6 +6447,22 @@
       if(typeof v.seconds === "number") return v.seconds * 1000 + Math.floor((v.nanoseconds || 0) / 1e6);
       return null;
     }
+
+    /* ---------- settle-anchored server clock (Piece 1) ----------
+       serverNow() reads server time as of the last snapshot settle,
+       advanced by the local clock since: the one clock presence
+       ages and cross-device comparisons may use, never a raw local
+       clock that another device cannot share. */
+    var settleServer = 0, settleMono = 0;
+    function serverNow(){ return settleServer ? settleServer + (Date.now() - settleMono) : Date.now(); }
+    function noteSettle(d){
+      var mx = 0;
+      Object.keys(d || {}).forEach(function(f){ if(/_at$/.test(f)){ var v = atOf(d[f]); if(v && v > mx) mx = v; } });
+      if(mx){ settleServer = mx; settleMono = Date.now(); }
+    }
+    /* a record's own reading time: when its head was set, by the
+       reader's act — the stale guard's clock */
+    function readingTs(data){ return data && data.glf && typeof data.glf.ts === "number" ? data.glf.ts : 0; }
 
     /* ---------- the merge: one snapshot handler for everything.
        Plain last-writer-wins, the standard rule: own writes (writer
@@ -6448,10 +6530,11 @@
       if(doc && !(doc.metadata && doc.metadata.fromCache)) hydrated = true;
       if(!doc || !doc.exists){ schedulePush(); return; }   /* new account: publish what this device has */
       var d = doc.data() || {};
+      noteSettle(d);   /* every settled snapshot re-anchors the server clock */
       recIdsLocal().forEach(function(recId){
         if(d[fieldOf(recId)] == null && seenMap()[recId] != null) forgetSent(recId);
       });
-      var ids = ["paaths", "settings"];
+      var ids = ["paaths", "free"];
       Object.keys(d).forEach(function(f){
         if(f.indexOf("rec_ctx_") !== 0) return;
         var base = f.replace(/_(at|by)$/, "");
@@ -6486,8 +6569,24 @@
           forgetSent(recId); schedulePush(); return;
         }
         if(recId.indexOf("ctx:") === 0){ try{ notePresence(recId, data.live, d[f + "_by"], at); }catch(e){} }
+        /* stale-republication guard (Piece 1, live path): a record
+           whose head was READ earlier than this device's head never
+           displaces it, however fresh its server stamp — a device
+           re-publishing an old place (a wake, a restore) must not
+           drag the household backwards. The seen stamp advances so
+           the refusal is not re-litigated on every snapshot; this
+           device's newer record pushes and wins. */
+        if(!first && (recId.indexOf("ctx:") === 0 || recId === "free")){
+          var localR = localRecord(recId);
+          if(localR && readingTs(data) && readingTs(localR) && readingTs(data) < readingTs(localR)){
+            try{ rlog("info", "sync.stale", { rec: recId, item: data.glf ? data.glf.item : null, idx: data.glf ? data.glf.idx : null }); }catch(e){}
+            markSeen(recId, at);
+            return;
+          }
+        }
         try{ rlog("info", "sync.recv", { rec: recId, by: d[f + "_by"], item: data.glf ? data.glf.item : null, idx: data.glf ? data.glf.idx : null }); }catch(e){}
         applyRecord(recId, data, at);
+        if(!first){ try{ notifyRemote(recId, data, d[f + "_by"]); }catch(e){} }
       });
       /* presence maps + stop commands arriving on the same doc */
       Object.keys(d).forEach(function(f){
