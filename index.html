@@ -3694,7 +3694,7 @@
     var rs = el.getClientRects();
     return (rs && rs.length) ? rs[0] : el.getBoundingClientRect();
   }
-  var trackRAF = 0, trackMoving = false, trackLastTs = 0;
+  var trackRAF = 0, trackMoving = false, trackLastTs = 0, trackSeekSince = 0;
   /* The camera (Model C — sentence-first, row-safety second; ONE model
      for every font, layout and highlight mode):
        G1 sentence glide — when the spoken pankti changes, glide once,
@@ -3728,13 +3728,27 @@
   }
   function trackStep(ts){
     trackRAF = 0;
-    if(!autoScrollOn || audio.paused){ trackMoving = false; autoScrolling = false; trackLastTs = 0; glideTargetY = null; return; }
+    if(!autoScrollOn || audio.paused){ trackMoving = false; autoScrolling = false; trackLastTs = 0; glideTargetY = null; trackSeekSince = 0; return; }
     trackRAF = requestAnimationFrame(trackStep);
     var dt = trackLastTs ? Math.min(0.05, Math.max(0.001, (ts - trackLastTs) / 1000)) : 0.016;
     trackLastTs = ts;
     if(Date.now() < resizeSettleUntil) return; /* reflow settling — stand down, the resize handler re-anchors */
     if(manualHold){ trackMoving = false; autoScrolling = false; glideTargetY = null; return; }
-    if(audio.seeking) return;   /* stale geometry mid-seek — the seeked handler re-kicks */
+    if(audio.seeking){
+      /* a genuine seek settles in well under a second, and the grace
+         below keeps mid-seek geometry out of the tracker. But with the
+         plain <audio> element streaming an MP3, `seeking` can stay up
+         far longer — a slow fetch for the seek region, a seekFix
+         re-seek, some Android builds leaving it set while playback
+         already sounds from the new position — and standing down for
+         all of it froze auto-scroll completely while the audio played
+         on (the WebAudio facade never reported seeking, which is why
+         this only showed once the original player came back).
+         currentTime already reports the seek target, so after a short
+         grace the tracker follows it like any other position. */
+      if(!trackSeekSince) trackSeekSince = Date.now();
+      if(Date.now() - trackSeekSince < 1200) return;
+    } else trackSeekSince = 0;
     var found = currentLineEl();
     if(!found){ trackMoving = false; autoScrolling = false; return; }
     zoneRefresh();
