@@ -1267,7 +1267,8 @@
     {id:"anand",   folder:"anand-sahib",        file:"anand_sahib",        pa:"ਅਨੰਦੁ ਸਾਹਿਬ",        en:"Anand Sahib"},
     {id:"rehraas", folder:"rehraas-sahib",      file:"rehraas_sahib",      pa:"ਰਹਰਾਸਿ ਸਾਹਿਬ",      en:"Rehraas Sahib"},
     {id:"sohila",  folder:"kirtan-sohila",      file:"kirtan_sohila",      pa:"ਕੀਰਤਨ ਸੋਹਿਲਾ",       en:"Kirtan Sohila"},
-    {id:"sukhmani",folder:"sukhmani-sahib",     file:"sukhmani_sahib",     pa:"ਸੁਖਮਨੀ ਸਾਹਿਬ",       en:"Sukhmani Sahib"}
+    {id:"sukhmani",folder:"sukhmani-sahib",     file:"sukhmani_sahib",     pa:"ਸੁਖਮਨੀ ਸਾਹਿਬ",       en:"Sukhmani Sahib"},
+    {id:"asa",     folder:"asa-di-vaar",        file:"asa_di_vaar",        pa:"ਆਸਾ ਦੀ ਵਾਰ",         en:"Asa Di Vaar"}
   ];
   var CHUNKS = [[1,100],[101,200],[201,300],[301,400],[401,500],[501,550],[551,650],[651,750],[751,850],[851,950],[951,1050],[1051,1150],[1151,1250],[1251,1350],[1351,1430]];
 
@@ -1693,7 +1694,7 @@
   /* Anand Sahib's original recording is chunked (pankti-boundary cuts in
      silences + a manifest, in the Checker data repo): register it so the
      engine plays it as one virtual buffer track instead of streaming */
-  if(audio.registerChunks){ ["japji", "jaap", "anand", "rehraas", "sukhmani"].forEach(function(id){ var b = baniById(id); if(b) audio.registerChunks(baniAudioUrl(b), BASE + "/data/" + b.folder + "/chunks/chunks.json"); }); }
+  if(audio.registerChunks){ ["japji", "jaap", "anand", "rehraas", "sukhmani", "asa"].forEach(function(id){ var b = baniById(id); if(b) audio.registerChunks(baniAudioUrl(b), BASE + "/data/" + b.folder + "/chunks/chunks.json"); }); }
   function baniDataUrl(b){ return BASE + "/data/" + b.folder + "/" + b.file + ".json"; }
   function preloadBaniAudio(id){ if(!id) return; var b = baniById(id); if(!b) return; if(audio.prefetch) audio.prefetch(baniAudioUrl(b)); }
 
