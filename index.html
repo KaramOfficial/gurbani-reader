@@ -1254,7 +1254,8 @@
 <script src="firebasejs/10.12.5/firebase-auth-compat.js"></script>
 <script src="firebasejs/10.12.5/firebase-firestore-compat.js"></script>
 <script src="search-transliterate.js?v=20251125-2"></script>
-<script src="search-matcher.js?v=20261130-2"></script>
+<script src="search-skeleton.js?v=20261202-1"></script>
+<script src="search-matcher.js?v=20261202-1"></script>
 <script>
 (function(){
   "use strict";
@@ -7029,8 +7030,17 @@
         var candIds = [];
         try{ candIds = matcher.candidates(heard); }catch(e){}
         var files = {}, list = [];
-        candIds.forEach(function(id){ var sh = shardForId(id); if(sh && !files[sh.file]){ files[sh.file] = true; list.push(sh.file); } });
+        if(window.PanktiMatcher.hasLatinToken && window.PanktiMatcher.hasLatinToken(text)){
+          /* Latin queries search in skeleton space, whose index is
+             derived in memory from the LOADED panktis — so every shard
+             must be loaded, not just the recite candidates' shards. */
+          shardRanges.forEach(function(sh){ if(!files[sh.file]){ files[sh.file] = true; list.push(sh.file); } });
+        } else {
+          candIds.forEach(function(id){ var sh = shardForId(id); if(sh && !files[sh.file]){ files[sh.file] = true; list.push(sh.file); } });
+        }
+        var loadedNew = list.some(function(f){ return !shardLoaded[f]; });
         Promise.all(list.map(loadShard)).then(function(){
+          if(matcher._skel && loadedNew) matcher._skel = null;
           var raw = matcher.search(text, 30).filter(function(r){ return panktis[r.id]; });
           renderGroups(groupResults(raw), heard.join("").length);
         }).catch(function(){ setStatus("Search failed — check your connection and try again."); })
