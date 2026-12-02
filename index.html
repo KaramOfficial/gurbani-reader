@@ -319,6 +319,8 @@
   .paath-stop svg{width:11px;height:11px}
   #stopFloat{position:fixed;top:calc(env(safe-area-inset-top,0px) + 12px);left:50%;transform:translate(-50%,-18px);opacity:0;pointer-events:none;transition:transform .28s ease,opacity .28s ease;z-index:120;background:var(--bg);color:var(--ink);border:1px solid var(--hairline);border-radius:999px;padding:9px 16px;font-size:13.5px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.18);max-width:92vw;text-align:center}
   #stopFloat.show{transform:translate(-50%,0);opacity:1}
+  #updFloat{position:fixed;top:calc(env(safe-area-inset-top,0px) + 12px);left:50%;transform:translate(-50%,-18px);opacity:0;pointer-events:none;transition:transform .28s ease,opacity .28s ease;z-index:121;background:var(--bg);color:var(--ink);border:1px solid var(--hairline);border-radius:999px;padding:9px 16px;font-size:13.5px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.18);max-width:92vw;text-align:center}
+  #updFloat.show{transform:translate(-50%,0);opacity:1;pointer-events:auto;cursor:pointer}
   #remoteFloat{position:fixed;top:calc(env(safe-area-inset-top,0px) + 12px);left:50%;transform:translate(-50%,-18px);opacity:0;pointer-events:none;transition:transform .28s ease,opacity .28s ease;z-index:120;background:var(--bg);color:var(--ink);border:1px solid var(--hairline);border-radius:999px;padding:9px 16px;font-size:13.5px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.18);max-width:92vw;text-align:center}
   #remoteFloat.show{transform:translate(-50%,0);opacity:1}
   #logOverlay{position:fixed;inset:0;z-index:130;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:14px}
@@ -1002,6 +1004,7 @@
 </div>
 <div class="pv-toast msg-toast" id="msgToast" role="status"></div>
 <div id="stopFloat" role="status"></div>
+<div id="updFloat" role="status">A newer Reader is ready — tap to refresh</div>
 <div id="remoteFloat" role="status"></div>
 <div id="logOverlay" hidden><div class="log-card"><div class="log-head"><span>App logs</span><span><button class="ang-go" id="logCopy" type="button">Copy</button><button class="ang-go" id="logCopySafe" type="button">Copy safe</button><button class="ang-go" id="logDownload" type="button">Download</button><button class="ang-go" id="logClear" type="button">Clear</button><button class="ang-go" id="logClose" type="button">Close</button></span></div><pre id="logText"></pre></div></div>
 <div class="quick" id="quickCtl">
@@ -6369,6 +6372,7 @@
       if(!data) return;
       var local = deriveCtx(id);
       if(!data.glf && local && local.glf) return;   /* a "not started" record never erases a started journey */
+      var movedHead = !!(data.glf && (!local || !local.glf || local.glf.item !== data.glf.item || local.glf.idx !== data.glf.idx));
       /* the stored snapshot is the head alone — a legacy cloud record
          may still carry a place; it is stripped, never stored */
       writeCtx(id, { glf: data.glf || null });
@@ -6696,7 +6700,17 @@
       try{
         fetch(location.href.split("#")[0], { cache: "no-store" }).then(function(r){ return r.text(); }).then(function(t){
           var m = /reader-build:([a-z0-9-]+)/.exec(t || "");
-          if(m && m[1] !== BUILD) setNote("A newer Reader version is ready — refresh this page to update.");
+          if(m && m[1] !== BUILD){
+            setNote("A newer Reader version is ready — refresh this page to update.");
+            /* the banner preview (v3.1.2 law): the note alone was
+               easy to miss — one tappable banner, latched once per
+               served build so it never nags twice for the same one */
+            var uf = $("updFloat");
+            if(uf && lsGet("gurbani-reader:upd-seen") !== m[1]){
+              uf.classList.add("show");
+              uf.onclick = function(){ lsSet("gurbani-reader:upd-seen", m[1]); location.reload(); };
+            }
+          }
         }).catch(function(){});
       }catch(e){}
     }
