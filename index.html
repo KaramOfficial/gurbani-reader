@@ -299,6 +299,14 @@
   .nitnem-head.open .nitnem-chev{transform:rotate(180deg)}
   .nitnem-head:active{background:var(--accent-soft)}
   .nitnem-body{padding:2px 0 6px}
+  /* ---------- library shortcuts + Review section (Piece 1 shell) ---------- */
+  .lib-shortcuts{display:flex;gap:9px;margin:10px 0 2px}
+  .lib-shortcut{flex:1;min-width:0;min-height:56px;padding:8px 4px;border:1px solid var(--hairline);border-radius:14px;background:var(--paper);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:600 12px/1 "Inter",sans-serif}
+  .lib-shortcut svg{width:22px;height:22px;flex:none}
+  .lib-shortcut.is-off{opacity:.45;color:var(--muted);cursor:default}
+  .lib-shortcut.is-active{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-strong);cursor:pointer}
+  .lib-shortcut.is-active:active{background:var(--accent-soft)}
+  .review-empty{font-size:13px;color:var(--muted);margin:0 0 6px;line-height:1.45}
   /* Sehaj Paath trackers: one row per journey */
   .paath-row{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:10px 12px;border:1px solid var(--hairline);border-radius:14px;background:var(--bg);margin:0 0 8px;cursor:pointer;min-height:0}
   .paath-row:active{background:var(--accent-soft)}
@@ -1097,10 +1105,25 @@
     </div>
     <div id="menuLibrary" hidden>
     <button class="menu-back" id="libraryBack">‹ Menu</button>
+    <div class="lib-shortcuts" role="group" aria-label="Library shortcuts">
+      <button type="button" class="lib-shortcut is-off" aria-disabled="true" title="Favourites — coming soon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/></svg><span>Favourites</span></button>
+      <button type="button" class="lib-shortcut is-off" aria-disabled="true" title="History — coming soon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 1 2.5 6"/><path d="M3.5 12H8M3.5 12l1.2-4.2"/><path d="M12 7.5V12l3 2"/></svg><span>History</span></button>
+      <button type="button" class="lib-shortcut is-active" id="reviewNav" title="Review"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.2 1.2L7 4.9M3.5 12l1.2 1.2L7 10.9M3.5 18l1.2 1.2L7 16.9"/></svg><span>Review</span></button>
+    </div>
     <h3>Go to Ang</h3>
     <div class="ang-row">
       <input id="angInput" type="number" inputmode="numeric" min="1" max="1430" placeholder="Ang number · 1 – 1430" aria-label="Ang number" />
       <button class="ang-go" id="angGo">Read Ang</button>
+    </div>
+    <div class="nitnem" id="reviewSection">
+      <button class="nitnem-head" data-review-head aria-expanded="false">
+        <span class="nitnem-title">Review</span>
+        <span class="nitnem-note">Previewed lines</span>
+        <span class="nitnem-chev" aria-hidden="true">▾</span>
+      </button>
+      <div class="nitnem-body" data-review-body hidden>
+        <p class="review-empty">Lines you preview at slow / normal speed will appear here.</p>
+      </div>
     </div>
     <div class="nitnem">
       <button class="nitnem-head" data-nitnem-head aria-expanded="false">
@@ -2900,6 +2923,9 @@
   var angNextPillB = $("angNextPill");
   if(angNextPillB) angNextPillB.addEventListener("click", function(){ var b = $("nextBtn"); if(b) b.click(); });
   var libBack = $("libraryBack"); if(libBack) libBack.addEventListener("click", function(){ showMenuPanel("main"); });
+  function setReviewOpen(open){ var b = document.querySelector("[data-review-body]"); if(b) b.hidden = !open; var h = document.querySelector("[data-review-head]"); if(h){ h.classList.toggle("open", open); h.setAttribute("aria-expanded", open ? "true" : "false"); } }
+  var reviewHead = document.querySelector("[data-review-head]"); if(reviewHead) reviewHead.addEventListener("click", function(){ var b = document.querySelector("[data-review-body]"); setReviewOpen(b ? b.hidden : true); });
+  var reviewNav = $("reviewNav"); if(reviewNav) reviewNav.addEventListener("click", function(){ setReviewOpen(true); var s = $("reviewSection"); if(s) s.scrollIntoView({block:"start"}); });
   $("sheetClose").addEventListener("click", closeSheet);
   scrim.addEventListener("click", closeSheet);
   $("angGo").addEventListener("click", goAng);
