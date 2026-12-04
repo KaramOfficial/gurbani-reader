@@ -93,6 +93,11 @@
   :root.night .w.large-pause{color:#41343c}
   :root.night .w.medium-pause{color:#3e3928}
   :root.night .w.small-pause{color:#3e3326}
+  /* owner, Dec 4: header/title panktis in night mode popped too hard
+     at full accent-strong against the washed ink — same gold, taken
+     down to ~2/3 so they stand out a little, not a lot. Night only;
+     day / auto palettes keep the full-strength title colour. */
+  :root.night .line.hdr{color:color-mix(in srgb, var(--accent-strong) 68%, #000)}
   :root.night .seg button.active,
   :root.night .retry-btn,
   :root.night .play-btn{color:#0b0906}
