@@ -2925,7 +2925,7 @@
   var libBack = $("libraryBack"); if(libBack) libBack.addEventListener("click", function(){ showMenuPanel("main"); });
   function setReviewOpen(open){ var b = document.querySelector("[data-review-body]"); if(b) b.hidden = !open; var h = document.querySelector("[data-review-head]"); if(h){ h.classList.toggle("open", open); h.setAttribute("aria-expanded", open ? "true" : "false"); } }
   var reviewHead = document.querySelector("[data-review-head]"); if(reviewHead) reviewHead.addEventListener("click", function(){ var b = document.querySelector("[data-review-body]"); setReviewOpen(b ? b.hidden : true); });
-  var reviewNav = $("reviewNav"); if(reviewNav) reviewNav.addEventListener("click", function(){ setReviewOpen(true); var s = $("reviewSection"); if(s) s.scrollIntoView({block:"start"}); });
+  var reviewNav = $("reviewNav"); if(reviewNav) reviewNav.addEventListener("click", function(){ setReviewOpen(true); });
   $("sheetClose").addEventListener("click", closeSheet);
   scrim.addEventListener("click", closeSheet);
   $("angGo").addEventListener("click", goAng);
