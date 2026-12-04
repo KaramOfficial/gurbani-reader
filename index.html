@@ -2024,6 +2024,29 @@
     if(typeof first !== "number") return;
     writeFocus(item, li - first, state.flatLines[li].start, state.flatLines[li].start);
   }
+  /* ---------- Review list (Piece 2): the panktis the reader previewed ----------
+     Every triple-tap preview logs the line it STARTED on here, so the
+     reader can re-visit the lines he slowed down for. Device-local
+     only, like the recent state: never a sync record (recIdsLocal is
+     exactly {paaths, free, ctx:*} and this key is none of them) and
+     never in SETTINGS_KEYS. ONE writer (logReview, called once from
+     pvStart at preview start — never on a tick, a scroll, or a render);
+     nothing reads this key yet — Piece 3 renders it in the Library. */
+  var REVIEW_KEY = "gurbani-reader:review-v1";
+  function readReview(){ try{ var v = JSON.parse(localStorage.getItem(REVIEW_KEY) || "null"); return Array.isArray(v) ? v : []; }catch(e){ return []; } }
+  function logReview(mode, item, idx){
+    if(item == null || typeof idx !== "number") return;
+    try{
+      var list = readReview(), count = 1;
+      for(var i = 0; i < list.length; i++){
+        var e = list[i];
+        if(e && e.mode === mode && e.item === item && e.idx === idx){ count = (e.count || 1) + 1; list.splice(i, 1); break; }
+      }
+      list.unshift({ mode: mode, item: item, idx: idx, pv: previewText(lineTextAt(item, idx)), count: count, ts: Date.now() });
+      if(list.length > 100) list.length = 100;
+      localStorage.setItem(REVIEW_KEY, JSON.stringify(list));
+    }catch(e){}
+  }
   function focusLineEl(f){
     var fg = f || effFocus();   /* never the other world's head by default */
     if(!fg || fg.mode !== state.mode) return null;
@@ -6771,6 +6794,11 @@
     pvFinish();
     var pvRate = speedRate > 1 ? 1 : (speedRate === 1 ? 0.75 : 0.5);
     pvState = { from: rec.start, end: last.end, dur: Math.max(0.2, last.end - rec.start), rate: pvRate, timer: null, armed: false };
+    /* Review (Piece 2): log the line this preview STARTED on — once,
+       here at preview start, before any cross-item switch below moves
+       state (the first-line map and the line stores still describe the
+       stream the tapped word stands in). Never on end/cancel/tick. */
+    try{ var pvFirst = state.mode === "ang" ? state.angFirstLine[item] : state.baniFirstLine[item]; if(typeof pvFirst === "number") logReview(state.mode, item, rec.line - pvFirst); }catch(e){}
     /* start exactly like a double-tap on the word (same switch, seek
        and focus behaviour) — minus calling the bars up */
     clearHighlight();
