@@ -570,6 +570,18 @@
   body.print .section{text-align:left}
   body.print .line.hdr{font-weight:700;color:var(--accent-strong)}
   body.print .line.mool{display:block;text-align:center}
+  /* desktop print only: use most of the screen width — the reading
+     column's usual desktop measure (800px, 840px at ≥1600px) leaves
+     ~320px of side space each side at 1440px; in Print mode on
+     desktop (≥1024px, the existing desktop breakpoint) widen main to
+     94% so only a small side margin remains. Scoped to body.print +
+     main only: Lines/Paragraphs, phone/tablet, the top bar / pager /
+     player, and Book mode (a separate fixed overlay, not main) are
+     all untouched. Pure static CSS — no JS, no new listeners,
+     timers, observers or scroll-path code. */
+  @media (min-width:1024px){
+    body.print main{max-width:94%}
+  }
   /* book mode — a two-page spread (landscape desktop/tablet only): whole
      Angs in print flow, one Ang per page, pages TURN (no scrolling); the
      book sets its own type size from the page box, the reader zooms */
