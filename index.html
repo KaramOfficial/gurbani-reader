@@ -3493,7 +3493,7 @@
     groups.forEach(function(g){
       html += '<section class="section">';
       if(g.title) html += '<div class="section-head"><h2>' + esc(g.title) + '</h2></div>';
-      var deco = paraOn ? paraDeco(g.lines) : null;
+      var deco = (paraOn || printOn) ? paraDeco(g.lines) : null;
       g.lines.forEach(function(line, lidx){
         var li = state.flatLines.length;
         if(lidx === 0 || isHeaderLine(line.text)) noteSectionStart(li);
@@ -3996,7 +3996,7 @@
   }
   function buildLinesInner(lines, ang){
     var html = "", wi = state.flatWords.length;
-    var deco = paraOn ? paraDeco(lines) : null;
+    var deco = (paraOn || printOn) ? paraDeco(lines) : null;
     lines.forEach(function(line, lidx){
       var li = state.flatLines.length;
       if(lidx === 0 || isHeaderLine(line.text)) noteSectionStart(li);
@@ -4182,7 +4182,7 @@
   function preloadAngAudio(ang){ if(ang >= 1 && ang <= 1430 && audio.prefetch) audio.prefetch(angAudioUrl(ang)); }
   function buildLinesInnerAt(lines, ang){
     var html = "", wi = state.angFirstWord[ang] || 0, baseLi = state.angFirstLine[ang] || 0;
-    var deco = paraOn ? paraDeco(lines) : null;
+    var deco = (paraOn || printOn) ? paraDeco(lines) : null;
     lines.forEach(function(line, idx){
       var li = baseLi + idx;
       html += '<p class="line' + (isMoolLine(line) ? ' mool' : '') + (deco && deco.hdr[idx] ? ' hdr' : '') + '" data-li="' + li + '">';
