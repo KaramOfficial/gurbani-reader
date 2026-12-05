@@ -1,0 +1,512 @@
+/* The engine: contexts, the head, playback, landing, Recenter, jump history.
+
+   Laws (each one replaces a class of old bugs):
+   1. The current pankti is DERIVED from the audio clock + timestamps.
+   2. A context's head moves only by: playback, a seek, a double-tap, a
+      deliberate navigation landing, assign-to-Paath, undo/redo, or sync.
+      Hand-scrolling never moves it.
+   3. Every landing goes through land(): one function, one placement rule,
+      a cancellable verify pass, and a landing token so stale async work
+      (a slow fetch, a late verify) can never move the page afterwards.
+   4. The reader's hand always wins: any gesture cancels pending
+      placements and suspends auto-scroll until they ask for it back. */
+
+import { player } from "./audio.js?v=t7";
+import { getItem, peekItem, lineAt, wordAt, nextKey, parseKey, angKey, baniKey } from "./data.js?v=t7";
+import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY } from "./stream.js?v=t7";
+import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t7";
+import {
+  settings, activeCtx, setActiveCtx, getHead, setHead, headKey, ctxForItem, lastAngCtx, lastFreeCtx,
+  getView, setView, clearView, validCtxId, paathById,
+} from "./store.js?v=t7";
+import { bus, rlog, cleanText, previewText } from "./util.js?v=t7";
+import { baniById, BANI_CHAIN } from "./config.js?v=t7";
+
+export const app = {
+  manualHold: false,
+  landing: 0,          // landing token
+  landingUntil: 0,     // saves stand down until this time
+  markLine: null,      // { key, idx } held "this was the one" mark
+  hist: {},            // ctx -> { undo: [], redo: [] }
+  preview: null,       // { end, rate }
+  lastTapLine: null,
+};
+
+setAnchorFn(() => zone().top + 2);
+
+/* ---------- small derived facts ---------- */
+export function following() { return !player.paused && settings.autoScroll && !app.manualHold && !!player.key && ctxForItem(player.key) === activeCtx(); }
+export function headRef(ctx = activeCtx()) { const h = getHead(ctx); return h ? { key: headKey(h), idx: h.idx } : null; }
+function headFromLine(key, idx, item, t) {
+  const k = parseKey(key); const l = item && item.lines[idx];
+  return { mode: k.kind, item: k.id, idx, start: l ? l.start : null, t: t != null ? t : (l ? l.start : 0), ts: Date.now(), pv: l ? previewText(l.text) : null };
+}
+export function ctxOfKey(key) {
+  if (key.startsWith("b:")) return "bani:" + key.slice(2);
+  const a = activeCtx();
+  return (a === "free" || a.startsWith("paath:")) ? a : lastAngCtx();
+}
+export function defaultHead(ctx) {
+  if (ctx.startsWith("bani:")) return { mode: "bani", item: ctx.slice(5), idx: 0 };
+  return { mode: "ang", item: 1, idx: 0 };
+}
+
+/* ---------- marks & flashes ---------- */
+export function clearMark() {
+  if (!app.markLine) return;
+  const el = lineEl(app.markLine.key, app.markLine.idx);
+  if (el) el.classList.remove("mark");
+  app.markLine = null;
+}
+export function setMark(key, idx) {
+  clearMark();
+  app.markLine = { key, idx };
+  const el = lineEl(key, idx); if (el) el.classList.add("mark");
+}
+bus.on("stream:mounted", key => { if (app.markLine && app.markLine.key === key) { const el = lineEl(key, app.markLine.idx); if (el) el.classList.add("mark"); } paintHighlight(true); });
+
+/* ---------- landing ---------- */
+/* opts: { mark, smooth, offset (px below section top), park } */
+export async function land(key, idx, opts = {}) {
+  const token = ++app.landing;
+  app.landingUntil = Date.now() + 1500;
+  app.manualHold = false;
+  stopGlide();
+  const z0 = zone();
+  const off = opts.offset || 0;
+  const place = smooth => {
+    const el = lineEl(key, idx); if (!el) return false;
+    const target = window.scrollY + lineTop(el) - zone().top - off;
+    if (smooth) placeLine(key, idx, { smooth: true }); else scrollToY(target);
+    return true;
+  };
+  let item;
+  try {
+    if (hasItem(key) && lineEl(key, idx)) { item = peekItem(key) || await getItem(key); if (token !== app.landing) return false; place(!!opts.smooth); }
+    else {
+      showStatus("loading");
+      item = await openStream(key);
+      if (token !== app.landing) return false;
+      if (!item) return false;
+      showStatus(null);
+      idx = Math.max(0, Math.min(idx, item.lines.length - 1));
+      place(false);
+    }
+  } catch (e) {
+    if (token === app.landing) showStatus("error", () => land(key, idx, opts));
+    rlog("error", "land.fail", { key, err: String(e && e.message || e) });
+    return false;
+  }
+  if (opts.mark !== false) setMark(key, idx);
+  bus.emit("landed", key, idx);
+  // verify passes: layout can shift (webfonts, prepends) — re-place only on measured drift
+  const verify = () => {
+    if (token !== app.landing || app.manualHold || following()) return;
+    const el = lineEl(key, idx); if (!el) return;
+    const drift = lineTop(el) - (zone().top + off);
+    if (Math.abs(drift) > 2) scrollToY(window.scrollY + drift);
+  };
+  [120, 450, 1200].forEach(ms => setTimeout(verify, ms));
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => setTimeout(verify, 30));
+  requestAnimationFrame(maintain);
+  if (opts.park !== false) parkAudio(key, idx, item);
+  return true;
+}
+/* any hand gesture: the reader owns the page now */
+export function cancelLanding() { app.landing++; app.landingUntil = 0; }
+
+/* the audio waits at the head when paused, so Play starts exactly there */
+function parkAudio(key, idx, item) {
+  if (!player.paused) return;
+  const h = getHead();
+  if (!h || headKey(h) !== key || h.idx !== idx) return;
+  if (!item) return;
+  const l = item.lines[idx]; if (!l) return;
+  const nextStart = item.lines[idx + 1] ? item.lines[idx + 1].start : Infinity;
+  const t = (h.t != null && h.t >= l.start && h.t < nextStart) ? h.t : l.start;
+  if (player.key !== key) player.load(key, item.audio, t, false);
+  else if (!(player.currentTime >= l.start && player.currentTime < nextStart)) player.seek(t);
+}
+
+/* stream status line (loading / failed with retry) */
+function showStatus(kind, retry) {
+  const el = document.getElementById("streamStatus");
+  if (!kind) { el.hidden = true; el.innerHTML = ""; return; }
+  el.hidden = false;
+  if (kind === "loading") { if (!stream.sections.length) el.textContent = "Loading…"; else el.hidden = true; return; }
+  el.innerHTML = "Couldn't load this page — check your connection.<br>";
+  const b = document.createElement("button"); b.className = "btn"; b.textContent = "Try again";
+  b.onclick = () => { showStatus(null); retry && retry(); };
+  el.appendChild(b);
+}
+
+/* ---------- entering a context ---------- */
+/* opts: { target: {key, idx}, noView } */
+export async function enterCtx(ctx, opts = {}) {
+  if (!validCtxId(ctx)) ctx = "free";
+  const prev = activeCtx();
+  if (prev !== ctx && !player.paused) player.pause();
+  if (prev !== ctx) { saveViewNow(); setActiveCtx(ctx); }
+  let h = getHead(ctx);
+  if (opts.target) {
+    const it = await getItem(opts.target.key).catch(() => null);
+    setHead(ctx, headFromLine(opts.target.key, opts.target.idx, it));
+    h = getHead(ctx);
+  }
+  if (!h) {
+    const d = defaultHead(ctx), dk = headKey(d);
+    const it = await getItem(dk).catch(() => null);
+    setHead(ctx, it ? headFromLine(dk, 0, it) : d); h = getHead(ctx);
+  }
+  const v = !opts.target && !opts.noView ? getView(ctx) : null;
+  const vk = v && v.key;
+  const viewOk = vk && (ctx.startsWith("bani:") ? vk === "b:" + ctx.slice(5) || BANI_CHAIN.includes(vk.slice(2)) && BANI_CHAIN.includes(ctx.slice(5)) : vk.startsWith("a:"));
+  rlog("info", "ctx.enter", { ctx, head: headKey(h) + "/" + h.idx, view: viewOk ? vk + "/" + v.idx : null });
+  bus.emit("ctx:entered", ctx);
+  if (viewOk) {
+    await land(vk, v.idx, { offset: v.off || 0, mark: false, park: false });
+    parkHead();
+  } else {
+    await land(headKey(h), h.idx, { mark: true });
+  }
+  evaluate();
+}
+async function parkHead() {
+  const h = getHead(); if (!h || !player.paused) return;
+  const key = headKey(h);
+  const item = await getItem(key).catch(() => null);
+  if (item) parkAudio(key, h.idx, item);
+}
+
+/* ---------- deliberate navigation (steppers, switcher, chevrons) ---------- */
+export async function gotoItem(key) {
+  const ctx = ctxOfKey(key);
+  if (ctx !== activeCtx()) {
+    if (!player.paused) player.pause();
+    saveViewNow(); setActiveCtx(ctx);
+  }
+  const h = getHead(ctx);
+  if (h && headKey(h) === key) { await land(key, h.idx, { mark: true }); bus.emit("arrive", key); evaluate(); return; }
+  const wasPlaying = !player.paused;
+  const item = await getItem(key).catch(() => null);
+  if (!item) { showStatus("error", () => gotoItem(key)); return; }
+  noteJump({ key, idx: 0 });
+  setHead(ctx, headFromLine(key, 0, item));
+  clearView(ctx);
+  await land(key, 0, { mark: true, park: !wasPlaying });
+  if (wasPlaying) startAt(key, item, item.lines[0] ? item.lines[0].start : 0);
+  bus.emit("arrive", key);
+  evaluate();
+}
+export function openBani(id) {
+  const b = baniById(id); if (!b) return;
+  return enterCtx("bani:" + id);
+}
+
+/* a targeted arrival (search result / deep link): free world, that exact pankti */
+export async function openTarget(key, idx) {
+  const ctx = key.startsWith("b:") ? "bani:" + key.slice(2) : "free";
+  if (!player.paused) player.pause();
+  noteJump({ key, idx }, ctx);
+  await enterCtx(ctx, { target: { key, idx } });
+}
+
+/* ---------- playback ---------- */
+function startAt(key, item, t) {
+  app.manualHold = false;
+  if (player.key !== key) player.load(key, item.audio, t, true);
+  else { player.seek(t); player.play(); }
+}
+export async function togglePlay() {
+  if (!player.paused) { player.pause(); return; }
+  await playFromHead();
+}
+export async function playFromHead() {
+  const h = getHead() || (setHead(activeCtx(), defaultHead(activeCtx())), getHead());
+  const key = headKey(h);
+  const item = await getItem(key).catch(() => null);
+  if (!item) { bus.emit("toast", "Couldn't load this page — check your connection, then tap play."); return; }
+  const l = item.lines[Math.min(h.idx, item.lines.length - 1)];
+  const nextStart = item.lines[h.idx + 1] ? item.lines[h.idx + 1].start : Infinity;
+  let t = l ? l.start : 0;
+  if (player.key === key && player.currentTime >= (l ? l.start : 0) && player.currentTime < nextStart) t = player.currentTime;
+  else if (h.t != null && l && h.t >= l.start && h.t < nextStart) t = h.t;
+  clearMark();
+  trackerReset();
+  if (!lineEl(key, h.idx)) await land(key, h.idx, { mark: false, park: false });
+  app.manualHold = false;
+  rlog("info", "play", { key, idx: h.idx, t: Math.round(t * 100) / 100 });
+  startAt(key, item, t);
+}
+
+/* double-tap: play from this word */
+export async function playFrom(key, idx, wi = 0, { preview = false } = {}) {
+  const item = peekItem(key) || await getItem(key).catch(() => null);
+  if (!item || !item.lines[idx]) return;
+  const ctx = ctxOfKey(key);
+  if (ctx !== activeCtx()) { saveViewNow(); setActiveCtx(ctx); }
+  noteJump({ key, idx });
+  const line = item.lines[idx];
+  const w = line.words[wi] || line.words[0];
+  const t = w ? w.start : line.start;
+  setHead(ctx, headFromLine(key, idx, item, t));
+  clearMark(); clearView(ctx);
+  cancelLanding();
+  app.manualHold = false;
+  trackerReset();
+  rlog("info", "play.from", { key, idx, wi });
+  startAt(key, item, t);
+  if (preview) startPreview(item, idx, wi);
+}
+
+/* triple-tap: hear this word and the next few one notch clearer */
+function startPreview(item, idx, wi) {
+  const flat = [];
+  for (let i = idx; i < item.lines.length && flat.length < 5; i++) {
+    const W = item.lines[i].words;
+    for (let j = i === idx ? wi : 0; j < W.length && flat.length < 5; j++) flat.push(W[j]);
+  }
+  if (!flat.length) return;
+  const cur = settings.speed;
+  const rate = cur > 1 ? 1 : cur > 0.75 ? 0.75 : 0.5;
+  app.preview = { end: flat[flat.length - 1].end, rate, key: item.key, start: flat[0].start };
+  player.setOverride(rate);
+  bus.emit("preview", rate === 1 ? "Normal speed preview · 1×" : (rate === 0.75 ? "Slow preview · 0.75×" : "Slow preview · 0.5×"));
+}
+export function endPreview() {
+  if (!app.preview) return;
+  app.preview = null;
+  player.setOverride(null);
+  bus.emit("preview", null);
+}
+
+export function seekTo(t, { jump = true } = {}) {
+  const h = getHead();
+  const key = player.key || (h && headKey(h));
+  if (!key) return;
+  const item = peekItem(key);
+  if (jump && item) noteJump({ key, idx: lineAt(item, t) });
+  if (app.preview && (t < app.preview.start - 0.1 || t > app.preview.end)) endPreview();
+  if (!player.key && item) { player.load(key, item.audio, t, false); return; }
+  player.seek(t);
+  trackerReset();
+}
+export function nudge(dt) {
+  if (!player.key) return;
+  player.seek(player.currentTime + dt);
+}
+
+/* shabad skip: previous restarts the current section when into it */
+export function skipSection(dir) {
+  const h = getHead(); if (!h) return;
+  const key = headKey(h); const item = peekItem(key); if (!item) return;
+  const ss = item.sectionStarts;
+  let target = null;
+  if (dir > 0) target = ss.find(i => i > h.idx);
+  else {
+    const curStart = [...ss].reverse().find(i => i <= h.idx);
+    const intoIt = curStart != null && (h.idx > curStart || (player.key === key && player.currentTime - item.lines[curStart].start > 2));
+    target = intoIt ? curStart : [...ss].reverse().find(i => i < h.idx);
+  }
+  if (target == null) return;
+  const playing = !player.paused;
+  noteJump({ key, idx: target });
+  setHead(activeCtx(), headFromLine(key, target, item));
+  const t = item.lines[target].start;
+  if (playing) { trackerReset(); player.key === key ? player.seek(t) : player.load(key, item.audio, t, true); }
+  else { land(key, target, { mark: true, smooth: true }); }
+}
+
+/* ---------- audio events ---------- */
+let lastSeek = { key: null, idx: -1, wi: -1 };
+let onsetPending = true;
+bus.on("audio:loaded", () => { onsetPending = true; });
+bus.on("audio:time", t => {
+  const key = player.key; if (!key) return;
+  const item = peekItem(key); if (!item) return;
+  const li = lineAt(item, t); if (li < 0) return;
+  const wi = wordAt(item.lines[li], t);
+  const ctx = ctxForItem(key, activeCtx());
+  // the head follows the audio of the active context
+  if (ctx === activeCtx() || (key.startsWith("b:") && activeCtx().startsWith("bani:") && !player.paused)) {
+    if (ctx !== activeCtx()) setActiveCtx(ctx);   // chain rollover into another Bani
+    const h = getHead(ctx);
+    if (!h || headKey(h) !== key || h.idx !== li) setHead(ctx, headFromLine(key, li, item, t));
+  }
+  if (app.preview && t >= app.preview.end) endPreview();
+  // follow
+  if (following()) {
+    if (!hasItem(key)) ensureItem(key);
+    const onset = onsetPending; onsetPending = false;
+    follow(key, li, wi, { onset });
+    if (app.markLine && (app.markLine.key !== key || app.markLine.idx !== li)) clearMark();
+  }
+  if (key !== lastSeek.key || li !== lastSeek.idx || wi !== lastSeek.wi) { lastSeek = { key, idx: li, wi }; paintHighlight(); }
+  // prefetch the next item near the end
+  const d = item.duration || player.duration;
+  if (!player.paused && d && d - t < 45) {
+    const nk = stream.mode !== "solo" ? nextKey(key) : null;
+    if (nk) getItem(nk).then(it => player.prefetch(nk, it.audio)).catch(() => {});
+  }
+  evaluateSoon();
+});
+bus.on("audio:pause", () => {
+  // seal the head with the exact second
+  const key = player.key; const item = key && peekItem(key);
+  if (item && ctxForItem(key) === activeCtx()) {
+    const t = player.currentTime, li = lineAt(item, t);
+    setHead(activeCtx(), headFromLine(key, li, item, t));
+    bus.emit("dirty", activeCtx());
+  }
+  endPreview();
+  saveViewNow();
+  evaluate();
+});
+bus.on("audio:play", () => { clearMark(); evaluate(); });
+bus.on("audio:ended", async key => {
+  endPreview();
+  const nk = stream.mode !== "solo" ? nextKey(key) : null;
+  if (!nk) { rlog("info", "audio.end", { key }); evaluate(); bus.emit("audio:stopped"); return; }
+  try {
+    const item = await getItem(nk);
+    const ctx = ctxOfKey(nk);
+    if (ctx !== activeCtx()) setActiveCtx(ctx);
+    setHead(ctx, headFromLine(nk, 0, item, 0));
+    rlog("info", "audio.rollover", { from: key, to: nk });
+    player.load(nk, item.audio, 0, true);
+    ensureItem(nk);
+  } catch (e) {
+    bus.emit("toast", "Couldn't load the next page — check your connection, then tap play.");
+  }
+});
+bus.on("audio:error", () => bus.emit("toast", "Audio couldn't load — check your connection, then tap play."));
+
+/* ---------- follow-along highlight ---------- */
+let hlLine = null, hlWord = null;
+export function paintHighlight(force) {
+  const mode = settings.hlMode;
+  const key = player.key, item = key && peekItem(key);
+  let lineE = null, wordE = null;
+  if (item && mode !== "off") {
+    const t = player.currentTime, li = lineAt(item, t);
+    lineE = lineEl(key, li);
+    if (mode === "word" && !player.paused || mode === "word" && force) { const wi = wordAt(item.lines[li], t); wordE = wordEl(key, li, wi); }
+  }
+  if (hlLine !== lineE) { hlLine && hlLine.classList.remove("cur"); lineE && mode === "sentence" && lineE.classList.add("cur"); hlLine = mode === "sentence" ? lineE : null; }
+  if (hlWord !== wordE) { hlWord && hlWord.classList.remove("cur"); wordE && wordE.classList.add("cur"); hlWord = wordE; }
+}
+bus.on("setting", n => { if (n === "hlMode") { hlLine && hlLine.classList.remove("cur"); hlWord && hlWord.classList.remove("cur"); hlLine = hlWord = null; paintHighlight(true); } });
+
+/* ---------- Recenter verdict ---------- */
+let evalRaf = 0;
+export function evaluateSoon() { if (!evalRaf) evalRaf = requestAnimationFrame(() => { evalRaf = 0; evaluate(); }); }
+export function evaluate() {
+  const h = getHead();
+  const ref = h && { key: headKey(h), idx: h.idx };
+  let show = false, dir = 0, rendered = false;
+  if (ref) {
+    rendered = !!lineEl(ref.key, ref.idx);
+    if (following()) show = false;
+    else if (!rendered) show = true;
+    else { show = !lineInZone(ref.key, ref.idx); dir = lineDirection(ref.key, ref.idx); }
+  }
+  // hand scrolled back to the spoken line: the hold releases itself
+  if (app.manualHold && !player.paused && ref && rendered && lineInZone(ref.key, ref.idx)) { app.manualHold = false; trackerReset(); show = false; }
+  bus.emit("recenter", { show, dir: rendered ? dir : 0, hasHead: !!ref });
+}
+
+export async function recenter() {
+  const h = getHead(); if (!h) return;
+  const key = headKey(h);
+  rlog("info", "recenter.click", { key, idx: h.idx });
+  app.manualHold = false;
+  cancelLanding();
+  clearView(activeCtx());
+  if (lineEl(key, h.idx)) {
+    trackerReset();
+    placeLine(key, h.idx, { smooth: true, done: () => { if (player.paused) setMark(key, h.idx); evaluate(); } });
+    if (player.paused) { const it = peekItem(key); it && parkAudio(key, h.idx, it); }
+  } else {
+    await land(key, h.idx, { mark: player.paused });
+    trackerReset();
+  }
+  evaluate();
+}
+
+/* ---------- the reader's hand ---------- */
+export function userGesture() {
+  cancelLanding();
+  clearMark();
+  if (!player.paused && settings.autoScroll) { app.manualHold = true; stopGlide(); }
+  evaluateSoon();
+}
+
+/* ---------- view memory (device-local) ---------- */
+let viewTimer = 0;
+export function saveViewNow() {
+  if (Date.now() < app.landingUntil || !stream.sections.length) return;
+  if (following()) { clearView(activeCtx()); return; }
+  const z = zone();
+  const at = lineAtY(z.top + 2); if (!at) return;
+  const ctx = activeCtx();
+  if (ctxOfKeyFor(at.key, ctx) !== ctx) return;
+  const el = lineEl(at.key, at.idx); if (!el) return;
+  setView(ctx, { key: at.key, idx: at.idx, off: Math.round(z.top - lineTop(el)) * -1 });
+}
+function ctxOfKeyFor(key, ctx) {
+  if (key.startsWith("b:")) return ctx.startsWith("bani:") ? ctx : "bani:" + key.slice(2);
+  return ctx.startsWith("bani:") ? lastAngCtx() : ctx;
+}
+export function scheduleViewSave() { clearTimeout(viewTimer); viewTimer = setTimeout(saveViewNow, 500); }
+
+/* ---------- jump history: three per context, local, never synced ---------- */
+function H(ctx = activeCtx()) { return app.hist[ctx] || (app.hist[ctx] = { undo: [], redo: [] }); }
+export function noteJump(dest, ctx = activeCtx()) {
+  const cur = headRef(ctx);
+  if (!cur) return;
+  if (dest && cur.key === dest.key && cur.idx === dest.idx) return;
+  const st = H(ctx);
+  st.undo.push({ ...cur, playing: !player.paused });
+  if (st.undo.length > 3) st.undo.shift();
+  st.redo.length = 0;
+  bus.emit("hist");
+}
+export function canUndo() { return H().undo.length > 0; }
+export function canRedo() { return H().redo.length > 0; }
+export async function undo() { return walk(H().undo, H().redo); }
+export async function redo() { return walk(H().redo, H().undo); }
+async function walk(from, to) {
+  const e = from.pop(); if (!e) return;
+  const cur = headRef(); if (cur) { to.push({ ...cur, playing: !player.paused }); if (to.length > 3) to.shift(); }
+  bus.emit("hist");
+  const item = await getItem(e.key).catch(() => null); if (!item) return;
+  const ctx = activeCtx();
+  setHead(ctx, headFromLine(e.key, e.idx, item));
+  const t = item.lines[e.idx] ? item.lines[e.idx].start : 0;
+  const playing = !player.paused;
+  clearView(ctx);
+  const el = lineEl(e.key, e.idx);
+  const near = el && Math.abs(lineTop(el) - zone().top) < vh() * 1.5;
+  if (playing) { trackerReset(); app.manualHold = false; if (!el) await land(e.key, e.idx, { mark: false, park: false }); startAt(e.key, item, t); }
+  else if (near) { placeLine(e.key, e.idx, { smooth: true, done: () => setMark(e.key, e.idx) }); parkAudio(e.key, e.idx, item); }
+  else await land(e.key, e.idx, { mark: true });
+  evaluate();
+}
+
+/* ---------- assign the current pankti to a Paath ---------- */
+export function captureAssignLine() {
+  const h = getHead();
+  if (h && h.mode === "ang") return { key: headKey(h), idx: h.idx };
+  const at = lineAtY(zone().top + 2);
+  return at && at.key.startsWith("a:") ? at : null;
+}
+export async function assignTo(paathId, line) {
+  if (!line || !line.key.startsWith("a:") || !paathById(paathId)) return false;
+  const item = await getItem(line.key).catch(() => null); if (!item) return false;
+  setHead("paath:" + paathId, headFromLine(line.key, line.idx, item));
+  rlog("info", "assign", { paath: paathId, key: line.key, idx: line.idx });
+  return true;
+}
+
+/* names for chrome */
+export function viewedItemKey() { const s = sectionAtY(zone().top); return s ? s.key : null; }

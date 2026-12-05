@@ -1,0 +1,445 @@
+/* Chrome: bars, taps, quick cluster, Ang unit, player controls, island,
+   appearance, font size, media session, wake lock, resize settle. */
+
+import { $, bus, fmtTime, paNum, rlog, cleanText, clamp } from "./util.js?v=t7";
+import { player } from "./audio.js?v=t7";
+import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t7";
+import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY } from "./stream.js?v=t7";
+import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t7";
+import { settings, setSetting, speedLadder, activeCtx, getHead, headKey, paathById, ctxKind } from "./store.js?v=t7";
+import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t7";
+import * as E from "./engine.js?v=t7";
+
+const body = document.body;
+const UI_SEL = ".bar, #island, #cluster, #sheet, #popup, #angUnit, #float, #book, #logOverlay, #toast, #scrim, .stream-status";
+
+/* ---------- toast / float / preview pill ---------- */
+let toastT = 0;
+export function toast(msg, ms = 3200) {
+  const t = $("toast"); t.textContent = msg; t.classList.add("on");
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), ms);
+}
+bus.on("toast", m => toast(m));
+let floatT = 0;
+export function showFloat(text, action, label, ms = 8000) {
+  const f = $("float"); f.innerHTML = "";
+  const s = document.createElement("span"); s.textContent = text; f.appendChild(s);
+  if (action) { const b = document.createElement("button"); b.className = "btn"; b.textContent = label || "OK"; b.onclick = () => { hideFloat(); action(); }; f.appendChild(b); }
+  const x = document.createElement("button"); x.className = "ib small"; x.setAttribute("aria-label", "Dismiss"); x.innerHTML = '<svg><use href="#i-close"/></svg>'; x.onclick = hideFloat; f.appendChild(x);
+  f.classList.add("on"); clearTimeout(floatT); if (ms) floatT = setTimeout(hideFloat, ms);
+}
+export function hideFloat() { $("float").classList.remove("on"); }
+bus.on("preview", label => { const p = $("pvPill"); if (label) { p.textContent = label; p.classList.add("on"); } else p.classList.remove("on"); });
+
+/* ---------- bars ---------- */
+let barsHidden = false, barsT = 0;
+export function setBars(show, { auto = false } = {}) {
+  clearTimeout(barsT);
+  barsHidden = !show;
+  body.classList.toggle("bars-hidden", barsHidden);
+  if (show) { hideCluster(); showUnit(0); }
+  else if (!clusterOn) hideUnit();
+  if (show && !player.paused && auto) barsT = setTimeout(() => { if (!anySurface()) setBars(false); }, 3000);
+  E.evaluateSoon(); paintIsland();
+}
+export function barsShown() { return !barsHidden; }
+function anySurface() { return body.classList.contains("sheet-open") || body.classList.contains("popup-open") || !$("book").hidden; }
+
+/* ---------- quick cluster ---------- */
+let clusterOn = false, clusterT = 0;
+function showCluster() {
+  clusterOn = true; body.classList.add("cluster-on"); $("cluster").setAttribute("aria-hidden", "false");
+  showUnit(0); armCluster(); paintIsland();
+}
+function armCluster() { clearTimeout(clusterT); if (!player.paused) clusterT = setTimeout(hideCluster, 5000); }
+function hideCluster() {
+  if (!clusterOn) return;
+  clusterOn = false; body.classList.remove("cluster-on"); $("cluster").setAttribute("aria-hidden", "true");
+  clearTimeout(clusterT); if (barsHidden) hideUnit(); paintIsland();
+}
+function immersive() { return !player.paused && settings.autoScroll && barsHidden; }
+
+/* ---------- Ang unit (pill + chevrons) ---------- */
+let unitT = 0, unitKey = null;
+function itemLabel(key) {
+  const k = parseKey(key); if (!k) return "";
+  return k.kind === "ang" ? "ਅੰਗ " + paNum(k.id) : baniById(k.id).pa;
+}
+function paintUnit(key) {
+  key = key || E.viewedItemKey() || (getHead() && headKey(getHead()));
+  if (!key) return;
+  unitKey = key;
+  $("angPillText").textContent = itemLabel(key);
+  const solo = stream.mode === "solo";
+  $("prevItem").disabled = solo || !prevKey(key);
+  $("nextItem").disabled = solo || !nextKey(key);
+}
+export function showUnit(ms = 1600, key) {
+  paintUnit(key);
+  body.classList.add("unit-on");
+  clearTimeout(unitT);
+  if (ms) unitT = setTimeout(() => { if (barsHidden && !clusterOn) hideUnit(); }, ms);
+}
+function hideUnit() { clearTimeout(unitT); body.classList.remove("unit-on"); }
+function flashPill() { const p = $("angPill"); p.classList.remove("flash"); void p.offsetWidth; p.classList.add("flash"); }
+bus.on("arrive", key => { showUnit(1600, key); flashPill(); });
+
+/* hand-browsing: the unit drops in when the item on screen changes */
+let viewedKey = null;
+function trackView() {
+  const k = E.viewedItemKey();
+  if (k && k !== viewedKey) {
+    const first = viewedKey == null; viewedKey = k;
+    if (!first && handActive()) showUnit(1600, k);
+    else if (body.classList.contains("unit-on")) paintUnit(k);
+  }
+}
+
+/* ---------- island ---------- */
+let rec = { show: false, dir: 0, hasHead: false };
+bus.on("recenter", r => { rec = r; paintIsland(); });
+bus.on("hist", () => paintIsland());
+export function paintIsland() {
+  const calm = !anySurface() && !clusterOn;
+  const on = calm && (rec.show || !rec.hasHead || !barsHidden);
+  body.classList.toggle("island-on", on);
+  $("recenterBtn").hidden = !rec.show;
+  const a = $("recArrow"); a.textContent = rec.dir < 0 ? "↑" : rec.dir > 0 ? "↓" : ""; a.hidden = !rec.dir;
+  $("undoBtn").hidden = !(on && rec.show && E.canUndo());
+  $("redoBtn").hidden = !(on && rec.show && E.canRedo());
+  $("assignBtn").hidden = ctxKind(activeCtx()) === "bani";
+}
+
+/* ---------- gestures: the reader's hand ---------- */
+let lastGesture = -Infinity, touchY = null;
+function handActive() { return performance.now() - lastGesture < 450; }
+function gesture() { lastGesture = performance.now(); E.userGesture(); }
+window.addEventListener("touchstart", e => { touchY = e.touches[0] ? e.touches[0].clientY : null; }, { passive: true });
+window.addEventListener("touchmove", e => {
+  if (e.target.closest && e.target.closest("#sheet, #popup, #logOverlay, #book")) return;
+  const y = e.touches[0] ? e.touches[0].clientY : null;
+  if (touchY != null && y != null && Math.abs(y - touchY) > 6) gesture();
+}, { passive: true });
+window.addEventListener("wheel", e => { if (!e.target.closest || !e.target.closest("#sheet, #popup, #logOverlay, #book")) gesture(); }, { passive: true });
+window.addEventListener("keydown", e => {
+  if (e.target.matches && e.target.matches("input, textarea, select")) return;
+  if (["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End"].includes(e.key) || (e.key === " " && e.shiftKey)) gesture();
+});
+
+let lastY = window.scrollY;
+let scrollIdle = 0;
+function onScrollFrame() {
+  const y = window.scrollY, dy = y - lastY; lastY = y;
+  if (handActive() && Math.abs(dy) > 2) {
+    if (dy > 0 && !barsHidden && !anySurface()) setBars(false);
+    else if (dy < -8 && barsHidden && !anySurface()) setBars(true, { auto: true });
+  }
+  trackView();
+  E.evaluate();
+  clearTimeout(scrollIdle);
+  scrollIdle = setTimeout(() => { if (!E.following()) E.scheduleViewSave(); }, 250);
+}
+let sRaf = 0;
+window.addEventListener("scroll", () => { if (!sRaf) sRaf = requestAnimationFrame(() => { sRaf = 0; onScrollFrame(); }); }, { passive: true });
+
+/* ---------- tap model (word & line): 1 = feedback, 2 = play, 3 = preview ---------- */
+let tap = { key: null, idx: -1, n: 0, t: 0 };
+let liteEl = null, liteT = 0;
+function lite(el) {
+  if (liteEl) liteEl.classList.remove("lite");
+  liteEl = el; if (!el) return;
+  el.classList.add("lite"); clearTimeout(liteT);
+  liteT = setTimeout(() => { el.classList.remove("lite"); if (liteEl === el) liteEl = null; }, 1000);
+}
+document.addEventListener("click", e => {
+  if (e.target.closest(UI_SEL)) return;
+  const lineE = e.target.closest("#stream p.line");
+  const now = performance.now();
+  if (lineE) {
+    const sec = lineE.closest("section.item"); const key = sec && sec.dataset.k; const idx = +lineE.dataset.i;
+    const wEl = e.target.closest(".w"); const wi = wEl ? +wEl.dataset.w : 0;
+    if (tap.key === key && tap.idx === idx && now - tap.t < 320) tap.n++; else tap.n = 1;
+    tap.key = key; tap.idx = idx; tap.t = now;
+    E.clearMark();
+    if (tap.n >= 2) { try { getSelection().removeAllRanges(); } catch {} }
+    if (tap.n === 1) { lite(wEl || lineE); toggleChrome(); return; }
+    if (tap.n === 2) { lite(null); paintTap(key, idx, wi); E.playFrom(key, idx, wi); if (!barsHidden) setBars(true, { auto: true }); return; }
+    if (tap.n === 3) { E.playFrom(key, idx, wi, { preview: true }); return; }
+    return;
+  }
+  tap.n = 0;
+  E.clearMark();
+  toggleChrome();
+});
+function paintTap(key, idx, wi) {
+  const w = lineEl(key, idx) && lineEl(key, idx).querySelector(`.w[data-w="${wi}"]`);
+  if (!w) return;
+  w.classList.add("tap");
+  const item = peekItem(key); const end = item && item.lines[idx].words[wi] ? item.lines[idx].words[wi].end : 0;
+  let unsub = null, timer = 0;
+  const clear = () => { w.classList.remove("tap"); if (unsub) { unsub(); unsub = null; } clearTimeout(timer); };
+  unsub = bus.on("audio:time", t => { if (player.key !== key || t > end + 0.05) clear(); });
+  timer = setTimeout(clear, 15000);
+}
+function toggleChrome() {
+  if (anySurface()) return;
+  if (immersive()) { clusterOn ? hideCluster() : showCluster(); return; }
+  hideCluster();
+  setBars(barsHidden, { auto: true });
+}
+
+/* ---------- player controls ---------- */
+const playUse = $("playUse"), cPlayUse = $("cPlayUse");
+function paintPlay() {
+  const ic = player.paused ? "#i-play" : "#i-pause";
+  playUse.setAttribute("href", ic); cPlayUse.setAttribute("href", ic);
+  $("playBtn").setAttribute("aria-label", player.paused ? "Play" : "Pause");
+}
+let clusterToggleAt = 0;
+$("playBtn").onclick = () => E.togglePlay();
+$("cPlay").onclick = () => { clusterToggleAt = performance.now(); E.togglePlay(); armCluster(); };
+$("back5").onclick = () => E.nudge(-5);
+$("fwd5").onclick = () => E.nudge(5);
+$("prevSecBtn").onclick = () => E.skipSection(-1);
+$("nextSecBtn").onclick = () => E.skipSection(1);
+$("autoBtn").onclick = () => setSetting("autoScroll", !settings.autoScroll);
+function paintAuto() { $("autoBtn").setAttribute("aria-pressed", settings.autoScroll ? "true" : "false"); }
+
+const seek = $("seek");
+let seeking = false;
+function curDuration() {
+  const key = player.key || (getHead() && headKey(getHead()));
+  const it = key && peekItem(key);
+  return player.duration || (it && it.duration) || 0;
+}
+function paintSeek(t) {
+  if (seeking) return;
+  const d = curDuration();
+  const p = d ? clamp(t / d, 0, 1) : 0;
+  seek.value = Math.round(p * 1000);
+  seek.style.setProperty("--p", (p * 100).toFixed(2) + "%");
+  $("tCur").textContent = fmtTime(t); $("tDur").textContent = fmtTime(d);
+}
+seek.addEventListener("input", () => { seeking = true; const d = curDuration(); $("tCur").textContent = fmtTime(seek.value / 1000 * d); seek.style.setProperty("--p", seek.value / 10 + "%"); });
+seek.addEventListener("change", () => { const d = curDuration(); seeking = false; if (d) E.seekTo(seek.value / 1000 * d); });
+
+function fillSpeed() {
+  const sel = $("speed"); sel.innerHTML = "";
+  speedLadder().forEach(s => { const o = document.createElement("option"); o.value = s; o.textContent = s + "×"; sel.appendChild(o); });
+  sel.value = settings.speed; $("cSpeed").textContent = settings.speed + "×";
+}
+$("speed").addEventListener("change", e => setSetting("speed", parseFloat(e.target.value) || 1));
+$("cSpeed").onclick = () => {
+  const L = speedLadder(); const i = L.indexOf(settings.speed);
+  setSetting("speed", L[(i + 1) % L.length]); armCluster();
+};
+
+bus.on("audio:play", () => { paintPlay(); setBars(barsHidden ? false : true, { auto: true }); wake(true); paintMedia(); maybeFullscreen(); });
+bus.on("audio:pause", () => {
+  paintPlay(); wake(false); paintMedia();
+  if (performance.now() - clusterToggleAt > 600 && !clusterOn) setBars(true);
+  clearTimeout(clusterT);
+});
+bus.on("audio:stopped", () => { paintPlay(); setBars(true); });
+bus.on("audio:time", t => { paintSeek(t); mediaPosition(); });
+bus.on("audio:meta", () => paintSeek(player.currentTime));
+bus.on("audio:blocked", name => { paintPlay(); if (name === "NotAllowedError") toast("Tap play to start the audio."); else if (name === "NotSupportedError") toast("Audio couldn't load — check your connection, then tap play."); });
+
+/* ---------- settings reactions ---------- */
+export function applyFont() {
+  document.documentElement.style.setProperty("--reader-fs", FONT_SIZES[settings.fontIdx] + "px");
+}
+export function stepFont(d) {
+  const i = clamp(settings.fontIdx + d, 0, FONT_SIZES.length - 1);
+  if (i === settings.fontIdx) return;
+  const ref = settleRef();
+  setSetting("fontIdx", i);
+  applyFont();
+  relayout(ref.line);
+  settle(ref);
+}
+["fsUpBtn", "cFsUp"].forEach(id => $(id).onclick = () => { stepFont(1); armCluster(); });
+["fsDownBtn", "cFsDown"].forEach(id => $(id).onclick = () => { stepFont(-1); armCluster(); });
+
+export function applyAppearance() {
+  const r = document.documentElement;
+  r.classList.toggle("day", settings.appearance === "day");
+  r.classList.toggle("night", settings.appearance === "night");
+  const ic = settings.appearance === "day" ? "#i-sun" : settings.appearance === "night" ? "#i-moon" : "#i-auto";
+  ["appearanceBtn", "cAppearance"].forEach(id => { const b = $(id); b.querySelector("use").setAttribute("href", ic); b.classList.toggle("forced", settings.appearance !== "auto"); b.setAttribute("aria-label", "Appearance: " + settings.appearance); });
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.content = getComputedStyle(r).getPropertyValue("--bg").trim() || "#f7f2e9";
+  body.classList.toggle("falloff-full", settings.falloff === "full");
+  body.classList.toggle("falloff-partial", settings.falloff === "partial");
+  placeVeils();
+}
+function cycleAppearance() { const o = ["day", "auto", "night"]; setSetting("appearance", o[(o.indexOf(settings.appearance) + 1) % 3]); }
+["appearanceBtn", "cAppearance"].forEach(id => $(id).onclick = () => { cycleAppearance(); armCluster(); });
+
+function placeVeils() {
+  const z = zone();
+  $("veilTop").style.height = Math.max(0, z.top - 4) + "px";
+  $("veilBot").style.height = Math.max(0, vh() - z.bottom - 4) + "px";
+}
+bus.on("zone", () => requestAnimationFrame(placeVeils));
+
+/* layout per size class */
+export function sizeClass() { return window.innerWidth >= 761 && window.innerHeight >= 500 ? "wide" : "narrow"; }
+export function currentLayout() { return sizeClass() === "wide" ? settings.layoutWide : settings.layoutNarrow; }
+export function setLayoutChoice(l) {
+  const ref = settleRef();
+  setSetting(sizeClass() === "wide" ? "layoutWide" : "layoutNarrow", l);
+  setLayout(currentLayout()); relayout(ref.line); settle(ref);
+}
+
+bus.on("setting", (name) => {
+  if (name === "speed") { player.setRate(settings.speed); fillSpeed(); }
+  if (name === "advanced") { if (!settings.advanced && settings.speed > 2) setSetting("speed", 2); fillSpeed(); }
+  if (name === "autoScroll") { paintAuto(); if (settings.autoScroll) { E.app.manualHold = false; trackerReset(); } E.evaluate(); }
+  if (name === "appearance" || name === "falloff") applyAppearance();
+  if (name === "paraHead" && stream.layout === "para") { const ref = settleRef(); relayout(ref.line); settle(ref); }
+});
+
+/* ---------- universal position lock: every layout change ends here ---------- */
+function settleRef() {
+  const h = getHead();
+  if (!E.app.manualHold && h && lineEl(headKey(h), h.idx)) return { line: { key: headKey(h), idx: h.idx }, head: true, off: 0 };
+  const z = zone(); const at = lineAtY(z.top + 2);
+  const el = at && lineEl(at.key, at.idx);
+  return { line: at, head: false, off: el ? lineTop(el) - z.top : 0 };
+}
+function settle(ref) {
+  const place = () => {
+    if (!ref || !ref.line) return;
+    if (ref.head && !E.app.manualHold) placeLine(ref.line.key, ref.line.idx);
+    else { const el = lineEl(ref.line.key, ref.line.idx); if (el) scrollToY(window.scrollY + lineTop(el) - zone().top - ref.off); }
+    E.evaluate();
+  };
+  place(); setTimeout(place, 300); setTimeout(place, 900);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => setTimeout(place, 20));
+}
+let resizeT = 0, resizeRef = null, lastW = window.innerWidth, lastH = window.innerHeight;
+window.addEventListener("resize", () => {
+  if (!resizeRef) { resizeRef = settleRef(); stopGlide(); E.cancelLanding(); }
+  clearTimeout(resizeT);
+  resizeT = setTimeout(() => {
+    const ref = resizeRef; resizeRef = null;
+    const w = window.innerWidth, h = window.innerHeight;
+    const widthChanged = Math.abs(w - lastW) > 2; lastW = w; lastH = h;
+    measurePlayer();
+    const lay = currentLayout();
+    if (lay !== stream.layout) { setLayout(lay); relayout(ref && ref.line); }
+    else if (widthChanged) relayout(ref && ref.line);
+    trackerReset();
+    settle(ref);
+    placeVeils();
+    if (!$("book").hidden && !(w > h && w >= 1024)) bus.emit("book:close");
+  }, 400);
+});
+function measurePlayer() {
+  const p = $("player"); const r = p.getBoundingClientRect();
+  document.documentElement.style.setProperty("--player-h", Math.round(r.height) + "px");
+}
+
+/* ---------- brand line ---------- */
+export function paintBrand() {
+  const ctx = activeCtx(); let s = COLLECTION_SGGS;
+  if (ctx.startsWith("bani:")) s = baniById(ctx.slice(5)).pa;
+  else if (ctx.startsWith("paath:")) { const p = paathById(ctx.slice(6)); s = "ਸਹਜ ਪਾਠ · " + (p ? p.name : ""); }
+  $("brandSub").textContent = s;
+  $("npTitle").textContent = s;
+  paintIsland();
+}
+bus.on("ctx", paintBrand);
+bus.on("paaths", paintBrand);
+
+/* ---------- fullscreen ---------- */
+function isFull() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+export function toggleFull() {
+  try {
+    if (isFull()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    else { const r = document.documentElement; (r.requestFullscreen || r.webkitRequestFullscreen).call(r); }
+  } catch {}
+}
+["fullBtn", "cFull"].forEach(id => $(id).onclick = () => { toggleFull(); armCluster(); });
+let fsTried = false;
+function maybeFullscreen() {
+  // once per session, only after playback is flowing with auto-scroll carrying the reading
+  if (fsTried || !settings.autoScroll || isFull()) return;
+  if (!matchMedia("(pointer:coarse)").matches) return;
+  setTimeout(() => {
+    if (fsTried || player.paused || !E.following()) return;
+    fsTried = true;
+    try { const r = document.documentElement; const p = (r.requestFullscreen || r.webkitRequestFullscreen).call(r); p && p.catch && p.catch(() => {}); } catch {}
+  }, 4000);
+}
+
+/* ---------- wake lock ---------- */
+let lock = null;
+async function wake(on) {
+  try {
+    if (on && "wakeLock" in navigator && !lock) { lock = await navigator.wakeLock.request("screen"); lock.addEventListener("release", () => { lock = null; }); }
+    if (!on && lock) { await lock.release(); lock = null; }
+  } catch { lock = null; }
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && !player.paused) wake(true); });
+
+/* ---------- media session ---------- */
+function paintMedia() {
+  if (!("mediaSession" in navigator)) return;
+  const key = player.key || (getHead() && headKey(getHead())); if (!key) return;
+  const k = parseKey(key); const ctx = activeCtx();
+  let title = k.kind === "ang" ? "ਅੰਗ " + paNum(k.id) : baniById(k.id).pa;
+  let prefix = "";
+  if (ctx.startsWith("paath:") && k.kind === "ang") { const p = paathById(ctx.slice(6)); if (p) { title = p.name; prefix = "ਅੰਗ " + paNum(k.id) + " · "; } }
+  const item = peekItem(key); const h = getHead();
+  const line = item && h && headKey(h) === key ? item.lines[h.idx] : null;
+  const words = line ? cleanText(line.text).split(" ") : [];
+  const artist = prefix + (words.length > 14 ? words.slice(0, 14).join(" ") + " …" : words.join(" "));
+  try {
+    navigator.mediaSession.metadata = new MediaMetadata({ title, artist, album: "Gurbani Reader", artwork: [{ src: "art-192.png", sizes: "192x192", type: "image/png" }, { src: "art-512.png", sizes: "512x512", type: "image/png" }] });
+    navigator.mediaSession.playbackState = player.paused ? "paused" : "playing";
+  } catch {}
+}
+let mpT = 0;
+function mediaPosition() {
+  if (!("mediaSession" in navigator) || !navigator.mediaSession.setPositionState) return;
+  const now = Date.now(); if (now - mpT < 1000) return; mpT = now;
+  try { const d = player.duration; if (d) navigator.mediaSession.setPositionState({ duration: d, playbackRate: player.el.playbackRate || 1, position: Math.min(player.currentTime, d) }); } catch {}
+}
+bus.on("head", () => paintMedia());
+if ("mediaSession" in navigator) {
+  const ms = navigator.mediaSession;
+  const set = (a, f) => { try { ms.setActionHandler(a, f); } catch {} };
+  set("play", () => E.togglePlay()); set("pause", () => player.pause());
+  set("seekbackward", () => E.nudge(-5)); set("seekforward", () => E.nudge(5));
+  set("previoustrack", () => E.skipSection(-1)); set("nexttrack", () => E.skipSection(1));
+  set("seekto", d => { if (d && d.seekTime != null) E.seekTo(d.seekTime); });
+}
+
+/* ---------- island buttons + unit ---------- */
+$("recenterBtn").onclick = () => E.recenter();
+$("undoBtn").onclick = () => E.undo();
+$("redoBtn").onclick = () => E.redo();
+$("cBars").onclick = () => { hideCluster(); setBars(true, { auto: true }); };
+$("prevItem").onclick = () => { const k = prevKey(unitKey); if (k) E.gotoItem(k); };
+$("nextItem").onclick = () => { const k = nextKey(unitKey); if (k) E.gotoItem(k); };
+
+/* keyboard */
+window.addEventListener("keydown", e => {
+  if (e.target.matches && e.target.matches("input, textarea, select")) return;
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? E.redo() : E.undo(); return; }
+  if (mod && e.key.toLowerCase() === "y") { e.preventDefault(); E.redo(); return; }
+  if (e.key === " " && !e.shiftKey && !mod && !(e.target.closest && e.target.closest("button"))) { e.preventDefault(); E.togglePlay(); return; }
+});
+
+export function initUI() {
+  applyFont(); applyAppearance(); fillSpeed(); paintAuto(); paintPlay(); paintBrand();
+  player.setRate(settings.speed);
+  setLayout(currentLayout());
+  measurePlayer();
+  new ResizeObserver(measurePlayer).observe($("player"));
+  setBars(true);
+}
+export { anySurface, hideCluster };
