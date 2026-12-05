@@ -1,36 +1,97 @@
-/* Audio (§4): one native <audio> element playing decoded PCM.
+/* Audio (§4): one native <audio> element.
 
-   §4.1  Each segment's mp3 is fetched whole and decoded once (as the Checker
-         does), then encoded as a 16-bit WAV blob and given to the media
-         element. PCM seeks are sample-exact in every browser; the element
-         keeps pitch natural at any speed, plays with the screen locked and
-         drives the media notification.
+   §4.1  The segment's mp3 is fetched whole (≈1 MB per Ang) and handed to the
+         element through Media Source Extensions: the browser indexes every
+         frame, so a seek lands on the mp3 frame grid. A seek starts one frame
+         before the frame that holds the word (pre-roll), so playback starts
+         26–52 ms before the word, never after it, and the clock reads true. No decode,
+         no WAV, ~1 MB held per segment.
+   §4.4  Where MSE can't take mp3 (or an append fails): decode once to PCM
+         and play a WAV blob (sample-exact, more memory; built in a worker).
+         Where that fails too: stream the mp3 (approximate seeks). Play waits
+         up to 2.5 s for its source before streaming.
    §4.2  An item is a list of segments on one global timeline. Positions in
          this API are always global seconds.
-   §4.3  The next segment / item is decoded ahead on request (prefetch).
-   §4.4  No WebAudio, or a decode failure → stream the mp3 (approximate
-         seeks). Play waits up to 2.5 s for a decode before streaming.
-   §4.5  The rate lives in one variable. It and pitch preservation are
-         re-asserted at every point a browser may drop them: a new source
-         (load() resets playbackRate), metadata, play and "playing"; a rate
-         the element reports but we did not ask for is corrected.
-   §9.4  The WAV is built in a worker, so the main thread never runs the
-         per-sample loop; only the current and next segment are held. */
+   §4.3  The next segment / item is fetched ahead on request (prefetch).
+   §4.5  setElementRate() is the one place speed + pitch are set; it runs at
+         every point a browser may drop them (a new source resets
+         playbackRate), and a rate we did not ask for is corrected. */
 
-import { rlog, bus } from "./util.js?v=t10";
+import { rlog, bus } from "./util.js?v=t11";
 
-const RATE = 22050;             // decode rate (the Checker's), mono
-const KEEP = 2;                 // decoded segments held (current, next)
+const KEEP = 3;                 // fetched segments held (current, next, one spare)
 const PLAY_WAIT = 2500;         // §4.4
 
-/* ---------- decode → WAV blob url ---------- */
-const pcm = new Map();          // mp3 url -> Promise<blob url | null>
-let queue = Promise.resolve();  // one decode at a time keeps the memory peak flat
-const canDecode = !!(window.OfflineAudioContext || window.webkitOfflineAudioContext) && typeof fetch === "function";
+/* ---------- bytes ---------- */
+const files = new Map();        // url -> Promise<ArrayBuffer | null>
+function bytes(url) {
+  if (files.has(url)) { const p = files.get(url); files.delete(url); files.set(url, p); return p; }
+  const p = fetch(url).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.arrayBuffer(); })
+    .catch(e => { rlog("warn", "audio.fetch.fail", { url, err: String(e && e.message || e) }); files.delete(url); return null; });
+  files.set(url, p);
+  while (files.size > KEEP) files.delete(files.keys().next().value);
+  return p;
+}
 
+/* ---------- MSE (§4.1) ---------- */
+const MS = window.ManagedMediaSource || window.MediaSource;
+let mseOk = !!(MS && MS.isTypeSupported && MS.isTypeSupported("audio/mpeg"));
+
+/* the frame grid from the first frame header + the encoder delay in its
+   LAME / Lavc tag. Element time = dataset time once timestampOffset = -lead
+   (measured: lead = encoder delay + 14 samples in Chromium). */
+function gridOf(ab) {
+  const b = new Uint8Array(ab, 0, Math.min(ab.byteLength, 16384));
+  let p = 0;
+  if (b[0] === 0x49 && b[1] === 0x44 && b[2] === 0x33) p = 10 + ((b[6] << 21) | (b[7] << 14) | (b[8] << 7) | b[9]);
+  while (p < b.length - 4 && !(b[p] === 0xff && (b[p + 1] & 0xe0) === 0xe0)) p++;
+  const ver = (b[p + 1] >> 3) & 3, sri = (b[p + 2] >> 2) & 3;
+  const base = [44100, 48000, 32000][sri] || 44100;
+  const sr = ver === 3 ? base : ver === 2 ? base / 2 : base / 4;
+  const spf = ver === 3 ? 1152 : 576;
+  let delay = 576;
+  for (let i = p; i < Math.min(b.length - 24, p + 400); i++) {
+    if ((b[i] === 0x4c && b[i + 1] === 0x41 && b[i + 2] === 0x4d && b[i + 3] === 0x45) || (b[i] === 0x4c && b[i + 1] === 0x61 && b[i + 2] === 0x76)) {
+      delay = (b[i + 21] << 4) | (b[i + 22] >> 4); break;
+    }
+  }
+  return { frame: spf / sr, lead: (delay + 14) / sr };
+}
+/* a fresh MediaSource with the whole file appended */
+function mseSource(ab, grid) {
+  const ms = new MS();
+  const url = URL.createObjectURL(ms);
+  const ready = new Promise((res, rej) => {
+    ms.addEventListener("sourceopen", () => {
+      URL.revokeObjectURL(url);
+      try {
+        const sb = ms.addSourceBuffer("audio/mpeg");
+        sb.mode = "sequence";
+        sb.timestampOffset = -grid.lead;
+        sb.addEventListener("updateend", () => { try { ms.endOfStream(); } catch {} res(); }, { once: true });
+        sb.addEventListener("error", () => rej(new Error("append")), { once: true });
+        sb.appendBuffer(ab);
+      } catch (e) { rej(e); }
+    }, { once: true });
+  });
+  return { url, ready };
+}
+/* §4.1 start one frame before the frame that contains t: an mp3 frame can
+   borrow bits from the one before it (the bit reservoir), so the first frame
+   after a seek may not decode — that frame is the pre-roll, never the word */
+function snap(t, grid) {
+  if (!grid) return t;
+  const k = Math.floor((t + grid.lead) / grid.frame + 1e-6) - 1;
+  return Math.max(0, k * grid.frame - grid.lead - 1e-4);
+}
+
+/* ---------- PCM fallback (§4.4) ---------- */
+const canDecode = !!(window.OfflineAudioContext || window.webkitOfflineAudioContext);
+const pcm = new Map();          // url -> Promise<blob url | null>
+let queue = Promise.resolve();  // one decode at a time keeps the memory peak flat
 function decodeBuffer(ab) {
   const Off = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-  const ctx = new Off(1, 1, RATE);
+  const ctx = new Off(1, 1, 22050);
   return new Promise((res, rej) => {
     let p;
     try { p = ctx.decodeAudioData(ab, res, rej); } catch (e) { rej(e); }
@@ -55,55 +116,65 @@ function wavFromFloat(c0, c1, sr) {
 }
 let worker = null, wseq = 0;
 const waiting = new Map();
-function wavWorker() {
-  if (worker !== null) return worker;
-  try {
-    const src = wavFromFloat.toString() + ";onmessage=e=>{const d=e.data;postMessage({id:d.id,blob:wavFromFloat(d.c0,d.c1,d.sr)})}";
-    worker = new Worker(URL.createObjectURL(new Blob([src], { type: "text/javascript" })));
-    worker.onmessage = e => { const w = waiting.get(e.data.id); if (w) { waiting.delete(e.data.id); w(e.data.blob); } };
-    worker.onerror = () => { worker = false; waiting.forEach(w => w(null)); waiting.clear(); };
-  } catch { worker = false; }
-  return worker;
-}
 function wavBlob(buf) {
   const copy = i => { const a = new Float32Array(buf.length); buf.copyFromChannel(a, i); return a; };
   const c0 = copy(0), c1 = buf.numberOfChannels > 1 ? copy(1) : null, sr = buf.sampleRate;
-  const w = wavWorker();
-  if (!w) return Promise.resolve(wavFromFloat(c0, c1, sr));
+  if (worker === null) {
+    try {
+      const src = wavFromFloat.toString() + ";onmessage=e=>{const d=e.data;postMessage({id:d.id,blob:wavFromFloat(d.c0,d.c1,d.sr)})}";
+      worker = new Worker(URL.createObjectURL(new Blob([src], { type: "text/javascript" })));
+      worker.onmessage = e => { const w = waiting.get(e.data.id); if (w) { waiting.delete(e.data.id); w(e.data.blob); } };
+      worker.onerror = () => { worker = false; waiting.forEach(w => w(null)); waiting.clear(); };
+    } catch { worker = false; }
+  }
+  if (!worker) return Promise.resolve(wavFromFloat(c0, c1, sr));
   return new Promise(res => {
     const id = ++wseq;
     waiting.set(id, b => res(b || wavFromFloat(c0, c1, sr)));
-    w.postMessage({ id, c0, c1, sr }, c1 ? [c0.buffer, c1.buffer] : [c0.buffer]);
+    worker.postMessage({ id, c0, c1, sr }, c1 ? [c0.buffer, c1.buffer] : [c0.buffer]);
   });
 }
 export function decodeUrl(url) {
   if (!canDecode) return Promise.resolve(null);
-  if (pcm.has(url)) { const p = pcm.get(url); pcm.delete(url); pcm.set(url, p); return p; }
+  if (pcm.has(url)) return pcm.get(url);
   const p = (queue = queue.catch(() => {}).then(async () => {
-    const t0 = performance.now();
-    const r = await fetch(url);
-    if (!r.ok) throw new Error("HTTP " + r.status);
-    const buf = await decodeBuffer(await r.arrayBuffer());
-    const blobUrl = URL.createObjectURL(await wavBlob(buf));
-    rlog("info", "audio.decoded", { url: url.split("/").slice(-2).join("/"), s: Math.round(buf.duration), ms: Math.round(performance.now() - t0) });
-    return blobUrl;
+    const ab = await bytes(url); if (!ab) return null;
+    const buf = await decodeBuffer(ab.slice(0));
+    return URL.createObjectURL(await wavBlob(buf));
   })).catch(e => { rlog("warn", "audio.decode.fail", { url, err: String(e && e.message || e) }); pcm.delete(url); return null; });
-  p.then(b => { p.__v = b; });                    // settled value, readable synchronously
   pcm.set(url, p);
-  while (pcm.size > KEEP) {
+  while (pcm.size > 2) {
     const [old, op] = pcm.entries().next().value;
     pcm.delete(old);
     op.then(b => { if (b && player.el.src !== b) URL.revokeObjectURL(b); });
   }
   return p;
 }
+
+/* a playable source for one mp3: { kind: "mse", ab, grid } | { kind: "pcm", src } | null */
+function prepare(url) {
+  const p = mseOk
+    ? bytes(url).then(ab => ab ? { kind: "mse", ab, grid: gridOf(ab) } : null)
+    : decodeUrl(url).then(src => src ? { kind: "pcm", src } : null);
+  p.then(v => { p.__v = v; });                    // settled value, readable synchronously
+  return p;
+}
+const prepared = new Map();     // url -> the prepare() promise (kept with the bytes)
+function source(url) {
+  let p = prepared.get(url);
+  if (!p || (p.__v === null)) { p = prepare(url); prepared.set(url, p); }
+  while (prepared.size > KEEP) prepared.delete(prepared.keys().next().value);
+  return p;
+}
+
 /* §4.5 the one place an element's speed + pitch are set (the self-check uses it too) */
 export function setElementRate(a, r) {
   try { a.preservesPitch = true; } catch {}
   try { if ("webkitPreservesPitch" in a) a.webkitPreservesPitch = true; if ("mozPreservesPitch" in a) a.mozPreservesPitch = true; } catch {}
   try { a.defaultPlaybackRate = r; if (a.playbackRate !== r) a.playbackRate = r; } catch {}
 }
-export { wavFromFloat };
+export { wavFromFloat, gridOf, snap, mseSource };
+export const usesMse = () => mseOk;
 const timeout = ms => new Promise(r => setTimeout(() => r("timeout"), ms));
 
 /* ---------- the player ---------- */
@@ -111,9 +182,11 @@ class Player {
   constructor() {
     const a = new Audio();
     a.preload = "auto";
+    try { a.disableRemotePlayback = true; } catch {}   // required by ManagedMediaSource
     this.el = a;
     this.key = null; this.segs = []; this.seg = -1;
-    this.streaming = false;     // current source is the mp3 stream (no PCM)
+    this.kind = null;           // "mse" | "pcm" | "stream"
+    this.grid = null;           // frame grid of the current mse source
     this.urlTry = 0;
     this.seq = 0;
     this.pendingAt = 0;         // global position while no source is ready
@@ -130,16 +203,16 @@ class Player {
     return this.segs[this.seg].start + (this.el.currentTime || 0);
   }
   get duration() { const L = this.segs[this.segs.length - 1]; return L ? L.start + L.dur : 0; }
-  get exact() { return !this.streaming; }
+  get exact() { return this.kind === "mse" || this.kind === "pcm"; }
 
   wire() {
     const el = this.el;
-    el.addEventListener("loadedmetadata", () => { this.applyRate(); });
+    el.addEventListener("loadedmetadata", () => this.applyRate());
     el.addEventListener("play", () => { this.applyRate(); this.startTick(); bus.emit("audio:play"); });
     el.addEventListener("playing", () => this.applyRate());
     el.addEventListener("ratechange", () => {          // a rate we did not ask for (once per 0.5 s, so a clamping browser can't loop)
       const r = this.override || this.rate;
-      if (Math.abs(this.el.playbackRate - r) > 0.001 && Date.now() - (this.rcT || 0) > 500) { this.rcT = Date.now(); this.applyRate(); }
+      if (Math.abs(el.playbackRate - r) > 0.001 && Date.now() - (this.rcT || 0) > 500) { this.rcT = Date.now(); this.applyRate(); }
     });
     el.addEventListener("pause", () => { if (this.switching) return; this.stopTick(); bus.emit("audio:pause"); });
     el.addEventListener("timeupdate", () => { if (!this.switching) bus.emit("audio:progress", this.currentTime); });
@@ -165,29 +238,33 @@ class Player {
     return i;
   }
 
-  /* point the element at segment i, offset in seconds, optionally playing (§4.1, §4.4) */
+  /* point the element at segment i, offset in seconds, optionally playing */
   async setSource(i, off, play) {
     const seq = ++this.seq;
     const seg = this.segs[i]; if (!seg) return;
     this.switching = true; this.pendingAt = seg.start + off; this.wantPlay = play;
     try { this.el.pause(); } catch {}
     bus.emit("audio:loading", true);
-    const p = decodeUrl(seg.urls[0]);
-    let blob = p.__v;
-    if (blob === undefined) {
+    const p = source(seg.urls[0]);
+    let s = p.__v;
+    if (s === undefined) {
       const r = play ? await Promise.race([p, timeout(PLAY_WAIT)]) : await p;
       if (seq !== this.seq) return;
-      blob = r === "timeout" ? null : r;
+      s = r === "timeout" ? null : r;
     }
     if (seq !== this.seq) return;
-    this.seg = i; this.urlTry = 0;
-    this.streaming = !blob;
-    this.el.src = blob || seg.urls[0];
+    this.seg = i; this.urlTry = 0; this.grid = null;
+    let ready = null;
+    if (s && s.kind === "mse") {
+      const m = mseSource(s.ab, s.grid);
+      this.kind = "mse"; this.grid = s.grid; this.el.src = m.url; ready = m.ready;
+    } else if (s && s.kind === "pcm") { this.kind = "pcm"; this.el.src = s.src; }
+    else { this.kind = "stream"; this.el.src = seg.urls[0]; }
     try { this.el.load(); } catch {}
     this.applyRate();
     const go = () => {
       if (seq !== this.seq) return;
-      try { this.el.currentTime = Math.max(0, off); } catch {}
+      try { this.el.currentTime = snap(off, this.grid); } catch {}
       this.switching = false;
       this.applyRate();
       bus.emit("audio:loading", false);
@@ -196,8 +273,16 @@ class Player {
       bus.emit("audio:progress", this.currentTime);
       if (this.wantPlay) this.play();
     };
-    if (this.el.readyState >= 1) go(); else this.el.addEventListener("loadedmetadata", go, { once: true });
-    rlog("info", "audio.source", { key: this.key, seg: i, off: Math.round(off * 100) / 100, pcm: !!blob, play });
+    const meta = new Promise(r => { if (this.el.readyState >= 1) r(); else this.el.addEventListener("loadedmetadata", r, { once: true }); });
+    if (ready) {
+      ready.then(() => meta).then(go).catch(e => {      // MSE refused this file: decode from now on (§4.4)
+        if (seq !== this.seq) return;
+        rlog("warn", "audio.mse.fail", { err: String(e && e.message || e) });
+        mseOk = false; prepared.clear();
+        this.setSource(i, off, this.wantPlay);
+      });
+    } else meta.then(go);
+    rlog("info", "audio.source", { key: this.key, seg: i, off: Math.round(off * 100) / 100, kind: this.kind, play });
   }
 
   /* load an item (segs = [{urls,start,dur}]) at global position t */
@@ -206,12 +291,12 @@ class Player {
     const i = this.segAt(t);
     this.setSource(i, t - this.segs[i].start, play);
   }
-  /* §9.1: remember where Play should start without touching the network now;
-     the decode is warmed once the page is idle */
+  /* §9.1: remember where Play should start without loading the element;
+     the file is fetched once the page is idle */
   park(key, segs, t = 0) {
     this.seq++; this.switching = false; this.wantPlay = false;
     try { this.el.pause(); } catch {}
-    this.key = key; this.segs = segs || []; this.seg = -1; this.pendingAt = t;
+    this.key = key; this.segs = segs || []; this.seg = -1; this.pendingAt = t; this.kind = null;
     this.el.removeAttribute("src"); try { this.el.load(); } catch {}
     const idle = window.requestIdleCallback || (f => setTimeout(f, 1200));
     idle(() => { if (this.key === key && this.seg < 0) this.warm(this.segs, this.pendingAt); }, { timeout: 4000 });
@@ -222,16 +307,16 @@ class Player {
     t = Math.max(0, Math.min(t, this.duration - 0.05));
     if (this.seg < 0 && !this.switching) { this.pendingAt = t; bus.emit("audio:time", t); bus.emit("audio:progress", t); return; }
     const i = this.segAt(t), off = t - this.segs[i].start;
-    const pp = pcm.get(this.segs[i].urls[0]);
-    const upgrade = this.streaming && pp && pp.__v;   // a decode finished since we started streaming
+    const pp = prepared.get(this.segs[i].urls[0]);
+    const upgrade = this.kind === "stream" && pp && pp.__v;   // its source became ready since we started streaming
     if (i !== this.seg || this.switching || upgrade) { this.setSource(i, off, !this.el.paused || this.wantPlay); return; }
-    try { this.el.currentTime = off; } catch {}
-    bus.emit("audio:time", t); bus.emit("audio:progress", t);
+    try { this.el.currentTime = snap(off, this.grid); } catch {}
+    bus.emit("audio:time", this.currentTime); bus.emit("audio:progress", this.currentTime);
   }
   play() {
     this.wantPlay = true;
     if (this.switching) return;                       // setSource plays when ready
-    if (this.seg < 0 && this.segs.length) { this.setSource(this.segAt(this.pendingAt), this.pendingAt - this.segs[this.segAt(this.pendingAt)].start, true); return; }
+    if (this.seg < 0 && this.segs.length) { const i = this.segAt(this.pendingAt); this.setSource(i, this.pendingAt - this.segs[i].start, true); return; }
     this.applyRate();
     const pr = this.el.play();
     if (pr && pr.catch) pr.catch(e => {
@@ -242,11 +327,10 @@ class Player {
   }
   pause() { this.wantPlay = false; try { this.el.pause(); } catch {} if (this.switching) { this.seq++; this.switching = false; bus.emit("audio:loading", false); bus.emit("audio:pause"); } }
 
-  /* §4.3: decode what comes next — the next segment here, or another item's first */
-  prefetchNextSeg() { const n = this.segs[this.seg + 1]; if (n) decodeUrl(n.urls[0]); }
-  prefetch(segs) { if (segs && segs[0]) decodeUrl(segs[0].urls[0]); }
-  /* warm the decode for a position without loading it (idle-time, §9.1) */
-  warm(segs, t = 0) { if (!segs || !segs.length) return; let i = 0; while (i < segs.length - 1 && t >= segs[i + 1].start) i++; decodeUrl(segs[i].urls[0]); }
+  /* §4.3: fetch what comes next — the next segment here, or another item's first */
+  prefetchNextSeg() { const n = this.segs[this.seg + 1]; if (n) source(n.urls[0]); }
+  prefetch(segs) { if (segs && segs[0]) source(segs[0].urls[0]); }
+  warm(segs, t = 0) { if (!segs || !segs.length) return; let i = 0; while (i < segs.length - 1 && t >= segs[i + 1].start) i++; source(segs[i].urls[0]); }
 
   onEnded() {
     if (this.seg < this.segs.length - 1) { this.setSource(this.seg + 1, 0, true); return; }   // §4.2
@@ -257,8 +341,8 @@ class Player {
     if (!this.el.getAttribute("src")) return;
     const seg = this.segs[this.seg]; if (!seg) return;
     const at = this.el.currentTime || 0;
-    if (!this.streaming) { this.streaming = true; this.el.src = seg.urls[0]; }          // PCM failed → stream
-    else if (this.urlTry < seg.urls.length - 1) this.el.src = seg.urls[++this.urlTry];  // mirror failed → origin
+    if (this.kind !== "stream") { this.kind = "stream"; this.grid = null; this.el.src = seg.urls[0]; }   // mse / pcm failed → stream
+    else if (this.urlTry < seg.urls.length - 1) this.el.src = seg.urls[++this.urlTry];                   // mirror failed → origin
     else { rlog("error", "audio.error", { key: this.key, code: this.el.error && this.el.error.code }); bus.emit("audio:error"); return; }
     try { this.el.load(); } catch {}
     this.applyRate();

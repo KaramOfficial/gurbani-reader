@@ -1,20 +1,23 @@
-/* Built-in self-check (§11.3): open the app with ?selftest. */
+/* Built-in self-check (§11.4): open the app with ?selftest.
+   The first checks run at once; the audio checks need a tap (a browser only
+   plays sound after a gesture) and measure what really comes out of the
+   speaker path on this device. */
 
-import { getItem, angKey } from "./data.js?v=t10";
-import { decodeUrl, player, setElementRate, wavFromFloat } from "./audio.js?v=t10";
-import { flushPlace } from "./store.js?v=t10";
-import { stream } from "./stream.js?v=t10";
+import { getItem, angKey } from "./data.js?v=t11";
+import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse } from "./audio.js?v=t11";
+import { flushPlace } from "./store.js?v=t11";
+import { stream } from "./stream.js?v=t11";
 
 export async function runSelfTest() {
   const out = [];
+  const box = document.createElement("div"); box.id = "selftest"; document.body.appendChild(box);
+  const paint = () => { box.innerHTML = "<div><b>Self-check</b></div>" + out.map(([ok, n, d]) => `<div><b class="${ok ? "ok" : "bad"}">${ok ? "PASS" : "FAIL"}</b> ${n}${d ? " — " + d : ""}</div>`).join(""); };
   const check = async (name, fn) => {
     try { const r = await fn(); out.push([true, name, r || ""]); }
     catch (e) { out.push([false, name, String(e && e.message || e)]); }
     paint();
   };
-  const box = document.createElement("div"); box.id = "selftest"; document.body.appendChild(box);
-  const paint = () => { box.innerHTML = "<div><b>Self-check</b></div>" + out.map(([ok, n, d]) => `<div><b class="${ok ? "ok" : "bad"}">${ok ? "PASS" : "FAIL"}</b> ${n}${d ? " — " + d : ""}</div>`).join(""); };
-  const assert = (c, m) => { if (!c) throw new Error(m); };
+  const summary = () => { const n = out.filter(r => !r[0]).length; box.insertAdjacentHTML("beforeend", `<div style="margin-top:6px">${n ? n + " failed" : "All passed"}</div>`); };
 
   await check("§2.1 Ang data loads from the slim files", async () => {
     const a = await getItem(angKey(1)), b = await getItem(angKey(1430));
@@ -26,30 +29,25 @@ export async function runSelfTest() {
     assert(it.lines.some(l => /;/.test(l.text)), "no marks in data");
     const n = document.querySelectorAll("#stream .w.large-pause, #stream .w.medium-pause, #stream .w.small-pause").length;
     assert(n > 0, "no coloured words on screen");
-    assert(!/[;,.](\s|$)/.test(document.getElementById("stream").textContent), "a mark is visible");
+    const lines = [...document.querySelectorAll("#stream p.line")].map(p => p.textContent).join(" ");
+    assert(!/[;,.](\s|$)/.test(lines), "a mark is visible");
     return n + " coloured words";
   });
-  await check("§4.1 seeks are sample-exact (decoded PCM)", async () => {
+  await check("§4.1 audio source on this browser", async () => {
     const it = await getItem(angKey(1));
-    const blob = await decodeUrl(it.segs[0].urls[0]);
-    assert(blob, "decode failed — would stream (approximate)");
-    const a = new Audio(blob);
-    await new Promise((r, j) => { a.onloadedmetadata = r; a.onerror = () => j(new Error("wav did not load")); });
-    const targets = it.lines.slice(2, 8).map(l => l.words[0].start);
-    let worst = 0;
-    for (const t of targets) {
-      await new Promise(r => { a.onseeked = r; a.currentTime = t; });
-      worst = Math.max(worst, Math.abs(a.currentTime - t));
+    const ab = await (await fetch(it.segs[0].urls[0])).arrayBuffer();
+    if (usesMse()) {
+      const a = new Audio(), m = mseSource(ab, gridOf(ab)); a.src = m.url; await m.ready;
+      await new Promise(r => { if (a.readyState >= 1) r(); else a.onloadedmetadata = r; });
+      assert(Math.abs(a.duration - it.duration) < 1, "duration " + a.duration.toFixed(1) + " vs " + it.duration);
+      return "Media Source (mp3, " + Math.round(ab.byteLength / 1024) + " KB, frame-snapped)";
     }
-    assert(worst < 0.005, "worst seek error " + worst.toFixed(4) + " s");
-    return "worst error " + (worst * 1000).toFixed(2) + " ms over " + targets.length + " word starts";
+    assert(await decodeUrl(it.segs[0].urls[0]), "decode failed — would stream (approximate)");
+    return "decoded PCM (no mp3 Media Source here)";
   });
   await check("§3.3 stream is bounded", async () => {
     assert(stream.sections.length <= 7, stream.sections.length + " items");
     return stream.sections.length + " items in the stream";
-  });
-  await check("§4.5 rate held in one place", async () => {
-    assert(player.rate > 0, "no rate"); return player.rate + "×";
   });
   await check("§5.7 your place is written durably (IndexedDB)", async () => {
     await flushPlace();
@@ -62,41 +60,92 @@ export async function runSelfTest() {
     assert(rec && rec.rev === lsRev, "stored rev " + (rec && rec.rev) + " ≠ " + lsRev);
     return "rev " + rec.rev + ", active " + rec.ctx.active;
   });
-  const bad = out.filter(r => !r[0]).length;
-  box.insertAdjacentHTML("beforeend", `<div style="margin-top:6px">${bad ? bad + " failed" : "All passed"}</div>`);
-  // §4.5 pitch needs a tap (audio may only start from a gesture)
+  summary();
+
   const btn = document.createElement("button");
-  btn.textContent = "Check audio pitch at 1.5× (plays a short tone)";
-  btn.onclick = async () => { btn.remove(); await check("§4.5 pitch is natural at 1.5× — decoded PCM", () => pitchCheck("pcm")); await check("§4.5 pitch is natural at 1.5× — mp3 stream", () => pitchCheck("mp3"));
-    const n = out.filter(r => !r[0]).length; box.insertAdjacentHTML("beforeend", `<div style="margin-top:6px">${n ? n + " failed" : "All passed"}</div>`); };
+  btn.textContent = "Check audio on this device (plays ~8 s quietly)";
+  btn.onclick = async () => {
+    btn.remove();
+    const ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 22050 });
+    await ctx.resume();
+    await check("§4.1 seeks land on the dataset timing", () => seekCheck(ctx));
+    await check("§4.5 pitch is natural at 1.5×", () => pitchCheck(ctx));
+    ctx.close();
+    summary();
+  };
   box.appendChild(btn);
   return out;
 }
+function assert(c, m) { if (!c) throw new Error(m); }
 
-/* plays a 440 Hz tone at 1.5× in the player's own order (rate, source, load,
-   re-assert) and measures the pitch that comes out: 440 = natural, 660 = raised */
-async function pitchCheck(kind) {
-  let url;
-  if (kind === "pcm") {
-    const sr = 22050, n = sr * 3, c0 = new Float32Array(n);
-    for (let i = 0; i < n; i++) c0[i] = Math.sin(2 * Math.PI * 440 * i / sr) * 0.4;
-    url = URL.createObjectURL(wavFromFloat(c0, null, sr));
-  } else url = "selftest-tone.mp3";
-  const a = new Audio();
-  a.preload = "auto";
+/* the app's own source for an mp3: a Media Source or a WAV blob, plus its grid */
+async function appSource(ab) {
+  if (usesMse()) { const grid = gridOf(ab), m = mseSource(ab.slice(0), grid); return { url: m.url, ready: m.ready, grid }; }
+  const Off = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  const buf = await new Off(1, 1, 22050).decodeAudioData(ab.slice(0));
+  return { url: URL.createObjectURL(wavFromFloat(buf.getChannelData(0), null, 22050)), ready: Promise.resolve(), grid: null };
+}
+/* plays an element through a recorder; returns the samples heard from play() on */
+async function record(ctx, a, ms) {
+  if (!ctx.audioWorklet) throw new Error("can't measure in this browser (no AudioWorklet)");
+  if (!record.loaded) {
+    await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([`class R extends AudioWorkletProcessor{constructor(){super();this.on=false;this.port.onmessage=e=>this.on=e.data}process(i){if(this.on&&i[0][0])this.port.postMessage(i[0][0].slice(0));return true}}registerProcessor('rec',R)`], { type: "text/javascript" })));
+    record.loaded = true;
+  }
+  const src = ctx.createMediaElementSource(a), node = new AudioWorkletNode(ctx, "rec"), g = ctx.createGain();
+  g.gain.value = 0.15;
+  src.connect(node); src.connect(g); g.connect(ctx.destination); node.connect(ctx.destination);
+  const chunks = []; node.port.onmessage = e => chunks.push(e.data); node.port.postMessage(true);
+  await new Promise(r => setTimeout(r, 100)); await a.play(); await new Promise(r => setTimeout(r, ms));
+  a.pause(); node.port.postMessage(false); await new Promise(r => setTimeout(r, 80));
+  src.disconnect(); node.disconnect();
+  const cap = new Float32Array(chunks.reduce((x, c) => x + c.length, 0)); let o = 0; for (const c of chunks) { cap.set(c, o); o += c.length; }
+  let first = 0; while (first < cap.length && cap[first] === 0) first++;
+  return cap.subarray(first);
+}
+/* seek to three word starts the way the player does, then compare what is
+   heard at the word's time with the decoded reference (cross-correlation) */
+async function seekCheck(ctx) {
+  const it = await getItem(angKey(2));
+  const ab = await (await fetch(it.segs[0].urls[0])).arrayBuffer();
+  const Off = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  const ref = (await new Off(1, 1, 22050).decodeAudioData(ab.slice(0))).getChannelData(0);
+  const s = await appSource(ab);
+  let worst = 0, early = [];
+  for (const li of [3, 9, 15]) {
+    const T = it.lines[li].words[0].start;
+    const a = new Audio(); a.src = s.url; await s.ready;
+    await new Promise(r => { if (a.readyState >= 1) r(); else a.onloadedmetadata = r; });
+    a.currentTime = snap(T, s.grid); await new Promise(r => a.addEventListener("seeked", r, { once: true }));
+    const S = a.currentTime;
+    const cap = await record(ctx, a, 1200);
+    const at = Math.round((T - S) * 22050), seg = cap.subarray(at, at + 12000);
+    let e1 = 0; for (let i = 0; i < seg.length; i++) e1 += seg[i] * seg[i];
+    const c0 = Math.round(T * 22050); let best = -1, lag = 0;
+    for (let L = -1200; L <= 1200; L++) { const b = c0 + L; let sum = 0, e2 = 0; for (let i = 0; i < seg.length; i += 2) { sum += seg[i] * ref[b + i]; e2 += ref[b + i] * ref[b + i]; } const nc = sum / Math.sqrt(e1 / 2 * e2 + 1e-12); if (nc > best) { best = nc; lag = L; } }
+    worst = Math.max(worst, Math.abs(lag / 22.05)); early.push(Math.round((T - S) * 1000));
+    if (s.grid) { const m = mseSource(ab.slice(0), s.grid); s.url = m.url; s.ready = m.ready; }   // a Media Source attaches once
+  }
+  assert(worst <= 5, "heard " + worst.toFixed(1) + " ms away from the dataset");
+  return "within " + worst.toFixed(1) + " ms; starts " + early.join(" / ") + " ms before the word";
+}
+/* a 440 Hz tone at 1.5× through the same kind of source: 440 = natural, 660 = raised */
+async function pitchCheck(ctx) {
+  const ab = await (await fetch("selftest-tone.mp3")).arrayBuffer();
+  const s = await appSource(ab);
+  const a = new Audio(); a.preload = "auto";
+  setElementRate(a, 1.5); a.src = s.url; a.load(); setElementRate(a, 1.5);
+  await s.ready;
+  await new Promise(r => { if (a.readyState >= 1) r(); else a.onloadedmetadata = r; });
   setElementRate(a, 1.5);
-  a.src = url; a.load(); setElementRate(a, 1.5);
-  const ctx = new (window.AudioContext || window.webkitAudioContext)();
   const an = ctx.createAnalyser(); an.fftSize = 8192;
-  const g = ctx.createGain(); g.gain.value = 0.15;
-  ctx.createMediaElementSource(a).connect(an); an.connect(g); g.connect(ctx.destination);
-  await ctx.resume();
-  await a.play();
-  await new Promise(r => setTimeout(r, 1200));
+  const src = ctx.createMediaElementSource(a), g = ctx.createGain(); g.gain.value = 0.15;
+  src.connect(an); an.connect(g); g.connect(ctx.destination);
+  await a.play(); await new Promise(r => setTimeout(r, 1200));
   const f = new Float32Array(an.frequencyBinCount); an.getFloatFrequencyData(f);
   let bi = 1; for (let i = 2; i < f.length; i++) if (f[i] > f[bi]) bi = i;
   const hz = Math.round(bi * ctx.sampleRate / an.fftSize), rate = a.playbackRate;
-  a.pause(); ctx.close();
-  if (Math.abs(hz - 440) > 25) throw new Error(hz + " Hz at " + rate + "× (440 = natural)");
+  a.pause(); src.disconnect();
+  assert(Math.abs(hz - 440) <= 25, hz + " Hz at " + rate + "× (440 = natural)");
   return hz + " Hz at " + rate + "×";
 }

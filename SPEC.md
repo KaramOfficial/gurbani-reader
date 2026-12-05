@@ -67,31 +67,41 @@ the side away from the reader is removed (with 3.2). Lines are addressed by
 
 ## 4. Audio
 
-4.1 **Seeks are true to the dataset.** Each audio file is fetched whole and
-decoded once (as the Checker does), then played from memory as PCM by the
-browser's own media element. PCM seeks are sample-exact on every browser,
-so a double-tap, the seek bar, Undo and resume land on the exact word
-timing. The native element keeps **pitch natural at every speed**, plays
-with the screen locked, and drives the media notification. The WAV is
-built in a worker, never on the main thread.
+4.1 **Seeks are true to the dataset.** Each audio file is fetched whole
+(≈1 MB per Ang) and given to the browser's own media element through Media
+Source Extensions, unchanged. The browser indexes every mp3 frame, so a
+seek lands on the frame grid, and the app aligns that grid to the dataset's
+timeline (`timestampOffset` = −(encoder delay + 14 samples), read from the
+file's LAME/Lavc header). A seek starts **one frame before the frame that
+holds the word**: an mp3 frame can borrow bits from the one before it, so
+the first frame after a seek may not decode, and that frame must be the
+pre-roll, never the word. Playback therefore begins 26–52 ms before the
+word, never after it, and the clock reads true. The native element keeps
+pitch natural at every speed, plays with the screen locked and drives the
+media notification. No decoding, no WAV, ~1 MB held per segment.
 
-*Why not stream the mp3, or use Media Source Extensions?* Measured in
-Chromium on the real files: the Ang mp3s are variable-bitrate, and a
-streamed seek lands 70–500 ms off the dataset; MSE lands up to one mp3
-frame (≈26 ms) off, varying by position. Decoded PCM measured 0.0 ms at
-every point. Streaming remains only as the fallback (4.4).
+Measured in Chromium (heard audio cross-correlated with the decoded
+reference the dataset is timed against), at 8 points per file: Angs 2, 900
+and 1400, Japji, Rehraas, Anand, Chaupai, Sukhmani and Jaap all within
+1 ms. Kirtan Sohila is one frame (27 ms) late in some regions of its file:
+the bitstream itself is clean, so this is Chromium's frame index disagreeing
+by one frame with the reference decoder there; accepted (≤ 1 frame).
+For comparison, a plain streamed seek on the variable-bitrate Ang mp3s
+lands 70–500 ms off.
 
 4.2 A Bani with several segments is one virtual track: positions are global
 seconds; crossing a segment boundary swaps the element's source (the cut
-sits in a silence). Only the current and next segment are held in memory.
+sits in a silence). The current, next and one spare file are held (~3 MB).
 
-4.3 The next segment/item is decoded ahead when playback is within 45 s of
+4.3 The next segment/item is fetched ahead when playback is within 45 s of
 the end, so rollover is a source swap, not a download.
 
-4.4 If decoding is impossible (no WebAudio, decode error, out of memory)
-the element streams the mp3 directly; seeks are then approximate. If play
-is pressed before the decode finishes, play waits for it up to 2.5 s, then
-streams.
+4.4 Fallbacks. Where MSE can't take mp3 (or an append fails, after which
+the app stops trying MSE): decode the file once to PCM and play it as a WAV
+blob (sample-exact; built in a worker; two held). Where decoding fails too:
+stream the mp3 directly (approximate seeks). If play is pressed before the
+source is ready, play waits for it up to 2.5 s, then streams. The
+self-check names the path a device uses.
 
 4.5 Speed ladder 0.75–2× (Advanced mode adds 2.25–4×). The rate lives in one
 variable. One function sets an element's speed: it asserts pitch
@@ -231,7 +241,7 @@ when Sign in is tapped.
 ## 9. Performance budget
 
 9.1 Startup downloads only the app, the fonts and the one item on screen.
-Firebase (8.6), search (loaded on first open) and audio (decoded once the
+Firebase (8.6), search (loaded on first open) and audio (fetched once the
 page is idle, or on play) stay out of the first paint.
 
 9.2 While playing, per-frame work happens only when the spoken word
@@ -242,8 +252,8 @@ scroll frame nothing is written to the page unless it changed, and the line
 height is measured once per layout (resize, setting, font load), not per
 frame.
 
-9.4 Memory: two decoded segments at most (current and next, ~18 MB each for
-an Ang); older ones are released.
+9.4 Memory: audio is held compressed (~1 MB per Ang, three files). Only the
+PCM fallback holds decoded audio (two, ~18 MB each).
 
 ## 10. Removed on purpose
 
@@ -267,8 +277,9 @@ the Checker repo and commit `reader/` with it.
 before they are pushed.
 
 11.4 Self-check: open the app with `?selftest` to run the built-in checks
-(data, vishraam render, exact seek, stream bounds, durable place). A button
-then plays a short 440 Hz tone at 1.5× through each audio path, set up the
-way the player sets it up, and measures the pitch that comes out (440 Hz =
-natural, 660 Hz = raised). Run it on any phone where something sounds
-wrong.
+(data, vishraam render, which audio path this browser uses, stream bounds,
+durable place). A button then measures on the device itself: it seeks to
+three word starts the way the player does and compares the audio heard
+with the decoded reference (pass: within 5 ms), and plays a 440 Hz tone at
+1.5× through the same kind of source (440 Hz = natural, 660 Hz = raised).
+Run it on any phone where something sounds or lands wrong.
