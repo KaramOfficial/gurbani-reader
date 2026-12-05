@@ -108,8 +108,15 @@ variable. One function sets an element's speed: it asserts pitch
 preservation and sets both `defaultPlaybackRate` and `playbackRate` (a new
 source resets `playbackRate` to the default). It runs at construction, after
 every source change, on metadata, play and "playing"; a rate the element
-reports but the app did not ask for is corrected. The self-check (11.4)
-measures the pitch that actually comes out.
+reports but the app did not ask for is corrected.
+
+Once playback is running ("playing"), the speed is changed again: 1× for
+60 ms, then the chosen speed. On Kiwi (Android), starting with 1.5× already
+set raised the pitch, while changing the speed during playback kept it
+natural; this makes every start the case that works. A tapped measurement
+can't settle this one (routing the element through Web Audio to measure it
+changes the path: the measured pitch passed on the same phone that heard it
+raised), so the self-check (11.4) also offers a listening test.
 
 4.6 Triple-tap a word: hear it and the next few words one notch slower
 (1× when faster, else 0.75× / 0.5×), then the speed returns.
@@ -282,4 +289,7 @@ durable place). A button then measures on the device itself: it seeks to
 three word starts the way the player does and compares the audio heard
 with the decoded reference (pass: within 5 ms), and plays a 440 Hz tone at
 1.5× through the same kind of source (440 Hz = natural, 660 Hz = raised).
-Run it on any phone where something sounds or lands wrong.
+Three listen buttons then play 6 s of Ang 2 at 1.5×: A through the app's
+own player, B the way build t11 played (speed set before start, no
+re-apply), C through Web Audio. Which ones sound raised tells which path is
+at fault. Run it on any phone where something sounds or lands wrong.

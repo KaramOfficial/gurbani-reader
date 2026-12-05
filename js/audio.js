@@ -17,7 +17,7 @@
          every point a browser may drop them (a new source resets
          playbackRate), and a rate we did not ask for is corrected. */
 
-import { rlog, bus } from "./util.js?v=t11";
+import { rlog, bus } from "./util.js?v=t12";
 
 const KEEP = 3;                 // fetched segments held (current, next, one spare)
 const PLAY_WAIT = 2500;         // §4.4
@@ -173,6 +173,15 @@ export function setElementRate(a, r) {
   try { if ("webkitPreservesPitch" in a) a.webkitPreservesPitch = true; if ("mozPreservesPitch" in a) a.mozPreservesPitch = true; } catch {}
   try { a.defaultPlaybackRate = r; if (a.playbackRate !== r) a.playbackRate = r; } catch {}
 }
+/* §4.5 once playback is running, change the speed again (1× for 60 ms, then
+   the chosen speed). Kiwi on Android raised the pitch when 1.5× was set before
+   playback began, but kept it natural when the speed changed during playback;
+   this turns every start into the case that works. */
+export function settleRate(a, r, reapply) {
+  if (r === 1 || a.paused) return;
+  try { a.playbackRate = 1; } catch {}
+  setTimeout(reapply, 60);
+}
 export { wavFromFloat, gridOf, snap, mseSource };
 export const usesMse = () => mseOk;
 const timeout = ms => new Promise(r => setTimeout(() => r("timeout"), ms));
@@ -209,7 +218,11 @@ class Player {
     const el = this.el;
     el.addEventListener("loadedmetadata", () => this.applyRate());
     el.addEventListener("play", () => { this.applyRate(); this.startTick(); bus.emit("audio:play"); });
-    el.addEventListener("playing", () => this.applyRate());
+    el.addEventListener("playing", () => {
+      this.applyRate();
+      this.rcT = Date.now();                             // the brief 1× is ours: the ratechange guard leaves it
+      settleRate(el, this.override || this.rate, () => { this.rcT = Date.now(); this.applyRate(); });
+    });
     el.addEventListener("ratechange", () => {          // a rate we did not ask for (once per 0.5 s, so a clamping browser can't loop)
       const r = this.override || this.rate;
       if (Math.abs(el.playbackRate - r) > 0.001 && Date.now() - (this.rcT || 0) > 500) { this.rcT = Date.now(); this.applyRate(); }

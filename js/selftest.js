@@ -3,21 +3,23 @@
    plays sound after a gesture) and measure what really comes out of the
    speaker path on this device. */
 
-import { getItem, angKey } from "./data.js?v=t11";
-import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse } from "./audio.js?v=t11";
-import { flushPlace } from "./store.js?v=t11";
-import { stream } from "./stream.js?v=t11";
+import { getItem, angKey } from "./data.js?v=t12";
+import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t12";
+import { flushPlace } from "./store.js?v=t12";
+import { stream } from "./stream.js?v=t12";
 
 export async function runSelfTest() {
   const out = [];
   const box = document.createElement("div"); box.id = "selftest"; document.body.appendChild(box);
-  const paint = () => { box.innerHTML = "<div><b>Self-check</b></div>" + out.map(([ok, n, d]) => `<div><b class="${ok ? "ok" : "bad"}">${ok ? "PASS" : "FAIL"}</b> ${n}${d ? " — " + d : ""}</div>`).join(""); };
+  const res = document.createElement("div"); box.appendChild(res);
+  let tail = "";
+  const paint = () => { res.innerHTML = "<div><b>Self-check</b></div>" + out.map(([ok, n, d]) => `<div><b class="${ok ? "ok" : "bad"}">${ok ? "PASS" : "FAIL"}</b> ${n}${d ? " — " + d : ""}</div>`).join("") + tail; };
   const check = async (name, fn) => {
     try { const r = await fn(); out.push([true, name, r || ""]); }
     catch (e) { out.push([false, name, String(e && e.message || e)]); }
     paint();
   };
-  const summary = () => { const n = out.filter(r => !r[0]).length; box.insertAdjacentHTML("beforeend", `<div style="margin-top:6px">${n ? n + " failed" : "All passed"}</div>`); };
+  const summary = () => { const n = out.filter(r => !r[0]).length; tail = `<div style="margin-top:6px">${n ? n + " failed" : "All passed"}</div>`; paint(); };
 
   await check("§2.1 Ang data loads from the slim files", async () => {
     const a = await getItem(angKey(1)), b = await getItem(angKey(1430));
@@ -74,7 +76,57 @@ export async function runSelfTest() {
     summary();
   };
   box.appendChild(btn);
+  listenTest(box);
   return out;
+}
+
+/* §4.5 a measurement must tap the audio, and tapping changes the path; so the
+   final word is the ear. Each button plays 6 s of Ang 2 at 1.5×. */
+function listenTest(box) {
+  const wrap = document.createElement("div");
+  wrap.style.marginTop = "8px";
+  wrap.innerHTML = "<div>Listen at 1.5× — which sound raised (chipmunk)?</div>";
+  const T = 30;
+  const variants = [
+    ["A · the app's player", async () => {
+      const it = await getItem(angKey(2)), keep = player.rate;
+      player.setRate(1.5); player.load(it.key, it.segs, T, true);
+      return () => { player.pause(); player.setRate(keep); };
+    }],
+    ["B · previous build", async () => {
+      const a = await plainElement(); setElementRate(a, 1.5); await a.play();
+      return () => a.pause();
+    }],
+    ["C · through Web Audio", async () => {
+      const a = await plainElement(); setElementRate(a, 1.5);
+      const ctx = new (window.AudioContext || window.webkitAudioContext)(); await ctx.resume();
+      ctx.createMediaElementSource(a).connect(ctx.destination); await a.play();
+      return () => { a.pause(); ctx.close(); };
+    }],
+  ];
+  async function plainElement() {
+    const it = await getItem(angKey(2));
+    const ab = await (await fetch(it.segs[0].urls[0])).arrayBuffer();
+    const s = await appSource(ab), a = new Audio(); a.preload = "auto";
+    setElementRate(a, 1.5); a.src = s.url; a.load(); setElementRate(a, 1.5);
+    await s.ready; await new Promise(r => { if (a.readyState >= 1) r(); else a.onloadedmetadata = r; });
+    a.currentTime = snap(T, s.grid); setElementRate(a, 1.5);
+    return a;
+  }
+  let stop = null;
+  for (const [label, run] of variants) {
+    const b = document.createElement("button");
+    b.textContent = "▶ " + label; b.style.marginRight = "6px";
+    b.onclick = async () => {
+      if (stop) { stop(); stop = null; }
+      b.disabled = true;
+      try { const s = await run(); stop = s; setTimeout(() => { if (stop === s) { s(); stop = null; } }, 6000); }
+      catch (e) { b.textContent = label + " — " + (e && e.message || e); }
+      b.disabled = false;
+    };
+    wrap.appendChild(b);
+  }
+  box.appendChild(wrap);
 }
 function assert(c, m) { if (!c) throw new Error(m); }
 
