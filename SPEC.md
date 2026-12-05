@@ -1,0 +1,242 @@
+# Gurbani Reader — Specification
+
+This is the one document of record. Every rule has a number; the code cites
+it (`// §4.2`) where the rule is implemented. If code and spec disagree, one
+of them is a bug — fix whichever is wrong in the same commit. The old corpus
+(`archive/CONTEXT.md`, `archive/design/`) is history, not spec.
+
+Live: https://karamofficial.github.io/gurbani-reader/ · Data:
+https://karamofficial.github.io/gurbani-checker/
+
+---
+
+## 1. Content
+
+1.1 **Bani names are source-exact**, never coined or shortened:
+ਜਪੁਜੀ ਸਾਹਿਬ · ਜਾਪੁ ਸਾਹਿਬ · ਤ੍ਵਪ੍ਰਸਾਦਿ ਸ੍ਵਯੇ · ਚੌਪਈ ਸਾਹਿਬ · ਅਨੰਦੁ ਸਾਹਿਬ ·
+ਰਹਰਾਸਿ ਸਾਹਿਬ · ਕੀਰਤਨ ਸੋਹਿਲਾ · ਸੁਖਮਨੀ ਸਾਹਿਬ · ਆਸਾ ਦੀ ਵਾਰ. Collections:
+ਸ੍ਰੀ ਗੁਰੂ ਗ੍ਰੰਥ ਸਾਹਿਬ ਜੀ (Angs), ਨਿਤਨੇਮ (Banis).
+
+1.2 **Text is the Gursevak vishraam text** (readgurbani.com). Lines render
+from `text` tokens, so the dandi (॥ ।) always renders, glued to the word
+before it. Tokens that match the timed words (compared without vishraam
+marks) are tappable.
+
+1.3 **Vishraams: the symbol is hidden, the word is coloured** — `;` large
+`#A0728E`, `,` medium `#C9A634`, `.` small `#D18D5B` (night and day palettes
+adjust the shade, not the meaning).
+
+1.4 **Gurmukhi digits** for every Ang number in the UI (ਅੰਗ ੧੬੫).
+
+1.5 The Mool Mantar pankti (ੴ … ਗੁਰਪ੍ਰਸਾਦਿ ॥) is set as a display line.
+ਮਹਲਾ header panktis are section starts.
+
+## 2. Data
+
+2.1 Text + timings come from the Checker repo's **slim reader files**,
+generated from its canonical data by `pipeline/build_reader_data.py`:
+`reader/ang/<N>.json` (~5 KB compressed) and `reader/bani/<id>.json`.
+Line shape: `[start, end, text, [[word, start, end], …]]`, seconds into that
+item's audio. The Reader never loads the 100-Ang chunks.
+
+2.2 Ang audio: `gurbani-audio-<1|2|3>/ang<N>.mp3` (Angs 1–500, 501–1000,
+1001–1430), CORS-open mirrors. Fallback: the gursevak origin stream.
+Bani audio: the segments listed in the Bani file (`seg`) under
+`gurbani-checker/data/<folder>/` — 5-minute pieces cut at pankti silences
+for the long Banis, one joined file for the short ones.
+
+2.3 Streams: Angs 1→1430 form one stream. The Bani chain ਜਪੁਜੀ → ਜਾਪੁ →
+ਤ੍ਵਪ੍ਰਸਾਦਿ ਸ੍ਵਯੇ → ਚੌਪਈ → ਅਨੰਦੁ → ਸੁਖਮਨੀ forms another. ਰਹਰਾਸਿ, ਕੀਰਤਨ ਸੋਹਿਲਾ
+and ਆਸਾ ਦੀ ਵਾਰ stand alone.
+
+## 3. The stream
+
+3.1 One continuous scroll in **both directions**: the next and previous
+items load as the reader nears either edge; the first item has the book
+head (ornament, ਅੰਗ N, "Sri Guru Granth Sahib Ji · Ang N"), every later one a
+hairline separator `ਅੰਗ N · Ang N`.
+
+3.2 **The pankti under the eye never moves** when content changes above it
+(prepend, removal, relayout, font change): every such mutation measures a
+reference line before and after and corrects the scroll in the same frame.
+Browser scroll anchoring is off so it cannot fight this.
+
+3.3 **Bounded:** at most 7 items stay in the stream; the farthest item on
+the side away from the reader is removed (with 3.2). Lines are addressed by
+(item, line index) only.
+
+## 4. Audio
+
+4.1 **Seeks are true to the dataset.** Each audio file is fetched whole and
+decoded once (as the Checker does), then played from memory as PCM by the
+browser's own media element. PCM seeks are sample-exact on every browser,
+so a double-tap, the seek bar, Undo and resume land on the exact word
+timing. The native element keeps **pitch natural at every speed**, plays
+with the screen locked, and drives the media notification.
+
+4.2 A Bani with several segments is one virtual track: positions are global
+seconds; crossing a segment boundary swaps the element's source (the cut
+sits in a silence). Only the current and next segment are held in memory.
+
+4.3 The next segment/item is decoded ahead when playback is within 45 s of
+the end, so rollover is a source swap, not a download.
+
+4.4 If decoding is impossible (no WebAudio, decode error, out of memory)
+the element streams the mp3 directly; seeks are then approximate. If play
+is pressed before the decode finishes, play waits for it up to 2.5 s, then
+streams.
+
+4.5 Speed ladder 0.75–2× (Advanced mode adds 2.25–4×). The rate lives in one
+variable and is re-applied on every source change and play.
+
+4.6 Triple-tap a word: hear it and the next few words one notch slower
+(1× when faster, else 0.75× / 0.5×), then the speed returns.
+
+4.7 Media Session: title = the Paath / Bani / ਅੰਗ N, artist = the pankti,
+artwork = the ੴ mark; play/pause/±5 s/previous/next section/seek. Wake
+Lock while playing.
+
+## 5. Your place
+
+5.1 **Contexts.** `free` (free Ang reading), `bani:<id>` (each Bani keeps
+its own place), `paath:<id>` (each Sehaj Paath, Angs only). Exactly one is
+active.
+
+5.2 **The head** is a context's last focus pankti `{mode, item, idx, start,
+t, ts, pv}`. Only these move it: playback following the audio, a seek, a
+double-tap, a deliberate landing, assign-to-Paath, Undo/Redo, sync. **Hand
+scrolling never moves it.** Play resumes at the head.
+
+5.3 **Landing:** stepping to an Ang (chevrons, Go to Ang, steppers) puts the
+head on that Ang's first line and places it in the focus band; returning to
+the Ang that already holds the head changes nothing. A search result lands
+on its own pankti.
+
+5.4 **View memory (this device):** while browsing by hand, the line at the
+focus band and its offset are remembered per context, so a refresh returns
+to the same screen. Following playback clears it.
+
+5.5 **Undo/Redo:** every deliberate jump records the line left behind;
+three per context, on this device only, never synced. Undo/Redo show only
+with Recenter. Keys: Ctrl/⌘+Z, Ctrl/⌘+Shift+Z, Ctrl+Y.
+
+5.6 Settings (text size, speed, layout, appearance, highlight, auto-scroll,
+advanced) persist per device and never sync.
+
+## 6. The camera
+
+6.1 **Focus band:** a band of the screen, top at 26% (portrait), 18% (short
+landscape), 24% (desktop), holding 2–4 whole lines from the measured line
+height. Re-derived whenever width, height or line height changes.
+
+6.2 **Glides while following** (one at a time, time-normalised easing):
+G1 — the spoken pankti changes: glide its first row to the band top
+(skipped in paragraph flow when the new pankti starts on the previous one's
+row). G2 — within a pankti, when the spoken word's row reaches the band
+bottom: shift by exactly that much, once per row. G0 — on load/rollover:
+place without a glide.
+
+6.3 **The reader's hand wins:** any scroll gesture suspends auto-scroll with
+no timeout. It resumes on Recenter, Play, a double-tap, an item change, or
+when the reader scrolls the spoken line back into the band.
+
+6.4 **Recenter** appears when the head is out of the band (arrow says
+which way) and lands it in one tap, gliding when near.
+
+6.5 **Layout changes are non-events:** rotation, font size, layout switch
+and webfont arrival re-place the active line (or the reader's own line
+while browsing by hand) at the band top, re-checked once fonts settle.
+
+## 7. Interface (the look is the stylesheet; this is the behaviour)
+
+7.1 **Bars** (top + player) hide on forward scroll and ~3 s after play
+starts; they return on a real gesture. The UI appears only when called.
+
+7.2 **Tap model:** 1 tap = soft feedback + toggles the chrome; 2 taps = play
+from that word; 3 taps = slow preview (4.6). During immersive playback one
+tap raises the **quick cluster** (play, speed, text size, search,
+appearance, fullscreen, bars) for 5 s.
+
+7.3 **Ang unit:** the floating ਅੰਗ pill with ‹ › chevrons; tapping the pill
+opens Go to Ang (number + −1/+1). It flashes on every arrival.
+
+7.4 **Island:** Recenter in the middle, the Sehaj Paath button and the
+assign bookmark beside it, Undo/Redo at the ends when available.
+
+7.5 **Menu:** Display (text size, layout Lines / Paragraph / Print per size
+class, paragraph header style, appearance + night falloff), Reading
+(follow-along Off / Sentence / Word, auto-scroll, advanced), Account
+(Google sign-in for sync). **Library:** Go to Ang, Nitnem Banis, Sehaj
+Paaths (switch, rename, add, Default free reading).
+
+7.6 **Search:** type English or ਪੰਜਾਬੀ, or recite into the mic; results show
+where each pankti lives; a hit opens it as free reading. The matcher files
+in `vendor/` are never edited.
+
+7.7 **Appearance:** Day / Auto / Night. Night is true black with a soft
+falloff outside the focus band.
+
+7.8 **Layouts:** phone portrait = top bar + bottom player; phone landscape
+= slim side rails; ≥1024 px = right rail + centred player card. Desktop
+pointer: hover states, keyboard (Space play, Ctrl/⌘+Z).
+
+## 8. Sync (optional, Google sign-in)
+
+8.1 One Firestore doc per user, `progress/{uid}`, shared with the Nitnem
+Tracker (merge writes only). Synced: the Paath list and each Paath's head,
+and free reading's head. Not synced: Bani places, settings, view memory,
+undo history.
+
+8.2 Fields (compatible with earlier Reader builds): `rec_paaths`
+`{"list":[{id,name}]}`, `rec_ctx_<id>` `{"glf":head}`, `rec_free`
+`{"glf":head}`, each with `<f>_at` (server time) and `<f>_by` (device id).
+
+8.3 **Merge:** a record applies when its server stamp is newer than the last
+one seen and it was written by another device, unless the local head is
+newer in reading time (`ts`) — then the local one is republished. The
+device that is playing that context keeps its own place.
+
+8.4 **Applying never moves the screen:** if the active context's place moved,
+one notice says so with "Go there" (Recenter).
+
+8.5 **Write cadence:** a change is pushed ~1.5 s after a deliberate move
+(jump, assign, rename, add); while playing, at most once a minute; always on
+pause and when the app is hidden. One write in flight; failures retry.
+
+8.6 The Firebase SDK loads only for a device that has signed in before, or
+when Sign in is tapped.
+
+## 9. Performance budget
+
+9.1 Startup downloads only the app, the fonts and the one item on screen.
+Firebase (8.6), search (loaded on first open) and audio (decoded once the
+page is idle, or on play) stay out of the first paint.
+
+9.2 While playing, per-frame work happens only when the spoken word
+changes; the seek bar repaints at the media element's own ~4 Hz.
+
+9.3 Scroll handling is O(items in the stream), and 3.3 bounds that.
+
+## 10. Removed on purpose
+
+Book mode (to be rebuilt), screens-on-a-Paath presence and remote stop,
+per-account parked datasets, the in-app log viewer, pixel-exact restore,
+the WebAudio buffer engine and pitch stretcher, the offline service worker.
+`sw.js` remains only to retire workers installed by old builds.
+
+## 11. Build & deploy
+
+11.1 No build step. `python3 stamp.py <token>` writes the token into every
+import (`?v=<token>`) so phones never mix old and new files. Run it before
+every push. An open app checks the token on focus (at most every 10 min) and
+offers "A newer version of the Reader is ready · Refresh".
+
+11.2 After changing Checker data, run `pipeline/build_reader_data.py` in
+the Checker repo and commit `reader/` with it.
+
+11.3 Local development: served from `localhost`, the app reads data from
+`/_gc` — a symlink to a Checker checkout — so data changes can be tried
+before they are pushed.
+
+11.4 Self-check: open the app with `?selftest` to run the built-in checks
+(data, vishraam render, exact seek, stream bounds) and see the result.

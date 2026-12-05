@@ -45,33 +45,9 @@ export const ls = {
   },
 };
 
-/* ---------- app log: bounded ring, merged on save so tabs never clobber ---------- */
-const LOG_KEY = "log-v2", LOG_MAX = 300;
-let logBuf = [];
-let logTimer = 0;
+/* ---------- log: the browser console only (§10) ---------- */
 export function rlog(lv, ev, d) {
-  const e = { t: Date.now(), lv, ev };
-  if (d !== undefined) e.d = d;
-  logBuf.push(e);
   try { (lv === "error" ? console.error : lv === "warn" ? console.warn : console.debug)("[reader]", ev, d ?? ""); } catch {}
-  if (!logTimer) logTimer = setTimeout(flushLog, 1500);
-}
-export function flushLog() {
-  clearTimeout(logTimer); logTimer = 0;
-  if (!logBuf.length) return;
-  const stored = ls.get(LOG_KEY, []);
-  const merged = (Array.isArray(stored) ? stored : []).concat(logBuf).slice(-LOG_MAX);
-  logBuf = [];
-  if (!ls.set(LOG_KEY, merged)) ls.set(LOG_KEY, merged.slice(-100));
-}
-export function readLog() { flushLog(); return ls.get(LOG_KEY, []) || []; }
-export function clearLog() { logBuf = []; ls.del(LOG_KEY); }
-export function logText(entries, redact) {
-  return entries.map(e => {
-    let d = e.d;
-    if (redact && d && typeof d === "object") { d = { ...d }; for (const k of ["by", "cid", "uid", "email"]) if (k in d) d[k] = "…"; }
-    return new Date(e.t).toISOString().replace("T", " ").slice(0, 19) + "Z " + e.lv.toUpperCase().padEnd(5) + " " + e.ev + (d !== undefined ? " " + JSON.stringify(d) : "");
-  }).join("\n");
 }
 
 /* ---------- tiny event bus ---------- */
@@ -84,11 +60,3 @@ export const bus = {
 
 export const $ = id => document.getElementById(id);
 export function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
-export function throttle(fn, ms) {
-  let last = 0, t = 0;
-  return (...a) => {
-    const now = Date.now(), wait = ms - (now - last);
-    if (wait <= 0) { last = now; fn(...a); }
-    else if (!t) t = setTimeout(() => { t = 0; last = Date.now(); fn(...a); }, wait);
-  };
-}

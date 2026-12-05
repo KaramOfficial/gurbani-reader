@@ -301,21 +301,8 @@
   .paath-name{font-size:14.5px;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .paath-sub{font-size:12px;color:var(--muted);margin-top:1px;font-family:"Noto Sans Gurmukhi",sans-serif}
   .paath-pv{font-family:"Noto Serif Gurmukhi",serif;font-size:13.5px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .paath-live{display:inline-flex;align-items:center;gap:6px;margin-left:8px;vertical-align:middle}
-  .paath-live-n{font-size:11px;font-weight:700;line-height:1;color:var(--accent-strong);background:var(--accent-soft);border-radius:999px;padding:3px 7px;white-space:nowrap}
-  .paath-live-n.idle{color:var(--ink-soft);background:var(--hairline)}
-  .paath-stop{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:999px;border:1px solid var(--hairline);background:var(--bg);color:var(--ink);cursor:pointer;padding:0;flex:none}
-  .paath-stop svg{width:11px;height:11px}
   #float{position:fixed;top:calc(env(safe-area-inset-top,0px) + 12px);left:50%;transform:translate(-50%,-18px);opacity:0;pointer-events:none;transition:transform .28s ease,opacity .28s ease;z-index:120;background:var(--bg);color:var(--ink);border:1px solid var(--hairline);border-radius:999px;padding:9px 16px;font-size:13.5px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.18);max-width:92vw;text-align:center}
   #float.on{transform:translate(-50%,0);opacity:1}
-  #remoteFloatUnused{position:fixed;top:calc(env(safe-area-inset-top,0px) + 12px);left:50%;transform:translate(-50%,-18px);opacity:0;pointer-events:none;transition:transform .28s ease,opacity .28s ease;z-index:120;background:var(--bg);color:var(--ink);border:1px solid var(--hairline);border-radius:999px;padding:9px 16px;font-size:13.5px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.18);max-width:92vw;text-align:center}
-  #remoteFloatUnused.show{transform:translate(-50%,0);opacity:1}
-  #logOverlay{position:fixed;inset:0;z-index:130;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:14px}
-  #logOverlay[hidden]{display:none}
-  .log-card{background:var(--bg);color:var(--ink);border-radius:16px;max-width:640px;width:100%;max-height:82vh;display:flex;flex-direction:column;padding:12px;border:1px solid var(--hairline)}
-  .log-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:700;margin-bottom:8px}
-  .log-head button{margin-left:6px}
-  #logText{overflow:auto;font-size:11px;line-height:1.5;white-space:pre-wrap;word-break:break-word;margin:0;font-family:ui-monospace,Menlo,Consolas,monospace}
   .paath-edit{flex:none;display:grid;place-items:center;width:40px;height:40px;min-height:40px;border-radius:50%;color:var(--muted)}
   .paath-edit:active{background:var(--accent-soft)}
   .paath-edit svg{width:15px;height:15px}
@@ -559,32 +546,6 @@
   .lay-print .section{text-align:left}
   .lay-print .line.hdr{font-weight:700;color:var(--accent-strong)}
   .lay-print .line.mool{display:block;text-align:center}
-  /* book mode — a two-page spread (landscape desktop/tablet only): whole
-     Angs in print flow, one Ang per page, pages TURN (no scrolling); the
-     book sets its own type size from the page box, the reader zooms */
-  .book-view{position:fixed;inset:0;z-index:200;background:var(--bg);display:flex;flex-direction:column}
-  .book-view[hidden]{display:none}
-  .book-bar{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--border)}
-  .book-title{font-weight:700;font-size:16px}
-  .book-range{color:var(--muted);font-size:14px}
-  .book-zoomval{min-width:52px;text-align:center;color:var(--muted);font-size:14px}
-  .book-stage{position:relative;flex:1;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:18px 64px}
-  .book-spread{display:flex;align-items:stretch;width:100%;max-width:1280px;height:100%;transform-origin:center center}
-  .book-page{background:var(--surface);border:1px solid var(--border);flex:1;min-width:0;padding:34px 38px 26px;display:flex;flex-direction:column;box-shadow:0 12px 34px rgba(0,0,0,.16)}
-  #bookPageL{border-radius:10px 3px 3px 10px;border-right:none}
-  #bookPageR{border-radius:3px 10px 10px 3px;border-left:none}
-  .book-spine{flex:0 0 26px;background:linear-gradient(90deg, rgba(0,0,0,.15), rgba(0,0,0,.03) 45%, rgba(0,0,0,.03) 55%, rgba(0,0,0,.15))}
-  .book-text{flex:1;overflow:hidden;font-family:"Noto Serif Gurmukhi","Noto Sans Gurmukhi",serif;font-weight:500;color:var(--ink);line-height:1.95;text-align:left}
-  .book-text .line{display:inline;font-size:inherit;line-height:inherit;padding:0 1px;border-radius:6px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
-  .book-text .line + .line{margin-top:0}
-  .book-text .line.mool{display:block;text-align:center;font-size:1.12em;margin:.3em 0 .7em}
-  .book-text .line.hdr{font-weight:700;color:var(--accent-strong)}
-  .book-pagenum{text-align:center;color:var(--muted);font-size:13.5px;padding-top:10px;font-family:"Noto Serif Gurmukhi",serif}
-  .book-nav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:64px;border-radius:12px;border:1px solid var(--border);background:var(--surface);color:var(--ink);display:grid;place-items:center;cursor:pointer;opacity:.9;z-index:2}
-  .book-nav.prev{left:10px}
-  .book-nav.next{right:10px}
-  .book-nav:disabled{opacity:.3;cursor:default}
-  .book-nav svg{width:22px;height:22px}
   .lay-para .line.hdr.own{display:block;text-align:center;margin:16px 0 6px;font-weight:600;color:var(--ink)}
   .w{cursor:pointer;border-radius:6px;padding:1px 0;transition:background .18s,color .18s;-webkit-tap-highlight-color:transparent}
   .w.large-pause{color:#A0728E}
@@ -951,8 +912,6 @@ svg{display:block}
 .recenter .pg-ico svg{width:18px;height:18px}
 .recenter .pg-ico svg.bm{width:17px;height:17px}
 .sheet-close svg{width:16px;height:16px}
-.book-nav svg{width:22px;height:22px}
-.book-bar .fbtn svg{width:16px;height:16px}
 .search-mic svg{width:20px;height:20px}
 .fbtn.forced{color:var(--accent-strong)}
 
@@ -1007,15 +966,7 @@ body.popup-open .scrim{opacity:1;pointer-events:auto}
 #acctBox .menu-note .ang-go{margin-top:8px;padding:7px 14px;min-height:34px;font-size:13px}
 .sheet .menu-navrow + .menu-navrow{margin-top:8px}
 
-/* book mode: the original referenced --surface/--border, which no palette
-   defines — the pages rendered transparent and unbordered. Defined here. */
-.book-view{--surface:var(--paper);--border:var(--hairline);z-index:60}
-.book-text .pc{display:block}
-.book-spread{transition:transform .18s}
 
-/* log overlay */
-#logOverlay{z-index:130}
-.log-head .ang-go{padding:6px 12px;min-height:32px;font-size:12.5px}
 
 /* night focus falloff (outside the reading band) */
 .veil{position:fixed;left:0;right:0;z-index:30;pointer-events:none;display:none}
@@ -1024,3 +975,12 @@ body.popup-open .scrim{opacity:1;pointer-events:auto}
 #veilBot{bottom:0;background:linear-gradient(to top,rgba(0,0,0,.72) calc(100% - 26px),rgba(0,0,0,0))}
 
 @media (prefers-reduced-motion: reduce){*{transition-duration:.01ms !important;animation-duration:.01ms !important}}
+
+/* audio decoding before first play (§4.4): the play buttons breathe */
+@keyframes gr-breathe{0%,100%{opacity:1}50%{opacity:.45}}
+body.audio-loading #playBtn svg,body.audio-loading #cPlay svg{animation:gr-breathe 1s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){body.audio-loading #playBtn svg,body.audio-loading #cPlay svg{animation:none;opacity:.6}}
+
+/* self-check panel (?selftest, §11.3) */
+#selftest{position:fixed;left:12px;right:12px;bottom:12px;z-index:300;max-width:520px;margin:0 auto;background:var(--bg);color:var(--ink);border:1px solid var(--hairline);border-radius:14px;padding:12px 14px;font:13px/1.5 ui-monospace,Menlo,monospace;box-shadow:0 8px 28px rgba(0,0,0,.18)}
+#selftest b.ok{color:#2e7d32}#selftest b.bad{color:#c62828}

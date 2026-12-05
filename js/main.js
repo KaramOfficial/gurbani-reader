@@ -1,14 +1,13 @@
 /* Boot. */
-import { $, bus, rlog, flushLog } from "./util.js?v=t7";
-import { BUILD, ANG_MIN, ANG_MAX, baniById } from "./config.js?v=t7";
-import { angKey, baniKey } from "./data.js?v=t7";
-import { initStream } from "./stream.js?v=t7";
-import { activeCtx, lastAngCtx } from "./store.js?v=t7";
-import * as E from "./engine.js?v=t7";
-import { initUI, paintBrand } from "./ui.js?v=t7";
-import "./sheets.js?v=t7";
-import "./book.js?v=t7";
-import { initSync } from "./sync.js?v=t7";
+import { $, rlog } from "./util.js?v=t9";
+import { BUILD, ANG_MIN, ANG_MAX, baniById } from "./config.js?v=t9";
+import { angKey, baniKey } from "./data.js?v=t9";
+import { initStream } from "./stream.js?v=t9";
+import { activeCtx, lastAngCtx } from "./store.js?v=t9";
+import * as E from "./engine.js?v=t9";
+import { initUI } from "./ui.js?v=t9";
+import "./sheets.js?v=t9";
+import { initSync } from "./sync.js?v=t9";
 
 try { if ("scrollRestoration" in history) history.scrollRestoration = "manual"; } catch {}
 
@@ -39,10 +38,11 @@ async function boot() {
     else { if (activeCtx().startsWith("bani:")) await E.enterCtx(lastAngCtx(), { noView: true }); await E.gotoItem(link.key); }
   }
   else await E.enterCtx(activeCtx());
-  initSync(() => { paintBrand(); E.enterCtx(activeCtx()); });
+  initSync();
+  if (new URLSearchParams(location.search).has("selftest")) setTimeout(() => import("./selftest.js?v=t9").then(m => m.runSelfTest()), 1500);
 }
 
-window.addEventListener("pagehide", () => { E.saveViewNow(); flushLog(); });
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") { E.saveViewNow(); flushLog(); } });
+window.addEventListener("pagehide", () => E.saveViewNow());
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") E.saveViewNow(); });
 
 boot().catch(e => rlog("error", "boot.fail", String(e && e.stack || e)));

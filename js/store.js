@@ -13,8 +13,8 @@
              so a refresh while browsing returns to the same screen.
    Exactly one context is active. Nothing else holds position. */
 
-import { ls, rlog, bus, latinNum, paNum } from "./util.js?v=t7";
-import { FONT_SIZES, SPEEDS, SPEEDS_ADV, baniById } from "./config.js?v=t7";
+import { ls, rlog, bus, latinNum, paNum } from "./util.js?v=t9";
+import { FONT_SIZES, SPEEDS, SPEEDS_ADV, baniById } from "./config.js?v=t9";
 
 /* ---------- settings ---------- */
 const raw = k => ls.raw(k);
@@ -170,17 +170,13 @@ export function setActiveCtx(id) {
   saveCtx(); bus.emit("ctx", id);
 }
 export function ctxKind(id) { return id === "free" ? "free" : id.startsWith("bani:") ? "bani" : "paath"; }
-export function ctxForBani(id) { return "bani:" + id; }
 /* which context a line in an item belongs to, given the active one */
 export function ctxForItem(key, active = ctx.active) {
   if (key.startsWith("b:")) return "bani:" + key.slice(2);
   return active.startsWith("paath:") ? active : (active === "free" ? "free" : (ctx.lastAngCtx && validCtxId(ctx.lastAngCtx) ? ctx.lastAngCtx : "free"));
 }
-export function rememberAngCtx(id) { if (id === "free" || id.startsWith("paath:")) { ctx.lastAngCtx = id; saveCtx(); } }
-export function lastAngCtx() { return ctx.lastAngCtx && validCtxId(ctx.lastAngCtx) ? ctx.lastAngCtx : "free"; }
-/* the free world = free Ang reading + every Bani; remember which was last */
-export function rememberFreeCtx(id) { if (id === "free" || id.startsWith("bani:")) { ctx.lastFree = id; saveCtx(); } }
 export function lastFreeCtx() { return ctx.lastFree && validCtxId(ctx.lastFree) ? ctx.lastFree : "free"; }
+export function lastAngCtx() { return ctx.lastAngCtx && validCtxId(ctx.lastAngCtx) ? ctx.lastAngCtx : "free"; }
 
 export function getHead(id = ctx.active) { return ctx.heads[id] || null; }
 /* opts.remote: arrived by sync (no dirty echo) */
@@ -197,24 +193,10 @@ export function setHead(id, head, opts = {}) {
   ctx.heads[id] = h;
   saveCtx();
   if (!same) bus.emit("head", id, h, opts);
-  if (!opts.remote && !same) bus.emit("dirty", id);
+  if (!opts.remote && !same) bus.emit("dirty", id, opts);
 }
 export function headKey(h) { return h ? (h.mode === "ang" ? "a:" + h.item : "b:" + h.item) : null; }
 export function getView(id = ctx.active) { return ctx.views[id] || null; }
 export function setView(id, v) { ctx.views[id] = v; saveCtx(); }
 export function clearView(id) { delete ctx.views[id]; saveCtx(); }
-export function allHeads() { return ctx.heads; }
 
-/* per-account datasets: park / restore the whole local reading state */
-const DATASET_KEYS = ["paaths-v1", CTX_KEY];
-export function exportDataset() { return { paaths: JSON.parse(JSON.stringify(paaths)), ctx: JSON.parse(JSON.stringify(ctx)) }; }
-export function importDataset(ds) {
-  if (ds && ds.paaths && Array.isArray(ds.paaths.list) && ds.paaths.list.length) paaths = ds.paaths;
-  else { paaths = seedPaaths(); paaths.current = paaths.list[0].id; }
-  ctx = ds && ds.ctx && ds.ctx.heads ? ds.ctx : { active: "free", heads: {}, views: {} };
-  ctx.views = ctx.views || {};
-  if (!validCtxId(ctx.active)) ctx.active = "free";
-  ls.set("paaths-v1", paaths); saveCtx();
-  bus.emit("paaths"); bus.emit("dataset");
-}
-export { DATASET_KEYS };

@@ -6,21 +6,22 @@
      reading anchor is measured before and after, and the page is
      corrected by the measured displacement in the same frame.
    - Lines are addressed by (item key, line index) only — never by DOM order
-     or global flat indices — so mounting/unmounting can't desync lookups.
+     or global flat indices — so adding/removing items can't desync lookups.
+   - Bounded (§3.3): at most MAX_ITEMS items; the farthest is removed.
    - Browser scroll anchoring is off (overflow-anchor:none) so it never
      fights our own correction. */
 
-import { getItem, peekItem, nextKey, prevKey, parseKey } from "./data.js?v=t7";
-import { esc, paNum, rlog, bus } from "./util.js?v=t7";
-import { settings } from "./store.js?v=t7";
+import { getItem, peekItem, nextKey, prevKey, parseKey } from "./data.js?v=t9";
+import { esc, paNum, rlog, bus } from "./util.js?v=t9";
+import { settings } from "./store.js?v=t9";
 
-const MAX_MOUNT_SCREENS = 5;     // keep sections within this many screens mounted
+const MAX_ITEMS = 7;             // §3.3
 const LOAD_AHEAD_SCREENS = 2;    // append/prepend when this close to an edge
 
 export const stream = {
   root: null,
   mode: null,            // "ang" | "chain" | "solo"
-  sections: [],          // [{ key, item, el, mounted, height, lineEls }]
+  sections: [],          // [{ key, item, el, lineEls, first }]
   gen: 0,                // bumps on every open(), cancels stale async work
   busyAppend: false,
   busyPrepend: false,
@@ -112,13 +113,7 @@ function sectionHTML(item, first) {
     if (flow) h += brk[i] ? `<span class="pbrk"></span>` : " ";
   });
   h += `</div>`;
-  if (item.kind === "ang") h += endNav(item);
   return h;
-}
-
-function endNav(item) {
-  if (stream.mode !== "ang") return "";
-  return "";
 }
 
 function makeSection(item, first) {
@@ -126,10 +121,9 @@ function makeSection(item, first) {
   el.className = "item " + (stream.layout === "lines" ? "lay-lines" : stream.layout === "para" ? "lay-para" : "lay-print");
   el.dataset.k = item.key;
   el.innerHTML = sectionHTML(item, first);
-  return { key: item.key, item, el, mounted: true, height: 0, lineEls: null, first };
+  return { key: item.key, item, el, lineEls: null, first };
 }
 function lineEls(sec) {
-  if (!sec.mounted) return null;
   if (!sec.lineEls) sec.lineEls = Array.from(sec.el.querySelectorAll("p.line"));
   return sec.lineEls;
 }
@@ -138,7 +132,7 @@ function lineEls(sec) {
 export function sectionOf(key) { return stream.sections.find(s => s.key === key) || null; }
 export function hasItem(key) { return !!sectionOf(key); }
 export function lineEl(key, idx) {
-  const s = sectionOf(key); if (!s || !s.mounted) return null;
+  const s = sectionOf(key); if (!s) return null;
   const els = lineEls(s); return els && els[idx] || null;
 }
 export function wordEl(key, idx, wi) {
@@ -154,12 +148,7 @@ export function lineAtY(y) {
   for (const s of stream.sections) {
     const r = s.el.getBoundingClientRect();
     if (r.bottom < y) continue;
-    if (r.top > y) {
-      // y is above this section (in a gap or its header) → its first line
-      if (!s.mounted) return null;
-      return { key: s.key, idx: 0 };
-    }
-    if (!s.mounted) return null;
+    if (r.top > y) return { key: s.key, idx: 0 };   // in a gap or a header → its first line
     const els = lineEls(s);
     if (!els.length) return { key: s.key, idx: 0 };
     let lo = 0, hi = els.length - 1;
@@ -167,7 +156,7 @@ export function lineAtY(y) {
     return { key: s.key, idx: lo };
   }
   const last = stream.sections[stream.sections.length - 1];
-  if (last && last.mounted) { const els = lineEls(last); return { key: last.key, idx: Math.max(0, els.length - 1) }; }
+  if (last) { const els = lineEls(last); return { key: last.key, idx: Math.max(0, els.length - 1) }; }
   return null;
 }
 /* the section on screen at viewport y */
@@ -179,7 +168,6 @@ export function lineHeightPx() {
   const fs = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--reader-fs")) || 24;
   // sample a real line when one exists
   for (const s of stream.sections) {
-    if (!s.mounted) continue;
     const p = s.el.querySelector("p.line:not(.mool) .w");
     if (p) { const lh = parseFloat(getComputedStyle(p.parentElement).lineHeight); if (lh) return lh; }
   }
@@ -241,7 +229,7 @@ export async function append() {
     const sec = makeSection(item, false);
     stream.sections.push(sec);
     stream.root.appendChild(sec.el);
-    bus.emit("stream:changed");
+    bus.emit("stream:changed"); bus.emit("stream:mounted", nk);
   } catch (e) {
     rlog("warn", "stream.append.fail", { key: nk });
   } finally { if (gen === stream.gen) stream.busyAppend = false; }
@@ -258,19 +246,18 @@ export async function prepend() {
   try {
     const item = await getItem(pk);
     if (gen !== stream.gen || hasItem(pk)) return;
-    const sec = makeSection(item, false);
+    const sec = makeSection(item, !prevKey(pk));      // the stream's true start keeps its book head
     // the old first section loses its book-head and gains a separator
     keepAnchor(() => {
-      if (first.first && first.mounted) {
+      if (first.first) {
         first.first = false;
         const head = first.el.querySelector(":scope > header.book-head");
         if (head) head.outerHTML = sepHTML(first.item);
       }
-      sec.first = true;
       stream.sections.unshift(sec);
       stream.root.insertBefore(sec.el, stream.root.firstChild);
     }, firstVisibleRef());
-    bus.emit("stream:changed");
+    bus.emit("stream:changed"); bus.emit("stream:mounted", pk);
   } catch (e) {
     rlog("warn", "stream.prepend.fail", { key: pk });
   } finally { if (gen === stream.gen) stream.busyPrepend = false; }
@@ -283,29 +270,34 @@ function firstVisibleRef() {
 
 /* make sure an item is in the stream (adjacent growth only, else reopen) */
 export async function ensureItem(key) {
-  if (hasItem(key)) { const s = sectionOf(key); if (!s.mounted) mount(s); return true; }
+  if (hasItem(key)) return true;
   const first = stream.sections[0], last = stream.sections[stream.sections.length - 1];
   if (last && nextKey(last.key) === key) { await append(); return hasItem(key); }
   if (first && prevKey(first.key) === key) { await prepend(); return hasItem(key); }
   return false;
 }
 
-/* ---------- windowing ---------- */
-function unmount(s) {
-  if (!s.mounted) return;
-  s.height = s.el.getBoundingClientRect().height;
-  s.el.style.height = s.height + "px";
-  s.el.innerHTML = "";
-  s.el.classList.add("spacer");
-  s.mounted = false; s.lineEls = null;
+/* ---------- bounds + growth (§3.1, §3.3) ---------- */
+function render(sec) {
+  sec.el.innerHTML = sectionHTML(sec.item, sec.first);
+  sec.lineEls = null;
+  bus.emit("stream:mounted", sec.key);
 }
-function mount(s) {
-  if (s.mounted) return;
-  s.el.innerHTML = sectionHTML(s.item, s.first);
-  s.el.style.height = "";
-  s.el.classList.remove("spacer");
-  s.mounted = true; s.lineEls = null;
-  bus.emit("stream:mounted", s.key);
+function trim() {
+  if (stream.sections.length <= MAX_ITEMS) return;
+  // drop from the side away from the reader
+  const mid = vh() / 2;
+  let at = stream.sections.findIndex(s => s.el.getBoundingClientRect().bottom >= mid);
+  if (at < 0) at = stream.sections.length - 1;
+  const fromEnd = at < stream.sections.length / 2;
+  keepAnchor(() => {
+    while (stream.sections.length > MAX_ITEMS) {
+      const s = fromEnd ? stream.sections.pop() : stream.sections.shift();
+      s.el.remove();
+      if (fromEnd) stream.ended.tail = false; else stream.ended.head = false;
+    }
+  });
+  bus.emit("stream:changed");
 }
 
 let maintaining = false;
@@ -314,35 +306,21 @@ export function maintain() {
   maintaining = true;
   try {
     const H = vh();
-    // window: unmount far sections, remount near ones (anchor-preserving)
-    const changes = [];
-    for (const s of stream.sections) {
-      const r = s.el.getBoundingClientRect();
-      const dist = r.bottom < 0 ? -r.bottom : r.top > H ? r.top - H : 0;
-      if (s.mounted && dist > H * MAX_MOUNT_SCREENS) changes.push(() => unmount(s));
-      else if (!s.mounted && dist < H * LOAD_AHEAD_SCREENS) changes.push(() => mount(s));
-    }
-    if (changes.length) keepAnchor(() => changes.forEach(f => f()));
-    // growth
-    const doc = document.documentElement;
-    const below = doc.scrollHeight - (window.scrollY + H);
-    if (below < H * LOAD_AHEAD_SCREENS) append();
-    if (window.scrollY < H * LOAD_AHEAD_SCREENS) prepend();
+    const below = document.documentElement.scrollHeight - (window.scrollY + H);
+    if (below < H * LOAD_AHEAD_SCREENS) append().then(trim);
+    if (window.scrollY < H * LOAD_AHEAD_SCREENS) prepend().then(trim);
   } finally { maintaining = false; }
 }
 
-/* re-render every mounted section (layout / header style change), keeping the anchor line */
+/* re-render every section (layout / header style change), keeping the anchor line (§3.2) */
 export function relayout(ref) {
   keepAnchor(() => {
     for (const s of stream.sections) {
       s.el.className = "item " + (stream.layout === "lines" ? "lay-lines" : stream.layout === "para" ? "lay-para" : "lay-print");
-      // spacers measured under the old geometry are stale: every section is re-rendered fresh
-      s.mounted = false;
-      mount(s);
+      render(s);
     }
   }, ref);
   bus.emit("stream:changed");
   requestAnimationFrame(maintain);
 }
 export function setLayout(l) { stream.layout = l; }
-export function itemKeys() { return stream.sections.map(s => s.key); }

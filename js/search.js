@@ -3,10 +3,10 @@
    What was heard is never displayed. A hit opens the pankti as a free
    reading detour — no Sehaj Paath is ever disturbed. */
 
-import { SEARCH_BASE, baniById } from "./config.js?v=t7";
-import { esc, paNum, cleanText, rlog, debounce } from "./util.js?v=t7";
-import { angKey, baniKey } from "./data.js?v=t7";
-import * as E from "./engine.js?v=t7";
+import { SEARCH_BASE, BUILD, baniById } from "./config.js?v=t9";
+import { esc, paNum, cleanText, rlog, debounce } from "./util.js?v=t9";
+import { angKey, baniKey } from "./data.js?v=t9";
+import * as E from "./engine.js?v=t9";
 
 let matcher = null, panktis = [], shardRanges = [], shardLoaded = {}, shardPromises = {}, initPromise = null;
 let ui = null;   // { input, mic, status, results }
@@ -15,12 +15,21 @@ let seq = 0;
 function setStatus(m) { if (ui) ui.status.textContent = m || ""; }
 function fetchJSON(url) { return fetch(url).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }); }
 
+/* §9.1: the matcher scripts load the first time Search opens (vendor/ files are never edited) */
+let vendorPromise = null;
+function loadVendor() {
+  if (window.PanktiMatcher) return Promise.resolve();
+  if (vendorPromise) return vendorPromise;
+  const one = f => new Promise((res, rej) => { const s = document.createElement("script"); s.src = "vendor/" + f + "?v=" + BUILD; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+  vendorPromise = one("search-transliterate.js").then(() => one("search-skeleton.js")).then(() => one("search-matcher.js"))
+    .catch(e => { vendorPromise = null; throw e; });
+  return vendorPromise;
+}
 function ensureIndex() {
   if (matcher) return Promise.resolve(true);
   if (initPromise) return initPromise;
-  if (!window.PanktiMatcher) { setStatus("Search couldn't load — refresh the page and try again."); return Promise.resolve(false); }
   setStatus("Loading search…");
-  initPromise = Promise.all([fetchJSON(SEARCH_BASE + "manifest.json"), fetchJSON(SEARCH_BASE + "vocab.json"), fetchJSON(SEARCH_BASE + "trigrams.json")])
+  initPromise = loadVendor().then(() => { if (!window.PanktiMatcher) throw new Error("matcher missing"); }).then(() => Promise.all([fetchJSON(SEARCH_BASE + "manifest.json"), fetchJSON(SEARCH_BASE + "vocab.json"), fetchJSON(SEARCH_BASE + "trigrams.json")]))
     .then(([manifest, vocab, tri]) => {
       let next = 0; shardRanges = [];
       manifest.shards.forEach(sh => { shardRanges.push({ file: sh.file, fromId: next, toId: next + sh.panktis - 1 }); next += sh.panktis; });
@@ -77,7 +86,7 @@ function render(groups, folded) {
     b.innerHTML = `<span class="sh-text">${esc(cleanText(p.t))}</span><span class="sh-meta">${esc(locLabel(r) + (others.length ? " · also in " + others.join(", ") : ""))}</span>`;
     b.onclick = () => {
       rlog("info", "search.open", { ang: r.ang, bani: r.bani, line: r.line });
-      import("./sheets.js?v=t7").then(m => m.closeSheet());
+      import("./sheets.js?v=t9").then(m => m.closeSheet());
       if (r.bani) E.openTarget(baniKey(r.bani), r.line);
       else E.openTarget(angKey(r.ang), r.line);
     };

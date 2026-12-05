@@ -1,15 +1,15 @@
-/* Surfaces: Menu / Library / Search sheet, Go-to-Ang + Paath popups, app log. */
+/* Surfaces (§7.3–7.6): Menu / Library / Search sheet, Go-to-Ang + Paath popups. */
 
-import { $, bus, esc, paNum, latinNum, readLog, clearLog, logText, rlog } from "./util.js?v=t7";
-import { BANIS, ANG_MAX, ANG_MIN, SPEEDS_ADV } from "./config.js?v=t7";
-import { angKey, baniKey, parseKey, peekItem, getItem } from "./data.js?v=t7";
-import { player } from "./audio.js?v=t7";
+import { $, bus, esc, paNum, latinNum, rlog } from "./util.js?v=t9";
+import { BANIS, ANG_MAX, ANG_MIN, SPEEDS_ADV } from "./config.js?v=t9";
+import { angKey, baniKey, parseKey, peekItem, getItem } from "./data.js?v=t9";
+import { player } from "./audio.js?v=t9";
 import {
-  settings, setSetting, getPaaths, addPaath, renamePaath, activeCtx, getHead, headKey, allHeads, lastFreeCtx, paathById,
-} from "./store.js?v=t7";
-import * as E from "./engine.js?v=t7";
-import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster } from "./ui.js?v=t7";
-import { openSearchPanel, closeSearchPanel } from "./search.js?v=t7";
+  settings, setSetting, getPaaths, addPaath, renamePaath, activeCtx, getHead, headKey, lastFreeCtx, paathById,
+} from "./store.js?v=t9";
+import * as E from "./engine.js?v=t9";
+import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster } from "./ui.js?v=t9";
+import { openSearchPanel, closeSearchPanel } from "./search.js?v=t9";
 
 const body = document.body;
 
@@ -34,7 +34,6 @@ export function closeSheet() {
   paintIsland();
   try { lastFocus && lastFocus.focus({ preventScroll: true }); } catch {}
 }
-export function sheetPanel() { return panel; }
 function renderSheet() {
   const b = $("sheetBody");
   $("sheetBack").hidden = true;
@@ -52,7 +51,7 @@ $("menuBtn").onclick = () => panel === "menu" ? closeSheet() : openSheet("menu")
 $("libraryBtn").onclick = () => panel === "library" ? closeSheet() : openSheet("library");
 $("searchBtn").onclick = () => panel === "search" ? closeSheet() : openSheet("search");
 $("cSearch").onclick = () => openSheet("search");
-window.addEventListener("keydown", e => { if (e.key === "Escape") { if (!$("logOverlay").hidden) closeLog(); else if (body.classList.contains("popup-open")) closePopup(); else closeSheet(); } });
+window.addEventListener("keydown", e => { if (e.key === "Escape") { if (body.classList.contains("popup-open")) closePopup(); else closeSheet(); } });
 bus.on("ctx", () => { if (panel === "library" || panel === "menu") renderSheet(); });
 
 function h(tag, attrs = {}, html = "") {
@@ -74,7 +73,6 @@ function row(lbl, control, sub) {
 }
 const CHEV = '<span class="menu-navrow-chev" aria-hidden="true">›</span>';
 const LIB_ICO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4H6.5A2.5 2.5 0 0 0 4 6.5v13z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg>';
-const BOOK_ICO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5.5C10.5 4 8.2 3.2 4.5 3.2c-.6 0-1 .4-1 1v13.6c0 .6.4 1 1 1 3.7 0 6 .8 7.5 2.3 1.5-1.5 3.8-2.3 7.5-2.3.6 0 1-.4 1-1V4.2c0-.6-.4-1-1-1-3.7 0-6 .8-7.5 2.3z"/><path d="M12 5.5v13.3"/></svg>';
 function navrow(icon, label, note, onClick) {
   return h("button", { class: "menu-navrow", on: { click: onClick } }, `${icon}<span class="menu-navrow-text"><span class="menu-label">${esc(label)}</span><span class="menu-note">${esc(note)}</span></span>${CHEV}`);
 }
@@ -101,10 +99,8 @@ function renderMenu(b) {
   const acct = h("div", { id: "acctBox" });
   b.appendChild(acct);
   bus.emit("account:render", acct);
-  const lb = acct.querySelector("#logBtn"); if (lb) lb.onclick = openLog;
 
   b.appendChild(navrow(LIB_ICO, "Library", "Sri Guru Granth Sahib Ji · Nitnem Banis", () => { panel = "library"; renderSheet(); }));
-  if (window.innerWidth > window.innerHeight && window.innerWidth >= 1024) b.appendChild(navrow(BOOK_ICO, "Book", "Two-page spread · pages turn", () => { closeSheet(); bus.emit("book:open"); }));
 }
 
 /* ---------- Library ---------- */
@@ -169,18 +165,15 @@ function nitnemBlock(done) {
 
 /* ---------- Sehaj Paath list (Library, switcher, Paath popup) ---------- */
 let editing = null;     // paath id being renamed
-export let presence = {};   // paathId -> { others, playing } (from sync)
-bus.on("presence", p => { presence = p || {}; if (panel === "library") renderSheet(); if (popupKind === "paath") renderPopup(); });
 
 function paathLabel(id, current) {
-  const hd = allHeads()["paath:" + id];
+  const hd = getHead("paath:" + id);
   if (!hd || hd.mode !== "ang") return { meta: "Not started", pv: null };
   const pct = Math.max(0, Math.min(100, Math.round(((hd.item - 1) / ANG_MAX) * 100)));
   const pv = hd.pv || (() => { const it = peekItem(angKey(hd.item)); return it && it.lines[hd.idx] ? it.lines[hd.idx].text.split(/\s+/).slice(0, 5).join(" ").replace(/[;.,]/g, "") + " …" : null; })();
   return { meta: (current ? "" : "Resume at ") + "ਅੰਗ " + paNum(hd.item) + " · " + pct + "% complete", pv };
 }
 const PENCIL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
-const STOP = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
 function paathRows(container, { assign = false, line = null, done }) {
   const act = activeCtx();
   const inFree = !act.startsWith("paath:");
@@ -193,7 +186,6 @@ function paathRows(container, { assign = false, line = null, done }) {
   getPaaths().list.forEach(p => {
     const isCur = act === "paath:" + p.id;
     const lab = paathLabel(p.id, isCur);
-    const pres = presence[p.id];
     const r = h("div", { class: "paath-row" + (isCur ? " current" : ""), role: "button", tabindex: "0" });
     r.appendChild(h("span", { class: "paath-dot" }));
     const bd = h("span", { class: "paath-text" });
@@ -206,18 +198,13 @@ function paathRows(container, { assign = false, line = null, done }) {
       bd.appendChild(inp);
       setTimeout(() => { inp.focus(); inp.select(); }, 30);
     } else {
-      const live = pres && pres.others ? `<span class="paath-live"><span class="paath-live-n${pres.playing ? "" : " idle"}" title="Other screens on this Paath">${pres.playing ? "▶ " : ""}${pres.others} ${pres.others === 1 ? "screen" : "screens"}</span>${!assign && pres.playing ? `<button class="paath-stop" data-stop aria-label="Pause it on the other screens">${STOP}</button>` : ""}</span>` : "";
-      bd.innerHTML = `<span class="paath-name">${esc(p.name)}${live}</span><span class="paath-sub">${esc(lab.meta)}</span>${lab.pv ? `<span class="paath-pv">${esc(lab.pv)}</span>` : ""}`;
-      const sb = bd.querySelector("[data-stop]");
-      if (sb) sb.onclick = e => { e.stopPropagation(); bus.emit("presence:stop", p.id); toast("Asked the other screens to pause."); };
+      bd.innerHTML = `<span class="paath-name">${esc(p.name)}</span><span class="paath-sub">${esc(lab.meta)}</span>${lab.pv ? `<span class="paath-pv">${esc(lab.pv)}</span>` : ""}`;
     }
     r.appendChild(bd);
     if (!assign && editing !== p.id) r.appendChild(h("button", { class: "paath-edit", "aria-label": "Rename", on: { click: e => { e.stopPropagation(); editing = p.id; rerender(); } } }, PENCIL));
     const pick = async () => {
       if (editing === p.id) return;
       if (assign) {
-        if (pres && pres.playing && warned !== p.id) { warned = p.id; toast("This Paath is playing on another screen — its position will overwrite this. Tap again to set it anyway.", 5000); return; }
-        warned = null;
         const ok = await E.assignTo(p.id, line);
         done();
         toast(ok ? "Set as " + p.name + "’s place." : "Choose an Ang pankti first — a Paath only follows Angs.");
@@ -233,7 +220,6 @@ function paathRows(container, { assign = false, line = null, done }) {
   container.appendChild(list);
   if (!assign) container.appendChild(h("button", { class: "paath-add", on: { click: () => { const p = addPaath(); editing = p.id; rerender(); } } }, "+ New Sehaj Paath"));
 }
-let warned = null;
 function rerender() { if (panel === "library") renderSheet(); if (popupKind) renderPopup(); }
 function paathBlock(done) {
   const act = activeCtx();
@@ -248,7 +234,7 @@ export function openPopup(kind) {
   if (panel) closeSheet();
   popupKind = kind;
   if (kind === "assign") popupLine = E.captureAssignLine();
-  editing = null; warned = null;
+  editing = null;
   body.classList.add("popup-open");
   renderPopup();
   paintIsland();
@@ -289,25 +275,3 @@ $("angPill").onclick = () => openPopup("goto");
 $("paathBtn").onclick = () => openPopup("paath");
 $("assignBtn").onclick = () => openPopup("assign");
 $("popup").addEventListener("click", e => { if (e.target === $("popup")) closePopup(); });
-
-/* ---------- app log ---------- */
-function openLog() {
-  closeSheet();
-  $("logText").textContent = logText(readLog().slice().reverse(), false) || "(empty)";
-  $("logOverlay").hidden = false;
-}
-function closeLog() { $("logOverlay").hidden = true; }
-$("logClose").onclick = closeLog;
-$("logOverlay").addEventListener("click", e => { if (e.target === $("logOverlay")) closeLog(); });
-$("logCopy").onclick = async () => {
-  const txt = logText(readLog(), true);
-  try { await navigator.clipboard.writeText(txt); toast("Log copied — device ids removed."); }
-  catch { const r = document.createRange(); r.selectNodeContents($("logText")); const s = getSelection(); s.removeAllRanges(); s.addRange(r); toast("Select-all done — copy with your keyboard."); }
-};
-$("logDownload").onclick = () => {
-  const blob = new Blob([logText(readLog(), true)], { type: "text/plain" });
-  const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
-  a.download = "gurbani-reader-log-" + new Date().toISOString().slice(0, 10) + ".txt";
-  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-};
-$("logClear").onclick = () => { clearLog(); $("logText").textContent = "(empty)"; };

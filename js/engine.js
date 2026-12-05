@@ -11,16 +11,16 @@
    4. The reader's hand always wins: any gesture cancels pending
       placements and suspends auto-scroll until they ask for it back. */
 
-import { player } from "./audio.js?v=t7";
-import { getItem, peekItem, lineAt, wordAt, nextKey, parseKey, angKey, baniKey } from "./data.js?v=t7";
-import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY } from "./stream.js?v=t7";
-import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t7";
+import { player } from "./audio.js?v=t9";
+import { getItem, peekItem, lineAt, wordAt, nextKey, parseKey, angKey, baniKey } from "./data.js?v=t9";
+import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY } from "./stream.js?v=t9";
+import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t9";
 import {
-  settings, activeCtx, setActiveCtx, getHead, setHead, headKey, ctxForItem, lastAngCtx, lastFreeCtx,
+  settings, activeCtx, setActiveCtx, getHead, setHead, headKey, ctxForItem, lastAngCtx,
   getView, setView, clearView, validCtxId, paathById,
-} from "./store.js?v=t7";
-import { bus, rlog, cleanText, previewText } from "./util.js?v=t7";
-import { baniById, BANI_CHAIN } from "./config.js?v=t7";
+} from "./store.js?v=t9";
+import { bus, rlog, cleanText, previewText } from "./util.js?v=t9";
+import { baniById, BANI_CHAIN } from "./config.js?v=t9";
 
 export const app = {
   manualHold: false,
@@ -124,7 +124,7 @@ function parkAudio(key, idx, item) {
   const l = item.lines[idx]; if (!l) return;
   const nextStart = item.lines[idx + 1] ? item.lines[idx + 1].start : Infinity;
   const t = (h.t != null && h.t >= l.start && h.t < nextStart) ? h.t : l.start;
-  if (player.key !== key) player.load(key, item.audio, t, false);
+  if (player.key !== key) player.park(key, item.segs, t);
   else if (!(player.currentTime >= l.start && player.currentTime < nextStart)) player.seek(t);
 }
 
@@ -214,7 +214,7 @@ export async function openTarget(key, idx) {
 /* ---------- playback ---------- */
 function startAt(key, item, t) {
   app.manualHold = false;
-  if (player.key !== key) player.load(key, item.audio, t, true);
+  if (player.key !== key) player.load(key, item.segs, t, true);
   else { player.seek(t); player.play(); }
 }
 export async function togglePlay() {
@@ -287,7 +287,7 @@ export function seekTo(t, { jump = true } = {}) {
   const item = peekItem(key);
   if (jump && item) noteJump({ key, idx: lineAt(item, t) });
   if (app.preview && (t < app.preview.start - 0.1 || t > app.preview.end)) endPreview();
-  if (!player.key && item) { player.load(key, item.audio, t, false); return; }
+  if (!player.key && item) { player.park(key, item.segs, t); return; }
   player.seek(t);
   trackerReset();
 }
@@ -313,40 +313,55 @@ export function skipSection(dir) {
   noteJump({ key, idx: target });
   setHead(activeCtx(), headFromLine(key, target, item));
   const t = item.lines[target].start;
-  if (playing) { trackerReset(); player.key === key ? player.seek(t) : player.load(key, item.audio, t, true); }
+  if (playing) { trackerReset(); player.key === key ? player.seek(t) : player.load(key, item.segs, t, true); }
   else { land(key, target, { mark: true, smooth: true }); }
 }
 
 /* ---------- audio events ---------- */
-let lastSeek = { key: null, idx: -1, wi: -1 };
-let onsetPending = true;
-bus.on("audio:loaded", () => { onsetPending = true; });
+/* §9.2: the heavy work runs only when the spoken word changes */
+let gate = { key: null, from: 0, to: -1 };
+let onsetPending = true, prefetched = { item: null, seg: -1 };
+bus.on("audio:loaded", () => { onsetPending = true; gate.to = -1; });
+bus.on("tracker:reset", () => { gate.to = -1; });
 bus.on("audio:time", t => {
+  if (app.preview && t >= app.preview.end) endPreview();
   const key = player.key; if (!key) return;
+  if (key === gate.key && t >= gate.from && t < gate.to) return;
   const item = peekItem(key); if (!item) return;
   const li = lineAt(item, t); if (li < 0) return;
-  const wi = wordAt(item.lines[li], t);
+  const L = item.lines[li], wi = wordAt(L, t);
+  const nextLine = item.lines[li + 1];
+  gate = {
+    key,
+    from: wi >= 0 ? L.words[wi].start : L.start,
+    to: wi >= 0 && L.words[wi + 1] ? L.words[wi + 1].start : (nextLine ? nextLine.start : Infinity),
+  };
+  if (t < gate.from) gate.from = -Infinity;          // before the first word
   const ctx = ctxForItem(key, activeCtx());
-  // the head follows the audio of the active context
+  // §5.2 the head follows the audio of the active context
   if (ctx === activeCtx() || (key.startsWith("b:") && activeCtx().startsWith("bani:") && !player.paused)) {
     if (ctx !== activeCtx()) setActiveCtx(ctx);   // chain rollover into another Bani
     const h = getHead(ctx);
-    if (!h || headKey(h) !== key || h.idx !== li) setHead(ctx, headFromLine(key, li, item, t));
+    if (!h || headKey(h) !== key || h.idx !== li) setHead(ctx, headFromLine(key, li, item, t), { follow: true });
   }
-  if (app.preview && t >= app.preview.end) endPreview();
-  // follow
   if (following()) {
     if (!hasItem(key)) ensureItem(key);
     const onset = onsetPending; onsetPending = false;
     follow(key, li, wi, { onset });
     if (app.markLine && (app.markLine.key !== key || app.markLine.idx !== li)) clearMark();
   }
-  if (key !== lastSeek.key || li !== lastSeek.idx || wi !== lastSeek.wi) { lastSeek = { key, idx: li, wi }; paintHighlight(); }
-  // prefetch the next item near the end
-  const d = item.duration || player.duration;
-  if (!player.paused && d && d - t < 45) {
-    const nk = stream.mode !== "solo" ? nextKey(key) : null;
-    if (nk) getItem(nk).then(it => player.prefetch(nk, it.audio)).catch(() => {});
+  paintHighlight();
+  // §4.3 decode what comes next, once
+  if (!player.paused) {
+    const seg = player.segs[player.seg];
+    if (seg && seg.start + seg.dur - t < 45 && (prefetched.item !== key || prefetched.seg !== player.seg)) {
+      prefetched = { item: key, seg: player.seg };
+      if (player.seg < player.segs.length - 1) player.prefetchNextSeg();
+      else {
+        const nk = stream.mode !== "solo" ? nextKey(key) : null;
+        if (nk) getItem(nk).then(it => player.prefetch(it.segs)).catch(() => {});
+      }
+    }
   }
   evaluateSoon();
 });
@@ -373,7 +388,7 @@ bus.on("audio:ended", async key => {
     if (ctx !== activeCtx()) setActiveCtx(ctx);
     setHead(ctx, headFromLine(nk, 0, item, 0));
     rlog("info", "audio.rollover", { from: key, to: nk });
-    player.load(nk, item.audio, 0, true);
+    player.load(nk, item.segs, 0, true);
     ensureItem(nk);
   } catch (e) {
     bus.emit("toast", "Couldn't load the next page — check your connection, then tap play.");

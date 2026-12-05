@@ -1,17 +1,17 @@
 /* Chrome: bars, taps, quick cluster, Ang unit, player controls, island,
    appearance, font size, media session, wake lock, resize settle. */
 
-import { $, bus, fmtTime, paNum, rlog, cleanText, clamp } from "./util.js?v=t7";
-import { player } from "./audio.js?v=t7";
-import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t7";
-import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY } from "./stream.js?v=t7";
-import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t7";
-import { settings, setSetting, speedLadder, activeCtx, getHead, headKey, paathById, ctxKind } from "./store.js?v=t7";
-import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t7";
-import * as E from "./engine.js?v=t7";
+import { $, bus, fmtTime, paNum, rlog, cleanText, clamp } from "./util.js?v=t9";
+import { player } from "./audio.js?v=t9";
+import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t9";
+import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY } from "./stream.js?v=t9";
+import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t9";
+import { settings, setSetting, speedLadder, activeCtx, getHead, headKey, paathById, ctxKind } from "./store.js?v=t9";
+import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t9";
+import * as E from "./engine.js?v=t9";
 
 const body = document.body;
-const UI_SEL = ".bar, #island, #cluster, #sheet, #popup, #angUnit, #float, #book, #logOverlay, #toast, #scrim, .stream-status";
+const UI_SEL = ".bar, #island, #cluster, #sheet, #popup, #angUnit, #float, #toast, #scrim, .stream-status";
 
 /* ---------- toast / float / preview pill ---------- */
 let toastT = 0;
@@ -42,8 +42,7 @@ export function setBars(show, { auto = false } = {}) {
   if (show && !player.paused && auto) barsT = setTimeout(() => { if (!anySurface()) setBars(false); }, 3000);
   E.evaluateSoon(); paintIsland();
 }
-export function barsShown() { return !barsHidden; }
-function anySurface() { return body.classList.contains("sheet-open") || body.classList.contains("popup-open") || !$("book").hidden; }
+function anySurface() { return body.classList.contains("sheet-open") || body.classList.contains("popup-open"); }
 
 /* ---------- quick cluster ---------- */
 let clusterOn = false, clusterT = 0;
@@ -116,11 +115,11 @@ function handActive() { return performance.now() - lastGesture < 450; }
 function gesture() { lastGesture = performance.now(); E.userGesture(); }
 window.addEventListener("touchstart", e => { touchY = e.touches[0] ? e.touches[0].clientY : null; }, { passive: true });
 window.addEventListener("touchmove", e => {
-  if (e.target.closest && e.target.closest("#sheet, #popup, #logOverlay, #book")) return;
+  if (e.target.closest && e.target.closest("#sheet, #popup")) return;
   const y = e.touches[0] ? e.touches[0].clientY : null;
   if (touchY != null && y != null && Math.abs(y - touchY) > 6) gesture();
 }, { passive: true });
-window.addEventListener("wheel", e => { if (!e.target.closest || !e.target.closest("#sheet, #popup, #logOverlay, #book")) gesture(); }, { passive: true });
+window.addEventListener("wheel", e => { if (!e.target.closest || !e.target.closest("#sheet, #popup")) gesture(); }, { passive: true });
 window.addEventListener("keydown", e => {
   if (e.target.matches && e.target.matches("input, textarea, select")) return;
   if (["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End"].includes(e.key) || (e.key === " " && e.shiftKey)) gesture();
@@ -241,8 +240,8 @@ bus.on("audio:pause", () => {
   clearTimeout(clusterT);
 });
 bus.on("audio:stopped", () => { paintPlay(); setBars(true); });
-bus.on("audio:time", t => { paintSeek(t); mediaPosition(); });
-bus.on("audio:meta", () => paintSeek(player.currentTime));
+bus.on("audio:progress", t => { paintSeek(t); mediaPosition(); });
+bus.on("audio:loading", on => document.body.classList.toggle("audio-loading", !!on));
 bus.on("audio:blocked", name => { paintPlay(); if (name === "NotAllowedError") toast("Tap play to start the audio."); else if (name === "NotSupportedError") toast("Audio couldn't load — check your connection, then tap play."); });
 
 /* ---------- settings reactions ---------- */
@@ -333,7 +332,6 @@ window.addEventListener("resize", () => {
     trackerReset();
     settle(ref);
     placeVeils();
-    if (!$("book").hidden && !(w > h && w >= 1024)) bus.emit("book:close");
   }, 400);
 });
 function measurePlayer() {

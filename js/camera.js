@@ -10,8 +10,8 @@
    G2 shifts by one row when the spoken word's row reaches the section bottom;
    G0 (reset) places without a glide on loads. One glide at a time. */
 
-import { vh, scrollToY, lineHeightPx, lineEl, wordEl, lineTop, stream } from "./stream.js?v=t7";
-import { bus } from "./util.js?v=t7";
+import { vh, scrollToY, lineHeightPx, lineEl, wordEl, lineTop, stream } from "./stream.js?v=t9";
+import { bus } from "./util.js?v=t9";
 
 let zoneCache = null;
 export function zone() {
@@ -86,7 +86,7 @@ export function lineDirection(key, idx) {
 
 /* ---------- the follow tracker ---------- */
 const T = { key: null, idx: -1, g2: null };
-export function trackerReset() { T.key = null; T.idx = -1; T.g2 = null; }
+export function trackerReset() { T.key = null; T.idx = -1; T.g2 = null; bus.emit("tracker:reset"); }
 
 /* called every audio frame while following; returns nothing */
 export function follow(key, idx, wi, { onset = false } = {}) {
