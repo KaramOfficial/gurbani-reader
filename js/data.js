@@ -6,8 +6,8 @@
             groupStart, groupTitle }
    Keys: "a:<ang>" and "b:<baniId>". */
 
-import { ANG_MIN, ANG_MAX, angDataUrl, angAudioUrl, angAudioFallback, baniById, baniDataUrl, baniSegUrl, chainNext, chainPrev } from "./config.js?v=t9";
-import { paNum, rlog } from "./util.js?v=t9";
+import { ANG_MIN, ANG_MAX, angDataUrl, angAudioUrl, angAudioFallback, baniById, baniDataUrl, baniSegUrl, chainNext, chainPrev } from "./config.js?v=t10";
+import { paNum, rlog } from "./util.js?v=t10";
 
 const KEEP = 40;
 const cache = new Map();        // key -> Promise<Item>

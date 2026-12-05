@@ -72,7 +72,14 @@ decoded once (as the Checker does), then played from memory as PCM by the
 browser's own media element. PCM seeks are sample-exact on every browser,
 so a double-tap, the seek bar, Undo and resume land on the exact word
 timing. The native element keeps **pitch natural at every speed**, plays
-with the screen locked, and drives the media notification.
+with the screen locked, and drives the media notification. The WAV is
+built in a worker, never on the main thread.
+
+*Why not stream the mp3, or use Media Source Extensions?* Measured in
+Chromium on the real files: the Ang mp3s are variable-bitrate, and a
+streamed seek lands 70–500 ms off the dataset; MSE lands up to one mp3
+frame (≈26 ms) off, varying by position. Decoded PCM measured 0.0 ms at
+every point. Streaming remains only as the fallback (4.4).
 
 4.2 A Bani with several segments is one virtual track: positions are global
 seconds; crossing a segment boundary swaps the element's source (the cut
@@ -87,7 +94,12 @@ is pressed before the decode finishes, play waits for it up to 2.5 s, then
 streams.
 
 4.5 Speed ladder 0.75–2× (Advanced mode adds 2.25–4×). The rate lives in one
-variable and is re-applied on every source change and play.
+variable. One function sets an element's speed: it asserts pitch
+preservation and sets both `defaultPlaybackRate` and `playbackRate` (a new
+source resets `playbackRate` to the default). It runs at construction, after
+every source change, on metadata, play and "playing"; a rate the element
+reports but the app did not ask for is corrected. The self-check (11.4)
+measures the pitch that actually comes out.
 
 4.6 Triple-tap a word: hear it and the next few words one notch slower
 (1× when faster, else 0.75× / 0.5×), then the speed returns.
@@ -122,6 +134,14 @@ with Recenter. Keys: Ctrl/⌘+Z, Ctrl/⌘+Shift+Z, Ctrl+Y.
 
 5.6 Settings (text size, speed, layout, appearance, highlight, auto-scroll,
 advanced) persist per device and never sync.
+
+5.7 **Your place survives the browser being killed.** Every change to the
+contexts, heads and Paath list is written to IndexedDB (within ~0.1 s, and
+at once when the page is hidden) as well as to localStorage. localStorage is
+only a fast mirror: Chromium commits it to disk lazily, so closing the
+browser from the app switcher can lose the last minute of it. Each write
+carries a revision number; at boot the newer record wins and repairs the
+other.
 
 ## 6. The camera
 
@@ -191,13 +211,15 @@ undo history.
 `{"list":[{id,name}]}`, `rec_ctx_<id>` `{"glf":head}`, `rec_free`
 `{"glf":head}`, each with `<f>_at` (server time) and `<f>_by` (device id).
 
-8.3 **Merge:** a record applies when its server stamp is newer than the last
-one seen and it was written by another device, unless the local head is
-newer in reading time (`ts`) — then the local one is republished. The
-device that is playing that context keeps its own place.
+8.3 **Merge:** the Paath list applies when its server stamp is newer than the
+last one seen and another device wrote it. A head applies when it is newer
+in reading time (`ts`) than the local one, **whichever device wrote it —
+this one included**, so a place this device pushed but then lost locally
+comes back. A local head that is newer is republished. The device that is
+playing that context keeps its own place.
 
 8.4 **Applying never moves the screen:** if the active context's place moved,
-one notice says so with "Go there" (Recenter).
+one notice says so ("Your latest place · ਅੰਗ N") with "Go there" (Recenter).
 
 8.5 **Write cadence:** a change is pushed ~1.5 s after a deliberate move
 (jump, assign, rename, add); while playing, at most once a minute; always on
@@ -215,7 +237,13 @@ page is idle, or on play) stay out of the first paint.
 9.2 While playing, per-frame work happens only when the spoken word
 changes; the seek bar repaints at the media element's own ~4 Hz.
 
-9.3 Scroll handling is O(items in the stream), and 3.3 bounds that.
+9.3 Scroll handling is O(items in the stream), and 3.3 bounds that. Per
+scroll frame nothing is written to the page unless it changed, and the line
+height is measured once per layout (resize, setting, font load), not per
+frame.
+
+9.4 Memory: two decoded segments at most (current and next, ~18 MB each for
+an Ang); older ones are released.
 
 ## 10. Removed on purpose
 
@@ -239,4 +267,8 @@ the Checker repo and commit `reader/` with it.
 before they are pushed.
 
 11.4 Self-check: open the app with `?selftest` to run the built-in checks
-(data, vishraam render, exact seek, stream bounds) and see the result.
+(data, vishraam render, exact seek, stream bounds, durable place). A button
+then plays a short 440 Hz tone at 1.5× through each audio path, set up the
+way the player sets it up, and measures the pitch that comes out (440 Hz =
+natural, 660 Hz = raised). Run it on any phone where something sounds
+wrong.

@@ -11,10 +11,15 @@
              { mode:"ang"|"bani", item: ang|baniId, idx, start, t, ts, pv }
      view  — device-local: the pankti at the reading anchor + its offset,
              so a refresh while browsing returns to the same screen.
-   Exactly one context is active. Nothing else holds position. */
+   Exactly one context is active. Nothing else holds position.
 
-import { ls, rlog, bus, latinNum, paNum } from "./util.js?v=t9";
-import { FONT_SIZES, SPEEDS, SPEEDS_ADV, baniById } from "./config.js?v=t9";
+   §5.7 Durability: localStorage is only a fast mirror — Chromium commits it
+   to disk lazily, so a browser killed from the app switcher loses the last
+   minute of writes. Every change is also written to IndexedDB (committed per
+   transaction); at boot the newer of the two (by revision) wins. */
+
+import { ls, rlog, bus, latinNum, paNum } from "./util.js?v=t10";
+import { FONT_SIZES, SPEEDS, SPEEDS_ADV, baniById } from "./config.js?v=t10";
 
 /* ---------- settings ---------- */
 const raw = k => ls.raw(k);
@@ -81,7 +86,8 @@ ls.set("paaths-v1", paaths);
 
 export function getPaaths() { return paaths; }
 export function paathById(id) { return paaths.list.find(p => p.id === id) || null; }
-function savePaaths() { ls.set("paaths-v1", paaths); bus.emit("paaths"); bus.emit("dirty", "paaths"); }
+function savePaaths() { writePaaths(); bus.emit("paaths"); bus.emit("dirty", "paaths"); }
+function writePaaths() { ls.set("paaths-v1", paaths); bump(); }
 export function addPaath() {
   let n = paaths.list.length + 1, name;
   do { name = "ਸਹਜ ਪਾਠ " + paNum(n++); } while (paaths.list.some(p => p.name.toLowerCase() === name.toLowerCase()));
@@ -98,7 +104,7 @@ export function renamePaath(id, name) {
   const p = paathById(id); if (!p) return "That Paath no longer exists.";
   p.name = nm; savePaaths(); return null;
 }
-export function setCurrentPaath(id) { if (paathById(id) && paaths.current !== id) { paaths.current = id; ls.set("paaths-v1", paaths); bus.emit("paaths"); } }
+export function setCurrentPaath(id) { if (paathById(id) && paaths.current !== id) { paaths.current = id; writePaaths(); bus.emit("paaths"); } }
 /* applied from sync: replace the list, keep local heads for surviving ids */
 export function applyPaathList(list) {
   if (!Array.isArray(list) || !list.length) return;
@@ -149,7 +155,7 @@ if (!ctx || typeof ctx !== "object" || !ctx.heads) ctx = migrate();
 ctx.views = ctx.views || {};
 Object.keys(ctx.heads).forEach(k => { const h = validHead(ctx.heads[k]); if (h) ctx.heads[k] = h; else delete ctx.heads[k]; });
 if (!validCtxId(ctx.active)) ctx.active = "free";
-saveCtx();
+ls.set(CTX_KEY, ctx);
 
 export function validCtxId(id) {
   if (id === "free") return true;
@@ -158,7 +164,7 @@ export function validCtxId(id) {
   if (id.startsWith("paath:")) return !!paathById(id.slice(6));
   return false;
 }
-function saveCtx() { ls.set(CTX_KEY, ctx); }
+function saveCtx() { ls.set(CTX_KEY, ctx); bump(); }
 
 export function activeCtx() { return ctx.active; }
 export function setActiveCtx(id) {
@@ -200,3 +206,53 @@ export function getView(id = ctx.active) { return ctx.views[id] || null; }
 export function setView(id, v) { ctx.views[id] = v; saveCtx(); }
 export function clearView(id) { delete ctx.views[id]; saveCtx(); }
 
+
+/* ---------- durability (§5.7) ---------- */
+let rev = parseInt(ls.raw("rev"), 10) || 0;
+let idbP = null, idbT = 0;
+function idb() {
+  if (idbP) return idbP;
+  idbP = new Promise(res => {
+    try {
+      const r = indexedDB.open("gurbani-reader", 1);
+      r.onupgradeneeded = () => r.result.createObjectStore("kv");
+      r.onsuccess = () => res(r.result);
+      r.onerror = r.onblocked = () => res(null);
+    } catch { res(null); }
+  });
+  return idbP;
+}
+function bump() {
+  rev++;
+  try { localStorage.setItem("gurbani-reader:rev", String(rev)); } catch {}
+  if (!idbT) idbT = setTimeout(flushPlace, 120);
+}
+/* write the whole place record now (also on hide: the page may never come back) */
+export function flushPlace() {
+  clearTimeout(idbT); idbT = 0;
+  const rec = { rev, ctx, paaths };
+  return idb().then(db => db && new Promise(res => {
+    try { const tx = db.transaction("kv", "readwrite"); tx.objectStore("kv").put(JSON.parse(JSON.stringify(rec)), "place"); tx.oncomplete = tx.onerror = tx.onabort = () => res(); }
+    catch { res(); }
+  }));
+}
+/* boot: adopt the IndexedDB record when it is newer than the mirror */
+export const ready = idb().then(db => db && new Promise(res => {
+  try {
+    const g = db.transaction("kv").objectStore("kv").get("place");
+    g.onsuccess = () => res(g.result || null); g.onerror = () => res(null);
+  } catch { res(null); }
+})).then(rec => {
+  if (!rec || !(rec.rev > rev) || !rec.ctx || !rec.ctx.heads || !rec.paaths || !Array.isArray(rec.paaths.list) || !rec.paaths.list.length) { if (!rec) flushPlace(); return; }
+  paaths = rec.paaths;
+  ctx = rec.ctx; ctx.views = ctx.views || {};
+  Object.keys(ctx.heads).forEach(k => { const h = validHead(ctx.heads[k]); if (h) ctx.heads[k] = h; else delete ctx.heads[k]; });
+  if (!paathById(paaths.current)) paaths.current = paaths.list[0].id;
+  if (!validCtxId(ctx.active)) ctx.active = "free";
+  rev = rec.rev;
+  ls.set("paaths-v1", paaths); ls.set(CTX_KEY, ctx);
+  try { localStorage.setItem("gurbani-reader:rev", String(rev)); } catch {}
+  rlog("info", "store.recovered", { rev, active: ctx.active });
+}).catch(() => {});
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushPlace(); });
+window.addEventListener("pagehide", () => flushPlace());

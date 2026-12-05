@@ -11,9 +11,9 @@
    - Browser scroll anchoring is off (overflow-anchor:none) so it never
      fights our own correction. */
 
-import { getItem, peekItem, nextKey, prevKey, parseKey } from "./data.js?v=t9";
-import { esc, paNum, rlog, bus } from "./util.js?v=t9";
-import { settings } from "./store.js?v=t9";
+import { getItem, peekItem, nextKey, prevKey, parseKey } from "./data.js?v=t10";
+import { esc, paNum, rlog, bus } from "./util.js?v=t10";
+import { settings } from "./store.js?v=t10";
 
 const MAX_ITEMS = 7;             // §3.3
 const LOAD_AHEAD_SCREENS = 2;    // append/prepend when this close to an edge
@@ -164,13 +164,20 @@ export function sectionAtY(y) {
   for (const s of stream.sections) { const r = s.el.getBoundingClientRect(); if (r.bottom >= y) return s; }
   return stream.sections[stream.sections.length - 1] || null;
 }
+/* §9.3 measured once per layout, not per scroll frame */
+let lhCache = 0;
+const dropLH = () => { lhCache = 0; };
+window.addEventListener("resize", dropLH);
+bus.on("setting", dropLH);
+if (document.fonts) document.fonts.addEventListener("loadingdone", dropLH);
 export function lineHeightPx() {
-  const fs = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--reader-fs")) || 24;
+  if (lhCache) return lhCache;
   // sample a real line when one exists
   for (const s of stream.sections) {
     const p = s.el.querySelector("p.line:not(.mool) .w");
-    if (p) { const lh = parseFloat(getComputedStyle(p.parentElement).lineHeight); if (lh) return lh; }
+    if (p) { const lh = parseFloat(getComputedStyle(p.parentElement).lineHeight); if (lh) return (lhCache = lh); }
   }
+  const fs = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--reader-fs")) || 24;
   return fs * 1.75;
 }
 
@@ -314,6 +321,7 @@ export function maintain() {
 
 /* re-render every section (layout / header style change), keeping the anchor line (§3.2) */
 export function relayout(ref) {
+  dropLH();
   keepAnchor(() => {
     for (const s of stream.sections) {
       s.el.className = "item " + (stream.layout === "lines" ? "lay-lines" : stream.layout === "para" ? "lay-para" : "lay-print");

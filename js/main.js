@@ -1,13 +1,13 @@
 /* Boot. */
-import { $, rlog } from "./util.js?v=t9";
-import { BUILD, ANG_MIN, ANG_MAX, baniById } from "./config.js?v=t9";
-import { angKey, baniKey } from "./data.js?v=t9";
-import { initStream } from "./stream.js?v=t9";
-import { activeCtx, lastAngCtx } from "./store.js?v=t9";
-import * as E from "./engine.js?v=t9";
-import { initUI } from "./ui.js?v=t9";
-import "./sheets.js?v=t9";
-import { initSync } from "./sync.js?v=t9";
+import { $, rlog } from "./util.js?v=t10";
+import { BUILD, ANG_MIN, ANG_MAX, baniById } from "./config.js?v=t10";
+import { angKey, baniKey } from "./data.js?v=t10";
+import { initStream } from "./stream.js?v=t10";
+import { activeCtx, lastAngCtx, ready as placeReady, flushPlace } from "./store.js?v=t10";
+import * as E from "./engine.js?v=t10";
+import { initUI } from "./ui.js?v=t10";
+import "./sheets.js?v=t10";
+import { initSync } from "./sync.js?v=t10";
 
 try { if ("scrollRestoration" in history) history.scrollRestoration = "manual"; } catch {}
 
@@ -28,6 +28,7 @@ function readLink() {
 }
 
 async function boot() {
+  await placeReady;                                    // §5.7
   rlog("info", "boot", { build: BUILD, ctx: activeCtx(), w: innerWidth, h: innerHeight });
   initStream($("stream"));
   initUI();
@@ -39,10 +40,10 @@ async function boot() {
   }
   else await E.enterCtx(activeCtx());
   initSync();
-  if (new URLSearchParams(location.search).has("selftest")) setTimeout(() => import("./selftest.js?v=t9").then(m => m.runSelfTest()), 1500);
+  if (new URLSearchParams(location.search).has("selftest")) setTimeout(() => import("./selftest.js?v=t10").then(m => m.runSelfTest()), 1500);
 }
 
-window.addEventListener("pagehide", () => E.saveViewNow());
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") E.saveViewNow(); });
+window.addEventListener("pagehide", () => { E.saveViewNow(); flushPlace(); });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") { E.saveViewNow(); flushPlace(); } });
 
 boot().catch(e => rlog("error", "boot.fail", String(e && e.stack || e)));

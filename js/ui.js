@@ -1,17 +1,17 @@
 /* Chrome: bars, taps, quick cluster, Ang unit, player controls, island,
    appearance, font size, media session, wake lock, resize settle. */
 
-import { $, bus, fmtTime, paNum, rlog, cleanText, clamp } from "./util.js?v=t9";
-import { player } from "./audio.js?v=t9";
-import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t9";
-import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY } from "./stream.js?v=t9";
-import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t9";
-import { settings, setSetting, speedLadder, activeCtx, getHead, headKey, paathById, ctxKind } from "./store.js?v=t9";
-import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t9";
-import * as E from "./engine.js?v=t9";
+import { $, bus, fmtTime, paNum, rlog, cleanText, clamp } from "./util.js?v=t10";
+import { player } from "./audio.js?v=t10";
+import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t10";
+import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY } from "./stream.js?v=t10";
+import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t10";
+import { settings, setSetting, speedLadder, activeCtx, getHead, headKey, paathById, ctxKind } from "./store.js?v=t10";
+import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t10";
+import * as E from "./engine.js?v=t10";
 
 const body = document.body;
-const UI_SEL = ".bar, #island, #cluster, #sheet, #popup, #angUnit, #float, #toast, #scrim, .stream-status";
+const UI_SEL = ".bar, #island, #cluster, #sheet, #popup, #angUnit, #float, #toast, #scrim, .stream-status, #selftest";
 
 /* ---------- toast / float / preview pill ---------- */
 let toastT = 0;
@@ -101,12 +101,14 @@ bus.on("hist", () => paintIsland());
 export function paintIsland() {
   const calm = !anySurface() && !clusterOn;
   const on = calm && (rec.show || !rec.hasHead || !barsHidden);
-  body.classList.toggle("island-on", on);
-  $("recenterBtn").hidden = !rec.show;
-  const a = $("recArrow"); a.textContent = rec.dir < 0 ? "↑" : rec.dir > 0 ? "↓" : ""; a.hidden = !rec.dir;
-  $("undoBtn").hidden = !(on && rec.show && E.canUndo());
-  $("redoBtn").hidden = !(on && rec.show && E.canRedo());
-  $("assignBtn").hidden = ctxKind(activeCtx()) === "bani";
+  // §9.3 runs on every scroll frame: write only what changed
+  const put = (el, k, v) => { if (el[k] !== v) el[k] = v; };
+  if (body.classList.contains("island-on") !== on) body.classList.toggle("island-on", on);
+  put($("recenterBtn"), "hidden", !rec.show);
+  const a = $("recArrow"); put(a, "textContent", rec.dir < 0 ? "↑" : rec.dir > 0 ? "↓" : ""); put(a, "hidden", !rec.dir);
+  put($("undoBtn"), "hidden", !(on && rec.show && E.canUndo()));
+  put($("redoBtn"), "hidden", !(on && rec.show && E.canRedo()));
+  put($("assignBtn"), "hidden", ctxKind(activeCtx()) === "bani");
 }
 
 /* ---------- gestures: the reader's hand ---------- */

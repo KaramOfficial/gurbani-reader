@@ -6,20 +6,21 @@
      rec_free          {"glf":{...}}
      <field>_at / _by  server stamp / writer device id                  §8.2
 
-   §8.3 per-record last-writer-wins on the server stamp; a head older in
-        reading time (ts) never displaces a newer local one; the playing
-        device keeps its own place.
+   §8.3 the Paath list: last writer wins (server stamp). A head: the newest
+        in reading time (ts) wins, whichever device wrote it — this one
+        included, so a place this device pushed but lost locally comes back.
+        The playing device keeps its own place.
    §8.4 applying never moves the screen.
    §8.5 deliberate moves push after ~1.5 s, playback at most once a minute,
         pause and hide push at once; one write in flight.
    §8.6 the SDK loads only for a device that signed in before, or on tap. */
 
-import { FIREBASE, BUILD } from "./config.js?v=t9";
-import { ls, bus, rlog, paNum, esc } from "./util.js?v=t9";
-import { player } from "./audio.js?v=t9";
-import { getPaaths, applyPaathList, getHead, setHead, activeCtx, paathById } from "./store.js?v=t9";
-import * as E from "./engine.js?v=t9";
-import { showFloat } from "./ui.js?v=t9";
+import { FIREBASE, BUILD } from "./config.js?v=t10";
+import { ls, bus, rlog, paNum, esc } from "./util.js?v=t10";
+import { player } from "./audio.js?v=t10";
+import { getPaaths, applyPaathList, getHead, setHead, activeCtx, paathById } from "./store.js?v=t10";
+import * as E from "./engine.js?v=t10";
+import { showFloat } from "./ui.js?v=t10";
 
 const META_KEY = "sync-v2";
 const meta = Object.assign({ cid: null, ownerUid: null, sent: {}, seen: {} }, ls.get(META_KEY, {}) || {});
@@ -77,11 +78,11 @@ function applyDoc(data) {
     if (!isRecord(f)) continue;
     const at = stampMs(lastDoc[f + "_at"]), by = lastDoc[f + "_by"];
     if (at == null) continue;                                     // our own pending echo
-    if (by === CID) { meta.seen[f] = Math.max(meta.seen[f] || 0, at); continue; }
-    if ((meta.seen[f] || 0) >= at) continue;
     let rec; try { rec = JSON.parse(lastDoc[f]); } catch { continue; }
-    meta.seen[f] = at;
     if (f === "rec_paaths") {
+      if (by === CID) { meta.seen[f] = Math.max(meta.seen[f] || 0, at); continue; }
+      if ((meta.seen[f] || 0) >= at) continue;
+      meta.seen[f] = at;
       if (rec && Array.isArray(rec.list) && rec.list.length) { applyPaathList(rec.list); meta.sent[f] = JSON.stringify({ list: rec.list.map(p => ({ id: p.id, name: p.name })) }); }
       continue;
     }
@@ -89,7 +90,7 @@ function applyDoc(data) {
     if (ctx !== "free" && !paathById(ctx.slice(6))) continue;
     const g = rec && rec.glf; if (!g) continue;
     const local = getHead(ctx);
-    if (local && (local.ts || 0) > (g.ts || 0)) { wanted = true; continue; }      // ours is newer: republish
+    if (local && (local.ts || 0) >= (g.ts || 0)) { if ((local.ts || 0) > (g.ts || 0)) wanted = true; continue; }   // ours is as new or newer
     if (ctx === activeCtx() && !player.paused) { wanted = true; continue; }       // the playing device keeps its place
     const same = local && local.mode === g.mode && local.item === g.item && local.idx === g.idx;
     setHead(ctx, { ...g, t: g.start }, { remote: true });
@@ -102,7 +103,7 @@ function applyDoc(data) {
   if (moved) {                                                    // §8.4
     E.evaluate();
     const lbl = moved.mode === "ang" ? " · ਅੰਗ " + paNum(moved.item) : "";
-    showFloat("Your place moved on another device" + lbl, () => E.recenter(), "Go there", 9000);
+    showFloat("Your latest place" + lbl, () => E.recenter(), "Go there", 9000);
   }
 }
 

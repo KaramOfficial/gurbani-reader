@@ -10,12 +10,17 @@
    §4.3  The next segment / item is decoded ahead on request (prefetch).
    §4.4  No WebAudio, or a decode failure → stream the mp3 (approximate
          seeks). Play waits up to 2.5 s for a decode before streaming.
-   §4.5  The rate lives in one variable, re-applied on every source + play. */
+   §4.5  The rate lives in one variable. It and pitch preservation are
+         re-asserted at every point a browser may drop them: a new source
+         (load() resets playbackRate), metadata, play and "playing"; a rate
+         the element reports but we did not ask for is corrected.
+   §9.4  The WAV is built in a worker, so the main thread never runs the
+         per-sample loop; only the current and next segment are held. */
 
-import { rlog, bus } from "./util.js?v=t9";
+import { rlog, bus } from "./util.js?v=t10";
 
 const RATE = 22050;             // decode rate (the Checker's), mono
-const KEEP = 3;                 // decoded segments held (current, next, one spare)
+const KEEP = 2;                 // decoded segments held (current, next)
 const PLAY_WAIT = 2500;         // §4.4
 
 /* ---------- decode → WAV blob url ---------- */
@@ -32,10 +37,9 @@ function decodeBuffer(ab) {
     if (p && p.catch) p.catch(rej);
   });
 }
-function wavBlob(buf) {
-  const n = buf.length, ch = buf.numberOfChannels;
-  const data = new Int16Array(n);
-  const c0 = buf.getChannelData(0), c1 = ch > 1 ? buf.getChannelData(1) : null;
+/* float PCM → 16-bit mono WAV; runs inside the worker (and inline as a fallback) */
+function wavFromFloat(c0, c1, sr) {
+  const n = c0.length, data = new Int16Array(n);
   for (let i = 0; i < n; i++) {
     let v = c1 ? (c0[i] + c1[i]) * 0.5 : c0[i];
     v = v < -1 ? -1 : v > 1 ? 1 : v;
@@ -43,12 +47,34 @@ function wavBlob(buf) {
   }
   const h = new DataView(new ArrayBuffer(44));
   const str = (o, s) => { for (let i = 0; i < 4; i++) h.setUint8(o + i, s.charCodeAt(i)); };
-  const sr = buf.sampleRate;
   str(0, "RIFF"); h.setUint32(4, 36 + n * 2, true); str(8, "WAVE"); str(12, "fmt ");
   h.setUint32(16, 16, true); h.setUint16(20, 1, true); h.setUint16(22, 1, true);
   h.setUint32(24, sr, true); h.setUint32(28, sr * 2, true); h.setUint16(32, 2, true); h.setUint16(34, 16, true);
   str(36, "data"); h.setUint32(40, n * 2, true);
   return new Blob([h.buffer, data.buffer], { type: "audio/wav" });
+}
+let worker = null, wseq = 0;
+const waiting = new Map();
+function wavWorker() {
+  if (worker !== null) return worker;
+  try {
+    const src = wavFromFloat.toString() + ";onmessage=e=>{const d=e.data;postMessage({id:d.id,blob:wavFromFloat(d.c0,d.c1,d.sr)})}";
+    worker = new Worker(URL.createObjectURL(new Blob([src], { type: "text/javascript" })));
+    worker.onmessage = e => { const w = waiting.get(e.data.id); if (w) { waiting.delete(e.data.id); w(e.data.blob); } };
+    worker.onerror = () => { worker = false; waiting.forEach(w => w(null)); waiting.clear(); };
+  } catch { worker = false; }
+  return worker;
+}
+function wavBlob(buf) {
+  const copy = i => { const a = new Float32Array(buf.length); buf.copyFromChannel(a, i); return a; };
+  const c0 = copy(0), c1 = buf.numberOfChannels > 1 ? copy(1) : null, sr = buf.sampleRate;
+  const w = wavWorker();
+  if (!w) return Promise.resolve(wavFromFloat(c0, c1, sr));
+  return new Promise(res => {
+    const id = ++wseq;
+    waiting.set(id, b => res(b || wavFromFloat(c0, c1, sr)));
+    w.postMessage({ id, c0, c1, sr }, c1 ? [c0.buffer, c1.buffer] : [c0.buffer]);
+  });
 }
 export function decodeUrl(url) {
   if (!canDecode) return Promise.resolve(null);
@@ -58,7 +84,7 @@ export function decodeUrl(url) {
     const r = await fetch(url);
     if (!r.ok) throw new Error("HTTP " + r.status);
     const buf = await decodeBuffer(await r.arrayBuffer());
-    const blobUrl = URL.createObjectURL(wavBlob(buf));
+    const blobUrl = URL.createObjectURL(await wavBlob(buf));
     rlog("info", "audio.decoded", { url: url.split("/").slice(-2).join("/"), s: Math.round(buf.duration), ms: Math.round(performance.now() - t0) });
     return blobUrl;
   })).catch(e => { rlog("warn", "audio.decode.fail", { url, err: String(e && e.message || e) }); pcm.delete(url); return null; });
@@ -71,6 +97,13 @@ export function decodeUrl(url) {
   }
   return p;
 }
+/* §4.5 the one place an element's speed + pitch are set (the self-check uses it too) */
+export function setElementRate(a, r) {
+  try { a.preservesPitch = true; } catch {}
+  try { if ("webkitPreservesPitch" in a) a.webkitPreservesPitch = true; if ("mozPreservesPitch" in a) a.mozPreservesPitch = true; } catch {}
+  try { a.defaultPlaybackRate = r; if (a.playbackRate !== r) a.playbackRate = r; } catch {}
+}
+export { wavFromFloat };
 const timeout = ms => new Promise(r => setTimeout(() => r("timeout"), ms));
 
 /* ---------- the player ---------- */
@@ -78,7 +111,6 @@ class Player {
   constructor() {
     const a = new Audio();
     a.preload = "auto";
-    try { a.preservesPitch = true; a.mozPreservesPitch = true; a.webkitPreservesPitch = true; } catch {}
     this.el = a;
     this.key = null; this.segs = []; this.seg = -1;
     this.streaming = false;     // current source is the mp3 stream (no PCM)
@@ -90,6 +122,7 @@ class Player {
     this.rate = 1; this.override = null;
     this.raf = 0; this.tick = this.tick.bind(this);
     this.wire();
+    this.applyRate();
   }
   get paused() { return this.el.paused; }
   get currentTime() {
@@ -103,12 +136,17 @@ class Player {
     const el = this.el;
     el.addEventListener("loadedmetadata", () => { this.applyRate(); });
     el.addEventListener("play", () => { this.applyRate(); this.startTick(); bus.emit("audio:play"); });
+    el.addEventListener("playing", () => this.applyRate());
+    el.addEventListener("ratechange", () => {          // a rate we did not ask for (once per 0.5 s, so a clamping browser can't loop)
+      const r = this.override || this.rate;
+      if (Math.abs(this.el.playbackRate - r) > 0.001 && Date.now() - (this.rcT || 0) > 500) { this.rcT = Date.now(); this.applyRate(); }
+    });
     el.addEventListener("pause", () => { if (this.switching) return; this.stopTick(); bus.emit("audio:pause"); });
     el.addEventListener("timeupdate", () => { if (!this.switching) bus.emit("audio:progress", this.currentTime); });
     el.addEventListener("ended", () => this.onEnded());
     el.addEventListener("error", () => this.onError());
   }
-  applyRate() { const r = this.override || this.rate; try { if (this.el.playbackRate !== r) this.el.playbackRate = r; } catch {} }
+  applyRate() { setElementRate(this.el, this.override || this.rate); }
   setRate(r) { this.rate = r; if (!this.override) this.applyRate(); }
   setOverride(r) { this.override = r; this.applyRate(); }
 
@@ -146,6 +184,7 @@ class Player {
     this.streaming = !blob;
     this.el.src = blob || seg.urls[0];
     try { this.el.load(); } catch {}
+    this.applyRate();
     const go = () => {
       if (seq !== this.seq) return;
       try { this.el.currentTime = Math.max(0, off); } catch {}
@@ -222,6 +261,7 @@ class Player {
     else if (this.urlTry < seg.urls.length - 1) this.el.src = seg.urls[++this.urlTry];  // mirror failed → origin
     else { rlog("error", "audio.error", { key: this.key, code: this.el.error && this.el.error.code }); bus.emit("audio:error"); return; }
     try { this.el.load(); } catch {}
+    this.applyRate();
     this.el.addEventListener("loadedmetadata", () => { try { this.el.currentTime = at; } catch {} if (this.wantPlay) this.play(); }, { once: true });
   }
 }
