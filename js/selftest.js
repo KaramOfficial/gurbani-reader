@@ -3,12 +3,12 @@
    plays sound after a gesture) and measure what really comes out of the
    speaker path on this device. */
 
-import { getItem, angKey } from "./data.js?v=t19";
-import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t19";
-import { flushPlace } from "./store.js?v=t19";
-import { stream } from "./stream.js?v=t19";
-import { nextTap, TAP_GAP } from "./util.js?v=t19";
-import { FONT_SIZES } from "./config.js?v=t19";
+import { getItem, angKey } from "./data.js?v=t20";
+import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t20";
+import { flushPlace } from "./store.js?v=t20";
+import { stream } from "./stream.js?v=t20";
+import { nextTap, TAP_GAP } from "./util.js?v=t20";
+import { FONT_SIZES } from "./config.js?v=t20";
 
 export async function runSelfTest() {
   const out = [];
@@ -71,7 +71,7 @@ export async function runSelfTest() {
   });
   await check("§7.1 no line is wider than the screen, even at the largest text", async () => {
     const root = document.documentElement, was = root.style.getPropertyValue("--reader-fs");
-    const frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const frame = () => new Promise(r => { requestAnimationFrame(() => requestAnimationFrame(r)); setTimeout(r, 120); }); // a background tab pauses frames
     root.style.setProperty("--reader-fs", Math.max(...FONT_SIZES) + "px"); await frame();
     try {
       const W = root.clientWidth;
