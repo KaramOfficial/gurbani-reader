@@ -339,36 +339,35 @@
      auto-scroll on, bars hidden) a tap anywhere raises only this one
      small floating button — never the whole chrome. Tapping it opens
      the full bars; it fades on its own after a few seconds. */
-  /* the quick cluster: one tap during immersive playback raises these
-     three — play/pause, a tap-to-cycle speed, and the orb (controls) */
+  /* the quick cluster (§7.2): one tap during immersive playback raises it.
+     One slim paper capsule, not a stack of separate orbs: the buttons are
+     cells inside it, grouped by hairlines (play · speed | text size |
+     search · appearance · full screen | controls). The same eight fit in
+     about two thirds of the height, with room for more, and the page
+     behind keeps its width. */
   .quick{
-    position:fixed;right:16px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:42;
-    display:flex;flex-direction:column;align-items:flex-end;gap:8px;
-    opacity:0;transform:translateX(10px) scale(.92);pointer-events:none;
+    position:fixed;right:12px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:42;
+    display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px;
+    background:var(--paper);border:1px solid var(--hairline);border-radius:23px;box-shadow:var(--shadow);
+    opacity:0;transform:translateX(10px) scale(.92);transform-origin:right bottom;pointer-events:none;
     transition:opacity .25s,transform .3s cubic-bezier(.32,.72,.24,1);
   }
   body.cluster-on .quick{opacity:1;transform:none;pointer-events:auto}
-  .orb{
-    width:46px;height:46px;min-height:46px;border-radius:50%;
-    display:grid;place-items:center;
-    background:var(--paper);border:1px solid var(--hairline);box-shadow:var(--shadow);
-    color:var(--ink-soft);
+  .orb,.qc-speed{
+    width:38px;height:38px;min-width:38px;min-height:38px;border-radius:50%;
+    display:grid;place-items:center;flex:none;
+    background:transparent;border:0;color:var(--ink-soft);
+    transition:background .15s;
   }
-  .orb:active{background:var(--accent-soft)}
-  .orb svg{width:21px;height:21px}
-  .qc-speed{
-    height:46px;min-height:46px;padding:0 15px;border-radius:999px;
-    display:grid;place-items:center;
-    background:var(--paper);border:1px solid var(--hairline);box-shadow:var(--shadow);
-    color:var(--ink);font-size:15px;font-weight:650;letter-spacing:.01em;
-    font-variant-numeric:tabular-nums;
-  }
-  .qc-speed:active{background:var(--accent-soft)}
+  .orb:active,.qc-speed:active{background:var(--accent-soft)}
+  .orb svg{width:18px;height:18px}
+  .qc-speed{color:var(--ink);font-size:12px;font-weight:700;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+  .qc-sep{display:block;flex:none;width:20px;height:1px;margin:3px 0;background:var(--hairline)}
   /* jury: in the light schemes the cluster's separation was all shadow,
      which sunlight eats — give the pills the stronger hairline */
-  :root.day .quick .orb, :root.day .quick .qc-speed{border-color:rgba(74,56,28,.26)}
+  :root.day .quick{border-color:rgba(74,56,28,.26)}
   @media (prefers-color-scheme: light){
-    :root:not(.night) .quick .orb, :root:not(.night) .quick .qc-speed{border-color:rgba(74,56,28,.24)}
+    :root:not(.night) .quick{border-color:rgba(74,56,28,.24)}
   }
   /* jury: the solid pause glyph read brighter than its washed
      neighbours in night mode — one step down, same volume as the rest */
@@ -413,7 +412,7 @@
   body.island-on .recenter{transform:none;opacity:1;pointer-events:auto}
   .recenter .pg-ico{color:var(--accent);flex:none;display:flex}
   .recenter.fp-ico{width:36px;height:36px;padding:0;justify-content:center;border-radius:50%;flex:none}
-  .qc-font{font-family:"Noto Serif Gurmukhi",serif;font-size:15px;font-weight:600;color:var(--ink-soft)}
+  .qc-font{font-family:"Noto Serif Gurmukhi",serif;font-size:14px;font-weight:600;color:var(--ink-soft)}
   .quick .orb:disabled{opacity:.38}
   /* Recenter is a word, not a sign: small text, no arrow; the island's
      icon buttons share its 36px height, so the row reads as one set (§7.4) */
@@ -912,6 +911,7 @@
        the bars (the player included) are hidden, so the bottom edge
        is free, and right-anchored it stays clear of the left rail */
     .quick{flex-direction:row;align-items:center}
+    .qc-sep{width:1px;height:20px;margin:0 3px}
   }
 
 
@@ -936,8 +936,7 @@ svg{display:block}
 .fbtn .menu-ico{width:19px;height:19px}
 .ang-pill-btn{display:grid}
 .ang-pill-btn svg{width:20px;height:20px}
-.orb svg{width:19px;height:19px}
-#cPlay svg,#cBars svg{width:21px;height:21px}
+#cPlay svg,#cBars svg{width:19px;height:19px}
 .recenter .pg-ico svg{width:16px;height:16px}
 .recenter .pg-ico svg.bm{width:15px;height:15px}
 .sheet-close svg{width:16px;height:16px}
