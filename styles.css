@@ -659,6 +659,9 @@
      while pressed, with the deep-gold icon — no ring, no
      one-off size */
   .auto-btn[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent-strong)}
+  /* §12.6 a folder's loop toggle sits with the follow toggle, same language */
+  .loop-btn[hidden]{display:none}
+  .loop-btn:not([hidden]) + .auto-btn{margin-left:4px}
   /* the island's jump buttons match its icon buttons */
   #island .jump-ico svg{width:20px;height:20px}
   /* shabad skip: roomier layouts only — the small portrait
@@ -1050,3 +1053,10 @@ body.audio-loading #playBtn svg,body.audio-loading #cPlay svg{animation:gr-breat
 .fav-card.lifted{transition:box-shadow .2s;z-index:5;box-shadow:var(--shadow);cursor:grabbing}
 .fav-card.lifted .fav-grip{color:var(--accent-strong)}
 .fav-empty{text-align:center;color:var(--muted);font-size:14.5px;line-height:1.7;padding:40px 12px}
+/* §12.7 a folder's title page carries its one folder-wide action; each card's
+   download sits with its other tools */
+.fav-acts{display:flex;justify-content:center;margin:14px 0 2px}
+.fav-dl-all{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--hairline);background:var(--paper);color:var(--accent-strong);
+  border-radius:999px;padding:8px 16px 8px 13px;min-height:40px;font:600 13.5px/1 "Inter",sans-serif;cursor:pointer}
+.fav-dl-all:active{background:var(--accent-soft)}
+.fav-dl-all svg{width:17px;height:17px;flex:none}

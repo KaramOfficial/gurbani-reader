@@ -20,8 +20,8 @@
    minute of writes. Every change is also written to IndexedDB (committed per
    transaction); at boot the newer of the two (by revision) wins. */
 
-import { ls, rlog, bus, latinNum, paNum } from "./util.js?v=t23";
-import { FONT_SIZES, SPEEDS, SPEEDS_ADV, baniById } from "./config.js?v=t23";
+import { ls, rlog, bus, latinNum, paNum } from "./util.js?v=t24";
+import { FONT_SIZES, SPEEDS, SPEEDS_ADV, baniById } from "./config.js?v=t24";
 
 /* ---------- settings ---------- */
 const raw = k => ls.raw(k);
@@ -137,9 +137,9 @@ function cleanFolder(f) {
     const parts = (Array.isArray(e && e.parts) ? e.parts : []).map(cleanPart).filter(Boolean);
     return parts.length ? { id: String(e.id || "e" + Math.random().toString(36).slice(2, 9)), parts, ts: +e.ts || 0, pv: e.pv ? String(e.pv) : "" } : null;
   }).filter(Boolean);
-  return { id: String(f.id), name: String(f.name || "ਮਨਪਸੰਦ"), used: +f.used || 0, items };
+  return { id: String(f.id), name: String(f.name || "ਮਨਪਸੰਦ"), used: +f.used || 0, loop: f.loop !== false, items };
 }
-function seedFavs() { return { folders: [{ id: "f" + Date.now().toString(36), name: "ਮਨਪਸੰਦ " + paNum(1), used: 0, items: [] }] }; }
+function seedFavs() { return { folders: [{ id: "f" + Date.now().toString(36), name: "ਮਨਪਸੰਦ " + paNum(1), used: 0, loop: true, items: [] }] }; }
 let favs = ls.get("favs-v1", null);
 favs = favs && Array.isArray(favs.folders) ? { folders: favs.folders.map(cleanFolder).filter(Boolean) } : seedFavs();
 ls.set("favs-v1", favs);
@@ -151,8 +151,15 @@ function saveFavs(id) { ls.set("favs-v1", favs); bump(); bus.emit("favs", id || 
 export function addFolder() {
   let n = favs.folders.length + 1, name;
   do { name = "ਮਨਪਸੰਦ " + paNum(n++); } while (favs.folders.some(f => f.name === name));
-  const f = { id: newId("f"), name, used: Date.now(), items: [] };
+  const f = { id: newId("f"), name, used: Date.now(), loop: true, items: [] };
   favs.folders.push(f); saveFavs(f.id); return f;
+}
+/* §12.6 a folder loops by default; the choice is the folder's and syncs with it.
+   Its own event: the folder's contents did not change, so nothing re-renders */
+export function folderLoops(id) { const f = favById(id); return !f || f.loop !== false; }
+export function setFolderLoop(id, on) {
+  const f = favById(id); if (!f) return;
+  f.loop = !!on; ls.set("favs-v1", favs); bump(); bus.emit("favs:loop", id); bus.emit("dirty", "favs");
 }
 /* returns an error message, or null when renamed */
 export function renameFolder(id, name) {

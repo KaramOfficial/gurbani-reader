@@ -15,9 +15,9 @@
      scrollTo during a fling fights the fling and the text jumps. Append
      only adds below and runs at once. */
 
-import { getItem, peekItem, nextKey, prevKey, parseKey, itemPlace } from "./data.js?v=t23";
-import { esc, paNum, rlog, bus } from "./util.js?v=t23";
-import { settings } from "./store.js?v=t23";
+import { getItem, peekItem, nextKey, prevKey, parseKey, itemPlace } from "./data.js?v=t24";
+import { esc, paNum, rlog, bus } from "./util.js?v=t24";
+import { settings } from "./store.js?v=t24";
 
 const MAX_ITEMS = 7;             // §3.3
 const LOAD_AHEAD_SCREENS = 2;    // append/prepend when this close to an edge
@@ -115,10 +115,11 @@ export function sepHTML(item) {
 function headHTML(item) {
   const n = item.kind === "fav" ? new Set(item.lines.map(l => l.eid)).size : 0;
   const en = item.kind === "ang" ? "Sri Guru Granth Sahib Ji · " + item.titleEn : item.kind === "fav" ? "Favourites · " + n + " saved" : item.titleEn;
-  return `<header class="book-head"><div class="ornament" aria-hidden="true">· · ·</div><div class="pa-title">${esc(item.titlePa)}</div><div class="en-title">${esc(en)}</div>${item.location ? `<div class="loc">${esc(item.location)}</div>` : ""}<div class="rule" aria-hidden="true"></div></header>`;
+  const acts = n ? `<div class="fav-acts"><button class="fav-dl-all"><svg aria-hidden="true"><use href="#i-download"/></svg>Download folder</button></div>` : "";
+  return `<header class="book-head"><div class="ornament" aria-hidden="true">· · ·</div><div class="pa-title">${esc(item.titlePa)}</div><div class="en-title">${esc(en)}</div>${item.location ? `<div class="loc">${esc(item.location)}</div>` : ""}${acts}<div class="rule" aria-hidden="true"></div></header>`;
 }
 /* §12 a favourites folder: one card per saved entry (where it is from, how
-   many panktis, remove, drag to reorder); the panktis inside are ordinary
+   many panktis, download, remove, drag to reorder); the panktis inside are ordinary
    stream lines, so double-tap, follow-along and the camera work as anywhere */
 const GRIP = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>';
 const DEL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
@@ -127,7 +128,7 @@ function favCardHead(item, i) {
   let n = 0; const places = [];
   for (let j = i; j < item.lines.length && item.lines[j].eid === eid; j++) { n++; const p = itemPlace(item.lines[j].src.key); if (!places.includes(p)) places.push(p); }
   const where = places.length > 1 ? places[0] + " – " + places[places.length - 1].replace(/^ਅੰਗ /, "") : places[0];
-  return `<div class="fav-card" data-e="${esc(eid)}"><div class="fav-meta"><span class="fav-place">${esc(where)} · ${paNum(n)} ${n === 1 ? "ਪੰਕਤੀ" : "ਪੰਕਤੀਆਂ"}</span><span class="fav-tools"><button class="fav-del" aria-label="Remove from this folder">${DEL}</button><button class="fav-grip" aria-label="Drag to reorder">${GRIP}</button></span></div>`;
+  return `<div class="fav-card" data-e="${esc(eid)}"><div class="fav-meta"><span class="fav-place">${esc(where)} · ${paNum(n)} ${n === 1 ? "ਪੰਕਤੀ" : "ਪੰਕਤੀਆਂ"}</span><span class="fav-tools"><button class="fav-dl" aria-label="Download this as audio"><svg aria-hidden="true"><use href="#i-download"/></svg></button><button class="fav-del" aria-label="Remove from this folder">${DEL}</button><button class="fav-grip" aria-label="Drag to reorder">${GRIP}</button></span></div>`;
 }
 function sectionHTML(item, first) {
   let h = first ? headHTML(item) : sepHTML(item);

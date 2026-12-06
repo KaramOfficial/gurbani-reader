@@ -186,8 +186,11 @@ height. Re-derived whenever width, height or line height changes.
 G1 — the spoken pankti changes: glide its first row to the band top
 (skipped in paragraph flow when the new pankti starts on the previous one's
 row). G2 — within a pankti, when the spoken word's row reaches the band
-bottom: shift by exactly that much, once per row. G0 — on load/rollover:
-place without a glide.
+bottom: shift by exactly that much, once per row. G0 — on a fresh load
+(open, a seek to another file, a land): place without a glide. Audio that
+runs on by itself — into its next segment, its next clip (a favourites
+folder moving to another Ang's file), the next Ang, or a folder looping to
+its top — is never a fresh load: the page glides on with it (G1).
 
 6.3 **The reader's hand wins:** any scroll gesture suspends auto-scroll with
 no timeout. It resumes on Recenter, Play, a double-tap, an item change, or
@@ -289,7 +292,7 @@ undo history.
 
 8.2 Fields (compatible with earlier Reader builds): `rec_paaths`
 `{"list":[{id,name}]}`, `rec_ctx_<id>` `{"glf":head}`, `rec_free`
-`{"glf":head}`, `rec_favs` `{"folders":[{id,name,used,items}]}`,
+`{"glf":head}`, `rec_favs` `{"folders":[{id,name,used,loop,items}]}`,
 `rec_fctx_<id>` `{"glf":head}`, each with `<f>_at` (server time) and
 `<f>_by` (device id).
 
@@ -383,7 +386,7 @@ end on one timeline, and each range's audio is a clip of its source file
 start, so the natural pause after the last pankti is kept. So the stream,
 camera, follow-along, double-tap, Recenter, skip and the player all work on
 a folder unchanged, and playback runs through the folder as one track: it
-ends at the folder's end and never rolls into Angs. Each folder is its own
+loops at the folder's end (12.6) and never rolls into Angs. Each folder is its own
 context `fav:<id>` with its own place and view; opening, reading or playing
 a folder never moves Default, a Bani or a Paath.
 
@@ -409,8 +412,8 @@ offers Undo.
 
 12.4 **A folder on screen** is a list of cards, one per entry (the search
 result look, with full paragraphs). Each card shows where it is from (ਅੰਗ N,
-ਅੰਗ N – M, or the Bani) and how many panktis, with Remove (Undo offered) and
-a drag grip. Dragging the grip lifts the card and the others slide aside as
+ਅੰਗ N – M, or the Bani) and how many panktis, with Download (12.7), Remove
+(Undo offered) and a drag grip. Dragging the grip lifts the card and the others slide aside as
 it passes their middle; near an edge the page scrolls. The cards are
 measured once at the lift, so every move is transforms only. Drop saves the
 order. The words inside are ordinary stream lines: double-tap plays from any
@@ -422,3 +425,23 @@ carries on in the same clip without a gap (its segment is found by entry and
 offset in the rebuilt item). The self-check (11.4) builds a folder and checks
 that every line maps back to its source time, and that a whole shabad on Ang
 225 is exactly its title to its last line.
+
+12.6 **Loop.** A folder loops by default: after its last clip the player
+goes straight on to its first (a jump inside the loaded file when it is the
+same file, so there is no gap and no pause), and the page glides back up.
+The loop button sits in the player row beside the follow toggle, in the same
+look (soft fill when on), and is shown only inside a folder. The choice is
+the folder's own and syncs with it (rec_favs). With loop off, playback stops
+after the last clip.
+
+12.7 **Downloads.** Each card's download saves that entry as audio; "Download
+folder" on the folder's title page saves the whole folder as one file, in
+its current order. A download is the same clips cut out of the same mp3s:
+whole frames on the player's frame grid (4.1), starting one frame early
+(pre-roll, so it never starts after the first word), joined without
+decoding — fast, small, and the files' own sound. Only if the files differ
+in format (a fallback source) are they decoded once and joined as one WAV.
+The file is named after the folder (and the entry's Ang or Bani). The code
+loads on the first download, never at boot. The self-check cuts a clip from
+Ang 225 and checks that the mp3 lasts the clip's length (+ at most the
+pre-roll).

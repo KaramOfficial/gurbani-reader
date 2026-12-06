@@ -3,10 +3,10 @@
    What was heard is never displayed. A hit opens the pankti as a free
    reading detour — no Sehaj Paath is ever disturbed. */
 
-import { SEARCH_BASE, BUILD, baniById } from "./config.js?v=t23";
-import { esc, paNum, cleanText, rlog, debounce } from "./util.js?v=t23";
-import { angKey, baniKey } from "./data.js?v=t23";
-import * as E from "./engine.js?v=t23";
+import { SEARCH_BASE, BUILD, baniById } from "./config.js?v=t24";
+import { esc, paNum, cleanText, rlog, debounce } from "./util.js?v=t24";
+import { angKey, baniKey } from "./data.js?v=t24";
+import * as E from "./engine.js?v=t24";
 
 let matcher = null, panktis = [], shardRanges = [], shardLoaded = {}, shardPromises = {}, initPromise = null;
 let ui = null;   // { input, mic, status, results }
@@ -86,7 +86,7 @@ function render(groups, folded) {
     b.innerHTML = `<span class="sh-text">${esc(cleanText(p.t))}</span><span class="sh-meta">${esc(locLabel(r) + (others.length ? " · also in " + others.join(", ") : ""))}</span>`;
     b.onclick = () => {
       rlog("info", "search.open", { ang: r.ang, bani: r.bani, line: r.line });
-      import("./sheets.js?v=t23").then(m => m.closeSheet());
+      import("./sheets.js?v=t24").then(m => m.closeSheet());
       if (r.bani) E.openTarget(baniKey(r.bani), r.line);
       else E.openTarget(angKey(r.ang), r.line);
     };

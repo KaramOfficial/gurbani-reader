@@ -3,13 +3,13 @@
    plays sound after a gesture) and measure what really comes out of the
    speaker path on this device. */
 
-import { getItem, angKey, baniKey, buildFav } from "./data.js?v=t23";
-import { favRange } from "./engine.js?v=t23";
-import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t23";
-import { flushPlace } from "./store.js?v=t23";
-import { stream } from "./stream.js?v=t23";
-import { nextTap, TAP_GAP, islandShown } from "./util.js?v=t23";
-import { FONT_SIZES } from "./config.js?v=t23";
+import { getItem, angKey, baniKey, buildFav } from "./data.js?v=t24";
+import { favRange } from "./engine.js?v=t24";
+import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t24";
+import { flushPlace } from "./store.js?v=t24";
+import { stream } from "./stream.js?v=t24";
+import { nextTap, TAP_GAP, islandShown } from "./util.js?v=t24";
+import { FONT_SIZES } from "./config.js?v=t24";
 
 export async function runSelfTest() {
   const out = [];
@@ -118,6 +118,19 @@ export async function runSelfTest() {
     const sh = await favRange({ key: keys[0], idx: 26 }, "shabad");
     assert(sh.length === 1 && sh[0].from === 14 && sh[0].to === 40, "whole shabad on Ang 225 is " + JSON.stringify(sh));
     return f.segs.length + " clips, " + f.lines.length + " lines on their source times; shabad 14–40";
+  });
+  await check("§12.7 a download is the clip cut from its mp3", async () => {
+    const { buildAudio } = await import("./download.js?v=t24");
+    const it = await getItem(angKey(225));
+    const a = it.lines[3].start, b = it.lines[4].start;
+    const s = it.segs[0], clip = { urls: s.urls, start: 0, dur: b - a, from: (s.from || 0) + a - s.start };
+    const r = await buildAudio([clip]);
+    assert(r.ext === "mp3", "joined as " + r.ext);
+    const Off = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    const buf = await new Off(1, 1, 22050).decodeAudioData(await r.blob.arrayBuffer());
+    const extra = buf.duration - clip.dur;
+    assert(extra > -0.03 && extra < 0.12, "clip is " + buf.duration.toFixed(2) + " s, want " + clip.dur.toFixed(2));
+    return clip.dur.toFixed(2) + " s → " + buf.duration.toFixed(2) + " s mp3, " + Math.round(r.blob.size / 1024) + " KB";
   });
   await check("§3.3 stream is bounded", async () => {
     assert(stream.sections.length <= 7, stream.sections.length + " items");

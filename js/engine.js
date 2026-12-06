@@ -11,16 +11,17 @@
    4. The reader's hand always wins: any gesture cancels pending
       placements and suspends auto-scroll until they ask for it back. */
 
-import { player } from "./audio.js?v=t23";
-import { getItem, peekItem, lineAt, wordAt, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t23";
-import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t23";
-import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t23";
+import { player } from "./audio.js?v=t24";
+import { getItem, peekItem, lineAt, wordAt, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t24";
+import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t24";
+import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t24";
 import {
   settings, activeCtx, setActiveCtx, getHead, setHead, headKey, ctxForItem, lastAngCtx,
   getView, setView, clearView, validCtxId, paathById, favById, addFav,
-} from "./store.js?v=t23";
-import { bus, rlog, cleanText, previewText } from "./util.js?v=t23";
-import { baniById, BANI_CHAIN } from "./config.js?v=t23";
+  folderLoops,
+} from "./store.js?v=t24";
+import { bus, rlog, cleanText, previewText } from "./util.js?v=t24";
+import { baniById, BANI_CHAIN } from "./config.js?v=t24";
 
 export const app = {
   manualHold: false,
@@ -35,6 +36,8 @@ export const app = {
 setAnchorFn(() => zone().top + 2);
 
 /* ---------- small derived facts ---------- */
+/* §12.6 the player asks whether what it plays loops: a folder, by its own choice */
+player.loopFn = key => key.startsWith("f:") && folderLoops(key.slice(2));
 export function following() { return !player.paused && settings.autoScroll && !app.manualHold && !!player.key && ctxForItem(player.key) === activeCtx(); }
 export function headRef(ctx = activeCtx()) { const h = getHead(ctx); return h ? { key: headKey(h), idx: h.idx } : null; }
 function headFromLine(key, idx, item, t) {
@@ -327,7 +330,8 @@ export function skipSection(dir) {
 /* §9.2: the heavy work runs only when the spoken word changes */
 let gate = { key: null, from: 0, to: -1 };
 let onsetPending = true, prefetched = { item: null, seg: -1 };
-bus.on("audio:loaded", () => { onsetPending = true; gate.to = -1; });
+// a fresh load is placed without a glide (G0); audio that ran on by itself glides on (G1)
+bus.on("audio:loaded", (k, runOn) => { onsetPending = !runOn; gate.to = -1; });
 bus.on("tracker:reset", () => { gate.to = -1; });
 bus.on("audio:time", t => {
   if (app.preview && t >= app.preview.end) endPreview();
@@ -362,7 +366,7 @@ bus.on("audio:time", t => {
     const seg = player.segs[player.seg];
     if (seg && seg.start + seg.dur - t < 45 && (prefetched.item !== key || prefetched.seg !== player.seg)) {
       prefetched = { item: key, seg: player.seg };
-      if (player.seg < player.segs.length - 1) player.prefetchNextSeg();
+      if (player.nextIndex() >= 0) player.prefetchNextSeg();
       else {
         const nk = stream.mode !== "solo" ? nextKey(key) : null;
         if (nk) getItem(nk).then(it => player.prefetch(it.segs)).catch(() => {});
@@ -394,7 +398,7 @@ bus.on("audio:ended", async key => {
     if (ctx !== activeCtx()) setActiveCtx(ctx);
     setHead(ctx, headFromLine(nk, 0, item, 0));
     rlog("info", "audio.rollover", { from: key, to: nk });
-    player.load(nk, item.segs, 0, true);
+    player.load(nk, item.segs, 0, true, { runOn: true });
     ensureItem(nk);
   } catch (e) {
     bus.emit("toast", "Couldn't load the next page — check your connection, then tap play.");

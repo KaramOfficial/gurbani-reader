@@ -22,7 +22,7 @@
          every point a browser may drop them (a new source resets
          playbackRate), and a rate we did not ask for is corrected. */
 
-import { rlog, bus } from "./util.js?v=t23";
+import { rlog, bus } from "./util.js?v=t24";
 
 const KEEP = 3;                 // fetched segments held (current, next, one spare)
 const PLAY_WAIT = 2500;         // §4.4
@@ -187,7 +187,7 @@ export function settleRate(a, r, reapply) {
   try { a.playbackRate = 1; } catch {}
   setTimeout(reapply, 60);
 }
-export { wavFromFloat, gridOf, snap, mseSource };
+export { wavFromFloat, gridOf, snap, mseSource, decodeBuffer };
 export const usesMse = () => mseOk;
 const timeout = ms => new Promise(r => setTimeout(() => r("timeout"), ms));
 
@@ -269,21 +269,26 @@ class Player {
     const left = (end - (this.el.currentTime || 0)) / (this.el.playbackRate || 1);
     this.clipT = setTimeout(() => { if (!this.clipCheck()) this.armClip(); }, Math.max(0, left * 1000 - 8));
   }
-  /* on to the next segment: a jump inside the loaded file when it is the same file */
+  /* on to the next segment: a jump inside the loaded file when it is the same
+     file. After the last one an item that loops (§12.6) goes on to its first */
+  get loops() { return !!(this.loopFn && this.key && this.loopFn(this.key)); }
+  nextIndex() { return this.seg + 1 < this.segs.length ? this.seg + 1 : this.loops && this.segs.length ? 0 : -1; }
   nextSeg() {
     clearTimeout(this.clipT);
-    const n = this.segs[this.seg + 1];
+    const i = this.nextIndex(), n = this.segs[i];
     if (!n) { this.atEnd = true; try { this.el.pause(); } catch {} this.stopTick(); bus.emit("audio:ended", this.key); return; }
     const cur = this.segs[this.seg];
     if (cur && n.urls[0] === cur.urls[0] && this.kind) {
-      this.seg++;
+      this.seg = i;
       const at = (n.from || 0);
       if (Math.abs((this.el.currentTime || 0) - at) > 0.06) { try { this.el.currentTime = snap(at, this.grid); } catch {} }
+      if (this.el.paused) this.play();             // the file had played to its end
       this.armClip();
       bus.emit("audio:time", this.currentTime);
       return;
     }
-    this.setSource(this.seg + 1, 0, true);
+    this.runOn = true;
+    this.setSource(i, 0, true);
   }
 
   segAt(t) {
@@ -322,7 +327,7 @@ class Player {
       this.switching = false;
       this.applyRate();
       bus.emit("audio:loading", false);
-      bus.emit("audio:loaded", this.key);
+      bus.emit("audio:loaded", this.key, this.runOn); this.runOn = false;
       bus.emit("audio:time", this.currentTime);
       bus.emit("audio:progress", this.currentTime);
       if (this.wantPlay) this.play();
@@ -340,7 +345,10 @@ class Player {
   }
 
   /* load an item (segs = [{urls,start,dur}]) at global position t */
-  load(key, segs, t = 0, play = false) {
+  /* runOn: the audio ran on by itself (next segment, next page), so the
+     page should glide on with it — not be re-placed like a fresh start */
+  load(key, segs, t = 0, play = false, { runOn = false } = {}) {
+    this.runOn = runOn;
     this.key = key; this.segs = segs || []; this.seg = -1;
     const i = this.segAt(t);
     this.setSource(i, t - this.segs[i].start, play);
@@ -357,6 +365,7 @@ class Player {
     bus.emit("audio:progress", t);
   }
   seek(t) {
+    this.runOn = false;
     if (!this.segs.length) return;
     t = Math.max(0, Math.min(t, this.duration - 0.05));
     if (this.seg < 0 && !this.switching) { this.pendingAt = t; bus.emit("audio:time", t); bus.emit("audio:progress", t); return; }
@@ -391,13 +400,13 @@ class Player {
   pause() { this.wantPlay = false; try { this.el.pause(); } catch {} if (this.switching) { this.seq++; this.switching = false; bus.emit("audio:loading", false); bus.emit("audio:pause"); } }
 
   /* §4.3: fetch what comes next — the next segment here, or another item's first */
-  prefetchNextSeg() { const n = this.segs[this.seg + 1]; if (n) source(n.urls[0]); }
+  prefetchNextSeg() { const n = this.segs[this.nextIndex()]; if (n) source(n.urls[0]); }
   prefetch(segs) { if (segs && segs[0]) source(segs[0].urls[0]); }
   warm(segs, t = 0) { if (!segs || !segs.length) return; let i = 0; while (i < segs.length - 1 && t >= segs[i + 1].start) i++; source(segs[i].urls[0]); }
 
   onEnded() {
     if (this.atEnd) { this.atEnd = false; return; }                                        // a last clip already ended it
-    if (this.seg < this.segs.length - 1) { this.nextSeg(); return; }   // §4.2
+    if (this.nextIndex() >= 0) { this.nextSeg(); return; }   // §4.2, §12.6
     this.stopTick();
     bus.emit("audio:ended", this.key);
   }

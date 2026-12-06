@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- reader-build:t23 -->
+<!-- reader-build:t24 -->
 <html lang="pa">
 <head>
 <meta charset="utf-8" />
@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Gurmukhi:wght@400;500;600;700&family=Noto+Serif+Gurmukhi:wght@500;600;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="styles.css?v=t23" />
+<link rel="stylesheet" href="styles.css?v=t24" />
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -41,6 +41,8 @@
     <symbol id="i-chev-l" viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-chev-r" viewBox="0 0 24 24"><path d="M9.5 5.5 16 12l-6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+    <symbol id="i-loop" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2.5 20.5 6 17 9.5"/><path d="M3.5 11.5V10a4 4 0 0 1 4-4h13"/><path d="M7 21.5 3.5 18 7 14.5"/><path d="M20.5 12.5V14a4 4 0 0 1-4 4h-13"/></g></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="m7 10.5 5 5 5-5"/><path d="M5 19.5h14"/></g></symbol>
     <symbol id="i-mic" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></g></symbol>
   </defs>
 </svg>
@@ -94,6 +96,7 @@
       <button class="play-btn" id="playBtn" aria-label="Play"><svg><use href="#i-play" id="playUse"/></svg></button>
       <button class="skip-btn" id="fwd5" aria-label="Forward 5 seconds"><svg><use href="#i-fwd5"/></svg></button>
       <button class="skip-btn sec-btn" id="nextSecBtn" aria-label="Next shabad" title="Next shabad"><svg><use href="#i-nextsec"/></svg></button>
+      <button class="skip-btn auto-btn loop-btn" id="loopBtn" aria-label="Loop this folder" aria-pressed="true" title="Loop — play the folder again from the top" hidden><svg><use href="#i-loop"/></svg></button>
       <button class="skip-btn auto-btn" id="autoBtn" aria-label="Auto-scroll with audio" aria-pressed="true" title="Auto-scroll — follow the audio"><svg><use href="#i-scroll"/></svg></button>
       <div class="now-playing" id="nowPlaying"><span class="np-title" id="npTitle"></span><small id="playerHint">Double-tap a word to listen from there</small></div>
     </div>
@@ -129,6 +132,6 @@
 <div class="pv-toast msg-toast" id="toast" role="status"></div>
 <div class="pv-toast" id="pvPill" role="status"></div>
 
-<script type="module" src="js/main.js?v=t23"></script>
+<script type="module" src="js/main.js?v=t24"></script>
 </body>
 </html>
