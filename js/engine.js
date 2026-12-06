@@ -9,19 +9,21 @@
       a cancellable verify pass, and a landing token so stale async work
       (a slow fetch, a late verify) can never move the page afterwards.
    4. The reader's hand always wins: any gesture cancels pending
-      placements and suspends auto-scroll until they ask for it back. */
+      placements and holds auto-scroll; once the page is still, a glance
+      (spoken line still on screen) glides back, a real departure waits
+      for Recenter (§6.3). */
 
-import { player } from "./audio.js?v=t40";
-import { getItem, peekItem, lineAt, wordAt, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t40";
-import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t40";
-import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t40";
+import { player } from "./audio.js?v=t41";
+import { getItem, peekItem, lineAt, wordAt, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t41";
+import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t41";
+import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t41";
 import {
   settings, activeCtx, setActiveCtx, getHead, setHead, headKey, ctxForItem, lastAngCtx,
   getView, setView, clearView, validCtxId, paathById, favById, addFav,
   folderLoops, REVIEW, reviewEntryOf,
-} from "./store.js?v=t40";
-import { bus, rlog, cleanText, previewText } from "./util.js?v=t40";
-import { baniById, BANI_CHAIN } from "./config.js?v=t40";
+} from "./store.js?v=t41";
+import { bus, rlog, cleanText, previewText } from "./util.js?v=t41";
+import { baniById, BANI_CHAIN } from "./config.js?v=t41";
 
 export const app = {
   manualHold: false,
@@ -439,8 +441,6 @@ export function evaluate() {
     else if (!rendered) show = true;
     else { show = !lineInZone(ref.key, ref.idx); dir = lineDirection(ref.key, ref.idx); }
   }
-  // hand scrolled back to the spoken line: the hold releases itself
-  if (app.manualHold && !player.paused && ref && rendered && lineInZone(ref.key, ref.idx)) { app.manualHold = false; trackerReset(); show = false; }
   bus.emit("recenter", { show, dir: rendered ? dir : 0, hasHead: !!ref });
 }
 
@@ -462,11 +462,34 @@ export async function recenter() {
   evaluate();
 }
 
-/* ---------- the reader's hand ---------- */
+/* ---------- the reader's hand (§6.3) ----------
+   A scroll gesture takes the page: auto-scroll holds, and nothing pulls the
+   page back while the hand is on it (finger down, wheel turning, momentum
+   still running). Only once the page has been still for SETTLE_MS does the
+   hold decide: if the spoken line is still on screen the reader only
+   glanced away, so the page glides back and follows again; if it has left
+   the screen, the hold stays and Recenter brings it back. */
+const SETTLE_MS = 1200;
+let settleT = 0, handDown = false;
+function armSettle() { clearTimeout(settleT); settleT = app.manualHold ? setTimeout(settle, SETTLE_MS) : 0; }
+export function setHandDown(v) { handDown = v; if (!v) armSettle(); }
+export function handMoved() { if (app.manualHold) armSettle(); }   // any scroll frame while held
+function settle() {
+  settleT = 0;
+  if (!app.manualHold || handDown || player.paused || !settings.autoScroll) return;
+  const h = getHead(); if (!h) return;
+  const key = headKey(h), el = lineEl(key, h.idx);
+  if (!el || !player.key || ctxForItem(player.key) !== activeCtx()) return;
+  const t = lineTop(el), lh = zone().lh;
+  if (t < -lh || t > vh()) return;                                // gone too far: Recenter's job
+  app.manualHold = false; trackerReset();
+  placeLine(key, h.idx, { smooth: true, done: () => evaluate() });
+  evaluate();
+}
 export function userGesture() {
   cancelLanding();
   clearMark();
-  if (!player.paused && settings.autoScroll) { app.manualHold = true; stopGlide(); }
+  if (!player.paused && settings.autoScroll) { app.manualHold = true; stopGlide(); armSettle(); }
   evaluateSoon();
 }
 

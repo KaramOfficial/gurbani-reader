@@ -3,13 +3,13 @@
    plays sound after a gesture) and measure what really comes out of the
    speaker path on this device. */
 
-import { getItem, angKey, baniKey, buildFav } from "./data.js?v=t40";
-import { favRange } from "./engine.js?v=t40";
-import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t40";
-import { flushPlace, favById, REVIEW, renameFolder, removeFolder } from "./store.js?v=t40";
-import { stream } from "./stream.js?v=t40";
-import { nextTap, TAP_GAP, islandShown } from "./util.js?v=t40";
-import { FONT_SIZES } from "./config.js?v=t40";
+import { getItem, angKey, baniKey, buildFav } from "./data.js?v=t41";
+import { favRange } from "./engine.js?v=t41";
+import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t41";
+import { flushPlace, favById, REVIEW, renameFolder, removeFolder } from "./store.js?v=t41";
+import { stream } from "./stream.js?v=t41";
+import { nextTap, TAP_GAP, islandShown } from "./util.js?v=t41";
+import { FONT_SIZES } from "./config.js?v=t41";
 
 export async function runSelfTest() {
   const out = [];
@@ -129,7 +129,7 @@ export async function runSelfTest() {
     return r.items.length + " to review";
   });
   await check("§12.7 a download is the clip cut from its mp3", async () => {
-    const { buildAudio } = await import("./download.js?v=t40");
+    const { buildAudio } = await import("./download.js?v=t41");
     const it = await getItem(angKey(225));
     const a = it.lines[3].start, b = it.lines[4].start;
     const s = it.segs[0], clip = { urls: s.urls, start: 0, dur: b - a, from: (s.from || 0) + a - s.start };

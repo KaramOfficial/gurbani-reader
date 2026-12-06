@@ -255,9 +255,13 @@ runs on by itself — into its next segment, its next clip (a favourites
 folder moving to another Ang's file), the next Ang, or a folder looping to
 its top — is never a fresh load: the page glides on with it (G1).
 
-6.3 **The reader's hand wins:** any scroll gesture suspends auto-scroll with
-no timeout. It resumes on Recenter, Play, a double-tap, an item change, or
-when the reader scrolls the spoken line back into the band.
+6.3 **The reader's hand wins:** any scroll gesture holds auto-scroll, and
+nothing pulls the page back while the hand is on it — finger down, wheel
+turning, or momentum still running. Once the page has been still for 1.2 s
+the hold decides: if the spoken line is **still on screen** the reader only
+glanced away, so the page glides back and follows again; if it has **left
+the screen**, the hold stays (no timeout) and Recenter brings it back. Play,
+a double-tap and an item change also end the hold.
 
 6.4 **Recenter** is needed when the head is out of the band, and lands it
 in one tap, gliding when near. Its button is on the island (7.4).

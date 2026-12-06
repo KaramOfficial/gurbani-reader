@@ -1,14 +1,14 @@
 /* Chrome: bars, taps, quick cluster, Ang unit, player controls, island,
    appearance, font size, media session, wake lock, resize settle. */
 
-import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t40";
-import { player } from "./audio.js?v=t40";
-import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t40";
-import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact } from "./stream.js?v=t40";
-import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t40";
-import { settings, setSetting, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW } from "./store.js?v=t40";
-import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t40";
-import * as E from "./engine.js?v=t40";
+import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t41";
+import { player } from "./audio.js?v=t41";
+import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t41";
+import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact } from "./stream.js?v=t41";
+import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t41";
+import { settings, setSetting, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW } from "./store.js?v=t41";
+import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t41";
+import * as E from "./engine.js?v=t41";
 
 const body = document.body;
 const UI_SEL = ".bar, #island, #cluster, #sheet, #popup, #angUnit, #float, #toast, #scrim, .stream-status, #selftest, .fav-tools, .fav-acts, .fav-fold, .fav-pv";
@@ -165,7 +165,8 @@ export function paintIsland() {
 let lastGesture = -Infinity, touchY = null;
 function handActive() { return performance.now() - lastGesture < 450; }
 function gesture() { lastGesture = performance.now(); E.userGesture(); }
-window.addEventListener("touchstart", e => { touchY = e.touches[0] ? e.touches[0].clientY : null; }, { passive: true });
+window.addEventListener("touchstart", e => { touchY = e.touches[0] ? e.touches[0].clientY : null; E.setHandDown(true); }, { passive: true });
+["touchend", "touchcancel"].forEach(ev => window.addEventListener(ev, e => { if (!e.touches.length) E.setHandDown(false); }, { passive: true }));
 window.addEventListener("touchmove", e => {
   if (e.target.closest && e.target.closest("#sheet, #popup, .fav-grip")) return;
   const y = e.touches[0] ? e.touches[0].clientY : null;
@@ -186,6 +187,7 @@ function onScrollFrame() {
     else if (dy < -8 && barsHidden && !anySurface()) setBars(true, { auto: true });
   }
   trackView();
+  if (dy) E.handMoved();                       // §6.3 momentum keeps the hand's hold alive
   E.evaluate();
   clearTimeout(scrollIdle);
   scrollIdle = setTimeout(() => { if (!E.following()) E.scheduleViewSave(); }, 250);
@@ -475,7 +477,7 @@ document.addEventListener("click", e => {
   const fid = cardFolder(b); if (!fid) return;
   const card = b.closest(".fav-card");
   const ui = { progress: t => showFloat(t, null, null, 0), done: t => showFloat(t, null, null, 3500), fail: t => { hideFloat(); toast(t, 4500); } };
-  import("./download.js?v=t40").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
+  import("./download.js?v=t41").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
 });
 /* the grip lifts its card; the others slide aside as it passes their middle;
    cards are measured once at the lift, so every move is transforms only */
