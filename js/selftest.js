@@ -3,13 +3,13 @@
    plays sound after a gesture) and measure what really comes out of the
    speaker path on this device. */
 
-import { getItem, angKey, baniKey, buildFav } from "./data.js?v=t35";
-import { favRange } from "./engine.js?v=t35";
-import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t35";
-import { flushPlace, favById, REVIEW, renameFolder, removeFolder } from "./store.js?v=t35";
-import { stream } from "./stream.js?v=t35";
-import { nextTap, TAP_GAP, islandShown } from "./util.js?v=t35";
-import { FONT_SIZES } from "./config.js?v=t35";
+import { getItem, angKey, baniKey, buildFav } from "./data.js?v=t36";
+import { favRange } from "./engine.js?v=t36";
+import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t36";
+import { flushPlace, favById, REVIEW, renameFolder, removeFolder } from "./store.js?v=t36";
+import { stream } from "./stream.js?v=t36";
+import { nextTap, TAP_GAP, islandShown } from "./util.js?v=t36";
+import { FONT_SIZES } from "./config.js?v=t36";
 
 export async function runSelfTest() {
   const out = [];
@@ -79,7 +79,7 @@ export async function runSelfTest() {
     assert(!islandShown({ ...base, need: false, called: true }), "shown with the bars away and nothing to recenter");
     return "hand-reading, called, with bars, behind sheets: all right";
   });
-  await check("§7.1 no line is wider than the screen, even at the largest text", async () => {
+  await check("§3.4 no line is wider than the screen, even at the largest text", async () => {
     const root = document.documentElement, was = root.style.getPropertyValue("--reader-fs");
     const frame = () => new Promise(r => { requestAnimationFrame(() => requestAnimationFrame(r)); setTimeout(r, 120); }); // a background tab pauses frames
     root.style.setProperty("--reader-fs", Math.max(...FONT_SIZES) + "px"); await frame();
@@ -95,7 +95,7 @@ export async function runSelfTest() {
       return document.querySelectorAll("#stream .w, #stream .p").length + " words fit at " + Math.max(...FONT_SIZES) + " px, worst case included";
     } finally { document.querySelectorAll("#stream [data-probe]").forEach(p => p.remove()); if (was) root.style.setProperty("--reader-fs", was); else root.style.removeProperty("--reader-fs"); }
   });
-  await check("§12 a favourites folder plays its panktis as one track", async () => {
+  await check("§12.1 a favourites folder plays its panktis as one track", async () => {
     const keys = [angKey(225), angKey(226), baniKey("japji")];
     const items = {}; for (const k of keys) items[k] = await getItem(k);
     const folder = { id: "selftest", name: "t", items: [
@@ -125,10 +125,11 @@ export async function runSelfTest() {
     assert(renameFolder(REVIEW, "x") && r.name === "Review", "Review could be renamed");
     assert(removeFolder(REVIEW) === null && favById(REVIEW), "Review could be deleted");
     assert(!document.querySelector("#player #loopBtn") && document.querySelector("#island #loopBtn"), "the loop button is not on the island");
+    assert(![...document.querySelectorAll("#island > button")].some(b => b.hidden), "an island button is hidden instead of folded (§7.4)");
     return r.items.length + " to review";
   });
   await check("§12.7 a download is the clip cut from its mp3", async () => {
-    const { buildAudio } = await import("./download.js?v=t35");
+    const { buildAudio } = await import("./download.js?v=t36");
     const it = await getItem(angKey(225));
     const a = it.lines[3].start, b = it.lines[4].start;
     const s = it.segs[0], clip = { urls: s.urls, start: 0, dur: b - a, from: (s.from || 0) + a - s.start };

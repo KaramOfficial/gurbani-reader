@@ -8,7 +8,52 @@ of them is a bug — fix whichever is wrong in the same commit. The old corpus
 Live: https://karamofficial.github.io/gurbani-reader/ · Data:
 https://karamofficial.github.io/gurbani-checker/
 
+**Where a rule goes.** Each thing is specified in exactly one place; every
+other mention is a pointer (`see 7.4`), never a second description that can
+drift. Behaviour lives here; the look lives in the stylesheet, and only the
+look that carries meaning is written down (vishraam colours, what a folded
+button does). Rule numbers are stable because the code cites them: a new
+rule takes the next free number in its section, a moved rule leaves no gap
+that is reused, and the citations move with it in the same commit.
+
+| Section | Holds |
+|---|---|
+| 0 Principles | what every change must keep |
+| 1 Content · 2 Data | what is shown, where it comes from |
+| 3 Stream · 4 Audio · 5 Place · 6 Camera | the reading engine |
+| 7 Interface | chrome, taps, the island, menus, appearance |
+| 8 Sync · 9 Performance | across devices, within budget |
+| 10 Removed · 11 Build | what is gone on purpose, how it ships |
+| 12 Favourites | folders, Review, loop, downloads |
+
 ---
+
+## 0. Principles
+
+Every change is checked against these. A fix that breaks one is the wrong
+fix: change the design so the case is covered, never patch around it.
+
+0.1 **True to the dataset.** Text, names (1.1), timings and audio are the
+source's own; nothing is coined, re-timed or re-encoded.
+
+0.2 **Snappy, always.** Nothing on a scroll frame or an audio frame does
+work it doesn't need (9.2, 9.3); nothing slow sits on the boot path (9.1).
+No feature is worth a dropped frame.
+
+0.3 **The page belongs to the reader.** The pankti under the eye never moves
+on its own (3.2, 9.5); the hand beats auto-scroll (6.3); taps belong to the
+reader, not the browser (7.2).
+
+0.4 **The UI appears only when called** (7.1), and comes and goes as one:
+no control appears, leaves or jumps on its own. A control that isn't wanted
+right now folds in place among its neighbours (7.4), it doesn't pop.
+
+0.5 **Your place is never lost**: durable on the device (5.7), synced where
+it should be (8), and moved only by a deliberate act (5.2).
+
+0.6 **One thing, one way.** A folder is an item (12.1), Review is a folder
+(12.9), a download is the player's own clip (12.7): new features reuse the
+engine instead of growing a parallel one.
 
 ## 1. Content
 
@@ -24,7 +69,7 @@ marks) are tappable.
 
 1.3 **Vishraams: the symbol is hidden, the word is coloured** — `;` large
 `#A0728E`, `,` medium `#C9A634`, `.` small `#D18D5B` (the day palette
-adjusts the shade; Night uses its own hues, 7.7).
+adjusts the shade; at Night they are shades of the ink, 7.7).
 
 1.4 **Gurmukhi digits** for every Ang number in the UI (ਅੰਗ ੧੬੫).
 
@@ -75,6 +120,17 @@ Browser scroll anchoring is off so it cannot fight this.
 3.3 **Bounded:** at most 7 items stay in the stream; the farthest item on
 the side away from the reader is removed (with 3.2). Lines are addressed by
 (item, line index) only.
+
+3.4 **Every line fits the screen.** The page is never wider than the screen
+(`overflow-x: clip` on html and body): a wider page opens zoomed in on
+phones, with the bars cut off. A verse number (॥੨॥੬੬॥੮੯॥) stays glued to
+the word before it, so a ॥ never starts a line, but the glue gives way when
+the pair doesn't fit (`overflow-wrap: anywhere` on the line), and a long
+number may break after an inner ॥. The reading size is capped at (screen
+width − 64 px) ÷ 6, because the widest word in Gurbani
+(ਨਿਰਗੁਣਿਆਰਿਆ) is 5.9 em; only phones under ~350 px ever see the cap. The self-check (11.4)
+renders the stream at the largest text size, plus that worst word glued to
+a long verse number, and fails if anything runs past the edge.
 
 ## 4. Audio
 
@@ -162,8 +218,8 @@ focus band and its offset are remembered per context, so a refresh returns
 to the same screen. Following playback clears it.
 
 5.5 **Undo/Redo:** every deliberate jump records the line left behind;
-three per context, on this device only, never synced. Undo/Redo show only
-with Recenter. Keys: Ctrl/⌘+Z, Ctrl/⌘+Shift+Z, Ctrl+Y.
+three per context, on this device only, never synced. Their buttons are on
+the island, beside Recenter (7.4). Keys: Ctrl/⌘+Z, Ctrl/⌘+Shift+Z, Ctrl+Y.
 
 5.6 Settings (text size, speed, layout, appearance, highlight, auto-scroll,
 advanced) persist per device and never sync.
@@ -196,9 +252,8 @@ its top — is never a fresh load: the page glides on with it (G1).
 no timeout. It resumes on Recenter, Play, a double-tap, an item change, or
 when the reader scrolls the spoken line back into the band.
 
-6.4 **Recenter** appears when the head is out of the band and lands it in
-one tap, gliding when near. It is a small text pill, no arrow, and the
-island's icon buttons share its 36px height, so the row stays compact.
+6.4 **Recenter** is needed when the head is out of the band, and lands it
+in one tap, gliding when near. Its button is on the island (7.4).
 
 6.5 **Layout changes are non-events:** rotation, font size, layout switch
 and webfont arrival re-place the active line (or the reader's own line
@@ -213,16 +268,7 @@ cluster, island): a tap on the page toggles it, a forward scroll puts the
 bars away, playback hides it by itself (bars after 3 s, the island 1.5 s
 later), and a double-tap goes immersive at once (7.2). It is class flips and
 timers only, nothing that measures layout, so it never costs a frame.
-The page is never wider than the screen (`overflow-x: clip` on html and
-body): a wider page opens zoomed in on phones, with the bars cut off. A verse
-number (॥੨॥੬੬॥੮੯॥) stays glued to the word before it, so a ॥ never starts a
-line, but the glue gives way when the pair doesn't fit (`overflow-wrap:
-anywhere` on the line), and a long number may break after an inner ॥. The
-reading size is capped at (screen width − 64 px) ÷ 6, because the widest word
-in Gurbani (ਨਿਰਗੁਣਿਆਰਿਆ) is 5.9 em; only phones under ~350 px ever see the
-cap. The self-check (11.4) renders the stream at the largest text size, plus
-that worst word glued to a long verse number, and fails if anything runs past
-the edge.
+(Line fitting, once here, is 3.4.)
 
 7.2 **Tap model:** 1 tap = soft feedback + toggles the chrome; 2 taps = play
 from that word and, with auto-scroll on, go immersive at once (bars,
@@ -247,24 +293,45 @@ appearance, fullscreen, bars) for 5 s.
 7.3 **Ang unit:** the floating ਅੰਗ pill with ‹ › chevrons; tapping the pill
 opens Go to Ang (number + −1/+1). It flashes on every arrival.
 
-7.4 **Island:** Recenter in the middle, the Sehaj Paath button and the
-save bookmark beside it, Undo/Redo at the ends when available. The bookmark
-opens **Save this pankti**: the pankti (the spoken one, else the one at the
-top of the reading zone), the Sehaj Paaths (make it a Paath's resume point;
-Ang panktis only; the notice "<Paath> set to ਅੰਗ N" offers Undo, which puts
-back the place it replaced — Ang 1 for a Paath never begun — stamped as the
-newest place so it syncs like any other), and below them the favourites folders (§12.3). It is
-chrome like the bars: on screen while the bars are, or while **called**. It
-is called when Recenter first becomes needed (the spoken line leaves the
-band), when the chrome is raised, and when the reader touches it; the call
-lapses 4.5 s later (1.5 s after the bars' own auto-hide). So reading by hand
-away from the spoken line shows Recenter once, then lets the page be; a tap
-brings it back, and a tap that puts the chrome away takes it too. Hidden
-behind any sheet and the quick cluster; always on while there is no place
-yet. The self-check (11.4) drives this rule. The island comes and goes as
-one: when it hides, Recenter and the jumps fade with the rest and settle only
-after the fade; while it stays, they fold in or out in place and the
-neighbours glide together, never jump.
+7.4 **Island:** the one row of floating controls, above the player. Every
+button on it is listed here, with when it is present:
+
+| Button | Present when |
+|---|---|
+| Undo jump | Recenter is, and there is a jump to undo (5.5) |
+| Sehaj Paath (book) | always; opens the Paath switcher |
+| **Recenter** | the head is out of the band (6.4) |
+| Save (bookmark) | outside a folder |
+| Loop | inside a folder (Review too), once its audio has started (12.6) |
+| Redo jump | Recenter is, and there is a jump to redo (5.5) |
+
+Recenter is a small text pill (no arrow); the icon buttons are circles of
+the same 36 px height, so the row reads as one set. A button that isn't
+present **folds**: no width, its gap given back, so its neighbours glide
+together; it is never `hidden`, and a new island button joins the same
+presence table in ui.js. The self-check fails if any island button is hidden
+instead of folded.
+
+**Save this pankti** (the bookmark): the pankti (the spoken one, else the one
+at the top of the reading zone), the Sehaj Paaths (make it a Paath's resume
+point; Ang panktis only; the notice "<Paath> set to ਅੰਗ N" offers Undo,
+which puts back the place it replaced — Ang 1 for a Paath never begun —
+stamped as the newest place so it syncs like any other), and below them the
+favourites folders (12.3).
+
+**When it shows.** It is chrome like the bars (7.1): on screen while the bars
+are, or while **called**. It is called when Recenter first becomes needed
+(the spoken line leaves the band), when the chrome is raised, and when the
+reader touches it; the call lapses 4.5 s later (1.5 s after the bars' own
+auto-hide). So reading by hand away from the spoken line shows Recenter once,
+then lets the page be; a tap brings it back, and a tap that puts the chrome
+away takes it too. Hidden behind any sheet and the quick cluster; always on
+while there is no place yet. The self-check (11.4) drives this rule.
+
+**It comes and goes as one.** When the island hides, every button fades with
+it and the folds settle only after the fade; while it stays, buttons fold in
+or out in place; when it arrives, they are already in place under the
+fade-in. Nothing on it ever leaves ahead of the rest.
 
 7.5 **Menu:** Display (text size, layout Lines / Paragraph / Print per size
 class, paragraph header style, appearance + night falloff), Reading
@@ -381,9 +448,10 @@ the Checker repo and commit `reader/` with it.
 `/_gc` — a symlink to a Checker checkout — so data changes can be tried
 before they are pushed.
 
-11.4 Self-check: open the app with `?selftest` to run the built-in checks
-(data, vishraam render, which audio path this browser uses, stream bounds,
-durable place). A button then measures on the device itself: it seeks to
+11.4 Self-check: open the app with `?selftest` to run the built-in checks.
+Each is named by the rule it guards: 1.3, 1.5, 2.1, 3.3, 3.4, 4.1 (audio
+path), 5.7, 7.2, 7.4, 12.1, 12.7, 12.9. A rule that can break silently gets
+a check when it is written. A button then measures on the device itself: it seeks to
 three word starts the way the player does and compares the audio heard
 with the decoded reference (pass: within 5 ms), and plays a 440 Hz tone at
 1.5× through the same kind of source (440 Hz = natural, 660 Hz = raised).
@@ -448,9 +516,9 @@ that every line maps back to its source time, and that a whole shabad on Ang
 goes straight on to its first (a jump inside the loaded file when it is the
 same file, so there is no gap and no pause), and the page glides back up.
 Inside a folder (Review included) the island's save bookmark gives way to
-the loop button — a folder needs no saving — shown once the folder's audio
-has started (playing, or paused partway); soft gold fill when on, a plain
-ring with a muted icon when off. The choice is
+the loop button — a folder needs no saving — once the folder's audio has
+started (playing, or paused partway; presence and folding: 7.4); soft gold
+fill when on, a plain ring with a muted icon when off. The choice is
 the folder's own and syncs with it (rec_favs). With loop off, playback stops
 after the last clip.
 

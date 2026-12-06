@@ -1,14 +1,14 @@
 /* Chrome: bars, taps, quick cluster, Ang unit, player controls, island,
    appearance, font size, media session, wake lock, resize settle. */
 
-import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t35";
-import { player } from "./audio.js?v=t35";
-import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t35";
-import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact } from "./stream.js?v=t35";
-import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t35";
-import { settings, setSetting, speedLadder, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW } from "./store.js?v=t35";
-import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t35";
-import * as E from "./engine.js?v=t35";
+import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t36";
+import { player } from "./audio.js?v=t36";
+import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t36";
+import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact } from "./stream.js?v=t36";
+import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t36";
+import { settings, setSetting, speedLadder, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW } from "./store.js?v=t36";
+import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t36";
+import * as E from "./engine.js?v=t36";
 
 const body = document.body;
 const UI_SEL = ".bar, #island, #cluster, #sheet, #popup, #angUnit, #float, #toast, #scrim, .stream-status, #selftest, .fav-tools, .fav-acts, .fav-fold, .fav-pv";
@@ -115,6 +115,7 @@ function trackView() {
    the chrome is raised, and when the reader touches the island; it lapses
    ISLAND_MS later, so reading by hand never keeps it pinned on screen. */
 let rec = { show: false, dir: 0, hasHead: false };
+let loopFor = null;                                  // the folder whose audio has played since it was opened (§12.6)
 let islandCalled = false, islandT = 0;
 function callIsland() {
   islandCalled = true; clearTimeout(islandT);
@@ -124,21 +125,33 @@ function dropIsland() { islandCalled = false; clearTimeout(islandT); }
 bus.on("recenter", r => { if (r.show && !rec.show) callIsland(); rec = r; paintIsland(); });
 bus.on("hist", () => paintIsland());
 $("island").addEventListener("pointerdown", () => { callIsland(); }, { passive: true });
+/* every island button's presence, in one table: a button that is not
+   wanted folds (.out) rather than being hidden, so nothing on the island
+   ever appears or leaves on its own (§7.4) */
 let outT = 0;
-const outs = () => [["recenterBtn", !rec.show], ["undoBtn", !(rec.show && E.canUndo())], ["redoBtn", !(rec.show && E.canRedo())]];
+const outs = () => {
+  const fid = folderOfCtx();
+  return [
+    ["undoBtn", !(rec.show && E.canUndo())],
+    ["recenterBtn", !rec.show],
+    ["assignBtn", !!fid],                                   // a folder needs no saving…
+    ["loopBtn", !(fid && loopFor === fid && player.key === "f:" + fid)],   // …its audio loops instead (§12.6)
+    ["redoBtn", !(rec.show && E.canRedo())],
+  ];
+};
 const outsPending = () => outs().some(([id, o]) => $(id).classList.contains("out") !== o);
 function settleOuts() { outs().forEach(([id, o]) => { const el = $(id); if (el.classList.contains("out") !== o) el.classList.toggle("out", o); }); }
 export function paintIsland() {
+  paintLoop();
   const on = islandShown({ calm: !anySurface() && !clusterOn, barsHidden, need: rec.show, hasHead: rec.hasHead, called: islandCalled });
   // §9.3 runs on every scroll frame: write only what changed
-  const put = (el, k, v) => { if (el[k] !== v) el[k] = v; };
   const was = body.classList.contains("island-on");
   if (was !== on) body.classList.toggle("island-on", on);
-  // the island comes and goes as one: Recenter and the jumps never leave
-  // ahead of the cluster's fade (they would pull the side buttons in
-  // mid-fade). While the island is on they fold in or out in place; while
-  // it is off they settle once the fade is over; arriving, they are already
-  // in place under the fade-in (§7.4)
+  // the island comes and goes as one: no button leaves ahead of the
+  // island's fade (it would pull its neighbours in mid-fade). While the
+  // island is on, buttons fold in or out in place; while it is off they
+  // settle once the fade is over; arriving, they are already in place
+  // under the fade-in (§7.4)
   if (on) {
     if (outT) { clearTimeout(outT); outT = 0; }
     if (!was) { const isl = $("island"); isl.classList.add("snap"); requestAnimationFrame(() => requestAnimationFrame(() => isl.classList.remove("snap"))); }
@@ -146,7 +159,6 @@ export function paintIsland() {
   } else if (!outT && outsPending()) {
     outT = setTimeout(() => { outT = 0; if (!body.classList.contains("island-on")) settleOuts(); }, 340);
   }
-  paintLoop();                                // the bookmark saves (Paath or folder); inside a folder it is the loop
 }
 
 /* ---------- gestures: the reader's hand ---------- */
@@ -263,13 +275,9 @@ $("autoBtn").onclick = () => setSetting("autoScroll", !settings.autoScroll);
 /* §12.6 loop: on the island in place of the save bookmark (a folder needs
    no saving), once the folder's audio has started; the folder's own choice */
 function folderOfCtx() { const c = activeCtx(); return c.startsWith("fav:") ? c.slice(4) : null; }
-let loopFor = null;                                  // the folder whose audio has played since it was opened
-function paintLoop() {
+function paintLoop() {                                // runs on scroll frames (§9.3): write only what changed
   const id = folderOfCtx(), b = $("loopBtn");
   if (id && player.key === "f:" + id && !player.paused) loopFor = id;
-  const on = !!id && loopFor === id && player.key === "f:" + id;
-  if (b.hidden !== !on) b.hidden = !on;            // runs on scroll frames (§9.3): write only what changed
-  const sv = $("assignBtn"); if (sv.hidden !== !!id) sv.hidden = !!id;
   const lp = id ? (folderLoops(id) ? "true" : "false") : null;
   if (lp && b.getAttribute("aria-pressed") !== lp) { b.setAttribute("aria-pressed", lp); b.setAttribute("aria-label", lp === "true" ? "Loop on — tap to stop at the end" : "Loop off — tap to repeat the folder"); }
 }
@@ -278,9 +286,8 @@ $("loopBtn").onclick = () => {
   const on = !folderLoops(id); setFolderLoop(id, on);
   toast(on ? "Loop on — the folder repeats" : "Loop off — stops at the end");
 };
-bus.on("ctx", () => { loopFor = null; paintLoop(); });
-["favs", "favs:loop", "audio:loaded", "audio:play"].forEach(ev => bus.on(ev, paintLoop));
-paintLoop();
+bus.on("ctx", () => { loopFor = null; paintIsland(); });
+["favs", "favs:loop", "audio:loaded", "audio:play"].forEach(ev => bus.on(ev, paintIsland));
 function paintAuto() { $("autoBtn").setAttribute("aria-pressed", settings.autoScroll ? "true" : "false"); }
 
 const seek = $("seek");
@@ -465,7 +472,7 @@ document.addEventListener("click", e => {
   const fid = cardFolder(b); if (!fid) return;
   const card = b.closest(".fav-card");
   const ui = { progress: t => showFloat(t, null, null, 0), done: t => showFloat(t, null, null, 3500), fail: t => { hideFloat(); toast(t, 4500); } };
-  import("./download.js?v=t35").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
+  import("./download.js?v=t36").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
 });
 /* the grip lifts its card; the others slide aside as it passes their middle;
    cards are measured once at the lift, so every move is transforms only */

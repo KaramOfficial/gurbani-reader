@@ -15,9 +15,9 @@
      scrollTo during a fling fights the fling and the text jumps. Append
      only adds below and runs at once. */
 
-import { getItem, peekItem, nextKey, prevKey, parseKey, itemPlace } from "./data.js?v=t35";
-import { esc, paNum, rlog, bus, cleanText } from "./util.js?v=t35";
-import { settings, isReview } from "./store.js?v=t35";
+import { getItem, peekItem, nextKey, prevKey, parseKey, itemPlace } from "./data.js?v=t36";
+import { esc, paNum, rlog, bus, cleanText } from "./util.js?v=t36";
+import { settings, isReview } from "./store.js?v=t36";
 
 const MAX_ITEMS = 7;             // §3.3
 const LOAD_AHEAD_SCREENS = 2;    // append/prepend when this close to an edge
@@ -59,7 +59,7 @@ export function scrollByY(dy) { if (Math.abs(dy) >= 0.5) scrollToY(window.scroll
 /* A verse number (॥੨॥੬੬॥੮੯॥) is glued to the word before it, so a ॥ never
    starts a line; at large text sizes the two together can be wider than the
    screen. Such a token may break after an inner ॥, and only when it must
-   (§1.3), so no line ever overflows. */
+   (§3.4), so no line ever overflows. */
 const numTok = t => /^[॥।੦-੯]+$/.test(t) && /[॥।]./.test(t);
 const numHTML = t => numTok(t) ? esc(t).replace(/([॥।])(?=.)/g, "$1<wbr>") : esc(t);
 const plainSpan = t => `<span class="p${numTok(t) ? " num" : ""}">${numHTML(t)}</span>`;

@@ -403,7 +403,7 @@
       padding .28s cubic-bezier(.4,0,.2,1),margin .28s cubic-bezier(.4,0,.2,1),border-width .28s;
     white-space:nowrap;
   }
-  /* a folded cluster button (§7.4): no width, its gap given back, so the
+  /* a folded island button (§7.4) — the only way one leaves: no width, its gap given back, so the
      neighbours glide together instead of jumping; .snap (the island's
      arrival frame) places without the fold so it all fades in as one */
   .recenter.out{opacity:0 !important;pointer-events:none !important;min-width:0;margin-left:-8px;padding:0;border-width:0;overflow:hidden}
@@ -411,17 +411,12 @@
   .recenter.rc-pill.out{max-width:0;padding:0}
   .float-pair.snap .recenter{transition:opacity .28s,transform .32s cubic-bezier(.32,.72,.24,1)}
   body.island-on .recenter{transform:none;opacity:1;pointer-events:auto}
-  /* a hidden cluster button leaves the layout entirely — an invisible
-     Recenter used to keep its ~130px of flex space, leaving the book
-     and bookmark icons floating apart with a dead gap (and a lone
-     off-centre icon in Bani mode, where the bookmark is display:none) */
-  
   .recenter .pg-ico{color:var(--accent);flex:none;display:flex}
   .recenter.fp-ico{width:36px;height:36px;padding:0;justify-content:center;border-radius:50%;flex:none}
   .qc-font{font-family:"Noto Serif Gurmukhi",serif;font-size:15px;font-weight:600;color:var(--ink-soft)}
   .quick .orb:disabled{opacity:.38}
   /* Recenter is a word, not a sign: small text, no arrow; the island's
-     icon buttons share its 36px height, so the row reads as one set (§6.4) */
+     icon buttons share its 36px height, so the row reads as one set (§7.4) */
   .recenter.rc-pill{align-self:center;max-width:120px;overflow:hidden;height:36px;padding:0 13px;font-family:inherit;font-size:12.5px;font-weight:600;letter-spacing:.01em;color:var(--ink-soft)}
   .ang-island.flash{animation:islandBump .34s cubic-bezier(.32,.72,.24,1)}
   @keyframes islandBump{0%{transform:translateY(-6px) scale(1.05)}55%{transform:translateY(1px) scale(1.01)}100%{transform:translateY(0) scale(1)}}
@@ -523,7 +518,7 @@
   .line{
     font-family:"Noto Serif Gurmukhi","Noto Sans Gurmukhi",serif;
     /* capped so the longest word in Gurbani (5.9 em, ਨਿਰਗੁਣਿਆਰਿਆ) always
-       fits the column: only phones under ~350 px ever see the cap (§7.1) */
+       fits the column: only phones under ~350 px ever see the cap (§3.4) */
     font-size:min(var(--reader-fs), calc((100vw - 64px) / 6));
     overflow-wrap:anywhere;
     line-height:2.05;
@@ -929,7 +924,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
    browser's double-tap zoom; pinch-zoom stays (7.2) */
 html{background:var(--bg);touch-action:manipulation}
 /* nothing may ever make the page wider than the screen: a wider page opens
-   zoomed in on phones (Kiwi), with the bars cut off (§7.1) */
+   zoomed in on phones (Kiwi), with the bars cut off (§3.4) */
 html,body{overflow-x:clip}
 body{overscroll-behavior-y:none;-webkit-text-size-adjust:100%}
 *{-webkit-tap-highlight-color:transparent}
