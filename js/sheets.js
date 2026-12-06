@@ -1,16 +1,16 @@
 /* Surfaces (§7.3–7.6): Menu / Library / Search sheet, Go-to-Ang + Paath popups. */
 
-import { $, bus, esc, paNum, latinNum, rlog, cleanText } from "./util.js?v=t28";
-import { BANIS, ANG_MAX, ANG_MIN, SPEEDS_ADV, BUILD } from "./config.js?v=t28";
-import { angKey, baniKey, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t28";
-import { player, usesMse } from "./audio.js?v=t28";
+import { $, bus, esc, paNum, latinNum, rlog, cleanText } from "./util.js?v=t29";
+import { BANIS, ANG_MAX, ANG_MIN, SPEEDS_ADV, BUILD } from "./config.js?v=t29";
+import { angKey, baniKey, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t29";
+import { player, usesMse } from "./audio.js?v=t29";
 import {
   settings, setSetting, getPaaths, addPaath, renamePaath, activeCtx, getHead, headKey, lastFreeCtx, paathById,
   getFavs, favById, addFolder, renameFolder, removeFolder, restoreFolder, removeFav, restoreFav, isReview, REVIEW,
-} from "./store.js?v=t28";
-import * as E from "./engine.js?v=t28";
-import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t28";
-import { openSearchPanel, closeSearchPanel } from "./search.js?v=t28";
+} from "./store.js?v=t29";
+import * as E from "./engine.js?v=t29";
+import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t29";
+import { openSearchPanel, closeSearchPanel } from "./search.js?v=t29";
 
 const body = document.body;
 
@@ -91,7 +91,7 @@ function renderMenu(b) {
     currentLayout() === "lines" ? "One pankti per line." : currentLayout() === "para" ? "Panktis flow into paragraphs." : "Flows like print."));
   if (currentLayout() === "para") b.appendChild(row("Paragraph headers", seg([["inline", "Inline"], ["own", "Own line"]], settings.paraHead, v => setSetting("paraHead", v), "Paragraph headers")));
   b.appendChild(row("Appearance", seg([["day", "Day"], ["auto", "Auto"], ["night", "Night"]], settings.appearance, v => setSetting("appearance", v), "Appearance")));
-  if (settings.appearance === "night") b.appendChild(row("Dim outside focus", seg([["full", "Full"], ["partial", "Partial"], ["none", "None"]], settings.falloff, v => setSetting("falloff", v), "Dim outside focus")));
+  if (settings.appearance === "night") b.appendChild(row("Dim outside focus", seg([["none", "Off"], ["partial", "Partial"], ["full", "Full"]], settings.falloff, v => setSetting("falloff", v), "Dim outside focus")));
 
   b.appendChild(h("h3", {}, "Reading"));
   b.appendChild(row("Follow-along highlight", seg([["off", "Off"], ["sentence", "Sentence"], ["word", "Word"]], settings.hlMode, v => setSetting("hlMode", v), "Follow-along highlight")));

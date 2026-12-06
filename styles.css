@@ -79,9 +79,15 @@
      ink and everything under it taken down another step (~⅔), surfaces
      to full black; the accent/highlight stays where it was so the
      spoken word and current line still stand clear of the text */
-  :root.night .w.large-pause{color:#41343c}
-  :root.night .w.medium-pause{color:#3e3928}
-  :root.night .w.small-pause{color:#3e3326}
+  /* §1.3 vishraams at night: in a dark room the eye loses hue before it loses
+     brightness, so the pauses are told apart by a LIGHTNESS LADDER over the
+     ink (L* 22), each step keeping its day hue so the meaning carries over:
+     small (amber) L* 31 → medium (gold) L* 36 → large (rose) L* 41 — the
+     stronger the pause, the brighter. All stay well under the spoken word
+     (accent-strong, L* 51, on its fill), so nothing outshines the reading */
+  :root.night .w.small-pause{color:#5e4430}
+  :root.night .w.medium-pause{color:#5f5530}
+  :root.night .w.large-pause{color:#7a5466}
   :root.night .seg button.active,
   :root.night .retry-btn,
   :root.night .play-btn{color:#0b0906}
@@ -990,10 +996,12 @@ body.popup-open .scrim{opacity:1;pointer-events:auto}
 
 
 
-/* night focus falloff (outside the reading band) */
+/* §7.7 night focus falloff (outside the reading band): Partial dims below
+   the band only (what is still to come); Full dims above it too, as deep —
+   two clearly different looks, not one with a faint top */
 .veil{position:fixed;left:0;right:0;z-index:30;pointer-events:none;display:none}
 :root.night body.falloff-full .veil,:root.night body.falloff-partial #veilBot{display:block}
-#veilTop{top:0;background:linear-gradient(to bottom,rgba(0,0,0,.45) calc(100% - 26px),rgba(0,0,0,0))}
+#veilTop{top:0;background:linear-gradient(to bottom,rgba(0,0,0,.72) calc(100% - 26px),rgba(0,0,0,0))}
 #veilBot{bottom:0;background:linear-gradient(to top,rgba(0,0,0,.72) calc(100% - 26px),rgba(0,0,0,0))}
 
 @media (prefers-reduced-motion: reduce){*{transition-duration:.01ms !important;animation-duration:.01ms !important}}

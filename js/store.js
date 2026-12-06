@@ -20,8 +20,8 @@
    minute of writes. Every change is also written to IndexedDB (committed per
    transaction); at boot the newer of the two (by revision) wins. */
 
-import { ls, rlog, bus, latinNum, paNum } from "./util.js?v=t28";
-import { FONT_SIZES, SPEEDS, SPEEDS_ADV, baniById } from "./config.js?v=t28";
+import { ls, rlog, bus, latinNum, paNum } from "./util.js?v=t29";
+import { FONT_SIZES, SPEEDS, SPEEDS_ADV, baniById } from "./config.js?v=t29";
 
 /* ---------- settings ---------- */
 const raw = k => ls.raw(k);
@@ -50,7 +50,7 @@ function readSettings() {
     layoutWide: normLayout(raw("layout-wide-v1")) || "para",
     layoutNarrow: normLayout(raw("layout-narrow-v1")) || "lines",
     paraHead: ph === "own" ? "own" : "inline",
-    falloff: fo === "partial" || fo === "none" ? fo : "full",
+    falloff: fo === "partial" || fo === "full" ? fo : "none",      // §7.7 off unless chosen
     nitnemOpen: raw("nitnem-open") === "1",
     paathsOpen: raw("paaths-open") === "1",
     favsOpen: raw("favs-open") === "1",

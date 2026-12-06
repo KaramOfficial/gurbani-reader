@@ -275,8 +275,13 @@ folder (12.9); its note counts what is in it.
 where each pankti lives; a hit opens it as free reading. The matcher files
 in `vendor/` are never edited.
 
-7.7 **Appearance:** Day / Auto / Night. Night is true black with a soft
-falloff outside the focus band.
+7.7 **Appearance:** Day / Auto / Night. Night is true black, the ink
+washed down to the least light that still reads. **Dim outside focus**
+(Night only): Off (the default), Partial (a veil below the focus band) or
+Full (the same veil above the band too, as deep). Vishraams at night are a
+lightness ladder over the ink, each in its day hue: small (amber) L* 31,
+medium (gold) L* 36, large (rose) L* 41 against ink L* 22 — in the dark the
+eye tells brightness apart long after hue — all under the spoken word.
 
 7.8 **Layouts:** phone portrait = top bar + bottom player; phone landscape
 = slim side rails; ≥1024 px = right rail + centred player card. Desktop
