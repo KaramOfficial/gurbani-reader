@@ -17,12 +17,12 @@
         pause and hide push at once; one write in flight.
    §8.6 the SDK loads only for a device that signed in before, or on tap. */
 
-import { FIREBASE, BUILD } from "./config.js?v=t22";
-import { ls, bus, rlog, paNum, esc } from "./util.js?v=t22";
-import { player } from "./audio.js?v=t22";
-import { getPaaths, applyPaathList, getHead, setHead, activeCtx, paathById, getFavs, applyFavs, favById } from "./store.js?v=t22";
-import * as E from "./engine.js?v=t22";
-import { showFloat } from "./ui.js?v=t22";
+import { FIREBASE, BUILD } from "./config.js?v=t23";
+import { ls, bus, rlog, paNum, esc } from "./util.js?v=t23";
+import { player } from "./audio.js?v=t23";
+import { getPaaths, applyPaathList, getHead, setHead, activeCtx, paathById, getFavs, applyFavs, favById } from "./store.js?v=t23";
+import * as E from "./engine.js?v=t23";
+import { showFloat } from "./ui.js?v=t23";
 
 const META_KEY = "sync-v2";
 const meta = Object.assign({ cid: null, ownerUid: null, sent: {}, seen: {} }, ls.get(META_KEY, {}) || {});
@@ -240,7 +240,7 @@ function checkBuild() {
     const m = /reader-build:([\w.-]+)/.exec(t);
     if (!m || m[1] === BUILD || ls.raw("upd-seen") === m[1]) return;
     try { localStorage.setItem("gurbani-reader:upd-seen", m[1]); } catch {}
-    showFloat("A newer version of the Reader is ready", () => location.reload(), "Refresh", 0);
+    showFloat("A new version is ready", () => location.reload(), "Refresh", 0);
   }).catch(() => {});
 }
 window.addEventListener("focus", checkBuild);

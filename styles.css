@@ -955,9 +955,13 @@ body.bars-hidden .float-pair{bottom:calc(18px + env(safe-area-inset-bottom))}
 #pvPill{z-index:46}
 
 /* top float (remote stop, build notices) with an inline action */
-#float{display:flex;align-items:center;gap:10px;pointer-events:none}
+/* text takes the room and wraps; the action and the dismiss never shrink,
+   so a long message grows the card down instead of crushing its button */
+#float{display:flex;align-items:center;gap:10px;pointer-events:none;width:max-content;max-width:min(92vw,440px);border-radius:22px;padding:8px 8px 8px 16px;text-align:left}
 #float.on{pointer-events:auto}
-#float .btn{border-radius:999px;background:var(--accent);color:#fff;font-weight:700;font-size:13px;padding:6px 14px;min-height:30px}
+#float>span{flex:1 1 auto;min-width:0;line-height:1.3}
+#float>button{flex:none;white-space:nowrap}
+#float .btn{border-radius:999px;background:var(--accent);color:#fff;font-weight:700;font-size:13px;padding:7px 16px;min-height:32px}
 :root.night #float .btn{background:var(--accent-soft);color:var(--accent-strong)}
 #float .ib{width:28px;height:28px;min-height:28px;min-width:28px;border-radius:50%;display:grid;place-items:center;color:var(--muted)}
 #float .ib svg{width:14px;height:14px}

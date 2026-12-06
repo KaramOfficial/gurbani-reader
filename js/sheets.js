@@ -1,16 +1,16 @@
 /* Surfaces (§7.3–7.6): Menu / Library / Search sheet, Go-to-Ang + Paath popups. */
 
-import { $, bus, esc, paNum, latinNum, rlog, cleanText } from "./util.js?v=t22";
-import { BANIS, ANG_MAX, ANG_MIN, SPEEDS_ADV, BUILD } from "./config.js?v=t22";
-import { angKey, baniKey, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t22";
-import { player, usesMse } from "./audio.js?v=t22";
+import { $, bus, esc, paNum, latinNum, rlog, cleanText } from "./util.js?v=t23";
+import { BANIS, ANG_MAX, ANG_MIN, SPEEDS_ADV, BUILD } from "./config.js?v=t23";
+import { angKey, baniKey, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t23";
+import { player, usesMse } from "./audio.js?v=t23";
 import {
   settings, setSetting, getPaaths, addPaath, renamePaath, activeCtx, getHead, headKey, lastFreeCtx, paathById,
   getFavs, favById, addFolder, renameFolder, removeFolder, restoreFolder, removeFav, restoreFav,
-} from "./store.js?v=t22";
-import * as E from "./engine.js?v=t22";
-import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t22";
-import { openSearchPanel, closeSearchPanel } from "./search.js?v=t22";
+} from "./store.js?v=t23";
+import * as E from "./engine.js?v=t23";
+import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t23";
+import { openSearchPanel, closeSearchPanel } from "./search.js?v=t23";
 
 const body = document.body;
 
