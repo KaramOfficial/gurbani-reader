@@ -203,7 +203,10 @@ starts; they return on a real gesture. The UI appears only when called.
 7.2 **Tap model:** 1 tap = soft feedback + toggles the chrome; 2 taps = play
 from that word; 3 taps = slow preview (4.6). During immersive playback one
 tap raises the **quick cluster** (play, speed, text size, search,
-appearance, fullscreen, bars) for 5 s.
+appearance, fullscreen, bars) for 5 s. The page sets `touch-action:
+manipulation`, so no browser ever turns the double-tap into a zoom (Chromium
+browsers such as Kiwi otherwise do after a pinch, or with "force enable
+zoom"); pinch-zoom stays available.
 
 7.3 **Ang unit:** the floating ਅੰਗ pill with ‹ › chevrons; tapping the pill
 opens Go to Ang (number + −1/+1). It flashes on every arrival.

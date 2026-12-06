@@ -1,14 +1,14 @@
 /* Chrome: bars, taps, quick cluster, Ang unit, player controls, island,
    appearance, font size, media session, wake lock, resize settle. */
 
-import { $, bus, fmtTime, paNum, rlog, cleanText, clamp } from "./util.js?v=t16";
-import { player } from "./audio.js?v=t16";
-import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t16";
-import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY } from "./stream.js?v=t16";
-import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t16";
-import { settings, setSetting, speedLadder, activeCtx, getHead, headKey, paathById, ctxKind } from "./store.js?v=t16";
-import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t16";
-import * as E from "./engine.js?v=t16";
+import { $, bus, fmtTime, paNum, rlog, cleanText, clamp } from "./util.js?v=t17";
+import { player } from "./audio.js?v=t17";
+import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t17";
+import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY } from "./stream.js?v=t17";
+import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t17";
+import { settings, setSetting, speedLadder, activeCtx, getHead, headKey, paathById, ctxKind } from "./store.js?v=t17";
+import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t17";
+import * as E from "./engine.js?v=t17";
 
 const body = document.body;
 const UI_SEL = ".bar, #island, #cluster, #sheet, #popup, #angUnit, #float, #toast, #scrim, .stream-status, #selftest";

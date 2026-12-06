@@ -1,6 +1,6 @@
 /* Static facts: data locations, Bani names (source-exact), ladders. */
 
-export const BUILD = "t16";
+export const BUILD = "t17";
 
 /* local development serves a checkout of the Checker repo at /_gc */
 export const DATA_BASE = location.hostname === "localhost" ? "/_gc" : "https://karamofficial.github.io/gurbani-checker";

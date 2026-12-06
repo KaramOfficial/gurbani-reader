@@ -3,10 +3,10 @@
    plays sound after a gesture) and measure what really comes out of the
    speaker path on this device. */
 
-import { getItem, angKey } from "./data.js?v=t16";
-import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t16";
-import { flushPlace } from "./store.js?v=t16";
-import { stream } from "./stream.js?v=t16";
+import { getItem, angKey } from "./data.js?v=t17";
+import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t17";
+import { flushPlace } from "./store.js?v=t17";
+import { stream } from "./stream.js?v=t17";
 
 export async function runSelfTest() {
   const out = [];

@@ -896,7 +896,9 @@
    ====================================================================== */
 [hidden]{display:none !important}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-html{background:var(--bg)}
+/* double-tap belongs to the reader (play from this word), never to the
+   browser's double-tap zoom; pinch-zoom stays (7.2) */
+html{background:var(--bg);touch-action:manipulation}
 body{overscroll-behavior-y:none;-webkit-text-size-adjust:100%}
 *{-webkit-tap-highlight-color:transparent}
 svg{display:block}
