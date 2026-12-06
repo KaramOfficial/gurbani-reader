@@ -11,17 +11,17 @@
    4. The reader's hand always wins: any gesture cancels pending
       placements and suspends auto-scroll until they ask for it back. */
 
-import { player } from "./audio.js?v=t25";
-import { getItem, peekItem, lineAt, wordAt, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t25";
-import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t25";
-import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t25";
+import { player } from "./audio.js?v=t26";
+import { getItem, peekItem, lineAt, wordAt, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t26";
+import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t26";
+import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t26";
 import {
   settings, activeCtx, setActiveCtx, getHead, setHead, headKey, ctxForItem, lastAngCtx,
   getView, setView, clearView, validCtxId, paathById, favById, addFav,
   folderLoops,
-} from "./store.js?v=t25";
-import { bus, rlog, cleanText, previewText } from "./util.js?v=t25";
-import { baniById, BANI_CHAIN } from "./config.js?v=t25";
+} from "./store.js?v=t26";
+import { bus, rlog, cleanText, previewText } from "./util.js?v=t26";
+import { baniById, BANI_CHAIN } from "./config.js?v=t26";
 
 export const app = {
   manualHold: false,
@@ -625,12 +625,27 @@ bus.on("favs", async id => {
     evaluate();
   }
 });
+/* returns the place it replaced ({ prev }, prev null for a Paath never begun), or null */
 export async function assignTo(paathId, line) {
-  if (!line || !line.key.startsWith("a:") || !paathById(paathId)) return false;
-  const item = await getItem(line.key).catch(() => null); if (!item) return false;
-  setHead("paath:" + paathId, headFromLine(line.key, line.idx, item));
+  if (!line || !line.key.startsWith("a:") || !paathById(paathId)) return null;
+  const item = await getItem(line.key).catch(() => null); if (!item) return null;
+  const ctx = "paath:" + paathId, prev = getHead(ctx);
+  setHead(ctx, headFromLine(line.key, line.idx, item));
   rlog("info", "assign", { paath: paathId, key: line.key, idx: line.idx });
-  return true;
+  return { prev: prev ? { ...prev } : null };
+}
+/* Undo of assignTo: the Paath goes back to the place it had (a Paath never
+   begun goes back to its start, Ang 1). Stamped now, so the undo is the
+   newest place on every device (§8.3). */
+export async function unassign(paathId, prev) {
+  if (!paathById(paathId)) return;
+  const ctx = "paath:" + paathId;
+  let h = prev;
+  if (!h) { const d = defaultHead(ctx), k = headKey(d); const it = await getItem(k).catch(() => null); h = it ? headFromLine(k, 0, it) : d; }
+  const { ts, ...rest } = h;
+  setHead(ctx, { ...rest, ts: Date.now() });
+  if (activeCtx() === ctx) evaluate();
+  rlog("info", "assign.undo", { paath: paathId, item: h.item, idx: h.idx });
 }
 
 /* names for chrome */

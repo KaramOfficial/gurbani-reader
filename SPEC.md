@@ -248,7 +248,9 @@ opens Go to Ang (number + −1/+1). It flashes on every arrival.
 save bookmark beside it, Undo/Redo at the ends when available. The bookmark
 opens **Save this pankti**: the pankti (the spoken one, else the one at the
 top of the reading zone), the Sehaj Paaths (make it a Paath's resume point;
-Ang panktis only), and below them the favourites folders (§12.3). It is
+Ang panktis only; the notice "<Paath> set to ਅੰਗ N" offers Undo, which puts
+back the place it replaced — Ang 1 for a Paath never begun — stamped as the
+newest place so it syncs like any other), and below them the favourites folders (§12.3). It is
 chrome like the bars: on screen while the bars are, or while **called**. It
 is called when Recenter first becomes needed (the spoken line leaves the
 band), when the chrome is raised, and when the reader touches it; the call

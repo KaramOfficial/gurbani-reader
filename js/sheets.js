@@ -1,16 +1,16 @@
 /* Surfaces (§7.3–7.6): Menu / Library / Search sheet, Go-to-Ang + Paath popups. */
 
-import { $, bus, esc, paNum, latinNum, rlog, cleanText } from "./util.js?v=t25";
-import { BANIS, ANG_MAX, ANG_MIN, SPEEDS_ADV, BUILD } from "./config.js?v=t25";
-import { angKey, baniKey, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t25";
-import { player, usesMse } from "./audio.js?v=t25";
+import { $, bus, esc, paNum, latinNum, rlog, cleanText } from "./util.js?v=t26";
+import { BANIS, ANG_MAX, ANG_MIN, SPEEDS_ADV, BUILD } from "./config.js?v=t26";
+import { angKey, baniKey, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t26";
+import { player, usesMse } from "./audio.js?v=t26";
 import {
   settings, setSetting, getPaaths, addPaath, renamePaath, activeCtx, getHead, headKey, lastFreeCtx, paathById,
   getFavs, favById, addFolder, renameFolder, removeFolder, restoreFolder, removeFav, restoreFav,
-} from "./store.js?v=t25";
-import * as E from "./engine.js?v=t25";
-import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t25";
-import { openSearchPanel, closeSearchPanel } from "./search.js?v=t25";
+} from "./store.js?v=t26";
+import * as E from "./engine.js?v=t26";
+import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t26";
+import { openSearchPanel, closeSearchPanel } from "./search.js?v=t26";
 
 const body = document.body;
 
@@ -224,9 +224,10 @@ function paathRows(container, { assign = false, line = null, done }) {
     const pick = async () => {
       if (editing === p.id) return;
       if (assign) {
-        const ok = await E.assignTo(p.id, line);
+        const r = await E.assignTo(p.id, line);
         done();
-        toast(ok ? "Set as " + p.name + "’s place." : "Choose an Ang pankti first — a Paath only follows Angs.");
+        if (!r) { toast("Choose an Ang pankti first — a Paath only follows Angs."); return; }
+        showFloat(`${p.name} set to ਅੰਗ ${paNum(line.key.slice(2))}`, () => E.unassign(p.id, r.prev), "Undo", 7000);
         return;
       }
       done();
