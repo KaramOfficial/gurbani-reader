@@ -199,6 +199,16 @@ while browsing by hand) at the band top, re-checked once fonts settle.
 
 7.1 **Bars** (top + player) hide on forward scroll and ~3 s after play
 starts; they return on a real gesture. The UI appears only when called.
+The page is never wider than the screen (`overflow-x: clip` on html and
+body): a wider page opens zoomed in on phones, with the bars cut off. A verse
+number (॥੨॥੬੬॥੮੯॥) stays glued to the word before it, so a ॥ never starts a
+line, but the glue gives way when the pair doesn't fit (`overflow-wrap:
+anywhere` on the line), and a long number may break after an inner ॥. The
+reading size is capped at (screen width − 64 px) ÷ 6, because the widest word
+in Gurbani (ਨਿਰਗੁਣਿਆਰਿਆ) is 5.9 em; only phones under ~350 px ever see the
+cap. The self-check (11.4) renders the stream at the largest text size, plus
+that worst word glued to a long verse number, and fails if anything runs past
+the edge.
 
 7.2 **Tap model:** 1 tap = soft feedback + toggles the chrome; 2 taps = play
 from that word; 3 taps = slow preview (4.6). During immersive playback one

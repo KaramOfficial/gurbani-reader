@@ -3,11 +3,12 @@
    plays sound after a gesture) and measure what really comes out of the
    speaker path on this device. */
 
-import { getItem, angKey } from "./data.js?v=t18";
-import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t18";
-import { flushPlace } from "./store.js?v=t18";
-import { stream } from "./stream.js?v=t18";
-import { nextTap, TAP_GAP } from "./util.js?v=t18";
+import { getItem, angKey } from "./data.js?v=t19";
+import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t19";
+import { flushPlace } from "./store.js?v=t19";
+import { stream } from "./stream.js?v=t19";
+import { nextTap, TAP_GAP } from "./util.js?v=t19";
+import { FONT_SIZES } from "./config.js?v=t19";
 
 export async function runSelfTest() {
   const out = [];
@@ -67,6 +68,22 @@ export async function runSelfTest() {
     r = run([100, 300, 4, 2, 0], [100, 420, 9, 0, 150]);
     assert(r.n === 1 && r.idx === 9, "taps far apart were counted as a double-tap");
     return "zoom off; 2, 3, slow and far taps counted right";
+  });
+  await check("§7.1 no line is wider than the screen, even at the largest text", async () => {
+    const root = document.documentElement, was = root.style.getPropertyValue("--reader-fs");
+    const frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    root.style.setProperty("--reader-fs", Math.max(...FONT_SIZES) + "px"); await frame();
+    try {
+      const W = root.clientWidth;
+      // the dataset's worst case: its widest word, glued to a long verse number
+      const real = document.querySelector("#stream p.line"), probe = real && real.cloneNode(false);
+      if (probe) { probe.innerHTML = '<span class="w">ਮਿਲਾਵਣਹਾਰੀਆ</span> <span class="w">ਨਿਰਗੁਣਿਆਰਿਆ</span>&nbsp;<span class="w num">॥੨॥<wbr>੨੨॥<wbr>੧੦੦॥</span>'; probe.removeAttribute("data-i"); probe.dataset.probe = "1"; real.before(probe); }
+      await frame();
+      const bad = [...document.querySelectorAll("#stream .w, #stream .p")].find(e => e.getBoundingClientRect().right > W + 0.5);
+      assert(!bad, `"${bad && bad.textContent}" runs past the edge at ${Math.max(...FONT_SIZES)} px`);
+      assert(window.innerWidth <= W + 0.5, "the page grew wider than the screen");
+      return document.querySelectorAll("#stream .w, #stream .p").length + " words fit at " + Math.max(...FONT_SIZES) + " px, worst case included";
+    } finally { document.querySelectorAll("#stream [data-probe]").forEach(p => p.remove()); if (was) root.style.setProperty("--reader-fs", was); else root.style.removeProperty("--reader-fs"); }
   });
   await check("§3.3 stream is bounded", async () => {
     assert(stream.sections.length <= 7, stream.sections.length + " items");

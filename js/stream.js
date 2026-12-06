@@ -15,9 +15,9 @@
      scrollTo during a fling fights the fling and the text jumps. Append
      only adds below and runs at once. */
 
-import { getItem, peekItem, nextKey, prevKey, parseKey } from "./data.js?v=t18";
-import { esc, paNum, rlog, bus } from "./util.js?v=t18";
-import { settings } from "./store.js?v=t18";
+import { getItem, peekItem, nextKey, prevKey, parseKey } from "./data.js?v=t19";
+import { esc, paNum, rlog, bus } from "./util.js?v=t19";
+import { settings } from "./store.js?v=t19";
 
 const MAX_ITEMS = 7;             // §3.3
 const LOAD_AHEAD_SCREENS = 2;    // append/prepend when this close to an edge
@@ -56,6 +56,13 @@ export function scrollToY(y) {
 export function scrollByY(dy) { if (Math.abs(dy) >= 0.5) scrollToY(window.scrollY + dy); }
 
 /* ---------- rendering ---------- */
+/* A verse number (॥੨॥੬੬॥੮੯॥) is glued to the word before it, so a ॥ never
+   starts a line; at large text sizes the two together can be wider than the
+   screen. Such a token may break after an inner ॥, and only when it must
+   (§1.3), so no line ever overflows. */
+const numTok = t => /^[॥।੦-੯]+$/.test(t) && /[॥।]./.test(t);
+const numHTML = t => numTok(t) ? esc(t).replace(/([॥।])(?=.)/g, "$1<wbr>") : esc(t);
+const plainSpan = t => `<span class="p${numTok(t) ? " num" : ""}">${numHTML(t)}</span>`;
 function wordHTML(item, li, line) {
   const parts = [];
   const W = line.words;
@@ -68,18 +75,18 @@ function wordHTML(item, li, line) {
       cls += lc === ";" ? " large-pause" : lc === "," ? " medium-pause" : " small-pause";
       disp = tok.slice(0, -1);
     }
-        return `<span class="${cls}" data-w="${wi}">${esc(disp)}</span>`;
+    return `<span class="${cls}${numTok(disp) ? " num" : ""}" data-w="${wi}">${numHTML(disp)}</span>`;
   };
   if (W.length) {
     // timed words may or may not carry the vishraam mark: compare bare
     const bare = s => s.replace(/[;,.]$/, "");
     for (const tok of toks) {
       if (wp < W.length && bare(tok) === bare(W[wp].word)) { parts.push(wordSpan(tok, wp)); wp++; }
-      else parts.push(`<span class="p">${esc(tok)}</span>`);
+      else parts.push(plainSpan(tok));
     }
     while (wp < W.length) { parts.push(wordSpan(W[wp].word, wp)); wp++; }
   } else {
-    toks.forEach(t => parts.push(`<span class="p">${esc(t)}</span>`));
+    toks.forEach(t => parts.push(plainSpan(t)));
   }
   // punctuation-only parts (॥, ॥੧॥, a verse number) glue to the word before: never a stranded ॥
   let out = "";

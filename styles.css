@@ -505,7 +505,10 @@
   }
   .line{
     font-family:"Noto Serif Gurmukhi","Noto Sans Gurmukhi",serif;
-    font-size:var(--reader-fs);
+    /* capped so the longest word in Gurbani (5.9 em, ਨਿਰਗੁਣਿਆਰਿਆ) always
+       fits the column: only phones under ~350 px ever see the cap (§7.1) */
+    font-size:min(var(--reader-fs), calc((100vw - 64px) / 6));
+    overflow-wrap:anywhere;
     line-height:2.05;
     font-weight:500;
     color:var(--ink);
@@ -525,7 +528,7 @@
      in paragraph/print flow too). Ik Onkar stays the line's first word,
      styled in place, never moved or duplicated. */
   .line.mool{display:block;text-align:center;
-    margin:1.15em 0 1.25em;font-size:calc(var(--reader-fs) * 1.12);line-height:1.9}
+    margin:1.15em 0 1.25em;font-size:calc(min(var(--reader-fs), calc((100vw - 64px) / 6)) * 1.12);line-height:1.9}
   .lay-para .line.mool{display:block;text-align:center}
   .line.mool .w:first-child{font-size:1.45em;font-weight:700;color:var(--accent-strong);vertical-align:-.06em;margin-right:.1em}
   /* paragraph mode — print flow (readgurbani-style): panktis run inline and
@@ -899,6 +902,9 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 /* double-tap belongs to the reader (play from this word), never to the
    browser's double-tap zoom; pinch-zoom stays (7.2) */
 html{background:var(--bg);touch-action:manipulation}
+/* nothing may ever make the page wider than the screen: a wider page opens
+   zoomed in on phones (Kiwi), with the bars cut off (§7.1) */
+html,body{overflow-x:clip}
 body{overscroll-behavior-y:none;-webkit-text-size-adjust:100%}
 *{-webkit-tap-highlight-color:transparent}
 svg{display:block}
@@ -933,6 +939,7 @@ svg{display:block}
 @keyframes lineflash{0%,60%{background:var(--accent-soft)}100%{background:transparent}}
 .w{white-space:nowrap}
 .p{white-space:nowrap}
+.w.num,.p.num{white-space:normal}
 .stream-status{text-align:center;padding:70px 16px;color:var(--muted);font-size:14.5px;line-height:1.7}
 .stream-status .btn,.stream-status button{margin-top:16px;padding:10px 22px;border-radius:999px;background:var(--accent);color:#fff;font-weight:700;min-height:44px}
 
