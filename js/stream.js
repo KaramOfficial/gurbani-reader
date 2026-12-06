@@ -11,9 +11,9 @@
    - Browser scroll anchoring is off (overflow-anchor:none) so it never
      fights our own correction. */
 
-import { getItem, peekItem, nextKey, prevKey, parseKey } from "./data.js?v=t13";
-import { esc, paNum, rlog, bus } from "./util.js?v=t13";
-import { settings } from "./store.js?v=t13";
+import { getItem, peekItem, nextKey, prevKey, parseKey } from "./data.js?v=t14";
+import { esc, paNum, rlog, bus } from "./util.js?v=t14";
+import { settings } from "./store.js?v=t14";
 
 const MAX_ITEMS = 7;             // §3.3
 const LOAD_AHEAD_SCREENS = 2;    // append/prepend when this close to an edge

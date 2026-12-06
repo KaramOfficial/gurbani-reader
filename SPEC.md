@@ -29,7 +29,11 @@ adjust the shade, not the meaning).
 1.4 **Gurmukhi digits** for every Ang number in the UI (ਅੰਗ ੧੬੫).
 
 1.5 The Mool Mantar pankti (ੴ … ਗੁਰਪ੍ਰਸਾਦਿ ॥) is set as a display line.
-ਮਹਲਾ header panktis are section starts.
+A header pankti names the Guru — ਮਹਲਾ followed by a numeral
+(ਗਉੜੀ ਮਹਲਾ ੧ ॥, ਮਹਲਾ ਪਹਿਲਾ ੧, and the long Vaar titles) — and is a section
+start. ਮਹਲਾ alone is also a word ("palaces": ਦਰ ਘਰ ਮਹਲਾ ਸੇਜ ਸੁਖਾਲੀ) and stays
+a verse. The dataset has no header flag, so this rule was checked against
+every line (2661 headers, none ending in a verse number ॥N॥).
 
 ## 2. Data
 

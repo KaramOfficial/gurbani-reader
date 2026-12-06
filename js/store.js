@@ -18,8 +18,8 @@
    minute of writes. Every change is also written to IndexedDB (committed per
    transaction); at boot the newer of the two (by revision) wins. */
 
-import { ls, rlog, bus, latinNum, paNum } from "./util.js?v=t13";
-import { FONT_SIZES, SPEEDS, SPEEDS_ADV, baniById } from "./config.js?v=t13";
+import { ls, rlog, bus, latinNum, paNum } from "./util.js?v=t14";
+import { FONT_SIZES, SPEEDS, SPEEDS_ADV, baniById } from "./config.js?v=t14";
 
 /* ---------- settings ---------- */
 const raw = k => ls.raw(k);

@@ -6,8 +6,8 @@
             groupStart, groupTitle }
    Keys: "a:<ang>" and "b:<baniId>". */
 
-import { ANG_MIN, ANG_MAX, angDataUrl, angAudioUrl, angAudioFallback, baniById, baniDataUrl, baniSegUrl, chainNext, chainPrev } from "./config.js?v=t13";
-import { paNum, rlog } from "./util.js?v=t13";
+import { ANG_MIN, ANG_MAX, angDataUrl, angAudioUrl, angAudioFallback, baniById, baniDataUrl, baniSegUrl, chainNext, chainPrev } from "./config.js?v=t14";
+import { paNum, rlog } from "./util.js?v=t14";
 
 const KEEP = 40;
 const cache = new Map();        // key -> Promise<Item>
@@ -28,7 +28,10 @@ function fetchJSON(url, tries = 2) {
 }
 
 /* §1.5 */
-const isHeader = t => { const s = t.replace(/\s+/g, " ").trim(); return s.length <= 44 && s.includes("ਮਹਲਾ"); };
+/* a header names the Guru: ਮਹਲਾ + a numeral (ਮਹਲਾ ੧, ਮਹਲਾ ਪਹਿਲਾ ੧). Plain ਮਹਲਾ is
+   also a word ("palaces": ਦਰ ਘਰ ਮਹਲਾ ਸੇਜ ਸੁਖਾਲੀ), so the numeral is required.
+   Checked on all 1430 Angs and 9 Banis: 2661 headers, none ending in ॥N॥. */
+const isHeader = t => /ਮਹਲਾ\s*(ਪਹਿਲਾ\s*)?[੧-੯]/.test(t.replace(/[^\u0A00-\u0A7F\s]/g, "").replace(/\s+/g, " "));
 const isMool = t => t.indexOf("ੴ") === 0 && t.indexOf("ਕਰਤਾਪੁਰਖੁ") > 0 && t.indexOf("ਗੁਰਪ੍ਰਸਾਦਿ") > 0;
 
 function line(r) {
