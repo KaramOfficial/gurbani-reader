@@ -3,12 +3,13 @@
    plays sound after a gesture) and measure what really comes out of the
    speaker path on this device. */
 
-import { getItem, angKey } from "./data.js?v=t21";
-import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t21";
-import { flushPlace } from "./store.js?v=t21";
-import { stream } from "./stream.js?v=t21";
-import { nextTap, TAP_GAP, islandShown } from "./util.js?v=t21";
-import { FONT_SIZES } from "./config.js?v=t21";
+import { getItem, angKey, baniKey, buildFav } from "./data.js?v=t22";
+import { favRange } from "./engine.js?v=t22";
+import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t22";
+import { flushPlace } from "./store.js?v=t22";
+import { stream } from "./stream.js?v=t22";
+import { nextTap, TAP_GAP, islandShown } from "./util.js?v=t22";
+import { FONT_SIZES } from "./config.js?v=t22";
 
 export async function runSelfTest() {
   const out = [];
@@ -93,6 +94,30 @@ export async function runSelfTest() {
       assert(window.innerWidth <= W + 0.5, "the page grew wider than the screen");
       return document.querySelectorAll("#stream .w, #stream .p").length + " words fit at " + Math.max(...FONT_SIZES) + " px, worst case included";
     } finally { document.querySelectorAll("#stream [data-probe]").forEach(p => p.remove()); if (was) root.style.setProperty("--reader-fs", was); else root.style.removeProperty("--reader-fs"); }
+  });
+  await check("§12 a favourites folder plays its panktis as one track", async () => {
+    const keys = [angKey(225), angKey(226), baniKey("japji")];
+    const items = {}; for (const k of keys) items[k] = await getItem(k);
+    const folder = { id: "selftest", name: "t", items: [
+      { id: "e1", parts: [{ key: keys[0], from: 55, to: 55 }, { key: keys[1], from: 0, to: 1 }] },
+      { id: "e2", parts: [{ key: keys[2], from: 5, to: 6 }] },
+      { id: "e3", parts: [{ key: keys[0], from: 3, to: 3 }] }] };
+    const f = buildFav(folder, items);
+    assert(f.lines.length === 6, f.lines.length + " lines, want 6");
+    let t = 0;
+    f.segs.forEach((sg, i) => { assert(Math.abs(sg.start - t) < 0.002, "gap before clip " + i); t += sg.dur; });
+    assert(Math.abs(t - f.duration) < 0.002, "clips don't add up to the folder");
+    for (const l of f.lines) {                       // every line and word lands on its source time
+      const sg = f.segs.find(x => l.start >= x.start - 0.002 && l.start < x.start + x.dur);
+      const src = items[l.src.key].lines[l.src.idx];
+      const ss = items[l.src.key].segs.find(x => sg.urls[0] === x.urls[0]);
+      assert(sg && ss, "a line has no clip");
+      assert(Math.abs(ss.start + sg.from + (l.start - sg.start) - src.start) < 0.002, "line off its source time");
+      if (l.words[0]) assert(Math.abs((l.words[0].start - l.start) - (src.words[0].start - src.start)) < 0.002, "word off");
+    }
+    const sh = await favRange({ key: keys[0], idx: 26 }, "shabad");
+    assert(sh.length === 1 && sh[0].from === 14 && sh[0].to === 40, "whole shabad on Ang 225 is " + JSON.stringify(sh));
+    return f.segs.length + " clips, " + f.lines.length + " lines on their source times; shabad 14–40";
   });
   await check("§3.3 stream is bounded", async () => {
     assert(stream.sections.length <= 7, stream.sections.length + " items");

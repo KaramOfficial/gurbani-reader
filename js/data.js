@@ -1,13 +1,15 @@
 /* Data: the Checker's slim reader files (§2.1), normalised into one Item.
 
-   Item = { key, kind: "ang"|"bani", id, titlePa, titleEn, location,
-            duration, segs: [{ urls, start, dur }], lines, sectionStarts }
+   Item = { key, kind: "ang"|"bani"|"fav", id, titlePa, titleEn, location,
+            duration, segs: [{ urls, start, dur, from? }], lines, sectionStarts }
    Line = { text, start, end, words: [{ word, start, end }], mool, hdr,
-            groupStart, groupTitle }
-   Keys: "a:<ang>" and "b:<baniId>". */
+            groupStart, groupTitle, src?, eid? }
+   Keys: "a:<ang>", "b:<baniId>", and "f:<folderId>" (a favourites folder,
+   built from its source items: §12). */
 
-import { ANG_MIN, ANG_MAX, angDataUrl, angAudioUrl, angAudioFallback, baniById, baniDataUrl, baniSegUrl, chainNext, chainPrev } from "./config.js?v=t21";
-import { paNum, rlog } from "./util.js?v=t21";
+import { ANG_MIN, ANG_MAX, angDataUrl, angAudioUrl, angAudioFallback, baniById, baniDataUrl, baniSegUrl, chainNext, chainPrev } from "./config.js?v=t22";
+import { paNum, rlog } from "./util.js?v=t22";
+import { favById } from "./store.js?v=t22";
 
 const KEEP = 40;
 const cache = new Map();        // key -> Promise<Item>
@@ -19,7 +21,13 @@ export function parseKey(key) {
   if (typeof key !== "string") return null;
   if (key.startsWith("a:")) { const n = parseInt(key.slice(2), 10); return n >= ANG_MIN && n <= ANG_MAX ? { kind: "ang", id: n } : null; }
   if (key.startsWith("b:")) { const b = baniById(key.slice(2)); return b ? { kind: "bani", id: b.id } : null; }
+  if (key.startsWith("f:")) { const f = favById(key.slice(2)); return f ? { kind: "fav", id: f.id } : null; }
   return null;
+}
+/* where a source item sits, in words a reader knows */
+export function itemPlace(key) {
+  const k = parseKey(key); if (!k) return "";
+  return k.kind === "ang" ? "ਅੰਗ " + paNum(k.id) : k.kind === "bani" ? baniById(k.id).pa : "";
 }
 
 function fetchJSON(url, tries = 2) {
@@ -99,9 +107,63 @@ function buildBani(b, j) {
   });
 }
 
+/* §12 a favourites folder as ONE item: every saved range, in the folder's
+   order, laid end to end on one timeline. Each range's audio is a clip of its
+   source file ({urls, start, dur, from}: global start, length, offset into
+   the file); a range that crosses a Bani's chunk files becomes one clip per
+   file. A clip runs from its first line's start to the next source line's
+   start, so the natural pause after the last pankti is kept. Lines keep
+   their source address (src) and their entry (eid). Pure: the self-check
+   builds folders with it. */
+export function buildFav(folder, items) {
+  const lines = [], segs = [];
+  let t = 0;
+  folder.items.forEach(e => {
+    let first = true;
+    e.parts.forEach(p => {
+      const src = items[p.key]; if (!src || !src.lines.length) return;
+      const from = Math.min(p.from, src.lines.length - 1), to = Math.min(Math.max(p.to, from), src.lines.length - 1);
+      const a = src.lines[from].start;
+      const b = src.lines[to + 1] ? src.lines[to + 1].start : src.duration;
+      if (!(b > a)) return;
+      const shift = t - a;
+      src.segs.forEach(sg => {                       // one clip per source file the range touches
+        const lo = Math.max(a, sg.start), hi = Math.min(b, sg.start + sg.dur);
+        if (hi - lo > 0.01) segs.push({ urls: sg.urls, start: lo + shift, dur: hi - lo, from: (sg.from || 0) + lo - sg.start, eid: e.id });
+      });
+      for (let i = from; i <= to; i++) {
+        const l = src.lines[i];
+        lines.push({
+          ...l, start: l.start + shift, end: Math.min(l.end, b) + shift,
+          words: l.words.map(w => ({ word: w.word, start: w.start + shift, end: w.end + shift })),
+          groupStart: first, groupTitle: first ? itemPlace(p.key) : null,
+          src: { key: p.key, idx: i }, eid: e.id,
+        });
+        first = false;
+      }
+      t += b - a;
+    });
+  });
+  return finish({
+    key: "f:" + folder.id, kind: "fav", id: folder.id,
+    titlePa: folder.name, titleEn: "Favourites", location: "",
+    duration: t, lines, segs,
+  });
+}
+async function loadFav(id) {
+  const f = favById(id); if (!f) throw new Error("no folder " + id);
+  const keys = [...new Set(f.items.flatMap(e => e.parts.map(p => p.key)))];
+  const items = {};
+  await Promise.all(keys.map(k => getItem(k).then(it => { items[k] = it; }).catch(() => {})));
+  return buildFav(f, items);
+}
+/* a folder changed: its item is rebuilt on the next getItem */
+export function forgetItem(key) { cache.delete(key); resolved.delete(key); }
+
 function load(key) {
   const k = parseKey(key);
   if (!k) return Promise.reject(new Error("bad item " + key));
+  if (k.kind === "fav") return loadFav(k.id).catch(e => { cache.delete(key); throw e; });
   const p = k.kind === "ang"
     ? fetchJSON(angDataUrl(k.id)).then(j => buildAng(k.id, j))
     : fetchJSON(baniDataUrl(baniById(k.id))).then(j => buildBani(baniById(k.id), j));
@@ -122,11 +184,13 @@ export function peekItem(key) { return resolved.get(key) || null; }
 export function nextKey(key) {
   const k = parseKey(key); if (!k) return null;
   if (k.kind === "ang") return k.id < ANG_MAX ? angKey(k.id + 1) : null;
+  if (k.kind === "fav") return null;                 // a folder is one track
   const n = chainNext(k.id); return n ? baniKey(n) : null;
 }
 export function prevKey(key) {
   const k = parseKey(key); if (!k) return null;
   if (k.kind === "ang") return k.id > ANG_MIN ? angKey(k.id - 1) : null;
+  if (k.kind === "fav") return null;
   const p = chainPrev(k.id); return p ? baniKey(p) : null;
 }
 

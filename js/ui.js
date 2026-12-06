@@ -1,17 +1,17 @@
 /* Chrome: bars, taps, quick cluster, Ang unit, player controls, island,
    appearance, font size, media session, wake lock, resize settle. */
 
-import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t21";
-import { player } from "./audio.js?v=t21";
-import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t21";
-import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY } from "./stream.js?v=t21";
-import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t21";
-import { settings, setSetting, speedLadder, activeCtx, getHead, headKey, paathById, ctxKind } from "./store.js?v=t21";
-import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t21";
-import * as E from "./engine.js?v=t21";
+import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t22";
+import { player } from "./audio.js?v=t22";
+import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t22";
+import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY } from "./stream.js?v=t22";
+import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t22";
+import { settings, setSetting, speedLadder, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav } from "./store.js?v=t22";
+import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t22";
+import * as E from "./engine.js?v=t22";
 
 const body = document.body;
-const UI_SEL = ".bar, #island, #cluster, #sheet, #popup, #angUnit, #float, #toast, #scrim, .stream-status, #selftest";
+const UI_SEL = ".bar, #island, #cluster, #sheet, #popup, #angUnit, #float, #toast, #scrim, .stream-status, #selftest, .fav-tools";
 
 /* ---------- toast / float / preview pill ---------- */
 let toastT = 0;
@@ -52,6 +52,7 @@ export function setBars(show, { auto = false } = {}) {
 /* a double-tap: with auto-scroll carrying the reading, everything floating
    goes away now, not at the bars' timer or the next glide */
 function immerse() {
+  fullForReading();
   hideCluster(); dropIsland();
   if (settings.autoScroll) setBars(false);
   else if (!barsHidden) setBars(true, { auto: true });
@@ -76,7 +77,7 @@ function immersive() { return !player.paused && settings.autoScroll && barsHidde
 let unitT = 0, unitKey = null;
 function itemLabel(key) {
   const k = parseKey(key); if (!k) return "";
-  return k.kind === "ang" ? "ਅੰਗ " + paNum(k.id) : baniById(k.id).pa;
+  return k.kind === "ang" ? "ਅੰਗ " + paNum(k.id) : k.kind === "fav" ? favById(k.id).name : baniById(k.id).pa;
 }
 function paintUnit(key) {
   key = key || E.viewedItemKey() || (getHead() && headKey(getHead()));
@@ -132,7 +133,7 @@ export function paintIsland() {
   const a = $("recArrow"); put(a, "textContent", rec.dir < 0 ? "↑" : rec.dir > 0 ? "↓" : ""); put(a, "hidden", !rec.dir);
   put($("undoBtn"), "hidden", !(on && rec.show && E.canUndo()));
   put($("redoBtn"), "hidden", !(on && rec.show && E.canRedo()));
-  put($("assignBtn"), "hidden", ctxKind(activeCtx()) === "bani");
+  put($("assignBtn"), "hidden", false);       // saves to a Paath (Ang panktis) or a favourites folder (any)
 }
 
 /* ---------- gestures: the reader's hand ---------- */
@@ -141,7 +142,7 @@ function handActive() { return performance.now() - lastGesture < 450; }
 function gesture() { lastGesture = performance.now(); E.userGesture(); }
 window.addEventListener("touchstart", e => { touchY = e.touches[0] ? e.touches[0].clientY : null; }, { passive: true });
 window.addEventListener("touchmove", e => {
-  if (e.target.closest && e.target.closest("#sheet, #popup")) return;
+  if (e.target.closest && e.target.closest("#sheet, #popup, .fav-grip")) return;
   const y = e.touches[0] ? e.touches[0].clientY : null;
   if (touchY != null && y != null && Math.abs(y - touchY) > 6) gesture();
 }, { passive: true });
@@ -230,8 +231,8 @@ function paintPlay() {
   $("playBtn").setAttribute("aria-label", player.paused ? "Play" : "Pause");
 }
 let clusterToggleAt = 0;
-$("playBtn").onclick = () => E.togglePlay();
-$("cPlay").onclick = () => { clusterToggleAt = performance.now(); E.togglePlay(); armCluster(); };
+$("playBtn").onclick = () => { if (player.paused) fullForReading(); E.togglePlay(); };
+$("cPlay").onclick = () => { clusterToggleAt = performance.now(); if (player.paused) fullForReading(); E.togglePlay(); armCluster(); };
 $("back5").onclick = () => E.nudge(-5);
 $("fwd5").onclick = () => E.nudge(5);
 $("prevSecBtn").onclick = () => E.skipSection(-1);
@@ -268,7 +269,7 @@ $("cSpeed").onclick = () => {
   setSetting("speed", L[(i + 1) % L.length]); armCluster();
 };
 
-bus.on("audio:play", () => { paintPlay(); setBars(barsHidden ? false : true, { auto: true }); wake(true); paintMedia(); maybeFullscreen(); });
+bus.on("audio:play", () => { paintPlay(); setBars(barsHidden ? false : true, { auto: true }); wake(true); paintMedia(); });
 bus.on("audio:pause", () => {
   paintPlay(); wake(false); paintMedia();
   if (performance.now() - clusterToggleAt > 600 && !clusterOn) setBars(true);
@@ -388,32 +389,98 @@ export function paintBrand() {
   const ctx = activeCtx(); let s = COLLECTION_SGGS;
   if (ctx.startsWith("bani:")) s = baniById(ctx.slice(5)).pa;
   else if (ctx.startsWith("paath:")) { const p = paathById(ctx.slice(6)); s = "ਸਹਜ ਪਾਠ · " + (p ? p.name : ""); }
+  else if (ctx.startsWith("fav:")) { const f = favById(ctx.slice(4)); s = "ਮਨਪਸੰਦ · " + (f ? f.name : ""); }
   $("brandSub").textContent = s;
   $("npTitle").textContent = s;
   paintIsland();
 }
 bus.on("ctx", paintBrand);
+bus.on("favs", () => { paintBrand(); if (unitKey && unitKey.startsWith("f:")) paintUnit(unitKey); });
 bus.on("paaths", paintBrand);
+
+/* ---------- favourites cards: remove, drag to reorder (§12) ---------- */
+const cardFolder = el => { const sec = el.closest("section.item"); return sec && sec.dataset.k.startsWith("f:") ? sec.dataset.k.slice(2) : null; };
+document.addEventListener("click", e => {
+  const del = e.target.closest && e.target.closest(".fav-del"); if (!del) return;
+  const card = del.closest(".fav-card"), fid = cardFolder(del); if (!card || !fid) return;
+  const u = removeFav(fid, card.dataset.e); if (!u) return;
+  const f = favById(fid);
+  showFloat("Removed from " + (f ? f.name : "the folder"), () => restoreFav(fid, u), "Undo", 6000);
+});
+/* the grip lifts its card; the others slide aside as it passes their middle;
+   cards are measured once at the lift, so every move is transforms only */
+let drag = null;
+document.addEventListener("pointerdown", e => {
+  const g = e.target.closest && e.target.closest(".fav-grip"); if (!g || drag) return;
+  const card = g.closest(".fav-card"), fid = cardFolder(g); if (!card || !fid) return;
+  e.preventDefault();
+  const cards = [...card.parentElement.querySelectorAll(":scope > .fav-card")];
+  const sy = window.scrollY;
+  const rects = cards.map(c => { const r = c.getBoundingClientRect(); return { top: r.top + sy, h: r.height }; });
+  const from = cards.indexOf(card);
+  const gap = cards.length > 1 ? Math.max(0, rects[1].top - (rects[0].top + rects[0].h)) : 8;
+  drag = { pid: e.pointerId, g, card, cards, rects, from, to: from, gap, py0: e.clientY + sy, py: e.clientY, fid, raf: 0 };
+  try { g.setPointerCapture(e.pointerId); } catch {}
+  card.classList.add("lifted"); card.parentElement.classList.add("sorting");
+  gesture();
+  dragFrame();
+});
+function dragLayout() {
+  const d = drag, sy = window.scrollY, dy = d.py + sy - d.py0;
+  d.card.style.transform = `translateY(${dy}px)`;
+  const r = d.rects[d.from], mid = r.top + dy + r.h / 2;
+  let to = 0;
+  d.rects.forEach((o, i) => { if (i !== d.from && o.top + o.h / 2 < mid) to++; });
+  if (to === d.to) return;
+  d.to = to;
+  const span = r.h + d.gap;
+  d.cards.forEach((c, i) => {
+    if (i === d.from) return;
+    const shift = d.from < to && i > d.from && i <= to ? -span : to < d.from && i >= to && i < d.from ? span : 0;
+    c.style.transform = shift ? `translateY(${shift}px)` : "";
+  });
+}
+function dragFrame() {                    // follows the finger, and scrolls when it rests near an edge
+  if (!drag) return;
+  const y = drag.py, H = window.innerHeight, edge = 90;
+  const v = y < edge ? -Math.ceil((edge - y) / 6) : y > H - edge - 40 ? Math.ceil((y - (H - edge - 40)) / 6) : 0;
+  if (v) scrollToY(window.scrollY + v);
+  dragLayout();
+  drag.raf = requestAnimationFrame(dragFrame);
+}
+document.addEventListener("pointermove", e => { if (drag && e.pointerId === drag.pid) drag.py = e.clientY; }, { passive: true });
+function dragEnd(e) {
+  if (!drag || (e && e.pointerId !== drag.pid)) return;
+  const d = drag; drag = null;
+  cancelAnimationFrame(d.raf);
+  d.card.classList.remove("lifted"); d.card.parentElement.classList.remove("sorting");
+  if (d.to !== d.from) moveFav(d.fid, d.from, d.to);     // the folder re-renders in its new order
+  else d.cards.forEach(c => { c.style.transform = ""; });
+}
+document.addEventListener("pointerup", dragEnd);
+document.addEventListener("pointercancel", dragEnd);
 
 /* ---------- fullscreen ---------- */
 function isFull() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+function requestFull() {
+  try { const r = document.documentElement; const p = (r.requestFullscreen || r.webkitRequestFullscreen).call(r); p && p.catch && p.catch(() => {}); } catch {}
+}
 export function toggleFull() {
-  try {
-    if (isFull()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
-    else { const r = document.documentElement; (r.requestFullscreen || r.webkitRequestFullscreen).call(r); }
-  } catch {}
+  if (isFull()) { fsLeft = true; try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch {} }
+  else { fsLeft = false; requestFull(); }
 }
 ["fullBtn", "cFull"].forEach(id => $(id).onclick = () => { toggleFull(); armCluster(); });
-let fsTried = false;
-function maybeFullscreen() {
-  // once per session, only after playback is flowing with auto-scroll carrying the reading
-  if (fsTried || !settings.autoScroll || isFull()) return;
-  if (!matchMedia("(pointer:coarse)").matches) return;
-  setTimeout(() => {
-    if (fsTried || player.paused || !E.following()) return;
-    fsTried = true;
-    try { const r = document.documentElement; const p = (r.requestFullscreen || r.webkitRequestFullscreen).call(r); p && p.catch && p.catch(() => {}); } catch {}
-  }, 4000);
+/* §7.9 full screen comes with the gesture that starts reading along (a
+   double-tap or Play, with auto-scroll on, on a phone or tablet): requested
+   inside the tap, where browsers allow it, never later on a timer. Once the
+   reader leaves full screen themselves, it is not reasserted this session
+   (the cluster's button still toggles it). */
+let fsLeft = false, fsOurs = false;
+const onFs = () => { if (isFull()) return; if (fsOurs) fsLeft = true; fsOurs = false; };
+document.addEventListener("fullscreenchange", onFs); document.addEventListener("webkitfullscreenchange", onFs);
+function fullForReading() {
+  if (fsLeft || isFull() || !settings.autoScroll || !matchMedia("(pointer:coarse)").matches) return;
+  fsOurs = true; requestFull();
 }
 
 /* ---------- wake lock ---------- */
@@ -431,7 +498,7 @@ function paintMedia() {
   if (!("mediaSession" in navigator)) return;
   const key = player.key || (getHead() && headKey(getHead())); if (!key) return;
   const k = parseKey(key); const ctx = activeCtx();
-  let title = k.kind === "ang" ? "ਅੰਗ " + paNum(k.id) : baniById(k.id).pa;
+  let title = k.kind === "ang" ? "ਅੰਗ " + paNum(k.id) : k.kind === "fav" ? favById(k.id).name : baniById(k.id).pa;
   let prefix = "";
   if (ctx.startsWith("paath:") && k.kind === "ang") { const p = paathById(ctx.slice(6)); if (p) { title = p.name; prefix = "ਅੰਗ " + paNum(k.id) + " · "; } }
   const item = peekItem(key); const h = getHead();

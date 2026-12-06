@@ -15,9 +15,9 @@
      scrollTo during a fling fights the fling and the text jumps. Append
      only adds below and runs at once. */
 
-import { getItem, peekItem, nextKey, prevKey, parseKey } from "./data.js?v=t21";
-import { esc, paNum, rlog, bus } from "./util.js?v=t21";
-import { settings } from "./store.js?v=t21";
+import { getItem, peekItem, nextKey, prevKey, parseKey, itemPlace } from "./data.js?v=t22";
+import { esc, paNum, rlog, bus } from "./util.js?v=t22";
+import { settings } from "./store.js?v=t22";
 
 const MAX_ITEMS = 7;             // §3.3
 const LOAD_AHEAD_SCREENS = 2;    // append/prepend when this close to an edge
@@ -113,16 +113,31 @@ export function sepHTML(item) {
   return `<div class="ang-sep" id="sep-${esc(item.key)}" role="separator" aria-label="${esc(item.titleEn)}"><span class="ang-sep-rule l"></span><span class="ang-sep-label"><b>${esc(item.titlePa)}</b> · ${esc(item.titleEn)}</span><span class="ang-sep-rule r"></span></div>`;
 }
 function headHTML(item) {
-  const en = item.kind === "ang" ? "Sri Guru Granth Sahib Ji · " + item.titleEn : item.titleEn;
+  const n = item.kind === "fav" ? new Set(item.lines.map(l => l.eid)).size : 0;
+  const en = item.kind === "ang" ? "Sri Guru Granth Sahib Ji · " + item.titleEn : item.kind === "fav" ? "Favourites · " + n + " saved" : item.titleEn;
   return `<header class="book-head"><div class="ornament" aria-hidden="true">· · ·</div><div class="pa-title">${esc(item.titlePa)}</div><div class="en-title">${esc(en)}</div>${item.location ? `<div class="loc">${esc(item.location)}</div>` : ""}<div class="rule" aria-hidden="true"></div></header>`;
+}
+/* §12 a favourites folder: one card per saved entry (where it is from, how
+   many panktis, remove, drag to reorder); the panktis inside are ordinary
+   stream lines, so double-tap, follow-along and the camera work as anywhere */
+const GRIP = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>';
+const DEL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+function favCardHead(item, i) {
+  const eid = item.lines[i].eid;
+  let n = 0; const places = [];
+  for (let j = i; j < item.lines.length && item.lines[j].eid === eid; j++) { n++; const p = itemPlace(item.lines[j].src.key); if (!places.includes(p)) places.push(p); }
+  const where = places.length > 1 ? places[0] + " – " + places[places.length - 1].replace(/^ਅੰਗ /, "") : places[0];
+  return `<div class="fav-card" data-e="${esc(eid)}"><div class="fav-meta"><span class="fav-place">${esc(where)} · ${paNum(n)} ${n === 1 ? "ਪੰਕਤੀ" : "ਪੰਕਤੀਆਂ"}</span><span class="fav-tools"><button class="fav-del" aria-label="Remove from this folder">${DEL}</button><button class="fav-grip" aria-label="Drag to reorder">${GRIP}</button></span></div>`;
 }
 function sectionHTML(item, first) {
   let h = first ? headHTML(item) : sepHTML(item);
+  const fav = item.kind === "fav";
   const flow = stream.layout !== "lines";
   const brk = stream.layout === "para" ? paraBreaks(item.lines) : {};
   const ownHead = stream.layout === "para" && settings.paraHead === "own";
-  h += `<div class="lines section">`;
+  h += `<div class="lines section${fav ? " fav-list" : ""}">`;
   item.lines.forEach((l, i) => {
+    if (fav && l.groupStart) h += (i ? `</div>` : "") + favCardHead(item, i);
     if (l.groupStart && l.groupTitle && item.kind === "bani") h += `<div class="section-head"><h2>${esc(l.groupTitle)}</h2></div>`;
     let cls = "line";
     if (l.mool) cls += " mool";
@@ -130,6 +145,8 @@ function sectionHTML(item, first) {
     h += `<p class="${cls}" data-i="${i}">${wordHTML(item, i, l)}</p>`;
     if (flow) h += brk[i] ? `<span class="pbrk"></span>` : " ";
   });
+  if (fav && item.lines.length) h += `</div>`;
+  if (fav && !item.lines.length) h += `<p class="fav-empty">Nothing saved here yet.<br>Tap the bookmark on the island while reading to save a pankti, a few, or a whole shabad here.</p>`;
   h += `</div>`;
   return h;
 }
@@ -220,6 +237,7 @@ export function streamModeFor(key) {
   const k = parseKey(key);
   if (!k) return null;
   if (k.kind === "ang") return "ang";
+  if (k.kind === "fav") return "solo";
   return (nextKey(key) || prevKey(key)) ? "chain" : "solo";
 }
 
@@ -353,3 +371,15 @@ export function relayout(ref) {
   requestAnimationFrame(maintain);
 }
 export function setLayout(l) { stream.layout = l; }
+/* an item changed (a favourites folder): re-render it in place, keeping the reader's line */
+export function replaceItem(key, item, mapIdx) {
+  const sec = sectionOf(key); if (!sec) return;
+  // a reorder renumbers lines: hold the same PANKTI steady, mapped to its new index
+  const at = lineAtY(anchorY());
+  const el0 = at && at.key === key ? lineEl(key, at.idx) : null;
+  const before = el0 ? lineTop(el0) : null, to = el0 && mapIdx ? mapIdx(at.idx) : null;
+  sec.item = item; render(sec);
+  const el1 = to != null ? lineEl(key, to) : null;
+  if (before != null && el1) { const dy = lineTop(el1) - before; if (Math.abs(dy) >= 0.5) { scrollByY(dy); bus.emit("stream:shift", dy); } }
+  bus.emit("stream:changed");
+}

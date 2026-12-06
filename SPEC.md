@@ -103,6 +103,11 @@ lands 70–500 ms off.
 4.2 A Bani with several segments is one virtual track: positions are global
 seconds; crossing a segment boundary swaps the element's source (the cut
 sits in a silence). The current, next and one spare file are held (~3 MB).
+A segment may be a **clip** of its file (`from` = offset into the file, ends
+after `dur`): a favourites folder is clips end to end (§12). The next clip of
+the same file is a jump inside the loaded source, with no reload. A clip's
+end is watched on the frame tick, on `timeupdate`, and by a timer armed for
+the exact end, so it holds with the screen off (no frames then).
 
 4.3 The next segment/item is fetched ahead when playback is within 45 s of
 the end, so rollover is a source swap, not a download.
@@ -237,7 +242,10 @@ appearance, fullscreen, bars) for 5 s.
 opens Go to Ang (number + −1/+1). It flashes on every arrival.
 
 7.4 **Island:** Recenter in the middle, the Sehaj Paath button and the
-assign bookmark beside it, Undo/Redo at the ends when available. It is
+save bookmark beside it, Undo/Redo at the ends when available. The bookmark
+opens **Save this pankti**: the pankti (the spoken one, else the one at the
+top of the reading zone), the Sehaj Paaths (make it a Paath's resume point;
+Ang panktis only), and below them the favourites folders (§12.3). It is
 chrome like the bars: on screen while the bars are, or while **called**. It
 is called when Recenter first becomes needed (the spoken line leaves the
 band), when the chrome is raised, and when the reader touches it; the call
@@ -250,7 +258,9 @@ yet. The self-check (11.4) drives this rule.
 7.5 **Menu:** Display (text size, layout Lines / Paragraph / Print per size
 class, paragraph header style, appearance + night falloff), Reading
 (follow-along Off / Sentence / Word, auto-scroll, advanced), Account
-(Google sign-in for sync). **Library:** Go to Ang, Nitnem Banis, Sehaj
+(Google sign-in for sync). **Library:** three buttons on top —
+**Favourites** (opens the folder list, §12.2), **History** and **Review**
+(shown, marked Soon, not yet active) — then Go to Ang, Nitnem Banis, Sehaj
 Paaths (switch, rename, add, Default free reading).
 
 7.6 **Search:** type English or ਪੰਜਾਬੀ, or recite into the mic; results show
@@ -264,19 +274,29 @@ falloff outside the focus band.
 = slim side rails; ≥1024 px = right rail + centred player card. Desktop
 pointer: hover states, keyboard (Space play, Ctrl/⌘+Z).
 
+7.9 **Full screen** comes with the gesture that starts reading along — a
+double-tap on a word, or Play — with auto-scroll on, on a touch device. It is
+requested inside that tap (where browsers allow it), never later on a timer.
+Once the reader leaves full screen themselves it is not reasserted that
+session; the quick cluster's button still toggles it.
+
 ## 8. Sync (optional, Google sign-in)
 
 8.1 One Firestore doc per user, `progress/{uid}`, shared with the Nitnem
 Tracker (merge writes only). Synced: the Paath list and each Paath's head,
-and free reading's head. Not synced: Bani places, settings, view memory,
+free reading's head, the favourites folders and each folder's head. Not synced: Bani places, settings, view memory,
 undo history.
 
 8.2 Fields (compatible with earlier Reader builds): `rec_paaths`
 `{"list":[{id,name}]}`, `rec_ctx_<id>` `{"glf":head}`, `rec_free`
-`{"glf":head}`, each with `<f>_at` (server time) and `<f>_by` (device id).
+`{"glf":head}`, `rec_favs` `{"folders":[{id,name,used,items}]}`,
+`rec_fctx_<id>` `{"glf":head}`, each with `<f>_at` (server time) and
+`<f>_by` (device id).
 
-8.3 **Merge:** the Paath list applies when its server stamp is newer than the
-last one seen and another device wrote it. A head applies when it is newer
+8.3 **Merge:** the Paath list and the favourites folders apply when their
+server stamp is newer than the last one seen and another device wrote it
+(last writer wins: two devices editing folders offline at once keep the later
+edit). A head applies when it is newer
 in reading time (`ts`) than the local one, **whichever device wrote it —
 this one included**, so a place this device pushed but then lost locally
 comes back. A local head that is newer is republished. The device that is
@@ -351,3 +371,54 @@ Three listen buttons then play 6 s of Ang 2 at 1.5×: A through the app's
 own player, B the way build t11 played (speed set before start, no
 re-apply), C through Web Audio. Which ones sound raised tells which path is
 at fault. Run it on any phone where something sounds or lands wrong.
+
+## 12. Favourites
+
+12.1 **A folder is one item, one track.** A favourites folder holds saved
+entries. Each entry is a pankti, a few panktis, or a whole shabad: one or more
+line ranges in source Angs or Banis (an entry may cross an Ang edge). The
+folder is read and played as one item `f:<id>`. Its entries are laid end to
+end on one timeline, and each range's audio is a clip of its source file
+(4.2). A clip runs from its first line's start to the next source line's
+start, so the natural pause after the last pankti is kept. So the stream,
+camera, follow-along, double-tap, Recenter, skip and the player all work on
+a folder unchanged, and playback runs through the folder as one track: it
+ends at the folder's end and never rolls into Angs. Each folder is its own
+context `fav:<id>` with its own place and view; opening, reading or playing
+a folder never moves Default, a Bani or a Paath.
+
+12.2 **Library → Favourites** lists the folders like the Sehaj Paaths: name,
+how many saved, and the newest entry's preview. Tap a folder to open it;
+use the pencil to rename it (in rename, the bin deletes it, with Undo);
+"+ New folder" adds one. One folder is there from the start.
+
+12.3 **Saving** (island bookmark): the folders sit below the Sehaj Paaths.
+The three most used come first; "Show all N folders" expands the list, which
+scrolls when long. "+ New folder" makes one and goes straight on. Picking a
+folder asks how much to save:
+- **This pankti**.
+- **2 panktis**: this and the next.
+- **How many**: a stepper from 2 to 60, from this pankti on.
+- **Whole shabad**: from its title (the first of a run of title lines) to the
+  line before the next title. It is found across Ang edges, up to 3 Angs back
+  for the start. Its pankti count shows once known.
+
+Ranges continue into the next Ang; Banis stay within their own item. A save
+from inside a folder saves the source pankti. "Saved to … · N ਪੰਕਤੀਆਂ"
+offers Undo.
+
+12.4 **A folder on screen** is a list of cards, one per entry (the search
+result look, with full paragraphs). Each card shows where it is from (ਅੰਗ N,
+ਅੰਗ N – M, or the Bani) and how many panktis, with Remove (Undo offered) and
+a drag grip. Dragging the grip lifts the card and the others slide aside as
+it passes their middle; near an edge the page scrolls. The cards are
+measured once at the lift, so every move is transforms only. Drop saves the
+order. The words inside are ordinary stream lines: double-tap plays from any
+word.
+
+12.5 **A folder that changes is rebuilt in place:** the screen holds the same
+pankti, the folder's place follows its pankti, and a folder that is playing
+carries on in the same clip without a gap (its segment is found by entry and
+offset in the rebuilt item). The self-check (11.4) builds a folder and checks
+that every line maps back to its source time, and that a whole shabad on Ang
+225 is exactly its title to its last line.

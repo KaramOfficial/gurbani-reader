@@ -4,6 +4,8 @@
      rec_paaths        {"list":[{id,name}]}
      rec_ctx_<paathId> {"glf":{mode:"ang",item,idx,start,ts,pv}}
      rec_free          {"glf":{...}}
+     rec_favs          {"folders":[{id,name,used,items:[{id,parts,ts,pv}]}]}   §12
+     rec_fctx_<folder> {"glf":{mode:"fav",item,idx,start,ts,pv}}
      <field>_at / _by  server stamp / writer device id                  §8.2
 
    §8.3 the Paath list: last writer wins (server stamp). A head: the newest
@@ -15,12 +17,12 @@
         pause and hide push at once; one write in flight.
    §8.6 the SDK loads only for a device that signed in before, or on tap. */
 
-import { FIREBASE, BUILD } from "./config.js?v=t21";
-import { ls, bus, rlog, paNum, esc } from "./util.js?v=t21";
-import { player } from "./audio.js?v=t21";
-import { getPaaths, applyPaathList, getHead, setHead, activeCtx, paathById } from "./store.js?v=t21";
-import * as E from "./engine.js?v=t21";
-import { showFloat } from "./ui.js?v=t21";
+import { FIREBASE, BUILD } from "./config.js?v=t22";
+import { ls, bus, rlog, paNum, esc } from "./util.js?v=t22";
+import { player } from "./audio.js?v=t22";
+import { getPaaths, applyPaathList, getHead, setHead, activeCtx, paathById, getFavs, applyFavs, favById } from "./store.js?v=t22";
+import * as E from "./engine.js?v=t22";
+import { showFloat } from "./ui.js?v=t22";
 
 const META_KEY = "sync-v2";
 const meta = Object.assign({ cid: null, ownerUid: null, sent: {}, seen: {} }, ls.get(META_KEY, {}) || {});
@@ -66,10 +68,13 @@ function localRecords() {
   out.rec_paaths = { list: P.list.map(p => ({ id: p.id, name: p.name })) };
   P.list.forEach(p => { const h = getHead("paath:" + p.id); if (h) out["rec_ctx_" + p.id] = { glf: canonHead(h) }; });
   const f = getHead("free"); if (f) out.rec_free = { glf: canonHead(f) };
+  const F = getFavs();
+  out.rec_favs = { folders: F.folders.map(x => ({ id: x.id, name: x.name, used: x.used || 0, items: x.items })) };
+  F.folders.forEach(x => { const hh = getHead("fav:" + x.id); if (hh) out["rec_fctx_" + x.id] = { glf: canonHead(hh) }; });
   return out;
 }
 const stampMs = v => { try { return v && typeof v.toMillis === "function" ? v.toMillis() : (typeof v === "number" ? v : null); } catch { return null; } };
-const isRecord = f => (f === "rec_paaths" || f === "rec_free" || f.startsWith("rec_ctx_")) && !/_(at|by)$/.test(f);
+const isRecord = f => (f === "rec_paaths" || f === "rec_free" || f === "rec_favs" || f.startsWith("rec_ctx_") || f.startsWith("rec_fctx_")) && !/_(at|by)$/.test(f);
 
 function applyDoc(data) {
   lastDoc = data || {};
@@ -86,8 +91,16 @@ function applyDoc(data) {
       if (rec && Array.isArray(rec.list) && rec.list.length) { applyPaathList(rec.list); meta.sent[f] = JSON.stringify({ list: rec.list.map(p => ({ id: p.id, name: p.name })) }); }
       continue;
     }
-    const ctx = f === "rec_free" ? "free" : "paath:" + f.slice(8);
-    if (ctx !== "free" && !paathById(ctx.slice(6))) continue;
+    if (f === "rec_favs") {                                        // §12 the folder list: last writer wins
+      if (by === CID) { meta.seen[f] = Math.max(meta.seen[f] || 0, at); continue; }
+      if ((meta.seen[f] || 0) >= at) continue;
+      meta.seen[f] = at;
+      if (rec && Array.isArray(rec.folders)) { applyFavs(rec); meta.sent[f] = JSON.stringify(localRecords().rec_favs); }
+      continue;
+    }
+    const ctx = f === "rec_free" ? "free" : f.startsWith("rec_fctx_") ? "fav:" + f.slice(9) : "paath:" + f.slice(8);
+    if (ctx.startsWith("paath:") && !paathById(ctx.slice(6))) continue;
+    if (ctx.startsWith("fav:") && !favById(ctx.slice(4))) continue;
     const g = rec && rec.glf; if (!g) continue;
     const local = getHead(ctx);
     if (local && (local.ts || 0) >= (g.ts || 0)) { if ((local.ts || 0) > (g.ts || 0)) wanted = true; continue; }   // ours is as new or newer
@@ -102,7 +115,7 @@ function applyDoc(data) {
   if (wanted) schedule(1500);
   if (moved) {                                                    // §8.4
     E.evaluate();
-    const lbl = moved.mode === "ang" ? " · ਅੰਗ " + paNum(moved.item) : "";
+    const lbl = moved.mode === "ang" ? " · ਅੰਗ " + paNum(moved.item) : moved.mode === "fav" && favById(moved.item) ? " · " + favById(moved.item).name : "";
     showFloat("Your latest place" + lbl, () => E.recenter(), "Go there", 9000);
   }
 }
@@ -124,8 +137,10 @@ function push() {
     if (meta.sent[f] === json) continue;
     upd[f] = json; upd[f + "_at"] = FV.serverTimestamp(); upd[f + "_by"] = CID; sentNow[f] = json;
   }
-  const ids = new Set(getPaaths().list.map(p => p.id));            // removed Paaths lose their record
-  Object.keys(lastDoc).forEach(f => { if (f.startsWith("rec_ctx_") && isRecord(f) && !ids.has(f.slice(8))) { upd[f] = FV.delete(); upd[f + "_at"] = FV.delete(); upd[f + "_by"] = FV.delete(); } });
+  const ids = new Set(getPaaths().list.map(p => p.id));            // removed Paaths and folders lose their record
+  const fids = new Set(getFavs().folders.map(x => x.id));
+  const gone = f => (f.startsWith("rec_ctx_") && !ids.has(f.slice(8))) || (f.startsWith("rec_fctx_") && !fids.has(f.slice(9)));
+  Object.keys(lastDoc).forEach(f => { if (isRecord(f) && gone(f)) { upd[f] = FV.delete(); upd[f + "_at"] = FV.delete(); upd[f + "_by"] = FV.delete(); } });
   wanted = false;
   if (!Object.keys(upd).length) return;
   inFlight = true; lastPush = Date.now();
@@ -211,7 +226,7 @@ bus.on("account:render", box => {
     box.innerHTML = `<div class="menu-row"><div style="min-width:0"><span class="menu-label">Sync</span><p class="menu-note">${esc(user.email || "Signed in")}</p><p class="menu-note" id="syncNote">${esc(note.text)}</p></div><span class="menu-spacer"></span><button class="ang-go" id="signOut" style="flex:none">Sign out</button></div>`;
     box.querySelector("#signOut").onclick = () => auth.signOut().catch(() => {});
   } else {
-    box.innerHTML = `<div class="menu-row"><div><span class="menu-label">Sync</span><p class="menu-note" id="syncNote">${esc(note.text || "Optional — keep your place & Sehaj Paaths in step across your devices.")}</p></div><span class="menu-spacer"></span><button id="syncBtn" style="flex:none">Sign in with Google</button></div>`;
+    box.innerHTML = `<div class="menu-row"><div><span class="menu-label">Sync</span><p class="menu-note" id="syncNote">${esc(note.text || "Optional — keep your place, Sehaj Paaths & favourites in step across your devices.")}</p></div><span class="menu-spacer"></span><button id="syncBtn" style="flex:none">Sign in with Google</button></div>`;
     box.querySelector("#syncBtn").onclick = signIn;
   }
 });

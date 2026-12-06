@@ -1,15 +1,16 @@
 /* Surfaces (§7.3–7.6): Menu / Library / Search sheet, Go-to-Ang + Paath popups. */
 
-import { $, bus, esc, paNum, latinNum, rlog } from "./util.js?v=t21";
-import { BANIS, ANG_MAX, ANG_MIN, SPEEDS_ADV, BUILD } from "./config.js?v=t21";
-import { angKey, baniKey, parseKey, peekItem, getItem } from "./data.js?v=t21";
-import { player, usesMse } from "./audio.js?v=t21";
+import { $, bus, esc, paNum, latinNum, rlog, cleanText } from "./util.js?v=t22";
+import { BANIS, ANG_MAX, ANG_MIN, SPEEDS_ADV, BUILD } from "./config.js?v=t22";
+import { angKey, baniKey, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t22";
+import { player, usesMse } from "./audio.js?v=t22";
 import {
   settings, setSetting, getPaaths, addPaath, renamePaath, activeCtx, getHead, headKey, lastFreeCtx, paathById,
-} from "./store.js?v=t21";
-import * as E from "./engine.js?v=t21";
-import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster } from "./ui.js?v=t21";
-import { openSearchPanel, closeSearchPanel } from "./search.js?v=t21";
+  getFavs, favById, addFolder, renameFolder, removeFolder, restoreFolder, removeFav, restoreFav,
+} from "./store.js?v=t22";
+import * as E from "./engine.js?v=t22";
+import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t22";
+import { openSearchPanel, closeSearchPanel } from "./search.js?v=t22";
 
 const body = document.body;
 
@@ -37,10 +38,11 @@ export function closeSheet() {
 function renderSheet() {
   const b = $("sheetBody");
   $("sheetBack").hidden = true;
-  $("sheetTitle").textContent = panel === "library" ? "Library" : panel === "search" ? "Search" : "Menu";
+  $("sheetTitle").textContent = panel === "library" ? "Library" : panel === "favs" ? "Favourites" : panel === "search" ? "Search" : "Menu";
   b.innerHTML = "";
   if (panel === "menu") renderMenu(b);
   else if (panel === "library") renderLibrary(b);
+  else if (panel === "favs") renderFavs(b);
   else if (panel === "search") openSearchPanel(b);
   b.scrollTop = 0;
 }
@@ -48,11 +50,12 @@ $("sheetClose").onclick = closeSheet;
 $("sheetBack").onclick = () => { panel = "menu"; renderSheet(); };
 $("scrim").onclick = () => { closeSheet(); closePopup(); };
 $("menuBtn").onclick = () => panel === "menu" ? closeSheet() : openSheet("menu");
-$("libraryBtn").onclick = () => panel === "library" ? closeSheet() : openSheet("library");
+$("libraryBtn").onclick = () => panel === "library" || panel === "favs" ? closeSheet() : openSheet("library");
 $("searchBtn").onclick = () => panel === "search" ? closeSheet() : openSheet("search");
 $("cSearch").onclick = () => openSheet("search");
 window.addEventListener("keydown", e => { if (e.key === "Escape") { if (body.classList.contains("popup-open")) closePopup(); else closeSheet(); } });
-bus.on("ctx", () => { if (panel === "library" || panel === "menu") renderSheet(); });
+bus.on("ctx", () => { if (panel === "library" || panel === "menu" || panel === "favs") renderSheet(); });
+bus.on("favs", () => { if (panel === "favs" && !editingFav) renderSheet(); });
 
 function h(tag, attrs = {}, html = "") {
   const el = document.createElement(tag);
@@ -107,8 +110,21 @@ function renderMenu(b) {
 }
 
 /* ---------- Library ---------- */
+const HEART = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.2-9.4C1.6 7.7 3.9 4.5 7.3 4.5c2 0 3.6 1.1 4.7 2.8 1.1-1.7 2.7-2.8 4.7-2.8 3.4 0 5.7 3.2 4.5 6.6-1.7 4.8-9.2 9.4-9.2 9.4z"/></svg>';
+const CLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>';
+const REVIEW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/></svg>';
+/* §7.5 the Library's three doors: Favourites now; History and Review are reserved */
+function libTabs() {
+  const t = h("div", { class: "lib-tabs", role: "group", "aria-label": "Your collections" });
+  const n = getFavs().folders.length;
+  t.appendChild(h("button", { class: "lib-tab", on: { click: () => { panel = "favs"; renderSheet(); } } }, `${HEART}<span class="lib-tab-label">Favourites</span><span class="lib-tab-note">${paNum(n)} ${n === 1 ? "folder" : "folders"}</span>`));
+  t.appendChild(h("button", { class: "lib-tab", disabled: true, "aria-disabled": "true" }, `${CLOCK}<span class="lib-tab-label">History</span><span class="lib-tab-note">Soon</span>`));
+  t.appendChild(h("button", { class: "lib-tab", disabled: true, "aria-disabled": "true" }, `${REVIEW}<span class="lib-tab-label">Review</span><span class="lib-tab-note">Soon</span>`));
+  return t;
+}
 function renderLibrary(b) {
   b.appendChild(h("button", { class: "menu-back", on: { click: () => { panel = "menu"; renderSheet(); } } }, "‹ Menu"));
+  b.appendChild(libTabs());
   b.appendChild(h("h3", {}, "Go to Ang"));
   b.appendChild(gotoBlock(() => closeSheet(), false));
   b.appendChild(nitnemBlock(() => closeSheet()));
@@ -223,28 +239,76 @@ function paathRows(container, { assign = false, line = null, done }) {
   container.appendChild(list);
   if (!assign) container.appendChild(h("button", { class: "paath-add", on: { click: () => { const p = addPaath(); editing = p.id; rerender(); } } }, "+ New Sehaj Paath"));
 }
-function rerender() { if (panel === "library") renderSheet(); if (popupKind) renderPopup(); }
+function rerender() { if (panel === "library" || panel === "favs") renderSheet(); if (popupKind) renderPopup(); }
 function paathBlock(done) {
   const act = activeCtx();
   const cur = act.startsWith("paath:") ? (paathById(act.slice(6)) || {}).name : "Sehaj Paath";
   return expander("ਸਹਜ ਪਾਠ", cur, settings.paathsOpen, v => setSetting("paathsOpen", v), el => paathRows(el, { done }));
 }
 
+/* ---------- favourites folders (§12): Library list and the save list ---------- */
+let editingFav = null;
+function folderLabel(f) {
+  const n = f.items.length;
+  const last = f.items.reduce((a, e) => (!a || e.ts > a.ts ? e : a), null);
+  return { meta: n ? paNum(n) + " saved" : "Empty — save from the bookmark on the island", pv: last ? last.pv : null };
+}
+const TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13"/></svg>';
+function folderRow(f, { save = false, onPick }) {
+  const isCur = !save && activeCtx() === "fav:" + f.id;
+  const lab = folderLabel(f);
+  const r = h("div", { class: "paath-row fav-row" + (isCur ? " current" : ""), role: "button", tabindex: "0" });
+  r.appendChild(h("span", { class: "paath-dot" }));
+  const bd = h("span", { class: "paath-text" });
+  if (editingFav === f.id) {
+    const inp = h("input", { class: "paath-input", type: "text", value: f.name, maxlength: "60", "aria-label": "Folder name" });
+    const commit = () => { const err = renameFolder(f.id, inp.value); if (err) { toast(err); inp.focus(); return; } editingFav = null; rerender(); };
+    inp.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); commit(); } if (e.key === "Escape") { e.stopPropagation(); editingFav = null; rerender(); } });
+    inp.addEventListener("blur", () => setTimeout(() => { if (editingFav === f.id) commit(); }, 150));
+    inp.addEventListener("click", e => e.stopPropagation());
+    bd.appendChild(inp);
+    setTimeout(() => { inp.focus(); inp.select(); }, 30);
+  } else {
+    bd.innerHTML = `<span class="paath-name">${esc(f.name)}</span><span class="paath-sub">${esc(lab.meta)}</span>${lab.pv ? `<span class="paath-pv">${esc(lab.pv)}</span>` : ""}`;
+  }
+  r.appendChild(bd);
+  if (!save && editingFav === f.id) r.appendChild(h("button", { class: "paath-edit fav-trash", "aria-label": "Delete folder", on: { mousedown: e => e.preventDefault(), click: e => {
+    e.stopPropagation(); editingFav = null;
+    const wasActive = activeCtx() === "fav:" + f.id;
+    const u = removeFolder(f.id); rerender();
+    if (wasActive) E.enterCtx(activeCtx());
+    showFloat("Deleted " + f.name, () => restoreFolder(u), "Undo", 7000);
+  } } }, TRASH));
+  else if (!save) r.appendChild(h("button", { class: "paath-edit", "aria-label": "Rename", on: { click: e => { e.stopPropagation(); editingFav = f.id; rerender(); } } }, PENCIL));
+  const pick = () => { if (editingFav === f.id) return; onPick(f); };
+  r.addEventListener("click", pick);
+  r.addEventListener("keydown", e => { if (e.key === "Enter" && e.target === r) pick(); });
+  return r;
+}
+function renderFavs(b) {
+  b.appendChild(h("button", { class: "menu-back", on: { click: () => { editingFav = null; panel = "library"; renderSheet(); } } }, "‹ Library"));
+  b.appendChild(h("p", { class: "ang-hint", style: "margin:2px 0 12px" }, "Each folder reads and plays as one track, and keeps its own place."));
+  const list = h("div");
+  getFavs().folders.forEach(f => list.appendChild(folderRow(f, { onPick: ff => { closeSheet(); E.openFav(ff.id); } })));
+  b.appendChild(list);
+  b.appendChild(h("button", { class: "paath-add", on: { click: () => { const f = addFolder(); editingFav = f.id; rerender(); } } }, "+ New folder"));
+}
+
 /* ---------- popup ---------- */
-let popupKind = null, popupLine = null;
+let popupKind = null, popupLine = null, popupPankti = null, saveTo = null, favsAll = false;
 export function openPopup(kind) {
   hideCluster();
   if (panel) closeSheet();
   popupKind = kind;
-  if (kind === "assign") popupLine = E.captureAssignLine();
-  editing = null;
+  if (kind === "assign") { popupLine = E.captureAssignLine(); popupPankti = E.capturePankti(); saveTo = null; favsAll = false; }
+  editing = null; editingFav = null;
   body.classList.add("popup-open");
   renderPopup();
   paintIsland();
 }
 export function closePopup() {
   if (!popupKind) return;
-  popupKind = null; editing = null;
+  popupKind = null; editing = null; editingFav = null; saveTo = null;
   body.classList.remove("popup-open");
   paintIsland();
 }
@@ -267,12 +331,65 @@ function renderPopup() {
     title.textContent = "Sehaj Paath";
     c.appendChild(h("p", { class: "ang-pop-cur" }, "Switch Paath, or go back to Default reading."));
     paathRows(c, { done: closePopup });
+  } else if (popupKind === "assign" && saveTo) {
+    renderSaveScope(c, title);
   } else if (popupKind === "assign") {
-    title.textContent = "Set a Sehaj Paath here";
-    const lt = popupLine ? "ਅੰਗ " + paNum(parseKey(popupLine.key).id) : null;
-    c.appendChild(h("p", { class: "ang-pop-cur" }, lt ? `This pankti (${esc(lt)}) becomes the Paath’s resume point.\nYou stay where you are.` : "Scroll to an Ang pankti first — a Paath only follows Angs."));
+    title.textContent = "Save this pankti";
+    c.appendChild(panktiCard(popupPankti));
+    c.appendChild(h("h3", { class: "pop-h" }, "ਸਹਜ ਪਾਠ · resume here"));
     if (popupLine) paathRows(c, { assign: true, line: popupLine, done: closePopup });
+    else c.appendChild(h("p", { class: "ang-pop-cur" }, "A Sehaj Paath follows Angs — this pankti is from a Bani."));
+    favSaveList(c);
   }
+}
+/* the pankti being saved, as the reader knows it */
+function panktiCard(line) {
+  const it = line && peekItem(line.key), l = it && it.lines[line.idx];
+  return h("p", { class: "ang-pop-cur save-pv" }, l ? `<span class="save-place">${esc(itemPlace(line.key))}</span> ${esc(cleanText(l.text))}` : "Scroll to a pankti first.");
+}
+/* §12 favourites in the save popup: most used first; three, then all (scrolls) */
+function favSaveList(c) {
+  if (!popupPankti) return;
+  const fs = [...getFavs().folders].sort((a, b) => (b.used || 0) - (a.used || 0));
+  c.appendChild(h("h3", { class: "pop-h" }, "ਮਨਪਸੰਦ · save to a folder"));
+  const box = h("div", { class: "fav-save-list" + (favsAll ? " all" : "") });
+  (favsAll ? fs : fs.slice(0, 3)).forEach(f => box.appendChild(folderRow(f, { save: true, onPick: ff => { saveTo = ff.id; renderPopup(); } })));
+  c.appendChild(box);
+  if (fs.length > 3) c.appendChild(h("button", { class: "fav-more", "aria-expanded": favsAll ? "true" : "false", on: { click: () => { favsAll = !favsAll; renderPopup(); } } }, favsAll ? "Show fewer ▴" : `Show all ${paNum(fs.length)} folders ▾`));
+  c.appendChild(h("button", { class: "paath-add", on: { click: () => { const f = addFolder(); saveTo = f.id; renderPopup(); } } }, "+ New folder"));
+}
+/* step two: how much to save */
+function renderSaveScope(c, title) {
+  const f = favById(saveTo); if (!f) { saveTo = null; renderPopup(); return; }
+  title.textContent = "Save to " + f.name;
+  c.appendChild(h("button", { class: "menu-back", on: { click: () => { saveTo = null; renderPopup(); } } }, "‹ Back"));
+  c.appendChild(panktiCard(popupPankti));
+  const go = async (scope, n) => {
+    const r = await E.saveFav(f.id, popupPankti, scope, n).catch(() => null);
+    closePopup();
+    if (!r) { toast("Couldn't save that — check your connection and try again."); return; }
+    showFloat(`Saved to ${f.name} · ${paNum(r.count)} ${r.count === 1 ? "ਪੰਕਤੀ" : "ਪੰਕਤੀਆਂ"}`, () => removeFav(f.id, r.e.id), "Undo", 6000);
+  };
+  const opt = (label, sub, onClick, cls = "") => h("button", { class: "scope-row " + cls, on: { click: onClick } }, `<span class="paath-text"><span class="paath-name">${esc(label)}</span>${sub ? `<span class="paath-sub">${esc(sub)}</span>` : ""}</span>`);
+  c.appendChild(opt("This pankti", "Just this one line", () => go("one")));
+  c.appendChild(opt("2 panktis", "This and the next", () => go("n", 2)));
+  // a chosen number
+  const nRow = h("div", { class: "scope-row scope-n" });
+  let n = 4;
+  const val = h("span", { class: "scope-val", "aria-live": "polite" }, paNum(n));
+  const step = d => { n = Math.max(2, Math.min(60, n + d)); val.textContent = paNum(n); };
+  nRow.appendChild(h("span", { class: "paath-text" }, `<span class="paath-name">How many</span><span class="paath-sub">From this one on</span>`));
+  nRow.appendChild(h("button", { class: "scope-step", "aria-label": "Fewer", on: { click: () => step(-1) } }, "−"));
+  nRow.appendChild(val);
+  nRow.appendChild(h("button", { class: "scope-step", "aria-label": "More", on: { click: () => step(1) } }, "+"));
+  nRow.appendChild(h("button", { class: "ang-go scope-save", on: { click: () => go("n", n) } }, "Save"));
+  c.appendChild(nRow);
+  const whole = opt("Whole shabad", "From its title to the next title", () => go("shabad"), "scope-whole");
+  c.appendChild(whole);
+  E.favRange(popupPankti, "shabad").then(parts => {      // how long the shabad is, once known
+    const cnt = parts.reduce((a, p) => a + p.to - p.from + 1, 0);
+    const sub = whole.querySelector(".paath-sub"); if (sub && cnt) sub.textContent = `From its title to the next title · ${paNum(cnt)} ਪੰਕਤੀਆਂ`;
+  }).catch(() => {});
 }
 $("angPill").onclick = () => openPopup("goto");
 $("paathBtn").onclick = () => openPopup("paath");

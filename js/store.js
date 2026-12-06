@@ -6,9 +6,11 @@
      "free"           — free (Default) Ang reading
      "bani:<id>"      — one Nitnem Bani (each keeps its own place)
      "paath:<id>"     — one Sehaj Paath journey (Ang-only)
+     "fav:<id>"       — one favourites folder, read and played as one item
+                        (§12: its own place; never touches any other)
    Each context owns
      head  — its last focus pankti (the glf shape, sync-compatible):
-             { mode:"ang"|"bani", item: ang|baniId, idx, start, t, ts, pv }
+             { mode:"ang"|"bani"|"fav", item: ang|baniId|folderId, idx, start, t, ts, pv }
      view  — device-local: the pankti at the reading anchor + its offset,
              so a refresh while browsing returns to the same screen.
    Exactly one context is active. Nothing else holds position.
@@ -18,8 +20,8 @@
    minute of writes. Every change is also written to IndexedDB (committed per
    transaction); at boot the newer of the two (by revision) wins. */
 
-import { ls, rlog, bus, latinNum, paNum } from "./util.js?v=t21";
-import { FONT_SIZES, SPEEDS, SPEEDS_ADV, baniById } from "./config.js?v=t21";
+import { ls, rlog, bus, latinNum, paNum } from "./util.js?v=t22";
+import { FONT_SIZES, SPEEDS, SPEEDS_ADV, baniById } from "./config.js?v=t22";
 
 /* ---------- settings ---------- */
 const raw = k => ls.raw(k);
@@ -51,6 +53,7 @@ function readSettings() {
     falloff: fo === "partial" || fo === "none" ? fo : "full",
     nitnemOpen: raw("nitnem-open") === "1",
     paathsOpen: raw("paaths-open") === "1",
+    favsOpen: raw("favs-open") === "1",
   };
 }
 const SETTING_KEYS = {
@@ -58,6 +61,7 @@ const SETTING_KEYS = {
   hlMode: ["hlmode-v1", v => v], autoScroll: ["autoscroll-v1", v => v ? "1" : "0"], appearance: ["appearance-v1", v => v],
   layoutWide: ["layout-wide-v1", v => v], layoutNarrow: ["layout-narrow-v1", v => v], paraHead: ["parahead-v1", v => v],
   falloff: ["falloff-v1", v => v], nitnemOpen: ["nitnem-open", v => v ? "1" : "0"], paathsOpen: ["paaths-open", v => v ? "1" : "0"],
+  favsOpen: ["favs-open", v => v ? "1" : "0"],
 };
 export const settings = readSettings();
 export function setSetting(name, value) {
@@ -118,6 +122,93 @@ export function applyPaathList(list) {
   ls.set("paaths-v1", paaths); saveCtx(); bus.emit("paaths");
 }
 
+/* ---------- favourites (§12) ----------
+   { folders: [{ id, name, used, items: [entry] }] }
+   entry = { id, parts: [{ key, from, to }], ts, pv }
+     parts: line ranges in source items (an entry may cross an Ang edge);
+     the array order is the reading and playing order (drag to reorder);
+     ts: when saved (the folder preview shows the newest); pv: its preview;
+     used: when the folder was last saved to (the save list shows the most
+     used first). */
+const cleanPart = p => p && typeof p.key === "string" && /^(a|b):/.test(p.key) ? { key: p.key, from: Math.max(0, p.from | 0), to: Math.max(p.from | 0, p.to | 0) } : null;
+function cleanFolder(f) {
+  if (!f || !f.id) return null;
+  const items = (Array.isArray(f.items) ? f.items : []).map(e => {
+    const parts = (Array.isArray(e && e.parts) ? e.parts : []).map(cleanPart).filter(Boolean);
+    return parts.length ? { id: String(e.id || "e" + Math.random().toString(36).slice(2, 9)), parts, ts: +e.ts || 0, pv: e.pv ? String(e.pv) : "" } : null;
+  }).filter(Boolean);
+  return { id: String(f.id), name: String(f.name || "ਮਨਪਸੰਦ"), used: +f.used || 0, items };
+}
+function seedFavs() { return { folders: [{ id: "f" + Date.now().toString(36), name: "ਮਨਪਸੰਦ " + paNum(1), used: 0, items: [] }] }; }
+let favs = ls.get("favs-v1", null);
+favs = favs && Array.isArray(favs.folders) ? { folders: favs.folders.map(cleanFolder).filter(Boolean) } : seedFavs();
+ls.set("favs-v1", favs);
+const newId = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+export function getFavs() { return favs; }
+export function favById(id) { return favs.folders.find(f => f.id === id) || null; }
+function saveFavs(id) { ls.set("favs-v1", favs); bump(); bus.emit("favs", id || null); bus.emit("dirty", "favs"); }
+export function addFolder() {
+  let n = favs.folders.length + 1, name;
+  do { name = "ਮਨਪਸੰਦ " + paNum(n++); } while (favs.folders.some(f => f.name === name));
+  const f = { id: newId("f"), name, used: Date.now(), items: [] };
+  favs.folders.push(f); saveFavs(f.id); return f;
+}
+/* returns an error message, or null when renamed */
+export function renameFolder(id, name) {
+  const nm = normalizeName(name);
+  if (!nm) return "A name can't be empty.";
+  if (nm.length > 40) return "Keep the name under 40 characters.";
+  if (favs.folders.some(f => f.id !== id && normalizeName(f.name).toLowerCase() === nm.toLowerCase())) return "Another folder already has that name.";
+  const f = favById(id); if (!f) return "That folder no longer exists.";
+  f.name = nm; saveFavs(id); return null;
+}
+/* removes the folder and its place; returns what Undo needs */
+export function removeFolder(id) {
+  const i = favs.folders.findIndex(f => f.id === id); if (i < 0) return null;
+  const [f] = favs.folders.splice(i, 1);
+  const head = ctx.heads["fav:" + id];
+  delete ctx.heads["fav:" + id]; delete ctx.views["fav:" + id];
+  if (ctx.active === "fav:" + id) ctx.active = lastFreeCtx();
+  saveCtx(); saveFavs(id);
+  return { f, i, head };
+}
+export function restoreFolder(u) {
+  if (!u || favById(u.f.id)) return;
+  favs.folders.splice(Math.min(u.i, favs.folders.length), 0, u.f);
+  if (u.head) ctx.heads["fav:" + u.f.id] = u.head;
+  saveCtx(); saveFavs(u.f.id);
+}
+export function addFav(folderId, parts, pv) {
+  const f = favById(folderId); if (!f) return null;
+  const e = { id: newId("e"), parts: parts.map(cleanPart).filter(Boolean), ts: Date.now(), pv: pv || "" };
+  if (!e.parts.length) return null;
+  f.items.push(e); f.used = Date.now(); saveFavs(folderId); return e;
+}
+export function removeFav(folderId, entryId) {
+  const f = favById(folderId); if (!f) return null;
+  const i = f.items.findIndex(e => e.id === entryId); if (i < 0) return null;
+  const [e] = f.items.splice(i, 1); saveFavs(folderId); return { e, i };
+}
+export function restoreFav(folderId, u) {
+  const f = favById(folderId); if (!f || !u || f.items.some(e => e.id === u.e.id)) return;
+  f.items.splice(Math.min(u.i, f.items.length), 0, u.e); saveFavs(folderId);
+}
+export function moveFav(folderId, from, to) {
+  const f = favById(folderId); if (!f || from === to || !f.items[from]) return;
+  const [e] = f.items.splice(from, 1); f.items.splice(Math.max(0, Math.min(to, f.items.length)), 0, e); saveFavs(folderId);
+}
+/* applied from sync: the whole folder list, last writer wins (like the Paath list) */
+export function applyFavs(rec) {
+  if (!rec || !Array.isArray(rec.folders)) return;
+  const clean = rec.folders.map(cleanFolder).filter(Boolean);
+  const keep = new Set(clean.map(f => f.id));
+  favs.folders.forEach(f => { if (!keep.has(f.id)) { delete ctx.heads["fav:" + f.id]; delete ctx.views["fav:" + f.id]; } });
+  favs = { folders: clean };
+  if (ctx.active.startsWith("fav:") && !keep.has(ctx.active.slice(4))) ctx.active = lastFreeCtx();
+  ls.set("favs-v1", favs); saveCtx(); bus.emit("favs", null);
+}
+
 /* ---------- contexts ---------- */
 const CTX_KEY = "contexts-v2";
 
@@ -125,6 +216,7 @@ function validHead(h) {
   if (!h || typeof h !== "object") return null;
   if (h.mode === "ang") { const a = parseInt(h.item, 10); if (!(a >= 1 && a <= 1430)) return null; return { ...h, item: a, idx: Math.max(0, parseInt(h.idx, 10) || 0) }; }
   if (h.mode === "bani") { if (!baniById(h.item)) return null; return { ...h, idx: Math.max(0, parseInt(h.idx, 10) || 0) }; }
+  if (h.mode === "fav") { if (!favById(String(h.item))) return null; return { ...h, item: String(h.item), idx: Math.max(0, parseInt(h.idx, 10) || 0) }; }
   return null;
 }
 
@@ -162,6 +254,7 @@ export function validCtxId(id) {
   if (typeof id !== "string") return false;
   if (id.startsWith("bani:")) return !!baniById(id.slice(5));
   if (id.startsWith("paath:")) return !!paathById(id.slice(6));
+  if (id.startsWith("fav:")) return !!favById(id.slice(4));
   return false;
 }
 function saveCtx() { ls.set(CTX_KEY, ctx); bump(); }
@@ -175,10 +268,11 @@ export function setActiveCtx(id) {
   if (id === "free" || id.startsWith("paath:")) ctx.lastAngCtx = id;
   saveCtx(); bus.emit("ctx", id);
 }
-export function ctxKind(id) { return id === "free" ? "free" : id.startsWith("bani:") ? "bani" : "paath"; }
+export function ctxKind(id) { return id === "free" ? "free" : id.startsWith("bani:") ? "bani" : id.startsWith("fav:") ? "fav" : "paath"; }
 /* which context a line in an item belongs to, given the active one */
 export function ctxForItem(key, active = ctx.active) {
   if (key.startsWith("b:")) return "bani:" + key.slice(2);
+  if (key.startsWith("f:")) return "fav:" + key.slice(2);
   return active.startsWith("paath:") ? active : (active === "free" ? "free" : (ctx.lastAngCtx && validCtxId(ctx.lastAngCtx) ? ctx.lastAngCtx : "free"));
 }
 export function lastFreeCtx() { return ctx.lastFree && validCtxId(ctx.lastFree) ? ctx.lastFree : "free"; }
@@ -192,6 +286,7 @@ export function setHead(id, head, opts = {}) {
   if (id.startsWith("paath:") && h.mode !== "ang") return;          // a Paath is Ang-only
   if (id.startsWith("bani:") && (h.mode !== "bani" || h.item !== id.slice(5))) return;
   if (id === "free" && h.mode !== "ang") return;
+  if (id.startsWith("fav:") !== (h.mode === "fav") || (h.mode === "fav" && h.item !== id.slice(4))) return;
   const prev = ctx.heads[id];
   const same = prev && prev.mode === h.mode && prev.item === h.item && prev.idx === h.idx;
   h.ts = same && !opts.remote ? (prev.ts || Date.now()) : (h.ts || Date.now());
@@ -201,7 +296,7 @@ export function setHead(id, head, opts = {}) {
   if (!same) bus.emit("head", id, h, opts);
   if (!opts.remote && !same) bus.emit("dirty", id, opts);
 }
-export function headKey(h) { return h ? (h.mode === "ang" ? "a:" + h.item : "b:" + h.item) : null; }
+export function headKey(h) { return h ? (h.mode === "ang" ? "a:" + h.item : h.mode === "fav" ? "f:" + h.item : "b:" + h.item) : null; }
 export function getView(id = ctx.active) { return ctx.views[id] || null; }
 export function setView(id, v) { ctx.views[id] = v; saveCtx(); }
 export function clearView(id) { delete ctx.views[id]; saveCtx(); }
@@ -230,7 +325,7 @@ function bump() {
 /* write the whole place record now (also on hide: the page may never come back) */
 export function flushPlace() {
   clearTimeout(idbT); idbT = 0;
-  const rec = { rev, ctx, paaths };
+  const rec = { rev, ctx, paaths, favs };
   return idb().then(db => db && new Promise(res => {
     try { const tx = db.transaction("kv", "readwrite"); tx.objectStore("kv").put(JSON.parse(JSON.stringify(rec)), "place"); tx.oncomplete = tx.onerror = tx.onabort = () => res(); }
     catch { res(); }
@@ -245,6 +340,7 @@ export const ready = idb().then(db => db && new Promise(res => {
 })).then(rec => {
   if (!rec || !(rec.rev > rev) || !rec.ctx || !rec.ctx.heads || !rec.paaths || !Array.isArray(rec.paaths.list) || !rec.paaths.list.length) { if (!rec) flushPlace(); return; }
   paaths = rec.paaths;
+  if (rec.favs && Array.isArray(rec.favs.folders)) { favs = { folders: rec.favs.folders.map(cleanFolder).filter(Boolean) }; ls.set("favs-v1", favs); }
   ctx = rec.ctx; ctx.views = ctx.views || {};
   Object.keys(ctx.heads).forEach(k => { const h = validHead(ctx.heads[k]); if (h) ctx.heads[k] = h; else delete ctx.heads[k]; });
   if (!paathById(paaths.current)) paaths.current = paaths.list[0].id;

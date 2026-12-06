@@ -11,16 +11,16 @@
    4. The reader's hand always wins: any gesture cancels pending
       placements and suspends auto-scroll until they ask for it back. */
 
-import { player } from "./audio.js?v=t21";
-import { getItem, peekItem, lineAt, wordAt, nextKey, parseKey, angKey, baniKey } from "./data.js?v=t21";
-import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY } from "./stream.js?v=t21";
-import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t21";
+import { player } from "./audio.js?v=t22";
+import { getItem, peekItem, lineAt, wordAt, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t22";
+import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t22";
+import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t22";
 import {
   settings, activeCtx, setActiveCtx, getHead, setHead, headKey, ctxForItem, lastAngCtx,
-  getView, setView, clearView, validCtxId, paathById,
-} from "./store.js?v=t21";
-import { bus, rlog, cleanText, previewText } from "./util.js?v=t21";
-import { baniById, BANI_CHAIN } from "./config.js?v=t21";
+  getView, setView, clearView, validCtxId, paathById, favById, addFav,
+} from "./store.js?v=t22";
+import { bus, rlog, cleanText, previewText } from "./util.js?v=t22";
+import { baniById, BANI_CHAIN } from "./config.js?v=t22";
 
 export const app = {
   manualHold: false,
@@ -43,11 +43,13 @@ function headFromLine(key, idx, item, t) {
 }
 export function ctxOfKey(key) {
   if (key.startsWith("b:")) return "bani:" + key.slice(2);
+  if (key.startsWith("f:")) return "fav:" + key.slice(2);
   const a = activeCtx();
   return (a === "free" || a.startsWith("paath:")) ? a : lastAngCtx();
 }
 export function defaultHead(ctx) {
   if (ctx.startsWith("bani:")) return { mode: "bani", item: ctx.slice(5), idx: 0 };
+  if (ctx.startsWith("fav:")) return { mode: "fav", item: ctx.slice(4), idx: 0 };
   return { mode: "ang", item: 1, idx: 0 };
 }
 
@@ -160,7 +162,8 @@ export async function enterCtx(ctx, opts = {}) {
   }
   const v = !opts.target && !opts.noView ? getView(ctx) : null;
   const vk = v && v.key;
-  const viewOk = vk && (ctx.startsWith("bani:") ? vk === "b:" + ctx.slice(5) || BANI_CHAIN.includes(vk.slice(2)) && BANI_CHAIN.includes(ctx.slice(5)) : vk.startsWith("a:"));
+  const viewOk = vk && (ctx.startsWith("bani:") ? vk === "b:" + ctx.slice(5) || BANI_CHAIN.includes(vk.slice(2)) && BANI_CHAIN.includes(ctx.slice(5))
+    : ctx.startsWith("fav:") ? vk === "f:" + ctx.slice(4) : vk.startsWith("a:"));
   rlog("info", "ctx.enter", { ctx, head: headKey(h) + "/" + h.idx, view: viewOk ? vk + "/" + v.idx : null });
   bus.emit("ctx:entered", ctx);
   if (viewOk) {
@@ -202,6 +205,8 @@ export function openBani(id) {
   const b = baniById(id); if (!b) return;
   return enterCtx("bani:" + id);
 }
+/* §12 a favourites folder opens on its own, at its own place */
+export function openFav(id) { if (!favById(id)) return; return enterCtx("fav:" + id); }
 
 /* a targeted arrival (search result / deep link): free world, that exact pankti */
 export async function openTarget(key, idx) {
@@ -226,6 +231,7 @@ export async function playFromHead() {
   const key = headKey(h);
   const item = await getItem(key).catch(() => null);
   if (!item) { bus.emit("toast", "Couldn't load this page — check your connection, then tap play."); return; }
+  if (!item.lines.length || !item.segs.length) { bus.emit("toast", "This folder is empty — save a pankti to it first."); return; }
   const l = item.lines[Math.min(h.idx, item.lines.length - 1)];
   const nextStart = item.lines[h.idx + 1] ? item.lines[h.idx + 1].start : Infinity;
   let t = l ? l.start : 0;
@@ -470,6 +476,7 @@ export function saveViewNow() {
 }
 function ctxOfKeyFor(key, ctx) {
   if (key.startsWith("b:")) return ctx.startsWith("bani:") ? ctx : "bani:" + key.slice(2);
+  if (key.startsWith("f:")) return "fav:" + key.slice(2);
   return ctx.startsWith("bani:") ? lastAngCtx() : ctx;
 }
 export function scheduleViewSave() { clearTimeout(viewTimer); viewTimer = setTimeout(saveViewNow, 500); }
@@ -508,13 +515,108 @@ async function walk(from, to) {
   evaluate();
 }
 
-/* ---------- assign the current pankti to a Paath ---------- */
-export function captureAssignLine() {
+/* ---------- the pankti the island acts on ---------- */
+/* the head when it is on screen or playing, else the line at the top of the
+   reading zone; a line of a favourites folder answers with its source line */
+function srcOf(ref) {
+  if (!ref || !ref.key.startsWith("f:")) return ref;
+  const it = peekItem(ref.key), l = it && it.lines[ref.idx];
+  return l && l.src ? { key: l.src.key, idx: l.src.idx } : null;
+}
+export function capturePankti() {
   const h = getHead();
-  if (h && h.mode === "ang") return { key: headKey(h), idx: h.idx };
-  const at = lineAtY(zone().top + 2);
+  const ref = h && { key: headKey(h), idx: h.idx };
+  if (ref && (!player.paused || lineInZone(ref.key, ref.idx) || !lineEl(ref.key, ref.idx))) return srcOf(ref);
+  return srcOf(lineAtY(zone().top + 2)) || srcOf(ref);
+}
+export function captureAssignLine() {
+  const at = capturePankti();
   return at && at.key.startsWith("a:") ? at : null;
 }
+
+/* ---------- favourites (§12) ---------- */
+/* what each save choice covers, from a source line. Ranges may cross into
+   the next / previous Ang (Banis stay within their own item). */
+const isHead = (it, i) => it.lines[i].hdr || (it.kind === "bani" && it.lines[i].groupStart && i > 0);
+async function itemOf(key) { return peekItem(key) || await getItem(key); }
+export async function favRange(line, scope, n = 2) {
+  const it = await itemOf(line.key);
+  if (scope === "one") return [{ key: line.key, from: line.idx, to: line.idx }];
+  if (scope === "n") {
+    const parts = []; let key = line.key, item = it, i = line.idx, left = Math.max(1, Math.min(n, 60));
+    while (left > 0 && item) {
+      const to = Math.min(item.lines.length - 1, i + left - 1);
+      parts.push({ key, from: i, to }); left -= to - i + 1;
+      const nk = left > 0 && key.startsWith("a:") ? nextKey(key) : null;
+      if (!nk) break;
+      key = nk; item = await itemOf(nk); i = 0;
+    }
+    return parts;
+  }
+  // whole shabad: from its title (the first of a run of title lines) to the line before the next title
+  let sKey = line.key, sIt = it, s = line.idx;
+  while (s > 0 && !isHead(sIt, s)) s--;
+  if (!isHead(sIt, s) && sKey.startsWith("a:")) {                 // began on an earlier Ang (looked for up to 3 back)
+    let k = sKey, found = null;
+    for (let hop = 0; hop < 3 && !found; hop++) {
+      const pk = prevKey(k); if (!pk) break;
+      const pIt = await itemOf(pk); let j = pIt.lines.length - 1;
+      while (j > 0 && !isHead(pIt, j)) j--;
+      if (isHead(pIt, j)) found = { key: pk, it: pIt, s: j };
+      k = pk;
+    }
+    if (found) { sKey = found.key; sIt = found.it; s = found.s; }
+  }
+  while (s > 0 && sIt.lines[s - 1].hdr) s--;
+  const parts = [];
+  let key = sKey, item = sIt, i = s, j = s;
+  while (j < item.lines.length && item.lines[j].hdr) j++;         // the title run belongs to this shabad
+  if (j === s) j = s + 1;
+  for (let hop = 0; hop < 5 && item; hop++) {
+    while (j < item.lines.length && !isHead(item, j)) j++;
+    parts.push({ key, from: i, to: j - 1 });
+    if (j < item.lines.length || !key.startsWith("a:")) break;   // ended here, or a Bani (stays in its item)
+    const nk = nextKey(key); if (!nk) break;
+    key = nk; item = await itemOf(nk); i = 0; j = 0;
+  }
+  return parts.filter(p => p.to >= p.from);
+}
+export async function saveFav(folderId, line, scope, n) {
+  const parts = await favRange(line, scope, n);
+  if (!parts.length) return null;
+  const first = await itemOf(parts[0].key);
+  let pv = "";
+  for (const p of parts) { const pit = await itemOf(p.key); const l = pit.lines.slice(p.from, p.to + 1).find(x => !x.hdr) || pit.lines[p.from]; if (l) { pv = previewText(l.text, 6); break; } }
+  const e = addFav(folderId, parts, pv || (first.lines[parts[0].from] ? previewText(first.lines[parts[0].from].text, 6) : ""));
+  rlog("info", "fav.save", { folder: folderId, scope, parts: parts.length });
+  return e ? { e, count: parts.reduce((a, p) => a + p.to - p.from + 1, 0) } : null;
+}
+/* a folder changed: rebuild its item; the screen keeps its line, the head
+   keeps its pankti, and a playing folder carries on in the same clip */
+bus.on("favs", async id => {
+  const keys = id ? ["f:" + id] : stream.sections.map(s => s.key).filter(k => k.startsWith("f:")).concat(player.key && player.key.startsWith("f:") ? [player.key] : []);
+  for (const key of new Set(keys)) {
+    const old = peekItem(key);
+    forgetItem(key);
+    const fid = key.slice(2);
+    if (!favById(fid)) continue;
+    const shown = hasItem(key), playing = player.key === key;
+    if (!shown && !playing) continue;
+    const it = await getItem(key).catch(() => null); if (!it) continue;
+    const ctx = "fav:" + fid, h = getHead(ctx);
+    const map = ref => { const l = old && ref && old.lines[ref.idx]; if (!l) return null; const n = it.lines.findIndex(x => x.eid === l.eid && x.src.key === l.src.key && x.src.idx === l.src.idx); return n >= 0 ? n : null; };
+    if (h) { const n = map({ idx: h.idx }); if (n != null && n !== h.idx) setHead(ctx, { ...h, idx: n, start: it.lines[n].start, t: it.lines[n].start }); }
+    if (playing) {
+      const cur = player.segs[player.seg];
+      const k = cur ? it.segs.findIndex(sg => sg.eid === cur.eid && sg.from === cur.from && sg.urls[0] === cur.urls[0]) : -1;
+      if (k >= 0) { player.segs = it.segs; player.seg = k; player.armClip(); }
+      else if (!player.paused && it.segs.length) { const hh = getHead(ctx); player.load(key, it.segs, hh ? it.lines[Math.min(hh.idx, it.lines.length - 1)].start : 0, true); }
+      else player.segs = it.segs;
+    }
+    if (shown) { if (it.lines.length) replaceItem(key, it, i => map({ idx: i })); else if (activeCtx() === ctx) enterCtx(ctx); }
+    evaluate();
+  }
+});
 export async function assignTo(paathId, line) {
   if (!line || !line.key.startsWith("a:") || !paathById(paathId)) return false;
   const item = await getItem(line.key).catch(() => null); if (!item) return false;
