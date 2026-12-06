@@ -3,10 +3,11 @@
    plays sound after a gesture) and measure what really comes out of the
    speaker path on this device. */
 
-import { getItem, angKey } from "./data.js?v=t17";
-import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t17";
-import { flushPlace } from "./store.js?v=t17";
-import { stream } from "./stream.js?v=t17";
+import { getItem, angKey } from "./data.js?v=t18";
+import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t18";
+import { flushPlace } from "./store.js?v=t18";
+import { stream } from "./stream.js?v=t18";
+import { nextTap, TAP_GAP } from "./util.js?v=t18";
 
 export async function runSelfTest() {
   const out = [];
@@ -53,6 +54,19 @@ export async function runSelfTest() {
     }
     assert(await decodeUrl(it.segs[0].urls[0]), "decode failed — would stream (approximate)");
     return "decoded PCM (no mp3 Media Source here)";
+  });
+  await check("§7.2 double and triple taps belong to the reader", () => {
+    assert(getComputedStyle(document.documentElement).touchAction === "manipulation", "browser double-tap zoom is not off");
+    const run = (...taps) => taps.reduce((r, [x, y, idx, wi, dt]) => nextTap(r, { key: "a:1", idx, wi, x, y }, r.t + dt), { n: 0, t: 0 });
+    let r = run([100, 300, 4, 2, 0], [104, 302, 4, 2, 180]);
+    assert(r.n === 2, "a plain double-tap was not counted");
+    r = run([100, 300, 4, 2, 0], [108, 326, 5, 0, 200], [96, 318, 5, 1, 220]);
+    assert(r.n === 3 && r.idx === 4 && r.wi === 2, "a triple-tap drifting onto the next line lost its word");
+    r = run([100, 300, 4, 2, 0], [100, 300, 4, 2, TAP_GAP + 50]);
+    assert(r.n === 1, "slow taps were counted as a double-tap");
+    r = run([100, 300, 4, 2, 0], [100, 420, 9, 0, 150]);
+    assert(r.n === 1 && r.idx === 9, "taps far apart were counted as a double-tap");
+    return "zoom off; 2, 3, slow and far taps counted right";
   });
   await check("§3.3 stream is bounded", async () => {
     assert(stream.sections.length <= 7, stream.sections.length + " items");

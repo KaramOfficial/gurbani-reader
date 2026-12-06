@@ -60,3 +60,15 @@ export const bus = {
 
 export const $ = id => document.getElementById(id);
 export function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
+
+/* Multi-tap counting (§7.2). A tap continues the run when it comes within
+   TAP_GAP of the last one and lands within TAP_SLOP px of where the run
+   began, even on the neighbouring line or between words; the run keeps the
+   word of its first tap, the one the reader aimed at. Pure, so the
+   self-check can drive it. */
+export const TAP_GAP = 400, TAP_SLOP = 36;
+export function nextTap(run, hit, now) {
+  const near = Math.hypot(hit.x - run.x, hit.y - run.y) <= TAP_SLOP || (hit.key === run.key && hit.idx === run.idx && hit.wi === run.wi);
+  if (run.n > 0 && now - run.t < TAP_GAP && near) return { ...run, n: run.n + 1, t: now };
+  return { ...hit, n: 1, t: now };
+}

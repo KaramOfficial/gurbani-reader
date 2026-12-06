@@ -1,14 +1,14 @@
 /* Chrome: bars, taps, quick cluster, Ang unit, player controls, island,
    appearance, font size, media session, wake lock, resize settle. */
 
-import { $, bus, fmtTime, paNum, rlog, cleanText, clamp } from "./util.js?v=t17";
-import { player } from "./audio.js?v=t17";
-import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t17";
-import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY } from "./stream.js?v=t17";
-import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t17";
-import { settings, setSetting, speedLadder, activeCtx, getHead, headKey, paathById, ctxKind } from "./store.js?v=t17";
-import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t17";
-import * as E from "./engine.js?v=t17";
+import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP } from "./util.js?v=t18";
+import { player } from "./audio.js?v=t18";
+import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t18";
+import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY } from "./stream.js?v=t18";
+import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t18";
+import { settings, setSetting, speedLadder, activeCtx, getHead, headKey, paathById, ctxKind } from "./store.js?v=t18";
+import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t18";
+import * as E from "./engine.js?v=t18";
 
 const body = document.body;
 const UI_SEL = ".bar, #island, #cluster, #sheet, #popup, #angUnit, #float, #toast, #scrim, .stream-status, #selftest";
@@ -144,7 +144,16 @@ let sRaf = 0;
 window.addEventListener("scroll", () => { if (!sRaf) sRaf = requestAnimationFrame(() => { sRaf = 0; onScrollFrame(); }); }, { passive: true });
 
 /* ---------- tap model (word & line): 1 = feedback, 2 = play, 3 = preview ---------- */
-let tap = { key: null, idx: -1, n: 0, t: 0 };
+let tap = { key: null, idx: -1, wi: 0, x: 0, y: 0, n: 0, t: 0 };
+/* Inside a tap run the gesture is the reader's alone: no browser text
+   selection (Android/iOS select a word or paragraph on repeated taps, desktop
+   on double/triple click). Zoom is already off via touch-action (styles.css).
+   A long press outside a run still selects text for copying. */
+const inTapRun = () => tap.n > 0 && performance.now() - tap.t < TAP_GAP;
+const inStream = e => { const t = e.target; const el = t && (t.nodeType === 1 ? t : t.parentElement); return !!(el && el.closest("#stream")); };
+document.addEventListener("selectstart", e => { if (inTapRun() && inStream(e)) e.preventDefault(); });
+document.addEventListener("mousedown", e => { if (e.detail > 1 && inStream(e)) e.preventDefault(); });
+document.addEventListener("dblclick", e => { if (inStream(e)) e.preventDefault(); });
 let liteEl = null, liteT = 0;
 function lite(el) {
   if (liteEl) liteEl.classList.remove("lite");
@@ -159,13 +168,12 @@ document.addEventListener("click", e => {
   if (lineE) {
     const sec = lineE.closest("section.item"); const key = sec && sec.dataset.k; const idx = +lineE.dataset.i;
     const wEl = e.target.closest(".w"); const wi = wEl ? +wEl.dataset.w : 0;
-    if (tap.key === key && tap.idx === idx && now - tap.t < 320) tap.n++; else tap.n = 1;
-    tap.key = key; tap.idx = idx; tap.t = now;
+    tap = nextTap(tap, { key, idx, wi, x: e.clientX, y: e.clientY }, now);
     E.clearMark();
     if (tap.n >= 2) { try { getSelection().removeAllRanges(); } catch {} }
     if (tap.n === 1) { lite(wEl || lineE); toggleChrome(); return; }
-    if (tap.n === 2) { lite(null); paintTap(key, idx, wi); E.playFrom(key, idx, wi); if (!barsHidden) setBars(true, { auto: true }); return; }
-    if (tap.n === 3) { E.playFrom(key, idx, wi, { preview: true }); return; }
+    if (tap.n === 2) { lite(null); paintTap(tap.key, tap.idx, tap.wi); E.playFrom(tap.key, tap.idx, tap.wi); if (!barsHidden) setBars(true, { auto: true }); return; }
+    if (tap.n === 3) { E.playFrom(tap.key, tap.idx, tap.wi, { preview: true }); return; }
     return;
   }
   tap.n = 0;
