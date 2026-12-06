@@ -1088,3 +1088,16 @@ body.audio-loading #playBtn svg,body.audio-loading #cPlay svg{animation:gr-breat
 .fav-fold-all svg{width:17px;height:17px;flex:none}
 .fav-fold-all .when-compact,.fav-fold-all[aria-pressed="true"] .when-full{display:none}
 .fav-fold-all[aria-pressed="true"] .when-compact{display:inline-flex}
+
+/* §12.9 Review: a plain list like the search results — the pankti, then its
+   source and line with the tools, muted, beneath. One pankti per row, so no
+   header or fold. Text follows the reader's size, a step smaller */
+.fav-list.rv{gap:8px}
+.rv-card{display:flex;flex-direction:column;border-radius:14px;padding:8px 4px 2px 6px}
+.rv-card > .fav-meta{order:2;padding:0 0 0 7px}
+.rv-card > .line{display:block;text-align:left;font-size:min(calc(var(--reader-fs) * .82), calc((100vw - 64px) / 6));line-height:1.75;padding:2px 7px}
+.rv-card > .pbrk{display:none}
+.rv-card .fav-place{font:500 13px/1.3 "Noto Sans Gurmukhi",sans-serif}
+.rv-card .fav-tools button{width:36px;height:36px;min-height:36px}
+.rv-card .fav-tools svg{width:16px;height:16px}
+.rv-card.playing{border-color:color-mix(in srgb,var(--accent) 55%,var(--hairline))}

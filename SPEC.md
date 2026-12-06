@@ -473,8 +473,8 @@ style.
 
 12.9 **Review.** A built-in folder (fixed id `review`, named Review) for
 panktis to come back to. It is a folder in every way — one track, its own
-place, the same cards, loop, downloads ("Download all"), fold, drag, remove
-with Undo, and it syncs inside rec_favs — but it can't be renamed or deleted,
+place, loop, downloads ("Download all"), drag, remove with Undo, and it
+syncs inside rec_favs — but it can't be renamed or deleted,
 is not listed with the Favourites folders or offered in the save list, and
 is always present (a list arriving by sync without it gets it back). It is
 fed by the marking tap (7.2): the third tap while auto-scroll is on, the
@@ -484,3 +484,10 @@ in as its source line; Review's own lines are not added again), at the end,
 once only: a pankti already there gives "Already in Review" (Open) and
 stays where it is. A new one pulses softly and gives "Added to Review"
 with Undo.
+Every entry is one pankti, so Review is drawn as a plain list like the
+search results, not as folder cards: each row is the pankti (left-aligned,
+a step under the reading size, still a stream line, so taps, follow-along
+and the camera work as anywhere), and beneath it, muted, where it is from
+(`ਅੰਗ N · ਪੰਕਤੀ M`, or the Bani) with download, remove and drag. No card
+header, no fold and no Collapse/Expand; the playing row's border turns
+gold.

@@ -15,9 +15,9 @@
      scrollTo during a fling fights the fling and the text jumps. Append
      only adds below and runs at once. */
 
-import { getItem, peekItem, nextKey, prevKey, parseKey, itemPlace } from "./data.js?v=t27";
-import { esc, paNum, rlog, bus, cleanText } from "./util.js?v=t27";
-import { settings, isReview } from "./store.js?v=t27";
+import { getItem, peekItem, nextKey, prevKey, parseKey, itemPlace } from "./data.js?v=t28";
+import { esc, paNum, rlog, bus, cleanText } from "./util.js?v=t28";
+import { settings, isReview } from "./store.js?v=t28";
 
 const MAX_ITEMS = 7;             // §3.3
 const LOAD_AHEAD_SCREENS = 2;    // append/prepend when this close to an edge
@@ -115,7 +115,8 @@ export function sepHTML(item) {
 function headHTML(item) {
   const n = item.kind === "fav" ? new Set(item.lines.map(l => l.eid)).size : 0;
   const en = item.kind === "ang" ? "Sri Guru Granth Sahib Ji · " + item.titleEn : item.kind === "fav" ? (isReview(item.id) ? "Review · " + n + " to review" : "Favourites · " + n + " saved") : item.titleEn;
-  const acts = n ? `<div class="fav-acts"><button class="fav-dl-all"><svg aria-hidden="true"><use href="#i-download"/></svg>${item.kind === "fav" && isReview(item.id) ? "Download all" : "Download folder"}</button><button class="fav-fold-all" aria-pressed="${settings.favCompact}"><span class="when-full"><svg aria-hidden="true"><use href="#i-fold-in"/></svg>Collapse</span><span class="when-compact"><svg aria-hidden="true"><use href="#i-fold-out"/></svg>Expand</span></button></div>` : "";
+  const rv = item.kind === "fav" && isReview(item.id);
+  const acts = !n ? "" : rv ? `<div class="fav-acts"><button class="fav-dl-all"><svg aria-hidden="true"><use href="#i-download"/></svg>Download all</button></div>` : `<div class="fav-acts"><button class="fav-dl-all"><svg aria-hidden="true"><use href="#i-download"/></svg>Download folder</button><button class="fav-fold-all" aria-pressed="${settings.favCompact}"><span class="when-full"><svg aria-hidden="true"><use href="#i-fold-in"/></svg>Collapse</span><span class="when-compact"><svg aria-hidden="true"><use href="#i-fold-out"/></svg>Expand</span></button></div>`;
   return `<header class="book-head"><div class="ornament" aria-hidden="true">· · ·</div><div class="pa-title">${esc(item.titlePa)}</div><div class="en-title">${esc(en)}</div>${item.location ? `<div class="loc">${esc(item.location)}</div>` : ""}${acts}<div class="rule" aria-hidden="true"></div></header>`;
 }
 /* §12 a favourites folder: one card per saved entry (where it is from, how
@@ -132,15 +133,25 @@ function favCardHead(item, i) {
   for (let j = i; j < item.lines.length && item.lines[j].eid === eid; j++) if (!item.lines[j].hdr) { pv = item.lines[j]; break; }
   return `<div class="fav-card" data-e="${esc(eid)}"><div class="fav-meta"><button class="fav-fold" aria-label="Collapse or expand the folder"><svg class="fold-chev" aria-hidden="true"><use href="#i-chev-r"/></svg><span class="fav-place">${esc(where)} · ${paNum(n)} ${n === 1 ? "ਪੰਕਤੀ" : "ਪੰਕਤੀਆਂ"}</span></button><span class="fav-tools"><button class="fav-dl" aria-label="Download this as audio"><svg aria-hidden="true"><use href="#i-download"/></svg></button><button class="fav-del" aria-label="Remove from this folder">${DEL}</button><button class="fav-grip" aria-label="Drag to reorder">${GRIP}</button></span></div><button class="fav-pv" aria-label="Open this one">${esc(cleanText(pv.text))}</button>`;
 }
+/* §12.9 a Review row: always one pankti, so no header, no fold — the pankti,
+   then where it is from (Ang or Bani, and its line) with the tools, like a
+   search result. The meta comes first in the markup and sits below by CSS
+   order, so the card's lines stay its last children as in every folder */
+function rvCardHead(item, i) {
+  const l = item.lines[i];
+  const where = itemPlace(l.src.key) + " · ਪੰਕਤੀ " + paNum(l.src.idx + 1);
+  return `<div class="fav-card rv-card" data-e="${esc(l.eid)}"><div class="fav-meta"><span class="fav-place">${esc(where)}</span><span class="fav-tools"><button class="fav-dl" aria-label="Download this as audio"><svg aria-hidden="true"><use href="#i-download"/></svg></button><button class="fav-del" aria-label="Remove from Review">${DEL}</button><button class="fav-grip" aria-label="Drag to reorder">${GRIP}</button></span></div>`;
+}
 function sectionHTML(item, first) {
   let h = first ? headHTML(item) : sepHTML(item);
   const fav = item.kind === "fav";
   const flow = stream.layout !== "lines";
   const brk = stream.layout === "para" ? paraBreaks(item.lines) : {};
   const ownHead = stream.layout === "para" && settings.paraHead === "own";
-  h += `<div class="lines section${fav ? " fav-list" + (settings.favCompact ? " compact" : "") : ""}">`;
+  const rv = fav && isReview(item.id);
+  h += `<div class="lines section${rv ? " fav-list rv" : fav ? " fav-list" + (settings.favCompact ? " compact" : "") : ""}">`;
   item.lines.forEach((l, i) => {
-    if (fav && l.groupStart) h += (i ? `</div>` : "") + favCardHead(item, i);
+    if (fav && l.groupStart) h += (i ? `</div>` : "") + (rv ? rvCardHead(item, i) : favCardHead(item, i));
     if (l.groupStart && l.groupTitle && item.kind === "bani") h += `<div class="section-head"><h2>${esc(l.groupTitle)}</h2></div>`;
     let cls = "line";
     if (l.mool) cls += " mool";
@@ -189,9 +200,9 @@ export function lineTop(el) {
 }
 /* §12.8 fold or unfold every folder on screen, holding the card at the anchor steady */
 export function setFavCompact(on, refCard) {
-  const lists = document.querySelectorAll("#stream .fav-list");
+  const lists = document.querySelectorAll("#stream .fav-list:not(.rv)");       // Review rows are one line already
   if (!lists.length) return;
-  const cards = [...document.querySelectorAll("#stream .fav-card")];
+  const cards = [...document.querySelectorAll("#stream .fav-list:not(.rv) > .fav-card")];
   const y = anchorY();
   const ref = refCard || cards.find(c => c.getBoundingClientRect().bottom > y) || cards[0];
   const before = ref ? ref.getBoundingClientRect().top : null;
