@@ -29,11 +29,18 @@ adjust the shade, not the meaning).
 1.4 **Gurmukhi digits** for every Ang number in the UI (ਅੰਗ ੧੬੫).
 
 1.5 The Mool Mantar pankti (ੴ … ਗੁਰਪ੍ਰਸਾਦਿ ॥) is set as a display line.
-A header pankti names the Guru — ਮਹਲਾ followed by a numeral
-(ਗਉੜੀ ਮਹਲਾ ੧ ॥, ਮਹਲਾ ਪਹਿਲਾ ੧, and the long Vaar titles) — and is a section
-start. ਮਹਲਾ alone is also a word ("palaces": ਦਰ ਘਰ ਮਹਲਾ ਸੇਜ ਸੁਖਾਲੀ) and stays
-a verse. The dataset has no header flag, so this rule was checked against
-every line (2661 headers, none ending in a verse number ॥N॥).
+A header pankti is a section start. The dataset has no header flag, so a
+header is recognised by its words:
+- ਮਹਲਾ followed by a numeral (ਗਉੜੀ ਮਹਲਾ ੧ ॥, ਮਹਲਾ ਪਹਿਲਾ ੧, the long Vaar titles).
+  ਮਹਲਾ alone is also a word ("palaces": ਦਰ ਘਰ ਮਹਲਾ ਸੇਜ ਸੁਖਾਲੀ) and stays a verse.
+- Or a line made only of heading words, at least one of them a strong one: a raag,
+  a form or a label (ਸਲੋਕੁ ਮਃ ੧, ਪਉੜੀ, ਅਸਟਪਦੀ, ਛੰਤੁ, ਆਸਾ, ਗਉੜੀ ਕਬੀਰ ਜੀ,
+  ਰਾਗੁ ਸੋਰਠਿ ਬਾਣੀ ਭਗਤ ਰਵਿਦਾਸ ਜੀ ਕੀ, ੴ ਸਤਿਗੁਰ ਪ੍ਰਸਾਦਿ, ਭੁਜੰਗ ਪ੍ਰਯਾਤ ਛੰਦ,
+  ਪਾਤਸਾਹੀ ੧੦). A raag name is also a word (ਆਸਾ = hope), but a verse that uses
+  it has other words too, so it stays a verse.
+The word lists are in js/data.js. The rule was checked against every line of the
+1430 Angs and 9 Banis: 5352 headers, none carrying a verse number ॥N॥. The
+selftest checks known lines both ways.
 
 ## 2. Data
 

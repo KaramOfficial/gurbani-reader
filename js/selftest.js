@@ -3,10 +3,10 @@
    plays sound after a gesture) and measure what really comes out of the
    speaker path on this device. */
 
-import { getItem, angKey } from "./data.js?v=t14";
-import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t14";
-import { flushPlace } from "./store.js?v=t14";
-import { stream } from "./stream.js?v=t14";
+import { getItem, angKey } from "./data.js?v=t15";
+import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t15";
+import { flushPlace } from "./store.js?v=t15";
+import { stream } from "./stream.js?v=t15";
 
 export async function runSelfTest() {
   const out = [];
@@ -25,6 +25,13 @@ export async function runSelfTest() {
     const a = await getItem(angKey(1)), b = await getItem(angKey(1430));
     assert(a.lines.length > 10 && b.lines.length > 5, "too few lines");
     return a.lines.length + " + " + b.lines.length + " lines";
+  });
+  await check("§1.5 headers recognised from their words", async () => {
+    const at = async (ang, i) => (await getItem(angKey(ang))).lines[i];
+    const want = [[83, 13, true, "ਪਉੜੀ"], [83, 8, true, "ਮਃ ੩"], [323, 40, true, "ਗਉੜੀ ਕਬੀਰ ਜੀ"], [508, 22, true, "ਗੂਜਰੀ ਕੀ ਵਾਰ"],
+                  [225, 26, false, "ਦਰ ਘਰ ਮਹਲਾ"], [379, 25, false, "ਗ੍ਰਿਹੁ ਮੰਦਰ ਮਹਲਾ"], [263, 6, false, "ਪੂਰਨ ਆਸਾ"]];
+    for (const [ang, i, h, what] of want) { const l = await at(ang, i); assert(!!l.hdr === h, `Ang ${ang}: "${what}" should ${h ? "" : "not "}be a header`); }
+    return want.length + " known lines";
   });
   await check("§1.3 vishraam words coloured, symbols hidden", async () => {
     const it = await getItem(angKey(2));

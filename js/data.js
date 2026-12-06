@@ -6,8 +6,8 @@
             groupStart, groupTitle }
    Keys: "a:<ang>" and "b:<baniId>". */
 
-import { ANG_MIN, ANG_MAX, angDataUrl, angAudioUrl, angAudioFallback, baniById, baniDataUrl, baniSegUrl, chainNext, chainPrev } from "./config.js?v=t14";
-import { paNum, rlog } from "./util.js?v=t14";
+import { ANG_MIN, ANG_MAX, angDataUrl, angAudioUrl, angAudioFallback, baniById, baniDataUrl, baniSegUrl, chainNext, chainPrev } from "./config.js?v=t15";
+import { paNum, rlog } from "./util.js?v=t15";
 
 const KEEP = 40;
 const cache = new Map();        // key -> Promise<Item>
@@ -27,11 +27,34 @@ function fetchJSON(url, tries = 2) {
     .catch(e => { if (tries > 1) return new Promise(res => setTimeout(res, 800)).then(() => fetchJSON(url, tries - 1)); throw e; });
 }
 
-/* §1.5 */
-/* a header names the Guru: ਮਹਲਾ + a numeral (ਮਹਲਾ ੧, ਮਹਲਾ ਪਹਿਲਾ ੧). Plain ਮਹਲਾ is
-   also a word ("palaces": ਦਰ ਘਰ ਮਹਲਾ ਸੇਜ ਸੁਖਾਲੀ), so the numeral is required.
-   Checked on all 1430 Angs and 9 Banis: 2661 headers, none ending in ॥N॥. */
-const isHeader = t => /ਮਹਲਾ\s*(ਪਹਿਲਾ\s*)?[੧-੯]/.test(t.replace(/[^\u0A00-\u0A7F\s]/g, "").replace(/\s+/g, " "));
+/* §1.5 headers. The data has no header flag, so a header is recognised by its words.
+   1. ਮਹਲਾ + a numeral (ਗਉੜੀ ਮਹਲਾ ੧, ਮਹਲਾ ਪਹਿਲਾ ੧, long Vaar titles). Plain ਮਹਲਾ is
+      also a word ("palaces": ਦਰ ਘਰ ਮਹਲਾ ਸੇਜ ਸੁਖਾਲੀ), so the numeral is required.
+   2. Or a line made only of heading words with at least one from HEAD_STRONG:
+      ਸਲੋਕੁ ਮਃ ੧, ਪਉੜੀ, ਅਸਟਪਦੀ, ਆਸਾ, ਗਉੜੀ ਕਬੀਰ ਜੀ, ਰਾਗੁ ਸੋਰਠਿ ਬਾਣੀ ਭਗਤ ਰਵਿਦਾਸ ਜੀ ਕੀ,
+      ੴ ਸਤਿਗੁਰ ਪ੍ਰਸਾਦਿ, ਭੁਜੰਗ ਪ੍ਰਯਾਤ ਛੰਦ. Raag names are words too (ਆਸਾ = hope), so a
+      verse that uses one has other words and stays a verse.
+   Checked on every line of the 1430 Angs and 9 Banis: 5352 headers, none with a verse
+   number ॥N॥. Add a word here only after re-running that check. */
+const HEAD_STRONG = new Set(("ਮਃ ਮਹਲਾ ਸਲੋਕ ਸਲੋਕੁ ਸਲੋਕਾ ਪਉੜੀ ਪਵੜੀ ਅਸਟਪਦੀ ਅਸਟਪਦੀਆ ਛੰਤ ਛੰਤੁ ਛੰਤਾ ਡਖਣੇ ਡਖਣਾ ਦੋਹਰਾ ਚੌਪਈ ਸਵਈਏ ਸਵਯੇ ਸਵੈਯਾ " +
+  "ਚਉਪਦੇ ਦੁਪਦੇ ਤਿਪਦੇ ਪੰਚਪਦੇ ਪੰਚਪਦਾ ਦੁਪਦਾ ਸੋਲਹੇ ਪੜਤਾਲ ਦੁਤੁਕੇ ਇਕਤੁਕੇ ਤਿਤੁਕੇ ਚਉਤੁਕੇ ਚੌਤੁਕੇ " +
+  "ਰਾਗੁ ਸਿਰੀਰਾਗੁ ਸਿਰੀਰਾਗ ਸ੍ਰੀਰਾਗੁ ਮਾਝ ਮਾਂਝ ਗਉੜੀ ਗੌੜੀ ਆਸਾ ਗੂਜਰੀ ਦੇਵਗੰਧਾਰੀ ਬਿਹਾਗੜਾ ਵਡਹੰਸੁ ਵਡਹੰਸ ਸੋਰਠਿ ਧਨਾਸਰੀ ਧਨਾਸਿਰੀ " +
+  "ਜੈਤਸਰੀ ਟੋਡੀ ਬੈਰਾੜੀ ਤਿਲੰਗ ਸੂਹੀ ਬਿਲਾਵਲੁ ਬਿਲਾਵਲ ਗੋਂਡ ਗੌਡ ਰਾਮਕਲੀ ਨਟ ਨਾਰਾਇਨ ਮਾਲੀਗਉੜਾ ਮਾਰੂ ਤੁਖਾਰੀ ਕੇਦਾਰਾ ਭੈਰਉ " +
+  "ਬਸੰਤੁ ਬਸੰਤ ਹਿੰਡੋਲ ਸਾਰਗ ਸਾਰੰਗ ਮਲਾਰ ਕਾਨੜਾ ਕਲਿਆਨ ਕਲਿਆਨੁ ਪ੍ਰਭਾਤੀ ਪਰਭਾਤੀ ਬਿਭਾਸ ਜੈਜਾਵੰਤੀ ਗੁਆਰੇਰੀ ਪੂਰਬੀ ਬੈਰਾਗਣਿ " +
+  "ਆਸਾਵਰੀ ਦਖਣੀ ਚੇਤੀ ਕਾਫੀ ਦੀਪਕੀ ਛੰਦ ਪਾਤਸਾਹੀ ਸ੍ਵੈਯਾ ਬਾਚ ਅੜਿੱਲ ੴ").split(" "));
+const HEAD_WORDS = new Set(("ਘਰੁ ਘਰਿ ਕੀ ਕੇ ਕਾ ਕੈ ਜੀ ਜੀਉ ਬਾਣੀ ਭਗਤ ਭਗਤਾ ਭਗਤਾਂ ਸ੍ਰੀ ਕਬੀਰ ਕਬੀਰੁ ਨਾਮਦੇਵ ਨਾਮਦੇਉ ਨਾਮਦੇ ਰਵਿਦਾਸ ਤ੍ਰਿਲੋਚਨ " +
+  "ਧੰਨਾ ਧੰਨੇ ਬੇਣੀ ਸੈਣ ਪੀਪਾ ਸਧਨਾ ਰਾਮਾਨੰਦ ਪਰਮਾਨੰਦ ਜੈਦੇਵ ਜੈਦੇਉ ਭੀਖਨ ਸੂਰਦਾਸ ਫਰੀਦ ਸੇਖ ਮਰਦਾਨਾ ਸੁੰਦਰ ਸਤਾ ਸਤੈ " +
+  "ਬਲਵੰਡਿ ਬਲਵੰਡ ਡੂਮਿ ਰਾਇ ਤਥਾ ਆਖੀ ਪਹਿਲਾ ਦੂਜਾ ਤੀਜਾ ਚਉਥਾ ਪੰਜਵਾ ਮਹਲੁ ਮਹਲੇ ਪਹਿਲੇ ਦੂਜੇ ਤੀਜੇ ਚਉਥੇ ਪੰਜਵੇ " +
+  "ਸਤ ਸੋਲਹ ਸਤਾਰਹ ਕੀਆ ਨਵੀ ਵਾਰ ਵਾਰਾਂ ਤੇ ਵਧੀਕ ਇਕ ਏਕੁ ਨਾਲਿ ਧੁਨਿ ਧੁਨੀ ਬਿਰਹੜੇ ਸਤਿਗੁਰ ਪ੍ਰਸਾਦਿ ਸੁਖਮਨੀ ਦੋਹਾ ਕਬਿ " +
+  "ਮਾਲਾ ਰਹੋਏ ਚਾਰਤੁਕੇ ਪਦਾ ਪਦੇ ਪੈਤੀਸ ਭੀ ਬਾਵਨ ਅਖਰੀ ਥਿਤੀ ਥਿਤੰੀ ਕੰੀ ਤਿਪਦਾ ਇਕਤੁਕਾ ਲਲਿਤ ਸਦੁ ਹਿੰਡੋਲੁ ਸੁਆਨੁ ਗਾਵਣਾ " +
+  "ਭੁਜੰਗ ਪ੍ਰਯਾਤ ਚਾਚਰੀ ਚਰਪਟ ਮਧੁਭਾਰ ਤ੍ਵਪ੍ਰਸਾਦਿ ਕਬ੍ਯੋ ਬੇਨਤੀ ਵਾਹਿਗੁਰੂ ਫ਼ਤਹ ਫਤਹ ਛਪੈ ਰੂਆਲ ਭਗਵਤੀ ਕਥਤੇ ਰਸਾਵਲ ਹਰਿਬੋਲਮਨਾ ਏਕ ਅਛਰੀ ਤੇਰਾ ਜੋਰੁ").split(" "));
+const gurmukhi = t => t.replace(/[^\u0A00-\u0A7F\s]/g, "").replace(/\s+/g, " ");
+export function isHeader(t) {
+  const g = gurmukhi(t);
+  if (/ਮਹਲਾ\s*(ਪਹਿਲਾ\s*)?[੧-੯]/.test(g)) return true;
+  const w = g.replace(/[੦-੯]/g, " ").split(" ").filter(Boolean);
+  return w.length > 0 && w.some(x => HEAD_STRONG.has(x)) && w.every(x => HEAD_STRONG.has(x) || HEAD_WORDS.has(x));
+}
 const isMool = t => t.indexOf("ੴ") === 0 && t.indexOf("ਕਰਤਾਪੁਰਖੁ") > 0 && t.indexOf("ਗੁਰਪ੍ਰਸਾਦਿ") > 0;
 
 function line(r) {
