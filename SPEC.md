@@ -284,11 +284,11 @@ auto-scroll off the bars hide on their 3 s timer; 3 taps = slow preview (4.6).
 The **marking tap** also puts that pankti in Review (12.9): the third tap
 while auto-scroll is on, the second while it is off. During immersive playback one
 tap raises the **quick cluster** (play, speed, text size, search,
-appearance, fullscreen, bars) for 5 s: one slim capsule at the edge, its
-buttons grouped by hairlines (play · speed | text size | search ·
-appearance · full screen | bars), a column on phones and a row in short
-landscape. A new quick control joins a group (or starts one) inside it,
-never as a separate floating button.
+appearance, fullscreen, bars) for 5 s: separate small orbs (40 px, 6 px
+apart) at the edge, with a little more air between groups (play · speed |
+text size | search · appearance · full screen | bars), a column on phones
+and a row in short landscape. A new quick control is another orb in a group
+(or starts one), at the same size.
 **Double and triple taps belong to the reader, never to the browser:**
 - `touch-action: manipulation` on the page, so no browser turns a double-tap
   into a zoom (Chromium browsers such as Kiwi otherwise do after a pinch, or
