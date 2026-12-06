@@ -20,8 +20,8 @@
    minute of writes. Every change is also written to IndexedDB (committed per
    transaction); at boot the newer of the two (by revision) wins. */
 
-import { ls, rlog, bus, latinNum, paNum } from "./util.js?v=t36";
-import { FONT_SIZES, SPEEDS, SPEEDS_ADV, baniById } from "./config.js?v=t36";
+import { ls, rlog, bus, latinNum, paNum } from "./util.js?v=t37";
+import { FONT_SIZES, SPEEDS, SPEEDS_ADV, baniById } from "./config.js?v=t37";
 
 /* ---------- settings ---------- */
 const raw = k => ls.raw(k);
@@ -33,8 +33,7 @@ function readSettings() {
   if (!(fs >= 0 && fs < FONT_SIZES.length)) fs = 2;
   const adv = raw("advanced-v1") === "1";
   let speed = parseFloat(raw("speed-v1"));
-  const ladder = adv ? SPEEDS.concat(SPEEDS_ADV) : SPEEDS;
-  if (!ladder.includes(speed)) speed = 1;
+  speed = snapSpeed(speed, adv);
   const hl = raw("hlmode-v1");
   const ap = raw("appearance-v1");
   const ph = raw("parahead-v1");
@@ -71,7 +70,14 @@ export function setSetting(name, value) {
   const k = SETTING_KEYS[name]; if (k) setRaw(k[0], k[1](value));
   bus.emit("setting", name, value);
 }
-export function speedLadder() { return settings.advanced ? SPEEDS.concat(SPEEDS_ADV) : SPEEDS; }
+export function speedLadder(adv = settings.advanced) { return adv ? SPEEDS_ADV : SPEEDS; }
+/* §4.5 a speed brought onto a mode's ladder: the nearest step (a saved
+   2.25× from an older build, or 0.75× when Advanced starts at 1×) */
+export function snapSpeed(v, adv = settings.advanced) {
+  const L = speedLadder(adv);
+  if (!(v > 0)) return 1;
+  return L.reduce((b, s) => Math.abs(s - v) < Math.abs(b - v) ? s : b, L[0]);
+}
 
 /* ---------- Sehaj Paath list ---------- */
 function seedPaaths() {

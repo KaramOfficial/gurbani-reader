@@ -175,7 +175,11 @@ stream the mp3 directly (approximate seeks). If play is pressed before the
 source is ready, play waits for it up to 2.5 s, then streams. The
 self-check names the path a device uses.
 
-4.5 Speed ladder 0.75–2× (Advanced mode adds 2.25–4×). The rate lives in one
+4.5 **Speed ladders**, one per mode, never mixed: Normal 0.75–2× in quarter
+steps (0.75 · 1 · 1.25 · 1.5 · 1.75 · 2); Advanced 1–4×, quarter steps to 2×
+and half steps beyond (1 · 1.25 · 1.5 · 1.75 · 2 · 2.5 · 3 · 3.5 · 4), where a
+quarter is barely heard. Switching mode, or a saved speed from an older
+ladder, moves to the nearest step of the new one. The rate lives in one
 variable. One function sets an element's speed: it asserts pitch
 preservation and sets both `defaultPlaybackRate` and `playbackRate` (a new
 source resets `playbackRate` to the default). It runs at construction, after

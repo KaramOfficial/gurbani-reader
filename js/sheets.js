@@ -1,16 +1,16 @@
 /* Surfaces (§7.3–7.6): Menu / Library / Search sheet, Go-to-Ang + Paath popups. */
 
-import { $, bus, esc, paNum, latinNum, rlog, cleanText } from "./util.js?v=t36";
-import { BANIS, ANG_MAX, ANG_MIN, SPEEDS_ADV, BUILD } from "./config.js?v=t36";
-import { angKey, baniKey, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t36";
-import { player, usesMse } from "./audio.js?v=t36";
+import { $, bus, esc, paNum, latinNum, rlog, cleanText } from "./util.js?v=t37";
+import { BANIS, ANG_MAX, ANG_MIN, BUILD } from "./config.js?v=t37";
+import { angKey, baniKey, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t37";
+import { player, usesMse } from "./audio.js?v=t37";
 import {
   settings, setSetting, getPaaths, addPaath, renamePaath, activeCtx, getHead, headKey, lastFreeCtx, paathById,
   getFavs, favById, addFolder, renameFolder, removeFolder, restoreFolder, removeFav, restoreFav, isReview, REVIEW,
-} from "./store.js?v=t36";
-import * as E from "./engine.js?v=t36";
-import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t36";
-import { openSearchPanel, closeSearchPanel } from "./search.js?v=t36";
+} from "./store.js?v=t37";
+import * as E from "./engine.js?v=t37";
+import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t37";
+import { openSearchPanel, closeSearchPanel } from "./search.js?v=t37";
 
 const body = document.body;
 
@@ -96,7 +96,7 @@ function renderMenu(b) {
   b.appendChild(h("h3", {}, "Reading"));
   b.appendChild(row("Follow-along highlight", seg([["off", "Off"], ["sentence", "Sentence"], ["word", "Word"]], settings.hlMode, v => setSetting("hlMode", v), "Follow-along highlight")));
   b.appendChild(row("Auto-scroll", seg([[false, "Off"], [true, "On"]], settings.autoScroll, v => setSetting("autoScroll", v), "Auto-scroll"), "Follow the audio."));
-  b.appendChild(row("Advanced mode", seg([[false, "Off"], [true, "On"]], settings.advanced, v => setSetting("advanced", v), "Advanced mode"), "Speeds up to 4×."));
+  b.appendChild(row("Advanced mode", seg([[false, "Off"], [true, "On"]], settings.advanced, v => setSetting("advanced", v), "Advanced mode"), "Speeds 1× to 4×, in half steps past 2×."));
 
   b.appendChild(h("h3", {}, "Account"));
   const acct = h("div", { id: "acctBox" });
