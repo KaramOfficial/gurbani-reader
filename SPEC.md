@@ -261,7 +261,10 @@ lapses 4.5 s later (1.5 s after the bars' own auto-hide). So reading by hand
 away from the spoken line shows Recenter once, then lets the page be; a tap
 brings it back, and a tap that puts the chrome away takes it too. Hidden
 behind any sheet and the quick cluster; always on while there is no place
-yet. The self-check (11.4) drives this rule.
+yet. The self-check (11.4) drives this rule. The island comes and goes as
+one: when it hides, Recenter and the jumps fade with the rest and settle only
+after the fade; while it stays, they fold in or out in place and the
+neighbours glide together, never jump.
 
 7.5 **Menu:** Display (text size, layout Lines / Paragraph / Print per size
 class, paragraph header style, appearance + night falloff), Reading
