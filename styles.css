@@ -79,15 +79,16 @@
      ink and everything under it taken down another step (~⅔), surfaces
      to full black; the accent/highlight stays where it was so the
      spoken word and current line still stand clear of the text */
-  /* §1.3 vishraams at night: in a dark room the eye loses hue before it loses
-     brightness, so the pauses are told apart by a LIGHTNESS LADDER over the
-     ink (L* 22), each step keeping its day hue so the meaning carries over:
-     small (amber) L* 31 → medium (gold) L* 36 → large (rose) L* 41 — the
-     stronger the pause, the brighter. All stay well under the spoken word
-     (accent-strong, L* 51, on its fill), so nothing outshines the reading */
-  :root.night .w.small-pause{color:#5e4430}
-  :root.night .w.medium-pause{color:#5f5530}
-  :root.night .w.large-pause{color:#7a5466}
+  /* §1.3 vishraams at night: told apart by HUE, not brightness. All three
+     sit at one lightness (L* 27–28, the warm two a step lower and softer
+     since saturated warm hues read brighter), a breath above the ink
+     (L* 22), so none
+     pops and the page stays dark; the hues are spread ~120° apart (amber,
+     teal, rose) so they stay distinct even dim. Brightness is left to the
+     spoken word alone (accent-strong, L* 51, on its fill) */
+  :root.night .w.small-pause{color:#523b2b}
+  :root.night .w.medium-pause{color:#1f4944}
+  :root.night .w.large-pause{color:#543746}
   :root.night .seg button.active,
   :root.night .retry-btn,
   :root.night .play-btn{color:#0b0906}

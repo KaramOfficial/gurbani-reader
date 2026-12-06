@@ -23,8 +23,8 @@ before it. Tokens that match the timed words (compared without vishraam
 marks) are tappable.
 
 1.3 **Vishraams: the symbol is hidden, the word is coloured** — `;` large
-`#A0728E`, `,` medium `#C9A634`, `.` small `#D18D5B` (night and day palettes
-adjust the shade, not the meaning).
+`#A0728E`, `,` medium `#C9A634`, `.` small `#D18D5B` (the day palette
+adjusts the shade; Night uses its own hues, 7.7).
 
 1.4 **Gurmukhi digits** for every Ang number in the UI (ਅੰਗ ੧੬੫).
 
@@ -278,10 +278,12 @@ in `vendor/` are never edited.
 7.7 **Appearance:** Day / Auto / Night. Night is true black, the ink
 washed down to the least light that still reads. **Dim outside focus**
 (Night only): Off (the default), Partial (a veil below the focus band) or
-Full (the same veil above the band too, as deep). Vishraams at night are a
-lightness ladder over the ink, each in its day hue: small (amber) L* 31,
-medium (gold) L* 36, large (rose) L* 41 against ink L* 22 — in the dark the
-eye tells brightness apart long after hue — all under the spoken word.
+Full (the same veil above the band too, as deep). Vishraams at night are
+told apart by **hue, not brightness**: all three sit at one lightness, a
+breath above the ink (L* 27–28 against 22), so none pops and the page stays
+dark; their hues are spread ~120° apart so they stay distinct dim — small
+amber `#523b2b`, medium teal `#1f4944`, large rose `#543746`. Brightness is
+the spoken word's alone.
 
 7.8 **Layouts:** phone portrait = top bar + bottom player; phone landscape
 = slim side rails; ≥1024 px = right rail + centred player card. Desktop
