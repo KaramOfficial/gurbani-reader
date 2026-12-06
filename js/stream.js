@@ -15,9 +15,9 @@
      scrollTo during a fling fights the fling and the text jumps. Append
      only adds below and runs at once. */
 
-import { getItem, peekItem, nextKey, prevKey, parseKey, itemPlace } from "./data.js?v=t32";
-import { esc, paNum, rlog, bus, cleanText } from "./util.js?v=t32";
-import { settings, isReview } from "./store.js?v=t32";
+import { getItem, peekItem, nextKey, prevKey, parseKey, itemPlace } from "./data.js?v=t33";
+import { esc, paNum, rlog, bus, cleanText } from "./util.js?v=t33";
+import { settings, isReview } from "./store.js?v=t33";
 
 const MAX_ITEMS = 7;             // §3.3
 const LOAD_AHEAD_SCREENS = 2;    // append/prepend when this close to an edge

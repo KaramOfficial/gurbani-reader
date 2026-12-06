@@ -411,7 +411,9 @@
   .recenter.fp-ico{width:42px;height:42px;padding:0;justify-content:center;border-radius:50%;flex:none}
   .qc-font{font-family:"Noto Serif Gurmukhi",serif;font-size:15px;font-weight:600;color:var(--ink-soft)}
   .quick .orb:disabled{opacity:.38}
-  .recenter .rc-arrow{color:var(--accent);font-weight:700;font-family:inherit}
+  /* Recenter is a word, not a sign: small text, no arrow — the island stays
+     a row of icons with one quiet label between them (§6.4) */
+  .recenter.rc-pill{align-self:center;height:34px;padding:0 13px;font-family:inherit;font-size:12.5px;font-weight:600;letter-spacing:.01em;color:var(--ink-soft)}
   .ang-island.flash{animation:islandBump .34s cubic-bezier(.32,.72,.24,1)}
   @keyframes islandBump{0%{transform:translateY(-6px) scale(1.05)}55%{transform:translateY(1px) scale(1.01)}100%{transform:translateY(0) scale(1)}}
   .sheet-close{width:38px;height:38px;border-radius:50%;border:1px solid var(--hairline);display:grid;place-items:center;background:var(--paper)}

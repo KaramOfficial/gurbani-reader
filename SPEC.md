@@ -196,8 +196,9 @@ its top — is never a fresh load: the page glides on with it (G1).
 no timeout. It resumes on Recenter, Play, a double-tap, an item change, or
 when the reader scrolls the spoken line back into the band.
 
-6.4 **Recenter** appears when the head is out of the band (arrow says
-which way) and lands it in one tap, gliding when near.
+6.4 **Recenter** appears when the head is out of the band and lands it in
+one tap, gliding when near. It is a small text pill, no arrow, so the island
+stays compact.
 
 6.5 **Layout changes are non-events:** rotation, font size, layout switch
 and webfont arrival re-place the active line (or the reader's own line
