@@ -72,3 +72,10 @@ export function nextTap(run, hit, now) {
   if (run.n > 0 && now - run.t < TAP_GAP && near) return { ...run, n: run.n + 1, t: now };
   return { ...hit, n: 1, t: now };
 }
+
+/* Island visibility (§7.4), pure so the self-check can drive it: hidden
+   behind any sheet or the quick cluster; otherwise on while the bars are,
+   while there is no place yet, or while Recenter is needed AND called. */
+export function islandShown({ calm, barsHidden, need, hasHead, called }) {
+  return calm && (!hasHead || !barsHidden || (need && called));
+}

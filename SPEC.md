@@ -199,6 +199,11 @@ while browsing by hand) at the band top, re-checked once fonts settle.
 
 7.1 **Bars** (top + player) hide on forward scroll and ~3 s after play
 starts; they return on a real gesture. The UI appears only when called.
+One visibility model covers everything floating (bars, Ang unit, quick
+cluster, island): a tap on the page toggles it, a forward scroll puts the
+bars away, playback hides it by itself (bars after 3 s, the island 1.5 s
+later), and a double-tap goes immersive at once (7.2). It is class flips and
+timers only, nothing that measures layout, so it never costs a frame.
 The page is never wider than the screen (`overflow-x: clip` on html and
 body): a wider page opens zoomed in on phones, with the bars cut off. A verse
 number (॥੨॥੬੬॥੮੯॥) stays glued to the word before it, so a ॥ never starts a
@@ -211,7 +216,9 @@ that worst word glued to a long verse number, and fails if anything runs past
 the edge.
 
 7.2 **Tap model:** 1 tap = soft feedback + toggles the chrome; 2 taps = play
-from that word; 3 taps = slow preview (4.6). During immersive playback one
+from that word and, with auto-scroll on, go immersive at once (bars,
+cluster and island away; not at the bars' timer or the next glide); with
+auto-scroll off the bars hide on their 3 s timer; 3 taps = slow preview (4.6). During immersive playback one
 tap raises the **quick cluster** (play, speed, text size, search,
 appearance, fullscreen, bars) for 5 s.
 **Double and triple taps belong to the reader, never to the browser:**
@@ -230,7 +237,15 @@ appearance, fullscreen, bars) for 5 s.
 opens Go to Ang (number + −1/+1). It flashes on every arrival.
 
 7.4 **Island:** Recenter in the middle, the Sehaj Paath button and the
-assign bookmark beside it, Undo/Redo at the ends when available.
+assign bookmark beside it, Undo/Redo at the ends when available. It is
+chrome like the bars: on screen while the bars are, or while **called**. It
+is called when Recenter first becomes needed (the spoken line leaves the
+band), when the chrome is raised, and when the reader touches it; the call
+lapses 4.5 s later (1.5 s after the bars' own auto-hide). So reading by hand
+away from the spoken line shows Recenter once, then lets the page be; a tap
+brings it back, and a tap that puts the chrome away takes it too. Hidden
+behind any sheet and the quick cluster; always on while there is no place
+yet. The self-check (11.4) drives this rule.
 
 7.5 **Menu:** Display (text size, layout Lines / Paragraph / Print per size
 class, paragraph header style, appearance + night falloff), Reading

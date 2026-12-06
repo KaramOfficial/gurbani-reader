@@ -1,14 +1,14 @@
 /* Chrome: bars, taps, quick cluster, Ang unit, player controls, island,
    appearance, font size, media session, wake lock, resize settle. */
 
-import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP } from "./util.js?v=t20";
-import { player } from "./audio.js?v=t20";
-import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t20";
-import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY } from "./stream.js?v=t20";
-import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t20";
-import { settings, setSetting, speedLadder, activeCtx, getHead, headKey, paathById, ctxKind } from "./store.js?v=t20";
-import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t20";
-import * as E from "./engine.js?v=t20";
+import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t21";
+import { player } from "./audio.js?v=t21";
+import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t21";
+import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY } from "./stream.js?v=t21";
+import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t21";
+import { settings, setSetting, speedLadder, activeCtx, getHead, headKey, paathById, ctxKind } from "./store.js?v=t21";
+import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t21";
+import * as E from "./engine.js?v=t21";
 
 const body = document.body;
 const UI_SEL = ".bar, #island, #cluster, #sheet, #popup, #angUnit, #float, #toast, #scrim, .stream-status, #selftest";
@@ -31,16 +31,30 @@ export function showFloat(text, action, label, ms = 8000) {
 export function hideFloat() { $("float").classList.remove("on"); }
 bus.on("preview", label => { const p = $("pvPill"); if (label) { p.textContent = label; p.classList.add("on"); } else p.classList.remove("on"); });
 
-/* ---------- bars ---------- */
+/* ---------- chrome visibility (§7.1) ----------
+   One model for everything floating: the bars, the Ang unit, the quick
+   cluster and the island are on screen only while called. A tap on the
+   page toggles them; a forward scroll puts the bars away; during playback
+   they hide by themselves (bars after BARS_MS, the island a beat later). A
+   double-tap is "read along from here" and goes immersive at once. All of
+   it is class flips and timers: nothing here measures layout. */
+const BARS_MS = 3000, ISLAND_MS = BARS_MS + 1500;
 let barsHidden = false, barsT = 0;
 export function setBars(show, { auto = false } = {}) {
   clearTimeout(barsT);
   barsHidden = !show;
   body.classList.toggle("bars-hidden", barsHidden);
-  if (show) { hideCluster(); showUnit(0); }
+  if (show) { hideCluster(); showUnit(0); callIsland(); }
   else if (!clusterOn) hideUnit();
-  if (show && !player.paused && auto) barsT = setTimeout(() => { if (!anySurface()) setBars(false); }, 3000);
+  if (show && !player.paused && auto) barsT = setTimeout(() => { if (!anySurface()) setBars(false); }, BARS_MS);
   E.evaluateSoon(); paintIsland();
+}
+/* a double-tap: with auto-scroll carrying the reading, everything floating
+   goes away now, not at the bars' timer or the next glide */
+function immerse() {
+  hideCluster(); dropIsland();
+  if (settings.autoScroll) setBars(false);
+  else if (!barsHidden) setBars(true, { auto: true });
 }
 function anySurface() { return body.classList.contains("sheet-open") || body.classList.contains("popup-open"); }
 
@@ -94,13 +108,23 @@ function trackView() {
   }
 }
 
-/* ---------- island ---------- */
+/* ---------- island (§7.4) ----------
+   Chrome like the rest: shown while the bars are, or while called. A call
+   comes when Recenter first becomes needed (the head leaves the band), when
+   the chrome is raised, and when the reader touches the island; it lapses
+   ISLAND_MS later, so reading by hand never keeps it pinned on screen. */
 let rec = { show: false, dir: 0, hasHead: false };
-bus.on("recenter", r => { rec = r; paintIsland(); });
+let islandCalled = false, islandT = 0;
+function callIsland() {
+  islandCalled = true; clearTimeout(islandT);
+  islandT = setTimeout(() => { islandCalled = false; paintIsland(); }, ISLAND_MS);
+}
+function dropIsland() { islandCalled = false; clearTimeout(islandT); }
+bus.on("recenter", r => { if (r.show && !rec.show) callIsland(); rec = r; paintIsland(); });
 bus.on("hist", () => paintIsland());
+$("island").addEventListener("pointerdown", () => { callIsland(); }, { passive: true });
 export function paintIsland() {
-  const calm = !anySurface() && !clusterOn;
-  const on = calm && (rec.show || !rec.hasHead || !barsHidden);
+  const on = islandShown({ calm: !anySurface() && !clusterOn, barsHidden, need: rec.show, hasHead: rec.hasHead, called: islandCalled });
   // §9.3 runs on every scroll frame: write only what changed
   const put = (el, k, v) => { if (el[k] !== v) el[k] = v; };
   if (body.classList.contains("island-on") !== on) body.classList.toggle("island-on", on);
@@ -172,7 +196,7 @@ document.addEventListener("click", e => {
     E.clearMark();
     if (tap.n >= 2) { try { getSelection().removeAllRanges(); } catch {} }
     if (tap.n === 1) { lite(wEl || lineE); toggleChrome(); return; }
-    if (tap.n === 2) { lite(null); paintTap(tap.key, tap.idx, tap.wi); E.playFrom(tap.key, tap.idx, tap.wi); if (!barsHidden) setBars(true, { auto: true }); return; }
+    if (tap.n === 2) { lite(null); paintTap(tap.key, tap.idx, tap.wi); E.playFrom(tap.key, tap.idx, tap.wi); immerse(); return; }
     if (tap.n === 3) { E.playFrom(tap.key, tap.idx, tap.wi, { preview: true }); return; }
     return;
   }
@@ -194,6 +218,7 @@ function toggleChrome() {
   if (anySurface()) return;
   if (immersive()) { clusterOn ? hideCluster() : showCluster(); return; }
   hideCluster();
+  if (!barsHidden) dropIsland(); // a tap that puts the chrome away takes the island with it
   setBars(barsHidden, { auto: true });
 }
 

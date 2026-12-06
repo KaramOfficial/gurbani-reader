@@ -3,12 +3,12 @@
    plays sound after a gesture) and measure what really comes out of the
    speaker path on this device. */
 
-import { getItem, angKey } from "./data.js?v=t20";
-import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t20";
-import { flushPlace } from "./store.js?v=t20";
-import { stream } from "./stream.js?v=t20";
-import { nextTap, TAP_GAP } from "./util.js?v=t20";
-import { FONT_SIZES } from "./config.js?v=t20";
+import { getItem, angKey } from "./data.js?v=t21";
+import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t21";
+import { flushPlace } from "./store.js?v=t21";
+import { stream } from "./stream.js?v=t21";
+import { nextTap, TAP_GAP, islandShown } from "./util.js?v=t21";
+import { FONT_SIZES } from "./config.js?v=t21";
 
 export async function runSelfTest() {
   const out = [];
@@ -68,6 +68,15 @@ export async function runSelfTest() {
     r = run([100, 300, 4, 2, 0], [100, 420, 9, 0, 150]);
     assert(r.n === 1 && r.idx === 9, "taps far apart were counted as a double-tap");
     return "zoom off; 2, 3, slow and far taps counted right";
+  });
+  await check("§7.4 the island shows only when called", () => {
+    const base = { calm: true, barsHidden: true, need: true, hasHead: true, called: false };
+    assert(!islandShown(base), "pinned on while reading by hand away from the spoken line");
+    assert(islandShown({ ...base, called: true }), "not shown when Recenter is first needed or a tap calls it");
+    assert(islandShown({ ...base, barsHidden: false }), "not shown with the bars");
+    assert(!islandShown({ ...base, called: true, calm: false }), "shown over a sheet or the cluster");
+    assert(!islandShown({ ...base, need: false, called: true }), "shown with the bars away and nothing to recenter");
+    return "hand-reading, called, with bars, behind sheets: all right";
   });
   await check("§7.1 no line is wider than the screen, even at the largest text", async () => {
     const root = document.documentElement, was = root.style.getPropertyValue("--reader-fs");
