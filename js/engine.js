@@ -11,16 +11,16 @@
    4. The reader's hand always wins: any gesture cancels pending
       placements and suspends auto-scroll until they ask for it back. */
 
-import { player } from "./audio.js?v=t12";
-import { getItem, peekItem, lineAt, wordAt, nextKey, parseKey, angKey, baniKey } from "./data.js?v=t12";
-import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY } from "./stream.js?v=t12";
-import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t12";
+import { player } from "./audio.js?v=t13";
+import { getItem, peekItem, lineAt, wordAt, nextKey, parseKey, angKey, baniKey } from "./data.js?v=t13";
+import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY } from "./stream.js?v=t13";
+import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t13";
 import {
   settings, activeCtx, setActiveCtx, getHead, setHead, headKey, ctxForItem, lastAngCtx,
   getView, setView, clearView, validCtxId, paathById,
-} from "./store.js?v=t12";
-import { bus, rlog, cleanText, previewText } from "./util.js?v=t12";
-import { baniById, BANI_CHAIN } from "./config.js?v=t12";
+} from "./store.js?v=t13";
+import { bus, rlog, cleanText, previewText } from "./util.js?v=t13";
+import { baniById, BANI_CHAIN } from "./config.js?v=t13";
 
 export const app = {
   manualHold: false,

@@ -1,15 +1,15 @@
 /* Surfaces (§7.3–7.6): Menu / Library / Search sheet, Go-to-Ang + Paath popups. */
 
-import { $, bus, esc, paNum, latinNum, rlog } from "./util.js?v=t12";
-import { BANIS, ANG_MAX, ANG_MIN, SPEEDS_ADV } from "./config.js?v=t12";
-import { angKey, baniKey, parseKey, peekItem, getItem } from "./data.js?v=t12";
-import { player } from "./audio.js?v=t12";
+import { $, bus, esc, paNum, latinNum, rlog } from "./util.js?v=t13";
+import { BANIS, ANG_MAX, ANG_MIN, SPEEDS_ADV, BUILD } from "./config.js?v=t13";
+import { angKey, baniKey, parseKey, peekItem, getItem } from "./data.js?v=t13";
+import { player, usesMse } from "./audio.js?v=t13";
 import {
   settings, setSetting, getPaaths, addPaath, renamePaath, activeCtx, getHead, headKey, lastFreeCtx, paathById,
-} from "./store.js?v=t12";
-import * as E from "./engine.js?v=t12";
-import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster } from "./ui.js?v=t12";
-import { openSearchPanel, closeSearchPanel } from "./search.js?v=t12";
+} from "./store.js?v=t13";
+import * as E from "./engine.js?v=t13";
+import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster } from "./ui.js?v=t13";
+import { openSearchPanel, closeSearchPanel } from "./search.js?v=t13";
 
 const body = document.body;
 
@@ -101,6 +101,9 @@ function renderMenu(b) {
   bus.emit("account:render", acct);
 
   b.appendChild(navrow(LIB_ICO, "Library", "Sri Guru Granth Sahib Ji · Nitnem Banis", () => { panel = "library"; renderSheet(); }));
+
+  // §11.1 which build is running, and the audio path this device uses (§4.1, §4.4)
+  b.appendChild(row("Version", h("span", { class: "menu-version" }, esc(BUILD)), "Audio: " + (usesMse() ? "Media Source (mp3)" : "decoded PCM")));
 }
 
 /* ---------- Library ---------- */
