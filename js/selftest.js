@@ -3,13 +3,13 @@
    plays sound after a gesture) and measure what really comes out of the
    speaker path on this device. */
 
-import { getItem, angKey, baniKey, buildFav } from "./data.js?v=t26";
-import { favRange } from "./engine.js?v=t26";
-import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t26";
-import { flushPlace } from "./store.js?v=t26";
-import { stream } from "./stream.js?v=t26";
-import { nextTap, TAP_GAP, islandShown } from "./util.js?v=t26";
-import { FONT_SIZES } from "./config.js?v=t26";
+import { getItem, angKey, baniKey, buildFav } from "./data.js?v=t27";
+import { favRange } from "./engine.js?v=t27";
+import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t27";
+import { flushPlace, favById, REVIEW, renameFolder, removeFolder } from "./store.js?v=t27";
+import { stream } from "./stream.js?v=t27";
+import { nextTap, TAP_GAP, islandShown } from "./util.js?v=t27";
+import { FONT_SIZES } from "./config.js?v=t27";
 
 export async function runSelfTest() {
   const out = [];
@@ -119,8 +119,16 @@ export async function runSelfTest() {
     assert(sh.length === 1 && sh[0].from === 14 && sh[0].to === 40, "whole shabad on Ang 225 is " + JSON.stringify(sh));
     return f.segs.length + " clips, " + f.lines.length + " lines on their source times; shabad 14–40";
   });
+  await check("§12.9 Review is always there and stays itself", () => {
+    const r = favById(REVIEW);
+    assert(r && r.name === "Review", "no Review folder");
+    assert(renameFolder(REVIEW, "x") && r.name === "Review", "Review could be renamed");
+    assert(removeFolder(REVIEW) === null && favById(REVIEW), "Review could be deleted");
+    assert(!document.querySelector("#player #loopBtn") && document.querySelector("#island #loopBtn"), "the loop button is not on the island");
+    return r.items.length + " to review";
+  });
   await check("§12.7 a download is the clip cut from its mp3", async () => {
-    const { buildAudio } = await import("./download.js?v=t26");
+    const { buildAudio } = await import("./download.js?v=t27");
     const it = await getItem(angKey(225));
     const a = it.lines[3].start, b = it.lines[4].start;
     const s = it.segs[0], clip = { urls: s.urls, start: 0, dur: b - a, from: (s.from || 0) + a - s.start };

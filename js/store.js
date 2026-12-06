@@ -20,8 +20,8 @@
    minute of writes. Every change is also written to IndexedDB (committed per
    transaction); at boot the newer of the two (by revision) wins. */
 
-import { ls, rlog, bus, latinNum, paNum } from "./util.js?v=t26";
-import { FONT_SIZES, SPEEDS, SPEEDS_ADV, baniById } from "./config.js?v=t26";
+import { ls, rlog, bus, latinNum, paNum } from "./util.js?v=t27";
+import { FONT_SIZES, SPEEDS, SPEEDS_ADV, baniById } from "./config.js?v=t27";
 
 /* ---------- settings ---------- */
 const raw = k => ls.raw(k);
@@ -101,6 +101,7 @@ export function addPaath() {
 }
 /* returns an error message, or null when renamed */
 export function renamePaath(id, name) {
+  if (isReview(id)) return "Review keeps its name.";
   const nm = normalizeName(name);
   if (!nm) return "A name can't be empty.";
   if (nm.length > 40) return "Keep the name under 40 characters.";
@@ -140,9 +141,22 @@ function cleanFolder(f) {
   }).filter(Boolean);
   return { id: String(f.id), name: String(f.name || "ਮਨਪਸੰਦ"), used: +f.used || 0, loop: f.loop !== false, items };
 }
+/* §12.9 Review: a built-in folder with a fixed id, fed by the reading
+   gestures. It is a folder like any other (reads, plays, loops, downloads,
+   folds, reorders, syncs with the list), except it can't be renamed or
+   deleted and isn't offered in the save list. Always present. */
+export const REVIEW = "review";
+export const isReview = id => id === REVIEW;
+function withReview(folders) {
+  const r = folders.find(f => f.id === REVIEW);
+  if (r) r.name = "Review";
+  else folders.push({ id: REVIEW, name: "Review", used: 0, loop: true, items: [] });
+  return folders;
+}
 function seedFavs() { return { folders: [{ id: "f" + Date.now().toString(36), name: "ਮਨਪਸੰਦ " + paNum(1), used: 0, loop: true, items: [] }] }; }
 let favs = ls.get("favs-v1", null);
 favs = favs && Array.isArray(favs.folders) ? { folders: favs.folders.map(cleanFolder).filter(Boolean) } : seedFavs();
+withReview(favs.folders);
 ls.set("favs-v1", favs);
 const newId = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
@@ -164,6 +178,7 @@ export function setFolderLoop(id, on) {
 }
 /* returns an error message, or null when renamed */
 export function renameFolder(id, name) {
+  if (isReview(id)) return "Review keeps its name.";
   const nm = normalizeName(name);
   if (!nm) return "A name can't be empty.";
   if (nm.length > 40) return "Keep the name under 40 characters.";
@@ -173,6 +188,7 @@ export function renameFolder(id, name) {
 }
 /* removes the folder and its place; returns what Undo needs */
 export function removeFolder(id) {
+  if (isReview(id)) return null;
   const i = favs.folders.findIndex(f => f.id === id); if (i < 0) return null;
   const [f] = favs.folders.splice(i, 1);
   const head = ctx.heads["fav:" + id];
@@ -193,6 +209,11 @@ export function addFav(folderId, parts, pv) {
   if (!e.parts.length) return null;
   f.items.push(e); f.used = Date.now(); saveFavs(folderId); return e;
 }
+/* the Review entry that is exactly this one pankti, if any */
+export function reviewEntryOf(key, idx) {
+  const f = favById(REVIEW);
+  return f ? f.items.find(e => e.parts.length === 1 && e.parts[0].key === key && e.parts[0].from === idx && e.parts[0].to === idx) || null : null;
+}
 export function removeFav(folderId, entryId) {
   const f = favById(folderId); if (!f) return null;
   const i = f.items.findIndex(e => e.id === entryId); if (i < 0) return null;
@@ -209,7 +230,7 @@ export function moveFav(folderId, from, to) {
 /* applied from sync: the whole folder list, last writer wins (like the Paath list) */
 export function applyFavs(rec) {
   if (!rec || !Array.isArray(rec.folders)) return;
-  const clean = rec.folders.map(cleanFolder).filter(Boolean);
+  const clean = withReview(rec.folders.map(cleanFolder).filter(Boolean));
   const keep = new Set(clean.map(f => f.id));
   favs.folders.forEach(f => { if (!keep.has(f.id)) { delete ctx.heads["fav:" + f.id]; delete ctx.views["fav:" + f.id]; } });
   favs = { folders: clean };

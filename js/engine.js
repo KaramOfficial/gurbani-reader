@@ -11,17 +11,17 @@
    4. The reader's hand always wins: any gesture cancels pending
       placements and suspends auto-scroll until they ask for it back. */
 
-import { player } from "./audio.js?v=t26";
-import { getItem, peekItem, lineAt, wordAt, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t26";
-import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t26";
-import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t26";
+import { player } from "./audio.js?v=t27";
+import { getItem, peekItem, lineAt, wordAt, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t27";
+import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t27";
+import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t27";
 import {
   settings, activeCtx, setActiveCtx, getHead, setHead, headKey, ctxForItem, lastAngCtx,
   getView, setView, clearView, validCtxId, paathById, favById, addFav,
-  folderLoops,
-} from "./store.js?v=t26";
-import { bus, rlog, cleanText, previewText } from "./util.js?v=t26";
-import { baniById, BANI_CHAIN } from "./config.js?v=t26";
+  folderLoops, REVIEW, reviewEntryOf,
+} from "./store.js?v=t27";
+import { bus, rlog, cleanText, previewText } from "./util.js?v=t27";
+import { baniById, BANI_CHAIN } from "./config.js?v=t27";
 
 export const app = {
   manualHold: false,
@@ -598,6 +598,21 @@ export async function saveFav(folderId, line, scope, n) {
   const e = addFav(folderId, parts, pv || (first.lines[parts[0].from] ? previewText(first.lines[parts[0].from].text, 6) : ""));
   rlog("info", "fav.save", { folder: folderId, scope, parts: parts.length });
   return e ? { e, count: parts.reduce((a, p) => a + p.to - p.from + 1, 0) } : null;
+}
+/* §12.9 a reading gesture puts this pankti in Review (once: a pankti
+   already there is left where it is). A pankti read inside a folder goes in
+   as its own source line; Review's own lines are already there. */
+export async function addReview(key, idx) {
+  if (key === "f:" + REVIEW) return null;
+  const it = await itemOf(key).catch(() => null); const l = it && it.lines[idx];
+  if (!l) return null;
+  const src = key.startsWith("f:") ? l.src : { key, idx };
+  if (!src || !/^(a|b):/.test(src.key)) return null;
+  const had = reviewEntryOf(src.key, src.idx);
+  if (had) return { e: had, dup: true };
+  const e = addFav(REVIEW, [{ key: src.key, from: src.idx, to: src.idx }], previewText(l.text, 6));
+  rlog("info", "review.add", { key: src.key, idx: src.idx });
+  return e ? { e, dup: false } : null;
 }
 /* a folder changed: rebuild its item; the screen keeps its line, the head
    keeps its pankti, and a playing folder carries on in the same clip */

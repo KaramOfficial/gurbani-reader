@@ -1,14 +1,14 @@
 /* Chrome: bars, taps, quick cluster, Ang unit, player controls, island,
    appearance, font size, media session, wake lock, resize settle. */
 
-import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t26";
-import { player } from "./audio.js?v=t26";
-import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t26";
-import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact } from "./stream.js?v=t26";
-import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t26";
-import { settings, setSetting, speedLadder, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop } from "./store.js?v=t26";
-import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t26";
-import * as E from "./engine.js?v=t26";
+import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t27";
+import { player } from "./audio.js?v=t27";
+import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t27";
+import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact } from "./stream.js?v=t27";
+import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t27";
+import { settings, setSetting, speedLadder, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW } from "./store.js?v=t27";
+import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t27";
+import * as E from "./engine.js?v=t27";
 
 const body = document.body;
 const UI_SEL = ".bar, #island, #cluster, #sheet, #popup, #angUnit, #float, #toast, #scrim, .stream-status, #selftest, .fav-tools, .fav-acts, .fav-fold, .fav-pv";
@@ -133,7 +133,7 @@ export function paintIsland() {
   const a = $("recArrow"); put(a, "textContent", rec.dir < 0 ? "↑" : rec.dir > 0 ? "↓" : ""); put(a, "hidden", !rec.dir);
   put($("undoBtn"), "hidden", !(on && rec.show && E.canUndo()));
   put($("redoBtn"), "hidden", !(on && rec.show && E.canRedo()));
-  put($("assignBtn"), "hidden", false);       // saves to a Paath (Ang panktis) or a favourites folder (any)
+  paintLoop();                                // the bookmark saves (Paath or folder); inside a folder it is the loop
 }
 
 /* ---------- gestures: the reader's hand ---------- */
@@ -197,14 +197,23 @@ document.addEventListener("click", e => {
     E.clearMark();
     if (tap.n >= 2) { try { getSelection().removeAllRanges(); } catch {} }
     if (tap.n === 1) { lite(wEl || lineE); toggleChrome(); return; }
-    if (tap.n === 2) { lite(null); paintTap(tap.key, tap.idx, tap.wi); E.playFrom(tap.key, tap.idx, tap.wi); immerse(); return; }
-    if (tap.n === 3) { E.playFrom(tap.key, tap.idx, tap.wi, { preview: true }); return; }
+    if (tap.n === 2) { lite(null); paintTap(tap.key, tap.idx, tap.wi); E.playFrom(tap.key, tap.idx, tap.wi); immerse(); if (!settings.autoScroll) toReview(tap.key, tap.idx); return; }
+    if (tap.n === 3) { E.playFrom(tap.key, tap.idx, tap.wi, { preview: true }); if (settings.autoScroll) toReview(tap.key, tap.idx); return; }
     return;
   }
   tap.n = 0;
   E.clearMark();
   toggleChrome();
 });
+/* §12.9 the marking tap: the third while auto-scroll carries the reading,
+   the second while reading by hand */
+async function toReview(key, idx) {
+  const r = await E.addReview(key, idx).catch(() => null);
+  if (!r) return;
+  const card = lineEl(key, idx); if (card) { card.classList.remove("marked"); void card.offsetWidth; card.classList.add("marked"); setTimeout(() => card.classList.remove("marked"), 1200); }
+  if (r.dup) { showFloat("Already in Review", () => E.openFav(REVIEW), "Open", 4000); return; }
+  showFloat("Added to Review", () => removeFav(REVIEW, r.e.id), "Undo", 5000);
+}
 function paintTap(key, idx, wi) {
   const w = lineEl(key, idx) && lineEl(key, idx).querySelector(`.w[data-w="${wi}"]`);
   if (!w) return;
@@ -238,19 +247,26 @@ $("fwd5").onclick = () => E.nudge(5);
 $("prevSecBtn").onclick = () => E.skipSection(-1);
 $("nextSecBtn").onclick = () => E.skipSection(1);
 $("autoBtn").onclick = () => setSetting("autoScroll", !settings.autoScroll);
-/* §12.6 loop: shown only inside a favourites folder, the folder's own choice */
+/* §12.6 loop: on the island in place of the save bookmark (a folder needs
+   no saving), once the folder's audio has started; the folder's own choice */
 function folderOfCtx() { const c = activeCtx(); return c.startsWith("fav:") ? c.slice(4) : null; }
+let loopFor = null;                                  // the folder whose audio has played since it was opened
 function paintLoop() {
   const id = folderOfCtx(), b = $("loopBtn");
-  b.hidden = !id;
-  if (id) b.setAttribute("aria-pressed", folderLoops(id) ? "true" : "false");
+  if (id && player.key === "f:" + id && !player.paused) loopFor = id;
+  const on = !!id && loopFor === id && player.key === "f:" + id;
+  if (b.hidden !== !on) b.hidden = !on;            // runs on scroll frames (§9.3): write only what changed
+  const sv = $("assignBtn"); if (sv.hidden !== !!id) sv.hidden = !!id;
+  const lp = id ? (folderLoops(id) ? "true" : "false") : null;
+  if (lp && b.getAttribute("aria-pressed") !== lp) { b.setAttribute("aria-pressed", lp); b.setAttribute("aria-label", lp === "true" ? "Loop on — tap to stop at the end" : "Loop off — tap to repeat the folder"); }
 }
 $("loopBtn").onclick = () => {
   const id = folderOfCtx(); if (!id) return;
   const on = !folderLoops(id); setFolderLoop(id, on);
   toast(on ? "Loop on — the folder repeats" : "Loop off — stops at the end");
 };
-["ctx", "favs", "favs:loop"].forEach(ev => bus.on(ev, paintLoop));
+bus.on("ctx", () => { loopFor = null; paintLoop(); });
+["favs", "favs:loop", "audio:loaded", "audio:play"].forEach(ev => bus.on(ev, paintLoop));
 paintLoop();
 function paintAuto() { $("autoBtn").setAttribute("aria-pressed", settings.autoScroll ? "true" : "false"); }
 
@@ -403,7 +419,7 @@ export function paintBrand() {
   const ctx = activeCtx(); let s = COLLECTION_SGGS;
   if (ctx.startsWith("bani:")) s = baniById(ctx.slice(5)).pa;
   else if (ctx.startsWith("paath:")) { const p = paathById(ctx.slice(6)); s = "ਸਹਜ ਪਾਠ · " + (p ? p.name : ""); }
-  else if (ctx.startsWith("fav:")) { const f = favById(ctx.slice(4)); s = "ਮਨਪਸੰਦ · " + (f ? f.name : ""); }
+  else if (ctx.startsWith("fav:")) { const f = favById(ctx.slice(4)); s = isReview(ctx.slice(4)) ? "Review" : "ਮਨਪਸੰਦ · " + (f ? f.name : ""); }
   $("brandSub").textContent = s;
   $("npTitle").textContent = s;
   paintIsland();
@@ -436,7 +452,7 @@ document.addEventListener("click", e => {
   const fid = cardFolder(b); if (!fid) return;
   const card = b.closest(".fav-card");
   const ui = { progress: t => showFloat(t, null, null, 0), done: t => showFloat(t, null, null, 3500), fail: t => { hideFloat(); toast(t, 4500); } };
-  import("./download.js?v=t26").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
+  import("./download.js?v=t27").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
 });
 /* the grip lifts its card; the others slide aside as it passes their middle;
    cards are measured once at the lift, so every move is transforms only */

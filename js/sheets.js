@@ -1,16 +1,16 @@
 /* Surfaces (§7.3–7.6): Menu / Library / Search sheet, Go-to-Ang + Paath popups. */
 
-import { $, bus, esc, paNum, latinNum, rlog, cleanText } from "./util.js?v=t26";
-import { BANIS, ANG_MAX, ANG_MIN, SPEEDS_ADV, BUILD } from "./config.js?v=t26";
-import { angKey, baniKey, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t26";
-import { player, usesMse } from "./audio.js?v=t26";
+import { $, bus, esc, paNum, latinNum, rlog, cleanText } from "./util.js?v=t27";
+import { BANIS, ANG_MAX, ANG_MIN, SPEEDS_ADV, BUILD } from "./config.js?v=t27";
+import { angKey, baniKey, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t27";
+import { player, usesMse } from "./audio.js?v=t27";
 import {
   settings, setSetting, getPaaths, addPaath, renamePaath, activeCtx, getHead, headKey, lastFreeCtx, paathById,
-  getFavs, favById, addFolder, renameFolder, removeFolder, restoreFolder, removeFav, restoreFav,
-} from "./store.js?v=t26";
-import * as E from "./engine.js?v=t26";
-import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t26";
-import { openSearchPanel, closeSearchPanel } from "./search.js?v=t26";
+  getFavs, favById, addFolder, renameFolder, removeFolder, restoreFolder, removeFav, restoreFav, isReview, REVIEW,
+} from "./store.js?v=t27";
+import * as E from "./engine.js?v=t27";
+import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t27";
+import { openSearchPanel, closeSearchPanel } from "./search.js?v=t27";
 
 const body = document.body;
 
@@ -112,14 +112,15 @@ function renderMenu(b) {
 /* ---------- Library ---------- */
 const HEART = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.2-9.4C1.6 7.7 3.9 4.5 7.3 4.5c2 0 3.6 1.1 4.7 2.8 1.1-1.7 2.7-2.8 4.7-2.8 3.4 0 5.7 3.2 4.5 6.6-1.7 4.8-9.2 9.4-9.2 9.4z"/></svg>';
 const CLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>';
-const REVIEW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/></svg>';
-/* §7.5 the Library's three doors: Favourites now; History and Review are reserved */
+const REVIEW_ICO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/></svg>';
+/* §7.5 the Library's three doors: Favourites, Review (§12.9); History is reserved */
 function libTabs() {
   const t = h("div", { class: "lib-tabs", role: "group", "aria-label": "Your collections" });
-  const n = getFavs().folders.length;
+  const n = getFavs().folders.filter(f => !isReview(f.id)).length;
+  const rv = favById(REVIEW), rn = rv ? rv.items.length : 0;
   t.appendChild(h("button", { class: "lib-tab", on: { click: () => { panel = "favs"; renderSheet(); } } }, `${HEART}<span class="lib-tab-label">Favourites</span><span class="lib-tab-note">${paNum(n)} ${n === 1 ? "folder" : "folders"}</span>`));
   t.appendChild(h("button", { class: "lib-tab", disabled: true, "aria-disabled": "true" }, `${CLOCK}<span class="lib-tab-label">History</span><span class="lib-tab-note">Soon</span>`));
-  t.appendChild(h("button", { class: "lib-tab", disabled: true, "aria-disabled": "true" }, `${REVIEW}<span class="lib-tab-label">Review</span><span class="lib-tab-note">Soon</span>`));
+  t.appendChild(h("button", { class: "lib-tab" + (activeCtx() === "fav:" + REVIEW ? " current" : ""), on: { click: () => { closeSheet(); E.openFav(REVIEW); } } }, `${REVIEW_ICO}<span class="lib-tab-label">Review</span><span class="lib-tab-note">${rn ? paNum(rn) + " to review" : "Empty"}</span>`));
   return t;
 }
 function renderLibrary(b) {
@@ -290,7 +291,7 @@ function renderFavs(b) {
   b.appendChild(h("button", { class: "menu-back", on: { click: () => { editingFav = null; panel = "library"; renderSheet(); } } }, "‹ Library"));
   b.appendChild(h("p", { class: "ang-hint", style: "margin:2px 0 12px" }, "Each folder reads and plays as one track, and keeps its own place."));
   const list = h("div");
-  getFavs().folders.forEach(f => list.appendChild(folderRow(f, { onPick: ff => { closeSheet(); E.openFav(ff.id); } })));
+  getFavs().folders.filter(f => !isReview(f.id)).forEach(f => list.appendChild(folderRow(f, { onPick: ff => { closeSheet(); E.openFav(ff.id); } })));
   b.appendChild(list);
   b.appendChild(h("button", { class: "paath-add", on: { click: () => { const f = addFolder(); editingFav = f.id; rerender(); } } }, "+ New folder"));
 }
@@ -351,7 +352,7 @@ function panktiCard(line) {
 /* §12 favourites in the save popup: most used first; three, then all (scrolls) */
 function favSaveList(c) {
   if (!popupPankti) return;
-  const fs = [...getFavs().folders].sort((a, b) => (b.used || 0) - (a.used || 0));
+  const fs = getFavs().folders.filter(f => !isReview(f.id)).sort((a, b) => (b.used || 0) - (a.used || 0));
   c.appendChild(h("h3", { class: "pop-h" }, "ਮਨਪਸੰਦ · save to a folder"));
   const box = h("div", { class: "fav-save-list" + (favsAll ? " all" : "") });
   (favsAll ? fs : fs.slice(0, 3)).forEach(f => box.appendChild(folderRow(f, { save: true, onPick: ff => { saveTo = ff.id; renderPopup(); } })));

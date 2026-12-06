@@ -17,12 +17,12 @@
         pause and hide push at once; one write in flight.
    §8.6 the SDK loads only for a device that signed in before, or on tap. */
 
-import { FIREBASE, BUILD } from "./config.js?v=t26";
-import { ls, bus, rlog, paNum, esc } from "./util.js?v=t26";
-import { player } from "./audio.js?v=t26";
-import { getPaaths, applyPaathList, getHead, setHead, activeCtx, paathById, getFavs, applyFavs, favById } from "./store.js?v=t26";
-import * as E from "./engine.js?v=t26";
-import { showFloat } from "./ui.js?v=t26";
+import { FIREBASE, BUILD } from "./config.js?v=t27";
+import { ls, bus, rlog, paNum, esc } from "./util.js?v=t27";
+import { player } from "./audio.js?v=t27";
+import { getPaaths, applyPaathList, getHead, setHead, activeCtx, paathById, getFavs, applyFavs, favById } from "./store.js?v=t27";
+import * as E from "./engine.js?v=t27";
+import { showFloat } from "./ui.js?v=t27";
 
 const META_KEY = "sync-v2";
 const meta = Object.assign({ cid: null, ownerUid: null, sent: {}, seen: {} }, ls.get(META_KEY, {}) || {});
@@ -69,7 +69,7 @@ function localRecords() {
   P.list.forEach(p => { const h = getHead("paath:" + p.id); if (h) out["rec_ctx_" + p.id] = { glf: canonHead(h) }; });
   const f = getHead("free"); if (f) out.rec_free = { glf: canonHead(f) };
   const F = getFavs();
-  out.rec_favs = { folders: F.folders.map(x => ({ id: x.id, name: x.name, used: x.used || 0, items: x.items })) };
+  out.rec_favs = { folders: F.folders.map(x => ({ id: x.id, name: x.name, used: x.used || 0, loop: x.loop !== false, items: x.items })) };
   F.folders.forEach(x => { const hh = getHead("fav:" + x.id); if (hh) out["rec_fctx_" + x.id] = { glf: canonHead(hh) }; });
   return out;
 }

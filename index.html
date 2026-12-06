@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- reader-build:t26 -->
+<!-- reader-build:t27 -->
 <html lang="pa">
 <head>
 <meta charset="utf-8" />
@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Gurmukhi:wght@400;500;600;700&family=Noto+Serif+Gurmukhi:wght@500;600;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="styles.css?v=t26" />
+<link rel="stylesheet" href="styles.css?v=t27" />
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -81,6 +81,7 @@
   <button class="recenter fp-ico" id="paathBtn" title="Sehaj Paaths — switch Paath, or go back to Default reading" aria-label="Sehaj Paaths"><span class="pg-ico"><svg><use href="#i-book"/></svg></span></button>
   <button class="recenter" id="recenterBtn" aria-label="Recenter on the pankti being read"><span class="rc-arrow" id="recArrow">↓</span><span>Recenter</span></button>
   <button class="recenter fp-ico" id="assignBtn" title="Save this pankti — to a Sehaj Paath or a favourites folder" aria-label="Save this pankti"><span class="pg-ico"><svg class="bm"><use href="#i-bookmark"/></svg></span></button>
+  <button class="recenter fp-ico loop-btn" id="loopBtn" aria-label="Loop this folder" aria-pressed="true" title="Loop — play the folder again from the top" hidden><span class="pg-ico"><svg><use href="#i-loop"/></svg></span></button>
   <button class="recenter fp-ico jump-ico" id="redoBtn" aria-label="Redo jump" title="Redo jump" hidden><svg><use href="#i-redo"/></svg></button>
 </div>
 
@@ -98,7 +99,6 @@
       <button class="play-btn" id="playBtn" aria-label="Play"><svg><use href="#i-play" id="playUse"/></svg></button>
       <button class="skip-btn" id="fwd5" aria-label="Forward 5 seconds"><svg><use href="#i-fwd5"/></svg></button>
       <button class="skip-btn sec-btn" id="nextSecBtn" aria-label="Next shabad" title="Next shabad"><svg><use href="#i-nextsec"/></svg></button>
-      <button class="skip-btn auto-btn loop-btn" id="loopBtn" aria-label="Loop this folder" aria-pressed="true" title="Loop — play the folder again from the top" hidden><svg><use href="#i-loop"/></svg></button>
       <button class="skip-btn auto-btn" id="autoBtn" aria-label="Auto-scroll with audio" aria-pressed="true" title="Auto-scroll — follow the audio"><svg><use href="#i-scroll"/></svg></button>
       <div class="now-playing" id="nowPlaying"><span class="np-title" id="npTitle"></span><small id="playerHint">Double-tap a word to listen from there</small></div>
     </div>
@@ -134,6 +134,6 @@
 <div class="pv-toast msg-toast" id="toast" role="status"></div>
 <div class="pv-toast" id="pvPill" role="status"></div>
 
-<script type="module" src="js/main.js?v=t26"></script>
+<script type="module" src="js/main.js?v=t27"></script>
 </body>
 </html>

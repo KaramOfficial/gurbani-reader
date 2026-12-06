@@ -226,7 +226,9 @@ the edge.
 7.2 **Tap model:** 1 tap = soft feedback + toggles the chrome; 2 taps = play
 from that word and, with auto-scroll on, go immersive at once (bars,
 cluster and island away; not at the bars' timer or the next glide); with
-auto-scroll off the bars hide on their 3 s timer; 3 taps = slow preview (4.6). During immersive playback one
+auto-scroll off the bars hide on their 3 s timer; 3 taps = slow preview (4.6).
+The **marking tap** also puts that pankti in Review (12.9): the third tap
+while auto-scroll is on, the second while it is off. During immersive playback one
 tap raises the **quick cluster** (play, speed, text size, search,
 appearance, fullscreen, bars) for 5 s.
 **Double and triple taps belong to the reader, never to the browser:**
@@ -264,9 +266,10 @@ yet. The self-check (11.4) drives this rule.
 class, paragraph header style, appearance + night falloff), Reading
 (follow-along Off / Sentence / Word, auto-scroll, advanced), Account
 (Google sign-in for sync). **Library:** three buttons on top —
-**Favourites** (opens the folder list, §12.2), **History** and **Review**
-(shown, marked Soon, not yet active) — then Go to Ang, Nitnem Banis, Sehaj
-Paaths (switch, rename, add, Default free reading).
+**Favourites** (opens the folder list, §12.2), **Review** (12.9) and
+**History** (shown, marked Soon, not yet active) — then Go to Ang, Nitnem Banis, Sehaj
+Paaths (switch, rename, add, Default free reading). Review opens the Review
+folder (12.9); its note counts what is in it.
 
 7.6 **Search:** type English or ਪੰਜਾਬੀ, or recite into the mic; results show
 where each pankti lives; a hit opens it as free reading. The matcher files
@@ -432,8 +435,10 @@ that every line maps back to its source time, and that a whole shabad on Ang
 12.6 **Loop.** A folder loops by default: after its last clip the player
 goes straight on to its first (a jump inside the loaded file when it is the
 same file, so there is no gap and no pause), and the page glides back up.
-The loop button sits in the player row beside the follow toggle, in the same
-look (soft fill when on), and is shown only inside a folder. The choice is
+Inside a folder (Review included) the island's save bookmark gives way to
+the loop button — a folder needs no saving — shown once the folder's audio
+has started (playing, or paused partway); soft gold fill when on, a plain
+ring with a muted icon when off. The choice is
 the folder's own and syncs with it (rec_favs). With loop off, playback stops
 after the last clip.
 
@@ -465,3 +470,17 @@ Recenter, the place, a rebuilt folder and the camera all work card by card.
 While playing compact, the camera glides from card to card (rows are not
 followed), and the playing card is outlined in gold whatever the highlight
 style.
+
+12.9 **Review.** A built-in folder (fixed id `review`, named Review) for
+panktis to come back to. It is a folder in every way — one track, its own
+place, the same cards, loop, downloads ("Download all"), fold, drag, remove
+with Undo, and it syncs inside rec_favs — but it can't be renamed or deleted,
+is not listed with the Favourites folders or offered in the save list, and
+is always present (a list arriving by sync without it gets it back). It is
+fed by the marking tap (7.2): the third tap while auto-scroll is on, the
+second while reading by hand; the tap's own play / preview happens as
+always. The pankti goes in as one line (a pankti tapped inside a folder goes
+in as its source line; Review's own lines are not added again), at the end,
+once only: a pankti already there gives "Already in Review" (Open) and
+stays where it is. A new one pulses softly and gives "Added to Review"
+with Undo.

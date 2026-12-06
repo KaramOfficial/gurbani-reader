@@ -15,9 +15,9 @@
      scrollTo during a fling fights the fling and the text jumps. Append
      only adds below and runs at once. */
 
-import { getItem, peekItem, nextKey, prevKey, parseKey, itemPlace } from "./data.js?v=t26";
-import { esc, paNum, rlog, bus, cleanText } from "./util.js?v=t26";
-import { settings } from "./store.js?v=t26";
+import { getItem, peekItem, nextKey, prevKey, parseKey, itemPlace } from "./data.js?v=t27";
+import { esc, paNum, rlog, bus, cleanText } from "./util.js?v=t27";
+import { settings, isReview } from "./store.js?v=t27";
 
 const MAX_ITEMS = 7;             // §3.3
 const LOAD_AHEAD_SCREENS = 2;    // append/prepend when this close to an edge
@@ -114,8 +114,8 @@ export function sepHTML(item) {
 }
 function headHTML(item) {
   const n = item.kind === "fav" ? new Set(item.lines.map(l => l.eid)).size : 0;
-  const en = item.kind === "ang" ? "Sri Guru Granth Sahib Ji · " + item.titleEn : item.kind === "fav" ? "Favourites · " + n + " saved" : item.titleEn;
-  const acts = n ? `<div class="fav-acts"><button class="fav-dl-all"><svg aria-hidden="true"><use href="#i-download"/></svg>Download folder</button><button class="fav-fold-all" aria-pressed="${settings.favCompact}"><span class="when-full"><svg aria-hidden="true"><use href="#i-fold-in"/></svg>Collapse</span><span class="when-compact"><svg aria-hidden="true"><use href="#i-fold-out"/></svg>Expand</span></button></div>` : "";
+  const en = item.kind === "ang" ? "Sri Guru Granth Sahib Ji · " + item.titleEn : item.kind === "fav" ? (isReview(item.id) ? "Review · " + n + " to review" : "Favourites · " + n + " saved") : item.titleEn;
+  const acts = n ? `<div class="fav-acts"><button class="fav-dl-all"><svg aria-hidden="true"><use href="#i-download"/></svg>${item.kind === "fav" && isReview(item.id) ? "Download all" : "Download folder"}</button><button class="fav-fold-all" aria-pressed="${settings.favCompact}"><span class="when-full"><svg aria-hidden="true"><use href="#i-fold-in"/></svg>Collapse</span><span class="when-compact"><svg aria-hidden="true"><use href="#i-fold-out"/></svg>Expand</span></button></div>` : "";
   return `<header class="book-head"><div class="ornament" aria-hidden="true">· · ·</div><div class="pa-title">${esc(item.titlePa)}</div><div class="en-title">${esc(en)}</div>${item.location ? `<div class="loc">${esc(item.location)}</div>` : ""}${acts}<div class="rule" aria-hidden="true"></div></header>`;
 }
 /* §12 a favourites folder: one card per saved entry (where it is from, how
@@ -149,7 +149,9 @@ function sectionHTML(item, first) {
     if (flow) h += brk[i] ? `<span class="pbrk"></span>` : " ";
   });
   if (fav && item.lines.length) h += `</div>`;
-  if (fav && !item.lines.length) h += `<p class="fav-empty">Nothing saved here yet.<br>Tap the bookmark on the island while reading to save a pankti, a few, or a whole shabad here.</p>`;
+  if (fav && !item.lines.length) h += isReview(item.id)
+    ? `<p class="fav-empty">Nothing to review yet.<br>Triple-tap a pankti while auto-scroll follows the audio, or double-tap one while reading by hand, and it lands here.</p>`
+    : `<p class="fav-empty">Nothing saved here yet.<br>Tap the bookmark on the island while reading to save a pankti, a few, or a whole shabad here.</p>`;
   h += `</div>`;
   return h;
 }
