@@ -20,8 +20,8 @@
    minute of writes. Every change is also written to IndexedDB (committed per
    transaction); at boot the newer of the two (by revision) wins. */
 
-import { ls, rlog, bus, latinNum, paNum } from "./util.js?v=t37";
-import { FONT_SIZES, SPEEDS, SPEEDS_ADV, baniById } from "./config.js?v=t37";
+import { ls, rlog, bus, latinNum, paNum } from "./util.js?v=t38";
+import { FONT_SIZES, SPEEDS, SPEEDS_ADV, baniById } from "./config.js?v=t38";
 
 /* ---------- settings ---------- */
 const raw = k => ls.raw(k);
@@ -33,7 +33,7 @@ function readSettings() {
   if (!(fs >= 0 && fs < FONT_SIZES.length)) fs = 2;
   const adv = raw("advanced-v1") === "1";
   let speed = parseFloat(raw("speed-v1"));
-  speed = snapSpeed(speed, adv);
+  speed = snapSpeed(speed);
   const hl = raw("hlmode-v1");
   const ap = raw("appearance-v1");
   const ph = raw("parahead-v1");
@@ -71,12 +71,20 @@ export function setSetting(name, value) {
   bus.emit("setting", name, value);
 }
 export function speedLadder(adv = settings.advanced) { return adv ? SPEEDS_ADV : SPEEDS; }
-/* §4.5 a speed brought onto a mode's ladder: the nearest step (a saved
-   2.25× from an older build, or 0.75× when Advanced starts at 1×) */
-export function snapSpeed(v, adv = settings.advanced) {
-  const L = speedLadder(adv);
+/* §4.5 a saved speed is kept if any ladder has it (switching mode never
+   changes the speed); one from an older build (2.25×) goes to the nearest
+   step of either */
+export function snapSpeed(v) {
+  const L = [...new Set(SPEEDS.concat(SPEEDS_ADV))];
   if (!(v > 0)) return 1;
   return L.reduce((b, s) => Math.abs(s - v) < Math.abs(b - v) ? s : b, L[0]);
+}
+/* §4.5 the next speed on the current ladder: the first step above the
+   current speed, wrapping to the bottom (the current speed may sit off the
+   ladder after a mode switch) */
+export function nextSpeed(cur = settings.speed) {
+  const L = speedLadder();
+  return L.find(s => s > cur + 1e-9) ?? L[0];
 }
 
 /* ---------- Sehaj Paath list ---------- */

@@ -178,9 +178,12 @@ self-check names the path a device uses.
 4.5 **Speed ladders**, one per mode, never mixed: Normal 0.75–2× in quarter
 steps (0.75 · 1 · 1.25 · 1.5 · 1.75 · 2); Advanced 1–4×, quarter steps to 2×
 and half steps beyond (1 · 1.25 · 1.5 · 1.75 · 2 · 2.5 · 3 · 3.5 · 4), where a
-quarter is barely heard. Switching mode, or a saved speed from an older
-ladder, moves to the nearest step of the new one. The rate lives in one
-variable. One function sets an element's speed: it asserts pitch
+quarter is barely heard. **Switching mode never changes the speed**: it only
+changes which speeds the next change can pick. A speed off the new ladder
+stays (and stays listed in the picker) until changed; the speed button then
+steps to the first speed above it, wrapping to the bottom. A saved speed
+from an older build (2.25×) goes to the nearest step of either ladder. The
+rate lives in one variable. One function sets an element's speed: it asserts pitch
 preservation and sets both `defaultPlaybackRate` and `playbackRate` (a new
 source resets `playbackRate` to the default). It runs at construction, after
 every source change, on metadata, play and "playing"; a rate the element

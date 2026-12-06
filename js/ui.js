@@ -1,14 +1,14 @@
 /* Chrome: bars, taps, quick cluster, Ang unit, player controls, island,
    appearance, font size, media session, wake lock, resize settle. */
 
-import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t37";
-import { player } from "./audio.js?v=t37";
-import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t37";
-import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact } from "./stream.js?v=t37";
-import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t37";
-import { settings, setSetting, speedLadder, snapSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW } from "./store.js?v=t37";
-import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t37";
-import * as E from "./engine.js?v=t37";
+import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t38";
+import { player } from "./audio.js?v=t38";
+import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t38";
+import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact } from "./stream.js?v=t38";
+import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t38";
+import { settings, setSetting, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW } from "./store.js?v=t38";
+import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t38";
+import * as E from "./engine.js?v=t38";
 
 const body = document.body;
 const UI_SEL = ".bar, #island, #cluster, #sheet, #popup, #angUnit, #float, #toast, #scrim, .stream-status, #selftest, .fav-tools, .fav-acts, .fav-fold, .fav-pv";
@@ -310,13 +310,16 @@ seek.addEventListener("change", () => { const d = curDuration(); seeking = false
 
 function fillSpeed() {
   const sel = $("speed"); sel.innerHTML = "";
-  speedLadder().forEach(s => { const o = document.createElement("option"); o.value = s; o.textContent = s + "×"; sel.appendChild(o); });
+  // the current speed stays listed (in place) even when this mode's ladder
+  // lacks it, so the picker shows what is playing (§4.5)
+  const L = speedLadder().slice();
+  if (!L.includes(settings.speed)) { L.push(settings.speed); L.sort((a, b) => a - b); }
+  L.forEach(s => { const o = document.createElement("option"); o.value = s; o.textContent = s + "×"; sel.appendChild(o); });
   sel.value = settings.speed; $("cSpeed").textContent = settings.speed + "×";
 }
 $("speed").addEventListener("change", e => setSetting("speed", parseFloat(e.target.value) || 1));
 $("cSpeed").onclick = () => {
-  const L = speedLadder(); const i = L.indexOf(settings.speed);
-  setSetting("speed", L[(i + 1) % L.length]); armCluster();
+  setSetting("speed", nextSpeed()); armCluster();
 };
 
 bus.on("audio:play", () => { paintPlay(); setBars(barsHidden ? false : true, { auto: true }); wake(true); paintMedia(); });
@@ -379,7 +382,7 @@ export function setLayoutChoice(l) {
 
 bus.on("setting", (name) => {
   if (name === "speed") { player.setRate(settings.speed); fillSpeed(); }
-  if (name === "advanced") { const s = snapSpeed(settings.speed); if (s !== settings.speed) setSetting("speed", s); fillSpeed(); }
+  if (name === "advanced") fillSpeed();   // §4.5 the speed stays; only the choices change
   if (name === "autoScroll") { paintAuto(); if (settings.autoScroll) { E.app.manualHold = false; trackerReset(); } E.evaluate(); }
   if (name === "appearance" || name === "falloff") applyAppearance();
   if (name === "paraHead" && stream.layout === "para") { const ref = settleRef(); relayout(ref.line); settle(ref); }
@@ -472,7 +475,7 @@ document.addEventListener("click", e => {
   const fid = cardFolder(b); if (!fid) return;
   const card = b.closest(".fav-card");
   const ui = { progress: t => showFloat(t, null, null, 0), done: t => showFloat(t, null, null, 3500), fail: t => { hideFloat(); toast(t, 4500); } };
-  import("./download.js?v=t37").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
+  import("./download.js?v=t38").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
 });
 /* the grip lifts its card; the others slide aside as it passes their middle;
    cards are measured once at the lift, so every move is transforms only */
