@@ -7,9 +7,9 @@
    Keys: "a:<ang>", "b:<baniId>", and "f:<folderId>" (a favourites folder,
    built from its source items: §12). */
 
-import { ANG_MIN, ANG_MAX, angDataUrl, angAudioUrl, angAudioFallback, baniById, baniDataUrl, baniSegUrl, chainNext, chainPrev } from "./config.js?v=t33";
-import { paNum, rlog } from "./util.js?v=t33";
-import { favById } from "./store.js?v=t33";
+import { ANG_MIN, ANG_MAX, angDataUrl, angAudioUrl, angAudioFallback, baniById, baniDataUrl, baniSegUrl, chainNext, chainPrev } from "./config.js?v=t34";
+import { paNum, rlog } from "./util.js?v=t34";
+import { favById } from "./store.js?v=t34";
 
 const KEEP = 40;
 const cache = new Map();        // key -> Promise<Item>
