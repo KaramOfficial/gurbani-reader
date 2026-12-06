@@ -484,7 +484,13 @@ with the decoded reference (pass: within 5 ms), and plays a 440 Hz tone at
 Three listen buttons then play 6 s of Ang 2 at 1.5×: A through the app's
 own player, B the way build t11 played (speed set before start, no
 re-apply), C through Web Audio. Which ones sound raised tells which path is
-at fault. Run it on any phone where something sounds or lands wrong.
+at fault. **Check for clicks** taps the signal the browser renders
+(captureStream, which leaves the sound alone) for ~40 s and counts clicks
+and dropouts in three takes: the app's player at speed, the same file in a
+plain element at speed, and the app's player at 1×. Pops heard but not found
+come after the browser (Bluetooth, the phone's output); found in both A and
+B, they are the browser's own speed-up on that phone; only in A, the app.
+Run it on any phone where something sounds or lands wrong.
 
 ## 12. Favourites
 

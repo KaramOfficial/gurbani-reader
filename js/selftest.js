@@ -3,14 +3,14 @@
    plays sound after a gesture) and measure what really comes out of the
    speaker path on this device. */
 
-import { getItem, angKey, baniKey, buildFav } from "./data.js?v=t43";
-import { favRange } from "./engine.js?v=t43";
-import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t43";
-import { flushPlace, favById, REVIEW, renameFolder, removeFolder } from "./store.js?v=t43";
-import { stream } from "./stream.js?v=t43";
-import { nextTap, TAP_GAP, islandShown } from "./util.js?v=t43";
-import { FONT_SIZES } from "./config.js?v=t43";
-import { screenKeptOn, screenLockError } from "./ui.js?v=t43";
+import { getItem, angKey, baniKey, buildFav } from "./data.js?v=t44";
+import { favRange } from "./engine.js?v=t44";
+import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t44";
+import { flushPlace, favById, REVIEW, renameFolder, removeFolder, settings } from "./store.js?v=t44";
+import { stream } from "./stream.js?v=t44";
+import { nextTap, TAP_GAP, islandShown } from "./util.js?v=t44";
+import { FONT_SIZES } from "./config.js?v=t44";
+import { screenKeptOn, screenLockError } from "./ui.js?v=t44";
 
 export async function runSelfTest() {
   const out = [];
@@ -137,7 +137,7 @@ export async function runSelfTest() {
     return r.items.length + " to review";
   });
   await check("§12.7 a download is the clip cut from its mp3", async () => {
-    const { buildAudio } = await import("./download.js?v=t43");
+    const { buildAudio } = await import("./download.js?v=t44");
     const it = await getItem(angKey(225));
     const a = it.lines[3].start, b = it.lines[4].start;
     const s = it.segs[0], clip = { urls: s.urls, start: 0, dur: b - a, from: (s.from || 0) + a - s.start };
@@ -179,7 +179,77 @@ export async function runSelfTest() {
   };
   box.appendChild(btn);
   listenTest(box);
+  clickTest(box);
   return out;
+}
+
+/* §4.5 clicks at speed, measured on the device: the signal the browser
+   renders is tapped (captureStream, which leaves the sound as it is) and
+   searched for clicks (a sample-to-sample jump far above its surroundings)
+   and dropouts (runs of digital silence: the renderer ran dry). Three takes:
+   the app's player at speed, the same file in a plain element at speed, and
+   the app's player at 1×. Listen while it runs: pops you HEAR that the meter
+   does not FIND happen after the browser (Bluetooth, the phone's output). */
+function clickTest(box) {
+  const wrap = document.createElement("div");
+  wrap.style.marginTop = "10px";
+  const b = document.createElement("button");
+  const R = Math.max(1.5, settings.speed);
+  b.textContent = `Check for clicks at ${R}× (~40 s, listen along)`;
+  const res = document.createElement("pre");
+  res.style.cssText = "white-space:pre-wrap;margin:6px 0 0;font:12px/1.5 ui-monospace,monospace";
+  b.onclick = async () => {
+    b.disabled = true; res.textContent = "";
+    const line = t => { res.textContent += t + "\n"; };
+    try {
+      if (!HTMLMediaElement.prototype.captureStream && !HTMLMediaElement.prototype.mozCaptureStream) throw new Error("this browser can't tap its own audio (no captureStream)");
+      const ctx = new (window.AudioContext || window.webkitAudioContext)(); await ctx.resume();
+      if (!ctx.audioWorklet) throw new Error("no AudioWorklet");
+      await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([`class K extends AudioWorkletProcessor{process(i){const c=i[0]&&i[0][0];if(c)this.port.postMessage(c.slice(0));return true}}registerProcessor('tap',K)`], { type: "text/javascript" })));
+      const it = await getItem(angKey(2)), keep = player.rate;
+      line("A · app player at " + R + "× …");
+      player.setRate(R); player.load(it.key, it.segs, 30, true);
+      await new Promise(r => setTimeout(r, 1500));
+      line("   " + fmt(await tapClicks(ctx, player.el, 12)));
+      player.pause();
+      line("B · plain element at " + R + "× …");
+      const a = new Audio(); a.crossOrigin = "anonymous"; a.src = it.segs[0].urls[0];
+      await new Promise((ok, no) => { a.oncanplaythrough = ok; a.onerror = () => no(new Error("couldn't load the file")); });
+      a.currentTime = 30; setElementRate(a, R); await a.play(); await new Promise(r => setTimeout(r, 800));
+      line("   " + fmt(await tapClicks(ctx, a, 12)));
+      a.pause();
+      line("C · app player at 1× …");
+      player.setRate(1); player.load(it.key, it.segs, 30, true);
+      await new Promise(r => setTimeout(r, 1500));
+      line("   " + fmt(await tapClicks(ctx, player.el, 8)));
+      player.pause(); player.setRate(keep); ctx.close();
+      line("Heard pops the meter didn't find → after the browser (Bluetooth / output). Found in A and B → the browser's own speed-up on this phone. Only in A → the app.");
+    } catch (e) { line("couldn't measure: " + (e && e.message || e)); }
+    b.disabled = false;
+  };
+  const fmt = m => m.secs < 2 ? "no signal captured" : `${m.clicks} clicks, ${m.gaps} dropouts in ${m.secs} s`;
+  wrap.appendChild(b); wrap.appendChild(res); box.appendChild(wrap);
+}
+async function tapClicks(ctx, el, secs) {
+  const st = el.captureStream ? el.captureStream() : el.mozCaptureStream();
+  const src = ctx.createMediaStreamSource(st), n = new AudioWorkletNode(ctx, "tap"), g = ctx.createGain();
+  g.gain.value = 0; const chunks = []; n.port.onmessage = e => chunks.push(e.data);
+  src.connect(n); n.connect(g); g.connect(ctx.destination);
+  await new Promise(r => setTimeout(r, secs * 1000));
+  src.disconnect(); n.disconnect();
+  const N = chunks.reduce((s, c) => s + c.length, 0), x = new Float32Array(N); let p = 0; chunks.forEach(c => { x.set(c, p); p += c.length; });
+  const d = new Float32Array(N); for (let i = 2; i < N; i++) d[i] = Math.abs(x[i] - 2 * x[i - 1] + x[i - 2]);
+  const B = 256, nb = Math.floor(N / B), rms = new Float32Array(nb);
+  for (let k = 0; k < nb; k++) { let s = 0; for (let i = k * B; i < (k + 1) * B; i++) s += d[i] * d[i]; rms[k] = Math.sqrt(s / B) + 1e-6; }
+  let clicks = 0, last = -1e9;
+  for (let k = 4; k < nb - 4; k++) {
+    const around = (rms[k - 4] + rms[k - 3] + rms[k + 3] + rms[k + 4]) / 4;
+    let pk = 0; for (let i = k * B; i < (k + 1) * B; i++) if (d[i] > pk) pk = d[i];
+    if (pk / around > 25 && pk > 0.02 && k - last > 8) { clicks++; last = k; }
+  }
+  let gaps = 0, run = 0, started = false;
+  for (let i = 0; i < N; i++) { if (x[i] !== 0) { started = true; run = 0; } else if (started && ++run === 96) gaps++; }
+  return { secs: +(N / ctx.sampleRate).toFixed(1), clicks, gaps };
 }
 
 /* §4.5 a measurement must tap the audio, and tapping changes the path; so the
