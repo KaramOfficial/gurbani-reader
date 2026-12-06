@@ -1,0 +1,32 @@
+# What's new in your Reader
+
+- Your place is now kept separately for every Paath, every Bani, and free reading — each one remembers its own last line.
+- Reopening the app always lands you on the last line you were actually reading in that section.
+- If your place is ever restored or updated from another device, a small card drops in and tells you what happened and where it took you — nothing changes silently anymore. Tap it to jump straight to that line.
+- Undo and Redo now survive closing and reopening the app.
+- Reading while offline is no longer lost: when a device comes back online, its reading repairs your place everywhere.
+- If sync is paused or can't reach the server, you'll see a small dot by the menu — tap Sync now in the menu to reconnect right away.
+- There's a new "Sync now" button in the menu for whenever you want to force a fresh sync.
+- When a newer version of the app is available, a small notice appears — tap it to refresh when you're ready.
+- Changing the playback speed no longer switches to the less precise player — every speed now uses the same precise engine, so lines and audio stay exactly in step.
+- Speeds above 1× now keep the reader's natural voice pitch on that same precise engine — no more pitched-up (chipmunk) sound at 1.25×–2×, and seeks stay exact.
+- Seeking while paused (the slider, the ±5 buttons, arrow keys) now saves your place properly.
+- The lock-screen / notification controls (play, pause, skip) now actually work.
+- The notification now shows your Paath name and the Ang together, with the current line under it.
+- If the next Ang or Bani can't load because of connection trouble, the app says so instead of just stopping silently.
+- Search keeps your latest typed line if you type while a search is still running, and a failed search download can be retried.
+- Font size, speed, and other settings arriving from another device now apply correctly right away.
+- A Paath deleted on one device stays deleted — an older device can't bring it back.
+- Switching accounts can never mix one account's reading into another's.
+- Tablet and small-laptop landscape windows now get the proper side controls instead of the phone layout.
+- In Book mode, a page that fails to load shows a retry button instead of a blank page, and you can drag a zoomed page around.
+- The screen stays awake more reliably while you listen.
+- Refreshing or reopening the app now opens right on your place — the last line you were actually reading — even if you had scrolled somewhere else before closing. Opening the app can never move your place or send the wrong line to your other devices.
+- The whole app was rebuilt cleanly from its design (v3.2): the same Reader you know, with the underneath rebuilt so the place-keeping rules hold everywhere, not just where they were patched.
+- Pop-up cards now take turns properly: only one shows at a time, an important one (your place changed, another screen paused your Paath) goes first, and a new message replaces the one on screen instead of piling up behind it. After 10pm, small info messages wait quietly until you next touch the app.
+- If a speed arrives from another device that this device's speed list doesn't show, it is now added and used exactly — never silently swapped for a different speed.
+- Closing or refreshing the app saves your place as one single ordered step — what's saved is always the exact line you were on, never a line guessed from where the audio happened to be.
+- If an app update ever fails to install properly, the app now notices and says so, instead of running half-updated.
+- The exported log now uses one consistent clock (UTC) with your device's offset noted at the top, so logs from two devices line up side by side.
+- Scrolling by hand is smooth again: the app no longer re-measures the whole page on every little bit of scroll — it remembers where each Ang sits and only re-measures when the page itself changes. Nothing about your place or the look changes; it just glides.
+- The app also keeps a strict budget on itself: it does almost nothing while idle, and the listening memory (the sound files it keeps ready) is capped at the current and next parts — it shouldn't feel heavy to your browser anymore.
