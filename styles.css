@@ -79,14 +79,15 @@
      ink and everything under it taken down another step (~⅔), surfaces
      to full black; the accent/highlight stays where it was so the
      spoken word and current line still stand clear of the text */
-  /* §1.3 vishraams at night: no colour at all — the ink's own warm grey,
-     in shades. Four steps of ~6 L* around the ink (L* 22), so the page
-     stays one grey and nothing glows: small "." sinks a step (L* 15),
-     medium "," lifts a step (L* 28), large ";" lifts two (L* 34).
-     The spoken word (accent, L* 51, on its fill) stays the one bright thing */
-  :root.night .w.small-pause{color:#29251e}
-  :root.night .w.medium-pause{color:#464239}
-  :root.night .w.large-pause{color:#575249}
+  /* §1.3 vishraams at night: shades of the ink itself, not a neutral grey.
+     Four steps of ~6 L* around the ink (L* 22); each keeps the ink's warmth
+     in proportion to its lightness (chroma ∝ L — a fixed chroma greys out as
+     it lifts), and the lifted steps lean a touch toward the amber accent.
+     small "." sinks a step (L* 15), medium "," lifts one (L* 28), large ";"
+     lifts two (L* 34). The spoken word stays the one bright thing */
+  :root.night .w.small-pause{color:#282520}
+  :root.night .w.medium-pause{color:#484135}
+  :root.night .w.large-pause{color:#594e3f}
   :root.night .seg button.active,
   :root.night .retry-btn,
   :root.night .play-btn{color:#0b0906}

@@ -279,10 +279,12 @@ in `vendor/` are never edited.
 washed down to the least light that still reads. **Dim outside focus**
 (Night only): Off (the default), Partial (a veil below the focus band) or
 Full (the same veil above the band too, as deep). Vishraams at night have
-**no colour**: they are the ink's own warm grey in shades, four steps of
-~6 L* around the ink (L* 22) — small `.` sinks a step (`#29251e`, L* 15),
-medium `,` lifts a step (`#464239`, L* 28), large `;` lifts two (`#575249`,
-L* 34). The page stays one grey; the spoken word is the one bright thing.
+no hues of their own: they are **shades of the ink**, four steps of ~6 L*
+around it (L* 22), each keeping the ink's warmth in proportion to its
+lightness (the lifted ones lean a touch toward the amber accent) — small `.`
+sinks a step (`#282520`, L* 15), medium `,` lifts one (`#484135`, L* 28),
+large `;` lifts two (`#594e3f`, L* 34). The page stays one warm tone; the
+spoken word is the one bright thing.
 
 7.8 **Layouts:** phone portrait = top bar + bottom player; phone landscape
 = slim side rails; ≥1024 px = right rail + centred player card. Desktop
