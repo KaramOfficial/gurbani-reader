@@ -273,6 +273,16 @@ frame.
 9.4 Memory: audio is held compressed (~1 MB per Ang, three files). Only the
 PCM fallback holds decoded audio (two, ~18 MB each).
 
+9.5 The page never moves under the reader's hand. While it is scrolling, the
+only thing the app does is append below. Loading the item above and removing
+far items both need a corrective scroll, so they wait until the scroll has
+been still for 160 ms. The one exception is prepending when the reader is
+within a quarter screen of the top. A resize that only changes the height (a
+phone's address bar sliding, the keyboard) re-places nothing. A width or
+layout change keeps the line the reader sees at the top of the reading zone.
+It keeps the spoken line only when the page is following the audio. Delayed
+re-placements stop as soon as the reader's hand moves.
+
 ## 10. Removed on purpose
 
 Book mode (to be rebuilt), screens-on-a-Paath presence and remote stop,

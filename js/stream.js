@@ -9,11 +9,15 @@
      or global flat indices — so adding/removing items can't desync lookups.
    - Bounded (§3.3): at most MAX_ITEMS items; the farthest is removed.
    - Browser scroll anchoring is off (overflow-anchor:none) so it never
-     fights our own correction. */
+     fights our own correction.
+   - Nothing above the reader changes while the page is moving (§9.5):
+     prepend and trim wait for the scroll to settle, because a correcting
+     scrollTo during a fling fights the fling and the text jumps. Append
+     only adds below and runs at once. */
 
-import { getItem, peekItem, nextKey, prevKey, parseKey } from "./data.js?v=t15";
-import { esc, paNum, rlog, bus } from "./util.js?v=t15";
-import { settings } from "./store.js?v=t15";
+import { getItem, peekItem, nextKey, prevKey, parseKey } from "./data.js?v=t16";
+import { esc, paNum, rlog, bus } from "./util.js?v=t16";
+import { settings } from "./store.js?v=t16";
 
 const MAX_ITEMS = 7;             // §3.3
 const LOAD_AHEAD_SCREENS = 2;    // append/prepend when this close to an edge
@@ -33,10 +37,17 @@ export const stream = {
 export function initStream(root) {
   stream.root = root;
   let raf = 0;
-  window.addEventListener("scroll", () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; maintain(); }); }, { passive: true });
+  window.addEventListener("scroll", () => {
+    lastScroll = performance.now();
+    clearTimeout(idleT); idleT = setTimeout(maintain, SETTLE_MS + 10);
+    if (!raf) raf = requestAnimationFrame(() => { raf = 0; maintain(); });
+  }, { passive: true });
   window.addEventListener("resize", () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; maintain(); }); });
 }
 
+const SETTLE_MS = 160;
+let lastScroll = -Infinity, idleT = 0;
+const moving = () => performance.now() - lastScroll < SETTLE_MS;
 export function vh() { return window.innerHeight || document.documentElement.clientHeight; }
 export function scrollToY(y) {
   stream.programmatic = performance.now();
@@ -314,8 +325,11 @@ export function maintain() {
   try {
     const H = vh();
     const below = document.documentElement.scrollHeight - (window.scrollY + H);
-    if (below < H * LOAD_AHEAD_SCREENS) append().then(trim);
-    if (window.scrollY < H * LOAD_AHEAD_SCREENS) prepend().then(trim);
+    const trimIfStill = () => { if (!moving()) trim(); };   // when moving, the idle timer comes back
+    if (below < H * LOAD_AHEAD_SCREENS) append().then(trimIfStill);
+    // above the reader: only once the page is still, unless the top is right here
+    if (window.scrollY < H * LOAD_AHEAD_SCREENS && (!moving() || window.scrollY < H * 0.25)) prepend().then(trimIfStill);
+    trimIfStill();
   } finally { maintaining = false; }
 }
 

@@ -1,14 +1,14 @@
 /* Chrome: bars, taps, quick cluster, Ang unit, player controls, island,
    appearance, font size, media session, wake lock, resize settle. */
 
-import { $, bus, fmtTime, paNum, rlog, cleanText, clamp } from "./util.js?v=t15";
-import { player } from "./audio.js?v=t15";
-import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t15";
-import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY } from "./stream.js?v=t15";
-import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t15";
-import { settings, setSetting, speedLadder, activeCtx, getHead, headKey, paathById, ctxKind } from "./store.js?v=t15";
-import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t15";
-import * as E from "./engine.js?v=t15";
+import { $, bus, fmtTime, paNum, rlog, cleanText, clamp } from "./util.js?v=t16";
+import { player } from "./audio.js?v=t16";
+import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t16";
+import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY } from "./stream.js?v=t16";
+import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t16";
+import { settings, setSetting, speedLadder, activeCtx, getHead, headKey, paathById, ctxKind } from "./store.js?v=t16";
+import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t16";
+import * as E from "./engine.js?v=t16";
 
 const body = document.body;
 const UI_SEL = ".bar, #island, #cluster, #sheet, #popup, #angUnit, #float, #toast, #scrim, .stream-status, #selftest";
@@ -304,15 +304,17 @@ bus.on("setting", (name) => {
 /* ---------- universal position lock: every layout change ends here ---------- */
 function settleRef() {
   const h = getHead();
-  if (!E.app.manualHold && h && lineEl(headKey(h), h.idx)) return { line: { key: headKey(h), idx: h.idx }, head: true, off: 0 };
+  // only a page that is following the audio is pinned to the spoken line; otherwise keep what the reader sees
+  if (E.following() && h && lineEl(headKey(h), h.idx)) return { line: { key: headKey(h), idx: h.idx }, head: true, off: 0 };
   const z = zone(); const at = lineAtY(z.top + 2);
   const el = at && lineEl(at.key, at.idx);
   return { line: at, head: false, off: el ? lineTop(el) - z.top : 0 };
 }
 function settle(ref) {
+  const t0 = performance.now();
   const place = () => {
-    if (!ref || !ref.line) return;
-    if (ref.head && !E.app.manualHold) placeLine(ref.line.key, ref.line.idx);
+    if (!ref || !ref.line || lastGesture > t0) return;     // the reader's hand has taken over
+    if (ref.head && E.following()) placeLine(ref.line.key, ref.line.idx);
     else { const el = lineEl(ref.line.key, ref.line.idx); if (el) scrollToY(window.scrollY + lineTop(el) - zone().top - ref.off); }
     E.evaluate();
   };
@@ -320,7 +322,14 @@ function settle(ref) {
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => setTimeout(place, 20));
 }
 let resizeT = 0, resizeRef = null, lastW = window.innerWidth, lastH = window.innerHeight;
+let resizeLite = 0;
 window.addEventListener("resize", () => {
+  // §9.5 a height-only resize (a phone's address bar sliding, the keyboard) changes no line
+  // positions, so nothing is re-placed: re-placing here is what made hand-scrolling jump
+  if (!resizeRef && Math.abs(window.innerWidth - lastW) <= 2 && currentLayout() === stream.layout) {
+    clearTimeout(resizeLite); resizeLite = setTimeout(() => { lastH = window.innerHeight; measurePlayer(); placeVeils(); }, 200);
+    return;
+  }
   if (!resizeRef) { resizeRef = settleRef(); stopGlide(); E.cancelLanding(); }
   clearTimeout(resizeT);
   resizeT = setTimeout(() => {
