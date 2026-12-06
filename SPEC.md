@@ -189,8 +189,16 @@ source resets `playbackRate` to the default). It runs at construction, after
 every source change, on metadata, play and "playing"; a rate the element
 reports but the app did not ask for is corrected.
 
-Once playback is running ("playing"), the speed is changed again: 1× for
-60 ms, then the chosen speed. On Kiwi (Android), starting with 1.5× already
+**The time-stretcher is touched only when it must be.** Setting speed or
+pitch mid-play, even to the same value, can restart the browser's
+time-stretch window, which is heard as a pop or click at high speeds; so
+every write is skipped when the value already holds.
+
+Once playback has **started** (play from pause, or a new source), the speed
+is changed again: 1× for 60 ms, then the chosen speed. Only a start gets
+this: "playing" also fires after every seek, clip jump and buffering hiccup,
+and a speed dip there is a pop in the middle of the reading. A buffering
+hiccup while playing is logged (`audio.waiting`). On Kiwi (Android), starting with 1.5× already
 set raised the pitch, while changing the speed during playback kept it
 natural; this makes every start the case that works. A tapped measurement
 can't settle this one (routing the element through Web Audio to measure it
