@@ -15,9 +15,9 @@
      scrollTo during a fling fights the fling and the text jumps. Append
      only adds below and runs at once. */
 
-import { getItem, peekItem, nextKey, prevKey, parseKey, itemPlace } from "./data.js?v=t24";
-import { esc, paNum, rlog, bus } from "./util.js?v=t24";
-import { settings } from "./store.js?v=t24";
+import { getItem, peekItem, nextKey, prevKey, parseKey, itemPlace } from "./data.js?v=t25";
+import { esc, paNum, rlog, bus, cleanText } from "./util.js?v=t25";
+import { settings } from "./store.js?v=t25";
 
 const MAX_ITEMS = 7;             // §3.3
 const LOAD_AHEAD_SCREENS = 2;    // append/prepend when this close to an edge
@@ -115,7 +115,7 @@ export function sepHTML(item) {
 function headHTML(item) {
   const n = item.kind === "fav" ? new Set(item.lines.map(l => l.eid)).size : 0;
   const en = item.kind === "ang" ? "Sri Guru Granth Sahib Ji · " + item.titleEn : item.kind === "fav" ? "Favourites · " + n + " saved" : item.titleEn;
-  const acts = n ? `<div class="fav-acts"><button class="fav-dl-all"><svg aria-hidden="true"><use href="#i-download"/></svg>Download folder</button></div>` : "";
+  const acts = n ? `<div class="fav-acts"><button class="fav-dl-all"><svg aria-hidden="true"><use href="#i-download"/></svg>Download folder</button><button class="fav-fold-all" aria-pressed="${settings.favCompact}"><span class="when-full"><svg aria-hidden="true"><use href="#i-fold-in"/></svg>Collapse</span><span class="when-compact"><svg aria-hidden="true"><use href="#i-fold-out"/></svg>Expand</span></button></div>` : "";
   return `<header class="book-head"><div class="ornament" aria-hidden="true">· · ·</div><div class="pa-title">${esc(item.titlePa)}</div><div class="en-title">${esc(en)}</div>${item.location ? `<div class="loc">${esc(item.location)}</div>` : ""}${acts}<div class="rule" aria-hidden="true"></div></header>`;
 }
 /* §12 a favourites folder: one card per saved entry (where it is from, how
@@ -128,7 +128,9 @@ function favCardHead(item, i) {
   let n = 0; const places = [];
   for (let j = i; j < item.lines.length && item.lines[j].eid === eid; j++) { n++; const p = itemPlace(item.lines[j].src.key); if (!places.includes(p)) places.push(p); }
   const where = places.length > 1 ? places[0] + " – " + places[places.length - 1].replace(/^ਅੰਗ /, "") : places[0];
-  return `<div class="fav-card" data-e="${esc(eid)}"><div class="fav-meta"><span class="fav-place">${esc(where)} · ${paNum(n)} ${n === 1 ? "ਪੰਕਤੀ" : "ਪੰਕਤੀਆਂ"}</span><span class="fav-tools"><button class="fav-dl" aria-label="Download this as audio"><svg aria-hidden="true"><use href="#i-download"/></svg></button><button class="fav-del" aria-label="Remove from this folder">${DEL}</button><button class="fav-grip" aria-label="Drag to reorder">${GRIP}</button></span></div>`;
+  let pv = item.lines[i];                            // the preview: the first pankti that is not a title
+  for (let j = i; j < item.lines.length && item.lines[j].eid === eid; j++) if (!item.lines[j].hdr) { pv = item.lines[j]; break; }
+  return `<div class="fav-card" data-e="${esc(eid)}"><div class="fav-meta"><button class="fav-fold" aria-label="Collapse or expand the folder"><svg class="fold-chev" aria-hidden="true"><use href="#i-chev-r"/></svg><span class="fav-place">${esc(where)} · ${paNum(n)} ${n === 1 ? "ਪੰਕਤੀ" : "ਪੰਕਤੀਆਂ"}</span></button><span class="fav-tools"><button class="fav-dl" aria-label="Download this as audio"><svg aria-hidden="true"><use href="#i-download"/></svg></button><button class="fav-del" aria-label="Remove from this folder">${DEL}</button><button class="fav-grip" aria-label="Drag to reorder">${GRIP}</button></span></div><button class="fav-pv" aria-label="Open this one">${esc(cleanText(pv.text))}</button>`;
 }
 function sectionHTML(item, first) {
   let h = first ? headHTML(item) : sepHTML(item);
@@ -136,7 +138,7 @@ function sectionHTML(item, first) {
   const flow = stream.layout !== "lines";
   const brk = stream.layout === "para" ? paraBreaks(item.lines) : {};
   const ownHead = stream.layout === "para" && settings.paraHead === "own";
-  h += `<div class="lines section${fav ? " fav-list" : ""}">`;
+  h += `<div class="lines section${fav ? " fav-list" + (settings.favCompact ? " compact" : "") : ""}">`;
   item.lines.forEach((l, i) => {
     if (fav && l.groupStart) h += (i ? `</div>` : "") + favCardHead(item, i);
     if (l.groupStart && l.groupTitle && item.kind === "bani") h += `<div class="section-head"><h2>${esc(l.groupTitle)}</h2></div>`;
@@ -177,7 +179,24 @@ export function wordEl(key, idx, wi) {
 export function lineTop(el) {
   if (!el) return null;
   const w = el.querySelector(".w,.p");
-  return (w || el).getBoundingClientRect().top;
+  const r = (w || el).getBoundingClientRect();
+  // §12.8 a pankti folded away inside a compact card stands where its card stands,
+  // so anchoring, Recenter and the camera work card by card there
+  if (!r.height && !r.width) { const c = el.closest(".fav-card"); if (c) return c.getBoundingClientRect().top; }
+  return r.top;
+}
+/* §12.8 fold or unfold every folder on screen, holding the card at the anchor steady */
+export function setFavCompact(on, refCard) {
+  const lists = document.querySelectorAll("#stream .fav-list");
+  if (!lists.length) return;
+  const cards = [...document.querySelectorAll("#stream .fav-card")];
+  const y = anchorY();
+  const ref = refCard || cards.find(c => c.getBoundingClientRect().bottom > y) || cards[0];
+  const before = ref ? ref.getBoundingClientRect().top : null;
+  lists.forEach(l => l.classList.toggle("compact", on));
+  document.querySelectorAll("#stream .fav-fold-all").forEach(b => b.setAttribute("aria-pressed", on));
+  if (ref && ref.isConnected) { const dy = ref.getBoundingClientRect().top - before; if (Math.abs(dy) >= 0.5) { scrollByY(dy); bus.emit("stream:shift", dy); } }
+  bus.emit("stream:changed");
 }
 /* the line whose first row starts at or above viewport y (binary search) */
 export function lineAtY(y) {

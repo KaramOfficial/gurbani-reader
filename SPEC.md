@@ -413,7 +413,8 @@ offers Undo.
 12.4 **A folder on screen** is a list of cards, one per entry (the search
 result look, with full paragraphs). Each card shows where it is from (ਅੰਗ N,
 ਅੰਗ N – M, or the Bani) and how many panktis, with Download (12.7), Remove
-(Undo offered) and a drag grip. Dragging the grip lifts the card and the others slide aside as
+(Undo offered) and a drag grip. The header (chevron + place) folds and unfolds
+the folder (12.8). Dragging the grip lifts the card and the others slide aside as
 it passes their middle; near an edge the page scrolls. The cards are
 measured once at the lift, so every move is transforms only. Drop saves the
 order. The words inside are ordinary stream lines: double-tap plays from any
@@ -445,3 +446,20 @@ The file is named after the folder (and the entry's Ang or Bani). The code
 loads on the first download, never at boot. The self-check cuts a clip from
 Ang 225 and checks that the mp3 lasts the clip's length (+ at most the
 pre-roll).
+
+12.8 **Compact (fold / unfold).** A folder can be folded into a list of
+one-line previews, so a long folder fits on a screen or two for reordering.
+Each card keeps its header and tools and shows one line: the entry's first
+pankti that is not a title, in the search-result type, cut with an ellipsis.
+Fold from any card's header (chevron down = open, right = folded) or from
+"Collapse" / "Expand" on the title page, beside "Download folder". The card
+under the reader's eye (the one tapped, or the one at the anchor) holds its
+place on screen. In the compact list, tapping a preview unfolds the folder
+with that card held in place. The choice is remembered on this device
+(setting `favCompact`).
+Folding is a class flip: nothing re-renders, and the panktis stay in the
+stream. A folded pankti stands where its card stands (lineTop), so drag,
+Recenter, the place, a rebuilt folder and the camera all work card by card.
+While playing compact, the camera glides from card to card (rows are not
+followed), and the playing card is outlined in gold whatever the highlight
+style.

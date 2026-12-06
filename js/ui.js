@@ -1,17 +1,17 @@
 /* Chrome: bars, taps, quick cluster, Ang unit, player controls, island,
    appearance, font size, media session, wake lock, resize settle. */
 
-import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t24";
-import { player } from "./audio.js?v=t24";
-import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t24";
-import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY } from "./stream.js?v=t24";
-import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t24";
-import { settings, setSetting, speedLadder, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop } from "./store.js?v=t24";
-import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t24";
-import * as E from "./engine.js?v=t24";
+import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t25";
+import { player } from "./audio.js?v=t25";
+import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t25";
+import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact } from "./stream.js?v=t25";
+import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t25";
+import { settings, setSetting, speedLadder, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop } from "./store.js?v=t25";
+import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t25";
+import * as E from "./engine.js?v=t25";
 
 const body = document.body;
-const UI_SEL = ".bar, #island, #cluster, #sheet, #popup, #angUnit, #float, #toast, #scrim, .stream-status, #selftest, .fav-tools, .fav-acts";
+const UI_SEL = ".bar, #island, #cluster, #sheet, #popup, #angUnit, #float, #toast, #scrim, .stream-status, #selftest, .fav-tools, .fav-acts, .fav-fold, .fav-pv";
 
 /* ---------- toast / float / preview pill ---------- */
 let toastT = 0;
@@ -421,13 +421,22 @@ document.addEventListener("click", e => {
   const f = favById(fid);
   showFloat("Removed from " + (f ? f.name : "the folder"), () => restoreFav(fid, u), "Undo", 6000);
 });
+/* §12.8 fold / unfold: a card's header or the title page's button; in the
+   compact list a card's preview opens it (unfolds, that card held in place) */
+document.addEventListener("click", e => {
+  const t = e.target.closest && e.target.closest(".fav-fold, .fav-fold-all, .fav-pv"); if (!t) return;
+  const on = t.classList.contains("fav-pv") ? false : !settings.favCompact;
+  if (on === settings.favCompact) return;
+  setSetting("favCompact", on);
+  setFavCompact(on, t.closest(".fav-card"));
+});
 /* §12.7 download one entry, or the whole folder (the module loads on first use) */
 document.addEventListener("click", e => {
   const b = e.target.closest && e.target.closest(".fav-dl, .fav-dl-all"); if (!b) return;
   const fid = cardFolder(b); if (!fid) return;
   const card = b.closest(".fav-card");
   const ui = { progress: t => showFloat(t, null, null, 0), done: t => showFloat(t, null, null, 3500), fail: t => { hideFloat(); toast(t, 4500); } };
-  import("./download.js?v=t24").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
+  import("./download.js?v=t25").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
 });
 /* the grip lifts its card; the others slide aside as it passes their middle;
    cards are measured once at the lift, so every move is transforms only */

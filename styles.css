@@ -1060,3 +1060,24 @@ body.audio-loading #playBtn svg,body.audio-loading #cPlay svg{animation:gr-breat
   border-radius:999px;padding:8px 16px 8px 13px;min-height:40px;font:600 13.5px/1 "Inter",sans-serif;cursor:pointer}
 .fav-dl-all:active{background:var(--accent-soft)}
 .fav-dl-all svg{width:17px;height:17px;flex:none}
+/* §12.8 fold: a card's header is its expand/collapse control (chevron down =
+   open); compact cards are one-line previews, so a long folder fits on a
+   screen or two for reordering. Pure class flips — nothing re-renders */
+.fav-fold{flex:1;min-width:0;display:flex;align-items:center;gap:7px;background:none;border:0;padding:10px 0;margin:0;color:inherit;text-align:left;cursor:pointer;min-height:40px}
+.fold-chev{width:13px;height:13px;flex:none;color:var(--muted);transform:rotate(90deg);transition:transform .2s ease}
+.compact .fold-chev{transform:none}
+.fav-pv{display:none}
+.fav-list.compact{gap:8px}
+.fav-list.compact .fav-card{padding-bottom:6px}
+.fav-list.compact .fav-card > .line,.fav-list.compact .fav-card > .pbrk{display:none}
+.fav-list.compact .fav-pv{display:block;width:100%;border:0;background:none;margin:0;padding:0 12px 6px 30px;text-align:left;cursor:pointer;
+  font:500 17px/1.55 "Noto Serif Gurmukhi",serif;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fav-list.compact .fav-card.playing{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.fav-acts{gap:8px;flex-wrap:wrap}
+.fav-fold-all{display:inline-flex;align-items:center;border:1px solid var(--hairline);background:var(--paper);color:var(--accent-strong);
+  border-radius:999px;padding:0 16px 0 13px;min-height:40px;font:600 13.5px/1 "Inter",sans-serif;cursor:pointer}
+.fav-fold-all:active{background:var(--accent-soft)}
+.fav-fold-all span{display:inline-flex;align-items:center;gap:8px}
+.fav-fold-all svg{width:17px;height:17px;flex:none}
+.fav-fold-all .when-compact,.fav-fold-all[aria-pressed="true"] .when-full{display:none}
+.fav-fold-all[aria-pressed="true"] .when-compact{display:inline-flex}

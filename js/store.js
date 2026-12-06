@@ -20,8 +20,8 @@
    minute of writes. Every change is also written to IndexedDB (committed per
    transaction); at boot the newer of the two (by revision) wins. */
 
-import { ls, rlog, bus, latinNum, paNum } from "./util.js?v=t24";
-import { FONT_SIZES, SPEEDS, SPEEDS_ADV, baniById } from "./config.js?v=t24";
+import { ls, rlog, bus, latinNum, paNum } from "./util.js?v=t25";
+import { FONT_SIZES, SPEEDS, SPEEDS_ADV, baniById } from "./config.js?v=t25";
 
 /* ---------- settings ---------- */
 const raw = k => ls.raw(k);
@@ -54,6 +54,7 @@ function readSettings() {
     nitnemOpen: raw("nitnem-open") === "1",
     paathsOpen: raw("paaths-open") === "1",
     favsOpen: raw("favs-open") === "1",
+    favCompact: raw("fav-compact") === "1",
   };
 }
 const SETTING_KEYS = {
@@ -61,7 +62,7 @@ const SETTING_KEYS = {
   hlMode: ["hlmode-v1", v => v], autoScroll: ["autoscroll-v1", v => v ? "1" : "0"], appearance: ["appearance-v1", v => v],
   layoutWide: ["layout-wide-v1", v => v], layoutNarrow: ["layout-narrow-v1", v => v], paraHead: ["parahead-v1", v => v],
   falloff: ["falloff-v1", v => v], nitnemOpen: ["nitnem-open", v => v ? "1" : "0"], paathsOpen: ["paaths-open", v => v ? "1" : "0"],
-  favsOpen: ["favs-open", v => v ? "1" : "0"],
+  favsOpen: ["favs-open", v => v ? "1" : "0"], favCompact: ["fav-compact", v => v ? "1" : "0"],
 };
 export const settings = readSettings();
 export function setSetting(name, value) {

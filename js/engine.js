@@ -11,17 +11,17 @@
    4. The reader's hand always wins: any gesture cancels pending
       placements and suspends auto-scroll until they ask for it back. */
 
-import { player } from "./audio.js?v=t24";
-import { getItem, peekItem, lineAt, wordAt, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t24";
-import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t24";
-import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t24";
+import { player } from "./audio.js?v=t25";
+import { getItem, peekItem, lineAt, wordAt, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t25";
+import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t25";
+import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t25";
 import {
   settings, activeCtx, setActiveCtx, getHead, setHead, headKey, ctxForItem, lastAngCtx,
   getView, setView, clearView, validCtxId, paathById, favById, addFav,
   folderLoops,
-} from "./store.js?v=t24";
-import { bus, rlog, cleanText, previewText } from "./util.js?v=t24";
-import { baniById, BANI_CHAIN } from "./config.js?v=t24";
+} from "./store.js?v=t25";
+import { bus, rlog, cleanText, previewText } from "./util.js?v=t25";
+import { baniById, BANI_CHAIN } from "./config.js?v=t25";
 
 export const app = {
   manualHold: false,
@@ -407,19 +407,23 @@ bus.on("audio:ended", async key => {
 bus.on("audio:error", () => bus.emit("toast", "Audio couldn't load — check your connection, then tap play."));
 
 /* ---------- follow-along highlight ---------- */
-let hlLine = null, hlWord = null;
+let hlLine = null, hlWord = null, hlCard = null;
 export function paintHighlight(force) {
   const mode = settings.hlMode;
   const key = player.key, item = key && peekItem(key);
-  let lineE = null, wordE = null;
-  if (item && mode !== "off") {
+  let lineE = null, wordE = null, cardE = null;
+  if (item) {
     const t = player.currentTime, li = lineAt(item, t);
-    lineE = lineEl(key, li);
+    const el = lineEl(key, li);
+    if (item.kind === "fav" && el) cardE = el.closest(".fav-card");   // §12.8 the playing card, whatever the highlight style
+    if (mode !== "off") lineE = el;
     if (mode === "word" && !player.paused || mode === "word" && force) { const wi = wordAt(item.lines[li], t); wordE = wordEl(key, li, wi); }
   }
+  if (hlCard !== cardE) { hlCard && hlCard.classList.remove("playing"); cardE && cardE.classList.add("playing"); hlCard = cardE; }
   if (hlLine !== lineE) { hlLine && hlLine.classList.remove("cur"); lineE && mode === "sentence" && lineE.classList.add("cur"); hlLine = mode === "sentence" ? lineE : null; }
   if (hlWord !== wordE) { hlWord && hlWord.classList.remove("cur"); wordE && wordE.classList.add("cur"); hlWord = wordE; }
 }
+bus.on("stream:changed", () => { if (hlCard && !hlCard.isConnected) hlCard = null; paintHighlight(true); });   // a folder re-rendered
 bus.on("setting", n => { if (n === "hlMode") { hlLine && hlLine.classList.remove("cur"); hlWord && hlWord.classList.remove("cur"); hlLine = hlWord = null; paintHighlight(true); } });
 
 /* ---------- Recenter verdict ---------- */
