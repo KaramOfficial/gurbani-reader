@@ -576,8 +576,6 @@
   .w.medium-pause{color:#C9A634}
   .w.small-pause{color:#D18D5B}
   .w .vis{font-weight:700}
-  /* §1.6 a heading's subscript numeral: small, lowered, never moves the line */
-  .sb{font-size:.56em;line-height:0;vertical-align:baseline;position:relative;top:.22em;margin-left:.06em}
   @media (prefers-color-scheme: dark){
     .w.large-pause{color:#C99DB6}
     .w.medium-pause{color:#E0C56A}

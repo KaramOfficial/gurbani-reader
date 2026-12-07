@@ -8,14 +8,6 @@ export function esc(s) {
   return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
-/* §1.6 Gurbani text as HTML: escaped, and the dataset's subscript numerals
-   (ਗਉੜੀ₂, ਪੰਚਪਦੇ₆) drawn as small lowered Gurmukhi digits. The Gurmukhi fonts
-   have no glyph for ₁₂₃, so left as they are they show as empty boxes. */
-const SUB = "₀₁₂₃₄₅₆₇₈₉";
-export function paHTML(s) {
-  return esc(s).replace(/[₀-₉]+/g, m => `<sub class="sb">${[...m].map(c => GUR[SUB.indexOf(c)]).join("")}</sub>`);
-}
-
 export function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
 
 export function fmtTime(s) {

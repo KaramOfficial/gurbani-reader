@@ -3,14 +3,14 @@
    plays sound after a gesture) and measure what really comes out of the
    speaker path on this device. */
 
-import { getItem, angKey, baniKey, buildFav } from "./data.js?v=t47";
-import { favRange } from "./engine.js?v=t47";
-import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t47";
-import { flushPlace, favById, REVIEW, renameFolder, removeFolder } from "./store.js?v=t47";
-import { stream } from "./stream.js?v=t47";
-import { nextTap, TAP_GAP, islandShown, paHTML } from "./util.js?v=t47";
-import { FONT_SIZES } from "./config.js?v=t47";
-import { screenKeptOn, screenLockError } from "./ui.js?v=t47";
+import { getItem, angKey, baniKey, buildFav } from "./data.js?v=t43";
+import { favRange } from "./engine.js?v=t43";
+import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t43";
+import { flushPlace, favById, REVIEW, renameFolder, removeFolder } from "./store.js?v=t43";
+import { stream } from "./stream.js?v=t43";
+import { nextTap, TAP_GAP, islandShown } from "./util.js?v=t43";
+import { FONT_SIZES } from "./config.js?v=t43";
+import { screenKeptOn, screenLockError } from "./ui.js?v=t43";
 
 export async function runSelfTest() {
   const out = [];
@@ -45,15 +45,6 @@ export async function runSelfTest() {
     const lines = [...document.querySelectorAll("#stream p.line")].map(p => p.textContent).join(" ");
     assert(!/[;,.](\s|$)/.test(lines), "a mark is visible");
     return n + " coloured words";
-  });
-  await check("§1.6 subscript numerals drawn in Gurmukhi, not boxes", async () => {
-    const l = (await getItem(angKey(247))).lines.find(x => /ਗਉੜੀ₁ ਛੰਤ/.test(x.text));
-    assert(l, "Ang 247 heading with ₁ not found in data");
-    const html = paHTML(l.text);
-    assert(/<sub class="sb">੧<\/sub>/.test(html) && !/[₀-₉]/.test(html), "drawn as " + html);
-    const shown = document.querySelector("#stream") ? document.querySelector("#stream").textContent : "";
-    assert(!/[₀-₉]/.test(shown), "a raw subscript numeral is on screen");
-    return "ਗਉੜੀ₁ → ਗਉੜੀ੧ (small)";
   });
   await check("§4.1 audio source on this browser", async () => {
     const it = await getItem(angKey(1));
@@ -146,7 +137,7 @@ export async function runSelfTest() {
     return r.items.length + " to review";
   });
   await check("§12.7 a download is the clip cut from its mp3", async () => {
-    const { buildAudio } = await import("./download.js?v=t47");
+    const { buildAudio } = await import("./download.js?v=t43");
     const it = await getItem(angKey(225));
     const a = it.lines[3].start, b = it.lines[4].start;
     const s = it.segs[0], clip = { urls: s.urls, start: 0, dur: b - a, from: (s.from || 0) + a - s.start };

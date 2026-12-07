@@ -87,14 +87,6 @@ The word lists are in js/data.js. The rule was checked against every line of the
 1430 Angs and 9 Banis: 5352 headers, none carrying a verse number ॥N॥. The
 selftest checks known lines both ways.
 
-1.6 **Subscript numerals stay, drawn in Gurmukhi.** Some headings carry a
-subscript numeral in the dataset (ਰਾਗੁ ਗਉੜੀ₁ ਪੂਰਬੀ, ਗਉੜੀ₂ ॥, ਪੰਚਪਦੇ₆): 76 of them,
-digits ₁–₈. The Gurmukhi fonts have no glyph for ₁₂₃, so they would show as
-empty boxes. Every place that shows Gurbani text (the stream, its headings,
-search hits, previews, the Save popup) draws them through one helper,
-`paHTML` in js/util.js, as a small lowered Gurmukhi digit (ਗਉੜੀ੧, set small),
-so the text stays true to the dataset and the line height never changes.
-
 ## 2. Data
 
 2.1 Text + timings come from the Checker repo's **slim reader files**,
@@ -483,7 +475,7 @@ the Checker repo and commit `reader/` with it.
 before they are pushed.
 
 11.4 Self-check: open the app with `?selftest` to run the built-in checks.
-Each is named by the rule it guards: 1.3, 1.5, 1.6, 2.1, 3.3, 3.4, 4.1 (audio
+Each is named by the rule it guards: 1.3, 1.5, 2.1, 3.3, 3.4, 4.1 (audio
 path), 4.7, 5.7, 7.2, 7.4, 12.1, 12.7, 12.9. A rule that can break silently gets
 a check when it is written. A button then measures on the device itself: it seeks to
 three word starts the way the player does and compares the audio heard
