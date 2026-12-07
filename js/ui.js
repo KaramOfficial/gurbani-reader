@@ -1,14 +1,14 @@
 /* Chrome: bars, taps, quick cluster, Ang unit, player controls, island,
    appearance, font size, media session, wake lock, resize settle. */
 
-import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t45";
-import { player } from "./audio.js?v=t45";
-import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t45";
-import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact } from "./stream.js?v=t45";
-import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t45";
-import { settings, setSetting, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW } from "./store.js?v=t45";
-import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t45";
-import * as E from "./engine.js?v=t45";
+import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t46";
+import { player } from "./audio.js?v=t46";
+import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t46";
+import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact } from "./stream.js?v=t46";
+import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t46";
+import { settings, setSetting, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW } from "./store.js?v=t46";
+import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t46";
+import * as E from "./engine.js?v=t46";
 
 const body = document.body;
 const UI_SEL = ".bar, #island, #cluster, #sheet, #popup, #angUnit, #float, #toast, #scrim, .stream-status, #selftest, .fav-tools, .fav-acts, .fav-fold, .fav-pv";
@@ -165,8 +165,17 @@ export function paintIsland() {
 let lastGesture = -Infinity, touchY = null;
 function handActive() { return performance.now() - lastGesture < 450; }
 function gesture() { lastGesture = performance.now(); E.userGesture(); }
-window.addEventListener("touchstart", e => { touchY = e.touches[0] ? e.touches[0].clientY : null; E.setHandDown(true); }, { passive: true });
-["touchend", "touchcancel"].forEach(ev => window.addEventListener(ev, e => { if (!e.touches.length) E.setHandDown(false); }, { passive: true }));
+/* §6.3 the hand lifts: heard on the window and on the touched element itself.
+   A touch's later events go to the element it began on; if that element left
+   the page meanwhile (a section unmounted, a list redrawn) they never bubble
+   to the window, and the hold would wait forever for a hand already gone. */
+function handUp(e) { if (!e.touches.length) E.setHandDown(false); }
+window.addEventListener("touchstart", e => {
+  touchY = e.touches[0] ? e.touches[0].clientY : null; E.setHandDown(true);
+  const t = e.target;
+  if (t && t.addEventListener) ["touchend", "touchcancel"].forEach(ev => t.addEventListener(ev, handUp, { passive: true, once: true }));
+}, { passive: true });
+["touchend", "touchcancel"].forEach(ev => window.addEventListener(ev, handUp, { passive: true }));
 window.addEventListener("touchmove", e => {
   if (e.target.closest && e.target.closest("#sheet, #popup, .fav-grip")) return;
   const y = e.touches[0] ? e.touches[0].clientY : null;
@@ -477,7 +486,7 @@ document.addEventListener("click", e => {
   const fid = cardFolder(b); if (!fid) return;
   const card = b.closest(".fav-card");
   const ui = { progress: t => showFloat(t, null, null, 0), done: t => showFloat(t, null, null, 3500), fail: t => { hideFloat(); toast(t, 4500); } };
-  import("./download.js?v=t45").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
+  import("./download.js?v=t46").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
 });
 /* the grip lifts its card; the others slide aside as it passes their middle;
    cards are measured once at the lift, so every move is transforms only */

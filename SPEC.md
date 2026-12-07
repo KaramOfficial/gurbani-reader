@@ -281,6 +281,8 @@ the hold decides: if the spoken line is **still on screen** the reader only
 glanced away, so the page glides back and follows again; if it has **left
 the screen**, the hold stays (no timeout) and Recenter brings it back. Play,
 a double-tap and an item change also end the hold.
+The finger's lift is heard on the touched element as well as the window,
+so a lift over an element that has since left the page still counts.
 
 6.4 **Recenter** is needed when the head is out of the band, and lands it
 in one tap, gliding when near. Its button is on the island (7.4).
