@@ -20,10 +20,9 @@
    §4.3  The next segment / item is fetched ahead on request (prefetch).
    §4.5  setElementRate() is the one place speed + pitch are set; it runs at
          every point a browser may drop them (a new source resets
-         playbackRate), writes only what differs, and a rate we did not ask
-         for is corrected; the 1× settle runs only at a start. */
+         playbackRate), and a rate we did not ask for is corrected. */
 
-import { rlog, bus } from "./util.js?v=t43";
+import { rlog, bus } from "./util.js?v=t41";
 
 const KEEP = 3;                 // fetched segments held (current, next, one spare)
 const PLAY_WAIT = 2500;         // §4.4
@@ -174,21 +173,15 @@ function source(url) {
 }
 
 /* §4.5 the one place an element's speed + pitch are set (the self-check uses it too) */
-/* It writes only what differs: every write reaches the browser's
-   time-stretcher, and touching it mid-play (even with the same value) can
-   restart its window, which is heard as a click at high speeds. */
 export function setElementRate(a, r) {
-  try { if (a.preservesPitch !== true) a.preservesPitch = true; } catch {}
-  try { if ("webkitPreservesPitch" in a && a.webkitPreservesPitch !== true) a.webkitPreservesPitch = true; if ("mozPreservesPitch" in a && a.mozPreservesPitch !== true) a.mozPreservesPitch = true; } catch {}
-  try { if (a.defaultPlaybackRate !== r) a.defaultPlaybackRate = r; if (a.playbackRate !== r) a.playbackRate = r; } catch {}
+  try { a.preservesPitch = true; } catch {}
+  try { if ("webkitPreservesPitch" in a) a.webkitPreservesPitch = true; if ("mozPreservesPitch" in a) a.mozPreservesPitch = true; } catch {}
+  try { a.defaultPlaybackRate = r; if (a.playbackRate !== r) a.playbackRate = r; } catch {}
 }
 /* §4.5 once playback is running, change the speed again (1× for 60 ms, then
    the chosen speed). Kiwi on Android raised the pitch when 1.5× was set before
    playback began, but kept it natural when the speed changed during playback;
-   this turns every start into the case that works. Only a START gets it (play
-   from pause, a new source): "playing" also fires after every seek, clip jump
-   and buffering hiccup, and a speed dip there is a pop in the middle of the
-   reading. */
+   this turns every start into the case that works. */
 export function settleRate(a, r, reapply) {
   if (r === 1 || a.paused) return;
   try { a.playbackRate = 1; } catch {}
@@ -230,15 +223,12 @@ class Player {
   wire() {
     const el = this.el;
     el.addEventListener("loadedmetadata", () => this.applyRate());
-    el.addEventListener("play", () => { this.needSettle = true; this.applyRate(); this.startTick(); bus.emit("audio:play"); });
+    el.addEventListener("play", () => { this.applyRate(); this.startTick(); bus.emit("audio:play"); });
     el.addEventListener("playing", () => {
       this.applyRate();
-      if (!this.needSettle) return;                      // a seek, clip jump or rebuffer: leave the stretcher alone
-      this.needSettle = false;
       this.rcT = Date.now();                             // the brief 1× is ours: the ratechange guard leaves it
       settleRate(el, this.override || this.rate, () => { this.rcT = Date.now(); this.applyRate(); });
     });
-    el.addEventListener("waiting", () => { if (!el.paused && !this.switching) rlog("info", "audio.waiting", { t: +(el.currentTime || 0).toFixed(2), rate: el.playbackRate }); });
     el.addEventListener("ratechange", () => {          // a rate we did not ask for (once per 0.5 s, so a clamping browser can't loop)
       const r = this.override || this.rate;
       if (Math.abs(el.playbackRate - r) > 0.001 && Date.now() - (this.rcT || 0) > 500) { this.rcT = Date.now(); this.applyRate(); }
@@ -309,7 +299,6 @@ class Player {
 
   /* point the element at segment i, offset in seconds, optionally playing */
   async setSource(i, off, play) {
-    this.needSettle = true;                              // a new source is a start (§4.5)
     const seq = ++this.seq;
     const seg = this.segs[i]; if (!seg) return;
     this.switching = true; this.pendingAt = seg.start + off; this.wantPlay = play;

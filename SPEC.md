@@ -189,16 +189,8 @@ source resets `playbackRate` to the default). It runs at construction, after
 every source change, on metadata, play and "playing"; a rate the element
 reports but the app did not ask for is corrected.
 
-**The time-stretcher is touched only when it must be.** Setting speed or
-pitch mid-play, even to the same value, can restart the browser's
-time-stretch window, which is heard as a pop or click at high speeds; so
-every write is skipped when the value already holds.
-
-Once playback has **started** (play from pause, or a new source), the speed
-is changed again: 1× for 60 ms, then the chosen speed. Only a start gets
-this: "playing" also fires after every seek, clip jump and buffering hiccup,
-and a speed dip there is a pop in the middle of the reading. A buffering
-hiccup while playing is logged (`audio.waiting`). On Kiwi (Android), starting with 1.5× already
+Once playback is running ("playing"), the speed is changed again: 1× for
+60 ms, then the chosen speed. On Kiwi (Android), starting with 1.5× already
 set raised the pitch, while changing the speed during playback kept it
 natural; this makes every start the case that works. A tapped measurement
 can't settle this one (routing the element through Web Audio to measure it
@@ -209,11 +201,8 @@ raised), so the self-check (11.4) also offers a listening test.
 (1× when faster, else 0.75× / 0.5×), then the speed returns.
 
 4.7 Media Session: title = the Paath / Bani / ਅੰਗ N, artist = the pankti,
-artwork = the ੴ mark; play/pause/±5 s/previous/next section/seek.
-**The screen stays on whenever the reader is on screen** (Wake Lock): playing
-or paused, following or reading by hand, in any section. The browser drops
-it while the page is hidden; it is taken again on return (and on the next
-touch, where a browser only grants it inside a gesture).
+artwork = the ੴ mark; play/pause/±5 s/previous/next section/seek. Wake
+Lock while playing.
 
 ## 5. Your place
 
@@ -476,7 +465,7 @@ before they are pushed.
 
 11.4 Self-check: open the app with `?selftest` to run the built-in checks.
 Each is named by the rule it guards: 1.3, 1.5, 2.1, 3.3, 3.4, 4.1 (audio
-path), 4.7, 5.7, 7.2, 7.4, 12.1, 12.7, 12.9. A rule that can break silently gets
+path), 5.7, 7.2, 7.4, 12.1, 12.7, 12.9. A rule that can break silently gets
 a check when it is written. A button then measures on the device itself: it seeks to
 three word starts the way the player does and compares the audio heard
 with the decoded reference (pass: within 5 ms), and plays a 440 Hz tone at

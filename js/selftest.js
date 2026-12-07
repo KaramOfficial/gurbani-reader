@@ -3,14 +3,13 @@
    plays sound after a gesture) and measure what really comes out of the
    speaker path on this device. */
 
-import { getItem, angKey, baniKey, buildFav } from "./data.js?v=t43";
-import { favRange } from "./engine.js?v=t43";
-import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t43";
-import { flushPlace, favById, REVIEW, renameFolder, removeFolder } from "./store.js?v=t43";
-import { stream } from "./stream.js?v=t43";
-import { nextTap, TAP_GAP, islandShown } from "./util.js?v=t43";
-import { FONT_SIZES } from "./config.js?v=t43";
-import { screenKeptOn, screenLockError } from "./ui.js?v=t43";
+import { getItem, angKey, baniKey, buildFav } from "./data.js?v=t41";
+import { favRange } from "./engine.js?v=t41";
+import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t41";
+import { flushPlace, favById, REVIEW, renameFolder, removeFolder } from "./store.js?v=t41";
+import { stream } from "./stream.js?v=t41";
+import { nextTap, TAP_GAP, islandShown } from "./util.js?v=t41";
+import { FONT_SIZES } from "./config.js?v=t41";
 
 export async function runSelfTest() {
   const out = [];
@@ -57,13 +56,6 @@ export async function runSelfTest() {
     }
     assert(await decodeUrl(it.segs[0].urls[0]), "decode failed — would stream (approximate)");
     return "decoded PCM (no mp3 Media Source here)";
-  });
-  await check("§4.7 the screen stays on while the reader is open", async () => {
-    if (!("wakeLock" in navigator)) return "this browser has no Wake Lock (the screen follows its own timeout)";
-    if (document.visibilityState !== "visible") return "page not on screen now: the lock is taken on return";
-    for (let i = 0; i < 10 && !screenKeptOn(); i++) await new Promise(r => setTimeout(r, 100));
-    if (screenKeptOn()) return "held, " + (player.paused ? "paused" : "playing");
-    return screenLockError() === "NotAllowedError" ? "this browser denies Wake Lock (asked again on each touch)" : "not granted yet: taken on the next touch";
   });
   await check("§7.2 double and triple taps belong to the reader", () => {
     assert(getComputedStyle(document.documentElement).touchAction === "manipulation", "browser double-tap zoom is not off");
@@ -137,7 +129,7 @@ export async function runSelfTest() {
     return r.items.length + " to review";
   });
   await check("§12.7 a download is the clip cut from its mp3", async () => {
-    const { buildAudio } = await import("./download.js?v=t43");
+    const { buildAudio } = await import("./download.js?v=t41");
     const it = await getItem(angKey(225));
     const a = it.lines[3].start, b = it.lines[4].start;
     const s = it.segs[0], clip = { urls: s.urls, start: 0, dur: b - a, from: (s.from || 0) + a - s.start };
