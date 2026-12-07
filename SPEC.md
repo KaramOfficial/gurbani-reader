@@ -281,8 +281,6 @@ the hold decides: if the spoken line is **still on screen** the reader only
 glanced away, so the page glides back and follows again; if it has **left
 the screen**, the hold stays (no timeout) and Recenter brings it back. Play,
 a double-tap and an item change also end the hold.
-The finger's lift is heard on the touched element as well as the window,
-so a lift over an element that has since left the page still counts.
 
 6.4 **Recenter** is needed when the head is out of the band, and lands it
 in one tap, gliding when near. Its button is on the island (7.4).
@@ -494,13 +492,7 @@ with the decoded reference (pass: within 5 ms), and plays a 440 Hz tone at
 Three listen buttons then play 6 s of Ang 2 at 1.5×: A through the app's
 own player, B the way build t11 played (speed set before start, no
 re-apply), C through Web Audio. Which ones sound raised tells which path is
-at fault. **Check for clicks** taps the signal the browser renders
-(captureStream, which leaves the sound alone) for ~40 s and counts clicks
-and dropouts in three takes: the app's player at speed, the same file in a
-plain element at speed, and the app's player at 1×. Pops heard but not found
-come after the browser (Bluetooth, the phone's output); found in both A and
-B, they are the browser's own speed-up on that phone; only in A, the app.
-Run it on any phone where something sounds or lands wrong.
+at fault. Run it on any phone where something sounds or lands wrong.
 
 ## 12. Favourites
 

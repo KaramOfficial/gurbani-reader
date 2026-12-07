@@ -23,7 +23,7 @@
          playbackRate), writes only what differs, and a rate we did not ask
          for is corrected; the 1× settle runs only at a start. */
 
-import { rlog, bus } from "./util.js?v=t46";
+import { rlog, bus } from "./util.js?v=t47";
 
 const KEEP = 3;                 // fetched segments held (current, next, one spare)
 const PLAY_WAIT = 2500;         // §4.4
