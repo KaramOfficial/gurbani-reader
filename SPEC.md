@@ -201,8 +201,11 @@ raised), so the self-check (11.4) also offers a listening test.
 (1× when faster, else 0.75× / 0.5×), then the speed returns.
 
 4.7 Media Session: title = the Paath / Bani / ਅੰਗ N, artist = the pankti,
-artwork = the ੴ mark; play/pause/±5 s/previous/next section/seek. Wake
-Lock while playing.
+artwork = the ੴ mark; play/pause/±5 s/previous/next section/seek.
+**The screen stays on whenever the reader is on screen** (Wake Lock): playing
+or paused, following or reading by hand, in any section. The browser drops
+it while the page is hidden; it is taken again on return (and on the next
+touch, where a browser only grants it inside a gesture).
 
 ## 5. Your place
 
@@ -465,7 +468,7 @@ before they are pushed.
 
 11.4 Self-check: open the app with `?selftest` to run the built-in checks.
 Each is named by the rule it guards: 1.3, 1.5, 2.1, 3.3, 3.4, 4.1 (audio
-path), 5.7, 7.2, 7.4, 12.1, 12.7, 12.9. A rule that can break silently gets
+path), 4.7, 5.7, 7.2, 7.4, 12.1, 12.7, 12.9. A rule that can break silently gets
 a check when it is written. A button then measures on the device itself: it seeks to
 three word starts the way the player does and compares the audio heard
 with the decoded reference (pass: within 5 ms), and plays a 440 Hz tone at

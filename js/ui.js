@@ -1,14 +1,14 @@
 /* Chrome: bars, taps, quick cluster, Ang unit, player controls, island,
    appearance, font size, media session, wake lock, resize settle. */
 
-import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t41";
-import { player } from "./audio.js?v=t41";
-import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t41";
-import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact } from "./stream.js?v=t41";
-import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t41";
-import { settings, setSetting, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW } from "./store.js?v=t41";
-import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t41";
-import * as E from "./engine.js?v=t41";
+import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t42";
+import { player } from "./audio.js?v=t42";
+import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t42";
+import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact } from "./stream.js?v=t42";
+import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t42";
+import { settings, setSetting, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW } from "./store.js?v=t42";
+import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t42";
+import * as E from "./engine.js?v=t42";
 
 const body = document.body;
 const UI_SEL = ".bar, #island, #cluster, #sheet, #popup, #angUnit, #float, #toast, #scrim, .stream-status, #selftest, .fav-tools, .fav-acts, .fav-fold, .fav-pv";
@@ -324,9 +324,9 @@ $("cSpeed").onclick = () => {
   setSetting("speed", nextSpeed()); armCluster();
 };
 
-bus.on("audio:play", () => { paintPlay(); setBars(barsHidden ? false : true, { auto: true }); wake(true); paintMedia(); });
+bus.on("audio:play", () => { paintPlay(); setBars(barsHidden ? false : true, { auto: true }); paintMedia(); });
 bus.on("audio:pause", () => {
-  paintPlay(); wake(false); paintMedia();
+  paintPlay(); paintMedia();
   if (performance.now() - clusterToggleAt > 600 && !clusterOn) setBars(true);
   clearTimeout(clusterT);
 });
@@ -477,7 +477,7 @@ document.addEventListener("click", e => {
   const fid = cardFolder(b); if (!fid) return;
   const card = b.closest(".fav-card");
   const ui = { progress: t => showFloat(t, null, null, 0), done: t => showFloat(t, null, null, 3500), fail: t => { hideFloat(); toast(t, 4500); } };
-  import("./download.js?v=t41").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
+  import("./download.js?v=t42").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
 });
 /* the grip lifts its card; the others slide aside as it passes their middle;
    cards are measured once at the lift, so every move is transforms only */
@@ -555,15 +555,24 @@ function fullForReading() {
   fsOurs = true; requestFull();
 }
 
-/* ---------- wake lock ---------- */
-let lock = null;
-async function wake(on) {
-  try {
-    if (on && "wakeLock" in navigator && !lock) { lock = await navigator.wakeLock.request("screen"); lock.addEventListener("release", () => { lock = null; }); }
-    if (!on && lock) { await lock.release(); lock = null; }
-  } catch { lock = null; }
+/* ---------- wake lock (§4.7) ----------
+   The screen stays on whenever the reader is on screen: playing or not,
+   following or reading by hand, in any section. The browser drops the lock
+   when the page is hidden; it is taken again on return, and on the next
+   touch where a browser only grants it inside a gesture. */
+let lock = null, asking = false, lockErr = "";
+async function keepAwake() {
+  if (lock || asking || !("wakeLock" in navigator) || document.visibilityState !== "visible") return;
+  asking = true;
+  try { lock = await navigator.wakeLock.request("screen"); lockErr = ""; lock.addEventListener("release", () => { lock = null; }); }
+  catch (e) { lock = null; lockErr = e && e.name || "error"; }
+  finally { asking = false; }
 }
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && !player.paused) wake(true); });
+export function screenKeptOn() { return !!lock; }
+export function screenLockError() { return lockErr; }
+document.addEventListener("visibilitychange", keepAwake);
+["pointerdown", "keydown"].forEach(ev => window.addEventListener(ev, keepAwake, { passive: true }));
+keepAwake();
 
 /* ---------- media session ---------- */
 function paintMedia() {
