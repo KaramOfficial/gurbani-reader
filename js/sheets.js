@@ -1,16 +1,16 @@
 /* Surfaces (§7.3–7.6): Menu / Library / Search sheet, Go-to-Ang + Paath popups. */
 
-import { $, bus, esc, paNum, latinNum, rlog, cleanText } from "./util.js?v=t44";
-import { BANIS, ANG_MAX, ANG_MIN, BUILD } from "./config.js?v=t44";
-import { angKey, baniKey, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t44";
-import { player, usesMse } from "./audio.js?v=t44";
+import { $, bus, esc, paHTML, paNum, latinNum, rlog, cleanText } from "./util.js?v=t45";
+import { BANIS, ANG_MAX, ANG_MIN, BUILD } from "./config.js?v=t45";
+import { angKey, baniKey, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t45";
+import { player, usesMse } from "./audio.js?v=t45";
 import {
   settings, setSetting, getPaaths, addPaath, renamePaath, activeCtx, getHead, headKey, lastFreeCtx, paathById,
   getFavs, favById, addFolder, renameFolder, removeFolder, restoreFolder, removeFav, restoreFav, isReview, REVIEW,
-} from "./store.js?v=t44";
-import * as E from "./engine.js?v=t44";
-import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t44";
-import { openSearchPanel, closeSearchPanel } from "./search.js?v=t44";
+} from "./store.js?v=t45";
+import * as E from "./engine.js?v=t45";
+import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t45";
+import { openSearchPanel, closeSearchPanel } from "./search.js?v=t45";
 
 const body = document.body;
 
@@ -218,7 +218,7 @@ function paathRows(container, { assign = false, line = null, done }) {
       bd.appendChild(inp);
       setTimeout(() => { inp.focus(); inp.select(); }, 30);
     } else {
-      bd.innerHTML = `<span class="paath-name">${esc(p.name)}</span><span class="paath-sub">${esc(lab.meta)}</span>${lab.pv ? `<span class="paath-pv">${esc(lab.pv)}</span>` : ""}`;
+      bd.innerHTML = `<span class="paath-name">${esc(p.name)}</span><span class="paath-sub">${esc(lab.meta)}</span>${lab.pv ? `<span class="paath-pv">${paHTML(lab.pv)}</span>` : ""}`;
     }
     r.appendChild(bd);
     if (!assign && editing !== p.id) r.appendChild(h("button", { class: "paath-edit", "aria-label": "Rename", on: { click: e => { e.stopPropagation(); editing = p.id; rerender(); } } }, PENCIL));
@@ -271,7 +271,7 @@ function folderRow(f, { save = false, onPick }) {
     bd.appendChild(inp);
     setTimeout(() => { inp.focus(); inp.select(); }, 30);
   } else {
-    bd.innerHTML = `<span class="paath-name">${esc(f.name)}</span><span class="paath-sub">${esc(lab.meta)}</span>${lab.pv ? `<span class="paath-pv">${esc(lab.pv)}</span>` : ""}`;
+    bd.innerHTML = `<span class="paath-name">${esc(f.name)}</span><span class="paath-sub">${esc(lab.meta)}</span>${lab.pv ? `<span class="paath-pv">${paHTML(lab.pv)}</span>` : ""}`;
   }
   r.appendChild(bd);
   if (!save && editingFav === f.id) r.appendChild(h("button", { class: "paath-edit fav-trash", "aria-label": "Delete folder", on: { mousedown: e => e.preventDefault(), click: e => {
@@ -347,7 +347,7 @@ function renderPopup() {
 /* the pankti being saved, as the reader knows it */
 function panktiCard(line) {
   const it = line && peekItem(line.key), l = it && it.lines[line.idx];
-  return h("p", { class: "ang-pop-cur save-pv" }, l ? `<span class="save-place">${esc(itemPlace(line.key))}</span> ${esc(cleanText(l.text))}` : "Scroll to a pankti first.");
+  return h("p", { class: "ang-pop-cur save-pv" }, l ? `<span class="save-place">${esc(itemPlace(line.key))}</span> ${paHTML(cleanText(l.text))}` : "Scroll to a pankti first.");
 }
 /* §12 favourites in the save popup: most used first; three, then all (scrolls) */
 function favSaveList(c) {

@@ -15,9 +15,9 @@
      scrollTo during a fling fights the fling and the text jumps. Append
      only adds below and runs at once. */
 
-import { getItem, peekItem, nextKey, prevKey, parseKey, itemPlace } from "./data.js?v=t44";
-import { esc, paNum, rlog, bus, cleanText } from "./util.js?v=t44";
-import { settings, isReview } from "./store.js?v=t44";
+import { getItem, peekItem, nextKey, prevKey, parseKey, itemPlace } from "./data.js?v=t45";
+import { esc, paHTML, paNum, rlog, bus, cleanText } from "./util.js?v=t45";
+import { settings, isReview } from "./store.js?v=t45";
 
 const MAX_ITEMS = 7;             // §3.3
 const LOAD_AHEAD_SCREENS = 2;    // append/prepend when this close to an edge
@@ -61,7 +61,7 @@ export function scrollByY(dy) { if (Math.abs(dy) >= 0.5) scrollToY(window.scroll
    screen. Such a token may break after an inner ॥, and only when it must
    (§3.4), so no line ever overflows. */
 const numTok = t => /^[॥।੦-੯]+$/.test(t) && /[॥।]./.test(t);
-const numHTML = t => numTok(t) ? esc(t).replace(/([॥।])(?=.)/g, "$1<wbr>") : esc(t);
+const numHTML = t => numTok(t) ? esc(t).replace(/([॥।])(?=.)/g, "$1<wbr>") : paHTML(t);
 const plainSpan = t => `<span class="p${numTok(t) ? " num" : ""}">${numHTML(t)}</span>`;
 function wordHTML(item, li, line) {
   const parts = [];
@@ -131,7 +131,7 @@ function favCardHead(item, i) {
   const where = places.length > 1 ? places[0] + " – " + places[places.length - 1].replace(/^ਅੰਗ /, "") : places[0];
   let pv = item.lines[i];                            // the preview: the first pankti that is not a title
   for (let j = i; j < item.lines.length && item.lines[j].eid === eid; j++) if (!item.lines[j].hdr) { pv = item.lines[j]; break; }
-  return `<div class="fav-card" data-e="${esc(eid)}"><div class="fav-meta"><button class="fav-fold" aria-label="Collapse or expand the folder"><svg class="fold-chev" aria-hidden="true"><use href="#i-chev-r"/></svg><span class="fav-place">${esc(where)} · ${paNum(n)} ${n === 1 ? "ਪੰਕਤੀ" : "ਪੰਕਤੀਆਂ"}</span></button><span class="fav-tools"><button class="fav-dl" aria-label="Download this as audio"><svg aria-hidden="true"><use href="#i-download"/></svg></button><button class="fav-del" aria-label="Remove from this folder">${DEL}</button><button class="fav-grip" aria-label="Drag to reorder">${GRIP}</button></span></div><button class="fav-pv" aria-label="Open this one">${esc(cleanText(pv.text))}</button>`;
+  return `<div class="fav-card" data-e="${esc(eid)}"><div class="fav-meta"><button class="fav-fold" aria-label="Collapse or expand the folder"><svg class="fold-chev" aria-hidden="true"><use href="#i-chev-r"/></svg><span class="fav-place">${esc(where)} · ${paNum(n)} ${n === 1 ? "ਪੰਕਤੀ" : "ਪੰਕਤੀਆਂ"}</span></button><span class="fav-tools"><button class="fav-dl" aria-label="Download this as audio"><svg aria-hidden="true"><use href="#i-download"/></svg></button><button class="fav-del" aria-label="Remove from this folder">${DEL}</button><button class="fav-grip" aria-label="Drag to reorder">${GRIP}</button></span></div><button class="fav-pv" aria-label="Open this one">${paHTML(cleanText(pv.text))}</button>`;
 }
 /* §12.9 a Review row: always one pankti, so no header, no fold — the pankti,
    then where it is from (Ang or Bani, and its line) with the tools, like a
@@ -152,7 +152,7 @@ function sectionHTML(item, first) {
   h += `<div class="lines section${rv ? " fav-list rv" : fav ? " fav-list" + (settings.favCompact ? " compact" : "") : ""}">`;
   item.lines.forEach((l, i) => {
     if (fav && l.groupStart) h += (i ? `</div>` : "") + (rv ? rvCardHead(item, i) : favCardHead(item, i));
-    if (l.groupStart && l.groupTitle && item.kind === "bani") h += `<div class="section-head"><h2>${esc(l.groupTitle)}</h2></div>`;
+    if (l.groupStart && l.groupTitle && item.kind === "bani") h += `<div class="section-head"><h2>${paHTML(l.groupTitle)}</h2></div>`;
     let cls = "line";
     if (l.mool) cls += " mool";
     if (l.hdr && flow) cls += ownHead ? " hdr own" : " hdr";
