@@ -70,10 +70,23 @@ marks) are tappable.
 1.3 **Vishraams: the symbol is hidden, the word is coloured** — `;` large
 `#A0728E`, `,` medium `#C9A634`, `.` small `#D18D5B` (the day palette
 adjusts the shade; at Night they are shades of the ink, 7.7). The quick
-cluster's vishraam button (three stepped dots, next to Appearance) turns the
+cluster's vishraam button (three stepped dots, next to Appearance), or Menu →
+Display → Vishraam colours, turns the
 colours off and on, in every mode; off, the word reads in the ink like its
 neighbours (the symbol stays hidden), and the button's dots are struck through. The choice is kept
 on the device and applied before the first paint.
+
+1.7 **Gurbani font:** the reading text is set in one of three open (SIL OFL),
+Unicode Gurmukhi fonts: **Noto Serif Gurmukhi** (the default), **Sant Lipi**
+(Shabad OS, served from `vendor/fonts` with its licence) or **Mukta Mahee**
+(Google Fonts). Chosen in Menu → Display → Gurbani font, or by cycling the
+quick cluster's ੳ button (in the text-size group; the ੳ shows the current
+font). Only the reading text changes; the chrome keeps its own type. The
+choice is kept on the device and applied before the first paint. Fonts that
+readgurbani.com also offers but that are not open (GuruGranthUni,
+AnmolUniBani: "requires express written permission for any internet use";
+Riyasti and Puratan Hastlikhat: no licence, legacy ASCII encoding) are not
+included.
 
 1.4 **Gurmukhi digits** for every Ang number in the UI (ਅੰਗ ੧੬੫).
 
@@ -295,9 +308,9 @@ auto-scroll off the bars hide on their 3 s timer; 3 taps = slow preview (4.6).
 The **marking tap** also puts that pankti in Review (12.9): the third tap
 while auto-scroll is on, the second while it is off. During immersive playback one
 tap raises the **quick cluster** (play, speed, text size, search,
-appearance, vishraam colours, fullscreen, bars) for 5 s: separate small orbs (40 px, 6 px
+Gurbani font, appearance, vishraam colours, fullscreen, bars) for 5 s: separate small orbs (40 px, 6 px
 apart) at the edge, with a little more air between groups (play · speed |
-text size | search · appearance · vishraam · full screen | bars), a column on phones
+text size · font | search · appearance · vishraam · full screen | bars), a column on phones
 and a row in short landscape. A new quick control is another orb in a group
 (or starts one), at the same size.
 **Double and triple taps belong to the reader, never to the browser:**

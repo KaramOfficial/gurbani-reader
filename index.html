@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- reader-build:t42.6 -->
+<!-- reader-build:t42.7 -->
 <html lang="pa">
 <head>
 <meta charset="utf-8" />
@@ -11,12 +11,12 @@
 <link rel="manifest" href="manifest.webmanifest" />
 <title>Gurbani Reader</title>
 <script>/* §7.11 controls scale with the screen (touch screens only) */(function(){var r=document.documentElement;function z(){var c=matchMedia("(pointer:coarse)").matches?Math.min(1.2,Math.max(1,Math.min(innerWidth,innerHeight)/360)):1;r.style.setProperty("--cz",c.toFixed(3))}z();addEventListener("resize",z)})();</script>
-<script>try{if(localStorage.getItem("gurbani-reader:vishraam-v1")==="0")document.documentElement.classList.add("no-vis");}catch(e){}</script>
+<script>try{if(localStorage.getItem("gurbani-reader:vishraam-v1")==="0")document.documentElement.classList.add("no-vis");var gf=localStorage.getItem("gurbani-reader:gurfont-v1");if(gf==="santlipi"||gf==="mukta")document.documentElement.classList.add("gf-"+gf);}catch(e){}</script>
 <script>try{var ap=localStorage.getItem("gurbani-reader:appearance-v1");if(ap==="night"||ap==="day")document.documentElement.classList.add(ap);var fs=parseInt(localStorage.getItem("gurbani-reader:fontsize-v1"),10);var S=[20,22,24,26,29,32,36,40,44,48];if(fs>=0&&fs<S.length)document.documentElement.style.setProperty("--reader-fs",S[fs]+"px");}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Gurmukhi:wght@400;500;600;700&family=Noto+Serif+Gurmukhi:wght@500;600;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="styles.css?v=t42.6" />
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Gurmukhi:wght@400;500;600;700&family=Noto+Serif+Gurmukhi:wght@500;600;700&family=Mukta+Mahee:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="styles.css?v=t42.7" />
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -115,6 +115,7 @@
   <i class="qc-sep" aria-hidden="true"></i>
   <button class="orb qc-font" id="cFsDown" aria-label="Smaller text">A−</button>
   <button class="orb qc-font" id="cFsUp" aria-label="Larger text">A+</button>
+  <button class="orb qc-font qc-gur" id="cGurFont" aria-label="Gurbani font: Noto Serif">ੳ</button>
   <i class="qc-sep" aria-hidden="true"></i>
   <button class="orb" id="cSearch" aria-label="Search a pankti"><svg><use href="#i-search"/></svg></button>
   <button class="orb" id="cAppearance" aria-label="Appearance"><svg><use href="#i-auto"/></svg></button>
@@ -142,6 +143,6 @@
 <div class="pv-toast msg-toast" id="toast" role="status"></div>
 <div class="pv-toast" id="pvPill" role="status"></div>
 
-<script type="module" src="js/main.js?v=t42.6"></script>
+<script type="module" src="js/main.js?v=t42.7"></script>
 </body>
 </html>

@@ -1,14 +1,14 @@
 /* Chrome: bars, taps, quick cluster, Ang unit, player controls, island,
    appearance, font size, media session, wake lock, resize settle. */
 
-import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t42.6";
-import { player } from "./audio.js?v=t42.6";
-import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t42.6";
-import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact } from "./stream.js?v=t42.6";
-import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t42.6";
-import { settings, setSetting, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW } from "./store.js?v=t42.6";
-import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t42.6";
-import * as E from "./engine.js?v=t42.6";
+import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t42.7";
+import { player } from "./audio.js?v=t42.7";
+import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t42.7";
+import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact } from "./stream.js?v=t42.7";
+import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t42.7";
+import { settings, setSetting, GUR_FONTS, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW } from "./store.js?v=t42.7";
+import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t42.7";
+import * as E from "./engine.js?v=t42.7";
 
 const body = document.body;
 const UI_SEL = ".bar, #island, #cluster, #sheet, #popup, #angUnit, #float, #toast, #scrim, .stream-status, #selftest, .fav-tools, .fav-acts, .fav-fold, .fav-pv";
@@ -363,6 +363,19 @@ export function stepFont(d) {
   relayout(ref.line);
   settle(ref);
 }
+/* §1.7 a new Gurbani font is loaded first, then the text re-flows once
+   around the line being read, like a text-size step: it never jumps twice */
+const GUR_FACE = { santlipi: '"Sant Lipi"', mukta: '"Mukta Mahee"' };
+let gfSeq = 0;
+async function switchGurFont() {
+  const seq = ++gfSeq, face = GUR_FACE[settings.gurFont];
+  if (face) { try { await document.fonts.load("500 24px " + face, "ੳ"); } catch {} }
+  if (seq !== gfSeq) return;
+  const ref = settleRef();
+  applyAppearance();
+  relayout(ref.line);
+  settle(ref);
+}
 ["fsUpBtn", "cFsUp"].forEach(id => $(id).onclick = () => { stepFont(1); armCluster(); });
 ["fsDownBtn", "cFsDown"].forEach(id => $(id).onclick = () => { stepFont(-1); armCluster(); });
 
@@ -376,6 +389,8 @@ export function applyAppearance() {
   if (meta) meta.content = getComputedStyle(r).getPropertyValue("--bg").trim() || "#f7f2e9";
   body.classList.toggle("falloff-full", settings.falloff === "full");
   r.classList.toggle("no-vis", !settings.vishraam);               // §1.3 vishraam colours off, in every mode
+  GUR_FONTS.forEach(([id]) => r.classList.toggle("gf-" + id, id !== "noto" && settings.gurFont === id));   // §1.7
+  $("cGurFont").setAttribute("aria-label", "Gurbani font: " + (GUR_FONTS.find(f => f[0] === settings.gurFont) || GUR_FONTS[0])[1]);
   const v = $("cVis"); v.setAttribute("aria-pressed", settings.vishraam ? "true" : "false"); v.querySelector("use").setAttribute("href", settings.vishraam ? "#i-vis" : "#i-vis-off");
   body.classList.toggle("falloff-partial", settings.falloff === "partial");
   placeVeils();
@@ -383,6 +398,7 @@ export function applyAppearance() {
 function cycleAppearance() { const o = ["day", "auto", "night"]; setSetting("appearance", o[(o.indexOf(settings.appearance) + 1) % 3]); }
 ["appearanceBtn", "cAppearance"].forEach(id => $(id).onclick = () => { cycleAppearance(); armCluster(); });
 $("cVis").onclick = () => { setSetting("vishraam", !settings.vishraam); armCluster(); };
+$("cGurFont").onclick = () => { const i = GUR_FONTS.findIndex(f => f[0] === settings.gurFont); setSetting("gurFont", GUR_FONTS[(i + 1) % GUR_FONTS.length][0]); armCluster(); };
 
 function placeVeils() {
   const z = zone();
@@ -405,6 +421,7 @@ bus.on("setting", (name) => {
   if (name === "advanced") fillSpeed();   // §4.5 the speed stays; only the choices change
   if (name === "autoScroll") { paintAuto(); if (settings.autoScroll) { E.app.manualHold = false; trackerReset(); } E.evaluate(); }
   if (name === "appearance" || name === "falloff" || name === "vishraam") applyAppearance();
+  if (name === "gurFont") switchGurFont();
   if (name === "paraHead" && stream.layout === "para") { const ref = settleRef(); relayout(ref.line); settle(ref); }
 });
 
@@ -495,7 +512,7 @@ document.addEventListener("click", e => {
   const fid = cardFolder(b); if (!fid) return;
   const card = b.closest(".fav-card");
   const ui = { progress: t => showFloat(t, null, null, 0), done: t => showFloat(t, null, null, 3500), fail: t => { hideFloat(); toast(t, 4500); } };
-  import("./download.js?v=t42.6").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
+  import("./download.js?v=t42.7").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
 });
 /* the grip lifts its card; the others slide aside as it passes their middle;
    cards are measured once at the lift, so every move is transforms only */

@@ -521,7 +521,7 @@
     font-family:"Noto Sans Gurmukhi",-apple-system,sans-serif;
   }
   .line{
-    font-family:"Noto Serif Gurmukhi","Noto Sans Gurmukhi",serif;
+    font-family:var(--gur-font);
     /* capped so the longest word in Gurbani (5.9 em, ਨਿਰਗੁਣਿਆਰਿਆ) always
        fits the column: only phones under ~350 px ever see the cap (§3.4) */
     font-size:min(var(--reader-fs), calc((100vw - 64px) / 6));
@@ -1140,3 +1140,13 @@ body.audio-loading #playBtn svg,body.audio-loading #cPlay svg{animation:gr-breat
    the ink like its neighbours, in Day, Auto and Night alike; the spoken or
    tapped word keeps its own colour. Off, the orb's dots are struck through. */
 :root.no-vis .w:is(.large-pause,.medium-pause,.small-pause):not(.cur,.tap){color:inherit}
+
+/* §1.7 the Gurbani text's font (Menu → Gurbani font, or the cluster's ੳ
+   button): Noto Serif Gurmukhi, Sant Lipi (Shabad OS, self-hosted) or Mukta
+   Mahee (Google Fonts). Only the reading text and the ੳ sample change;
+   the chrome keeps its own type. A face downloads only once chosen. */
+@font-face{font-family:"Sant Lipi";src:url("vendor/fonts/SantLipi-VF.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
+:root{--gur-font:"Noto Serif Gurmukhi","Noto Sans Gurmukhi",serif}
+:root.gf-santlipi{--gur-font:"Sant Lipi","Noto Sans Gurmukhi",sans-serif}
+:root.gf-mukta{--gur-font:"Mukta Mahee","Noto Sans Gurmukhi",sans-serif}
+.qc-gur{font-family:var(--gur-font);font-size:17px;font-weight:500}
