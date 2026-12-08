@@ -383,7 +383,10 @@ pointer: hover states, keyboard (Space play, Ctrl/⌘+Z).
 double-tap on a word, or Play — with auto-scroll on, on a touch device. It is
 requested inside that tap (where browsers allow it), never later on a timer.
 Once the reader leaves full screen themselves it is not reasserted that
-session; the quick cluster's button still toggles it.
+session; the quick cluster's button still toggles it. The top bar carries a
+Full screen button too, in landscape and in portrait wherever the strip is
+340 px or wider (after Menu, Search, Appearance; the title gives way first).
+A browser without full screen (iPhone Safari) shows neither button.
 
 ## 8. Sync (optional, Google sign-in)
 
