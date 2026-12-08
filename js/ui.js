@@ -1,14 +1,14 @@
 /* Chrome: bars, taps, quick cluster, Ang unit, player controls, island,
    appearance, font size, media session, wake lock, resize settle. */
 
-import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t42.1";
-import { player } from "./audio.js?v=t42.1";
-import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t42.1";
-import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact } from "./stream.js?v=t42.1";
-import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t42.1";
-import { settings, setSetting, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW } from "./store.js?v=t42.1";
-import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t42.1";
-import * as E from "./engine.js?v=t42.1";
+import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t42.2";
+import { player } from "./audio.js?v=t42.2";
+import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t42.2";
+import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact } from "./stream.js?v=t42.2";
+import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t42.2";
+import { settings, setSetting, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW } from "./store.js?v=t42.2";
+import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t42.2";
+import * as E from "./engine.js?v=t42.2";
 
 const body = document.body;
 const UI_SEL = ".bar, #island, #cluster, #sheet, #popup, #angUnit, #float, #toast, #scrim, .stream-status, #selftest, .fav-tools, .fav-acts, .fav-fold, .fav-pv";
@@ -40,7 +40,20 @@ bus.on("preview", label => { const p = $("pvPill"); if (label) { p.textContent =
    it is class flips and timers: nothing here measures layout. */
 const BARS_MS = 3000, ISLAND_MS = BARS_MS + 1500;
 let barsHidden = false, barsT = 0;
+/* §7.10 lean full screen: from the moment full screen is entered, a tap
+   only raises (or puts away) the quick cluster and nothing else comes up
+   by itself (not on scroll, pause, stop or arrival) until the reader asks
+   for the controls back with the cluster's controls button. Leaving full
+   screen keeps it lean. One flag, checked where the chrome is raised. */
+let lean = false;
+function enterLean() {
+  if (lean) return;
+  lean = true; body.classList.add("lean");
+  hideCluster(); dropIsland(); hideUnit(); setBars(false);
+}
+function leaveLean() { lean = false; body.classList.remove("lean"); }
 export function setBars(show, { auto = false } = {}) {
+  if (show && lean) return;
   clearTimeout(barsT);
   barsHidden = !show;
   body.classList.toggle("bars-hidden", barsHidden);
@@ -89,6 +102,7 @@ function paintUnit(key) {
   $("nextItem").disabled = solo || !nextKey(key);
 }
 export function showUnit(ms = 1600, key) {
+  if (lean && !clusterOn) return;
   paintUnit(key);
   body.classList.add("unit-on");
   clearTimeout(unitT);
@@ -143,7 +157,7 @@ const outsPending = () => outs().some(([id, o]) => $(id).classList.contains("out
 function settleOuts() { outs().forEach(([id, o]) => { const el = $(id); if (el.classList.contains("out") !== o) el.classList.toggle("out", o); }); }
 export function paintIsland() {
   paintLoop();
-  const on = islandShown({ calm: !anySurface() && !clusterOn, barsHidden, need: rec.show, hasHead: rec.hasHead, called: islandCalled });
+  const on = !lean && islandShown({ calm: !anySurface() && !clusterOn, barsHidden, need: rec.show, hasHead: rec.hasHead, called: islandCalled });
   // §9.3 runs on every scroll frame: write only what changed
   const was = body.classList.contains("island-on");
   if (was !== on) body.classList.toggle("island-on", on);
@@ -182,7 +196,7 @@ let lastY = window.scrollY;
 let scrollIdle = 0;
 function onScrollFrame() {
   const y = window.scrollY, dy = y - lastY; lastY = y;
-  if (handActive() && Math.abs(dy) > 2) {
+  if (handActive() && Math.abs(dy) > 2 && !lean) {
     if (dy > 0 && !barsHidden && !anySurface()) setBars(false);
     else if (dy < -8 && barsHidden && !anySurface()) setBars(true, { auto: true });
   }
@@ -253,7 +267,7 @@ function paintTap(key, idx, wi) {
 }
 function toggleChrome() {
   if (anySurface()) return;
-  if (immersive()) { clusterOn ? hideCluster() : showCluster(); return; }
+  if (immersive() || lean) { clusterOn ? hideCluster() : showCluster(); return; }
   hideCluster();
   if (!barsHidden) dropIsland(); // a tap that puts the chrome away takes the island with it
   setBars(barsHidden, { auto: true });
@@ -477,7 +491,7 @@ document.addEventListener("click", e => {
   const fid = cardFolder(b); if (!fid) return;
   const card = b.closest(".fav-card");
   const ui = { progress: t => showFloat(t, null, null, 0), done: t => showFloat(t, null, null, 3500), fail: t => { hideFloat(); toast(t, 4500); } };
-  import("./download.js?v=t42.1").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
+  import("./download.js?v=t42.2").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
 });
 /* the grip lifts its card; the others slide aside as it passes their middle;
    cards are measured once at the lift, so every move is transforms only */
@@ -549,7 +563,7 @@ export function toggleFull() {
    reader leaves full screen themselves, it is not reasserted this session
    (the cluster's button still toggles it). */
 let fsLeft = false, fsOurs = false;
-const onFs = () => { if (isFull()) return; if (fsOurs) fsLeft = true; fsOurs = false; };
+const onFs = () => { if (isFull()) { enterLean(); return; } if (fsOurs) fsLeft = true; fsOurs = false; };
 document.addEventListener("fullscreenchange", onFs); document.addEventListener("webkitfullscreenchange", onFs);
 function fullForReading() {
   if (fsLeft || isFull() || !settings.autoScroll || !matchMedia("(pointer:coarse)").matches) return;
@@ -612,7 +626,7 @@ if ("mediaSession" in navigator) {
 $("recenterBtn").onclick = () => E.recenter();
 $("undoBtn").onclick = () => E.undo();
 $("redoBtn").onclick = () => E.redo();
-$("cBars").onclick = () => { hideCluster(); setBars(true, { auto: true }); };
+$("cBars").onclick = () => { leaveLean(); hideCluster(); setBars(true, { auto: true }); };
 $("prevItem").onclick = () => { const k = prevKey(unitKey); if (k) E.gotoItem(k); };
 $("nextItem").onclick = () => { const k = nextKey(unitKey); if (k) E.gotoItem(k); };
 

@@ -388,6 +388,12 @@ Full screen button too, in landscape and in portrait wherever the strip is
 340 px or wider (after Menu, Search, Appearance; the title gives way first).
 A browser without full screen (iPhone Safari) shows neither button.
 
+7.10 **Lean full screen:** once full screen is entered (by any button or by
+reading along), the reader goes lean. A tap only raises or puts away the quick
+cluster (with the Ang unit). Nothing else comes up by itself: no bars or
+island on scroll, pause, stop or arrival. The cluster's controls button
+(sliders) brings the bars back and ends lean; leaving full screen does not.
+
 ## 8. Sync (optional, Google sign-in)
 
 8.1 One Firestore doc per user, `progress/{uid}`, shared with the Nitnem
