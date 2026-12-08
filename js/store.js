@@ -20,12 +20,15 @@
    minute of writes. Every change is also written to IndexedDB (committed per
    transaction); at boot the newer of the two (by revision) wins. */
 
-import { ls, rlog, bus, latinNum, paNum } from "./util.js?v=t42.7";
-import { FONT_SIZES, SPEEDS, SPEEDS_ADV, baniById } from "./config.js?v=t42.7";
+import { ls, rlog, bus, latinNum, paNum } from "./util.js?v=t42.8";
+import { FONT_SIZES, SPEEDS, SPEEDS_ADV, baniById } from "./config.js?v=t42.8";
 
 /* ---------- settings ---------- */
-/* §1.7 the Gurbani text's fonts: [id, name]; all Unicode, all open (SIL OFL) */
-export const GUR_FONTS = [["noto", "Noto Serif"], ["santlipi", "Sant Lipi"], ["mukta", "Mukta Mahee"]];
+/* §1.7 the Gurbani text's fonts: [id, name] */
+export const GUR_FONTS = [["noto", "Noto"], ["santlipi", "Sant Lipi"], ["mukta", "Mukta"], ["riyasti", "Riyasti"], ["puratan", "Puratan"]];
+/* the hand-written (Hastlikhat) fonts are drawn in the legacy ASCII encoding:
+   the text is converted for them (js/ascii.js) */
+export const GUR_ASCII = new Set(["riyasti", "puratan"]);
 const raw = k => ls.raw(k);
 const setRaw = (k, v) => { try { localStorage.setItem("gurbani-reader:" + k, String(v)); } catch {} };
 

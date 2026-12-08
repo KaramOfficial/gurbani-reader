@@ -1,16 +1,16 @@
 /* Surfaces (§7.3–7.6): Menu / Library / Search sheet, Go-to-Ang + Paath popups. */
 
-import { $, bus, esc, paNum, latinNum, rlog, cleanText } from "./util.js?v=t42.7";
-import { BANIS, ANG_MAX, ANG_MIN, BUILD } from "./config.js?v=t42.7";
-import { angKey, baniKey, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t42.7";
-import { player, usesMse } from "./audio.js?v=t42.7";
+import { $, bus, esc, paNum, latinNum, rlog, cleanText } from "./util.js?v=t42.8";
+import { BANIS, ANG_MAX, ANG_MIN, BUILD } from "./config.js?v=t42.8";
+import { angKey, baniKey, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t42.8";
+import { player, usesMse } from "./audio.js?v=t42.8";
 import {
   settings, setSetting, getPaaths, addPaath, renamePaath, activeCtx, getHead, headKey, lastFreeCtx, paathById,
   getFavs, favById, addFolder, renameFolder, removeFolder, restoreFolder, removeFav, restoreFav, isReview, REVIEW, GUR_FONTS
-} from "./store.js?v=t42.7";
-import * as E from "./engine.js?v=t42.7";
-import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t42.7";
-import { openSearchPanel, closeSearchPanel } from "./search.js?v=t42.7";
+} from "./store.js?v=t42.8";
+import * as E from "./engine.js?v=t42.8";
+import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t42.8";
+import { openSearchPanel, closeSearchPanel } from "./search.js?v=t42.8";
 
 const body = document.body;
 
@@ -93,7 +93,7 @@ function renderMenu(b) {
   b.appendChild(row("Appearance", seg([["day", "Day"], ["auto", "Auto"], ["night", "Night"]], settings.appearance, v => setSetting("appearance", v), "Appearance")));
   if (settings.appearance === "night") b.appendChild(row("Dim outside focus", seg([["none", "Off"], ["partial", "Partial"], ["full", "Full"]], settings.falloff, v => setSetting("falloff", v), "Dim outside focus")));
 
-  b.appendChild(row("Gurbani font", seg(GUR_FONTS, settings.gurFont, v => setSetting("gurFont", v), "Gurbani font")));
+  b.appendChild(row("Gurbani font", seg(GUR_FONTS, settings.gurFont, v => setSetting("gurFont", v), "Gurbani font", "gurFontSeg")));
   b.appendChild(row("Vishraam colours", seg([[true, "On"], [false, "Off"]], settings.vishraam, v => setSetting("vishraam", v), "Vishraam colours"), "Colour the word before each pause."));
 
   b.appendChild(h("h3", {}, "Reading"));

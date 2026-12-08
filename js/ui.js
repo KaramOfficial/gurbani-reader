@@ -1,14 +1,14 @@
 /* Chrome: bars, taps, quick cluster, Ang unit, player controls, island,
    appearance, font size, media session, wake lock, resize settle. */
 
-import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t42.7";
-import { player } from "./audio.js?v=t42.7";
-import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t42.7";
-import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact } from "./stream.js?v=t42.7";
-import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t42.7";
-import { settings, setSetting, GUR_FONTS, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW } from "./store.js?v=t42.7";
-import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t42.7";
-import * as E from "./engine.js?v=t42.7";
+import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t42.8";
+import { player } from "./audio.js?v=t42.8";
+import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t42.8";
+import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact , textMode } from "./stream.js?v=t42.8";
+import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t42.8";
+import { settings, setSetting, GUR_FONTS, GUR_ASCII, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW } from "./store.js?v=t42.8";
+import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t42.8";
+import * as E from "./engine.js?v=t42.8";
 
 const body = document.body;
 const UI_SEL = ".bar, #island, #cluster, #sheet, #popup, #angUnit, #float, #toast, #scrim, .stream-status, #selftest, .fav-tools, .fav-acts, .fav-fold, .fav-pv";
@@ -365,13 +365,14 @@ export function stepFont(d) {
 }
 /* §1.7 a new Gurbani font is loaded first, then the text re-flows once
    around the line being read, like a text-size step: it never jumps twice */
-const GUR_FACE = { santlipi: '"Sant Lipi"', mukta: '"Mukta Mahee"' };
+const GUR_FACE = { santlipi: '"Sant Lipi"', mukta: '"Mukta Mahee"', riyasti: '"Riyasti Hastlikhat"', puratan: '"Puratan Hastlikhat"' };
 let gfSeq = 0;
 async function switchGurFont() {
   const seq = ++gfSeq, face = GUR_FACE[settings.gurFont];
-  if (face) { try { await document.fonts.load("500 24px " + face, "ੳ"); } catch {} }
+  if (face) { try { await document.fonts.load("500 24px " + face, GUR_ASCII.has(settings.gurFont) ? "a" : "ੳ"); } catch {} }
   if (seq !== gfSeq) return;
   const ref = settleRef();
+  textMode.ascii = GUR_ASCII.has(settings.gurFont);
   applyAppearance();
   relayout(ref.line);
   settle(ref);
@@ -390,6 +391,7 @@ export function applyAppearance() {
   body.classList.toggle("falloff-full", settings.falloff === "full");
   r.classList.toggle("no-vis", !settings.vishraam);               // §1.3 vishraam colours off, in every mode
   GUR_FONTS.forEach(([id]) => r.classList.toggle("gf-" + id, id !== "noto" && settings.gurFont === id));   // §1.7
+  $("cGurFont").textContent = GUR_ASCII.has(settings.gurFont) ? "a" : "ੳ";   // ੳ, in the font's own encoding
   $("cGurFont").setAttribute("aria-label", "Gurbani font: " + (GUR_FONTS.find(f => f[0] === settings.gurFont) || GUR_FONTS[0])[1]);
   const v = $("cVis"); v.setAttribute("aria-pressed", settings.vishraam ? "true" : "false"); v.querySelector("use").setAttribute("href", settings.vishraam ? "#i-vis" : "#i-vis-off");
   body.classList.toggle("falloff-partial", settings.falloff === "partial");
@@ -512,7 +514,7 @@ document.addEventListener("click", e => {
   const fid = cardFolder(b); if (!fid) return;
   const card = b.closest(".fav-card");
   const ui = { progress: t => showFloat(t, null, null, 0), done: t => showFloat(t, null, null, 3500), fail: t => { hideFloat(); toast(t, 4500); } };
-  import("./download.js?v=t42.7").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
+  import("./download.js?v=t42.8").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
 });
 /* the grip lifts its card; the others slide aside as it passes their middle;
    cards are measured once at the lift, so every move is transforms only */

@@ -1149,4 +1149,13 @@ body.audio-loading #playBtn svg,body.audio-loading #cPlay svg{animation:gr-breat
 :root{--gur-font:"Noto Serif Gurmukhi","Noto Sans Gurmukhi",serif}
 :root.gf-santlipi{--gur-font:"Sant Lipi","Noto Sans Gurmukhi",sans-serif}
 :root.gf-mukta{--gur-font:"Mukta Mahee","Noto Sans Gurmukhi",sans-serif}
+/* the hand-written fonts: one weight each, used as drawn; font-display:block
+   so their ASCII text never shows in a Latin fallback while they load */
+@font-face{font-family:"Riyasti Hastlikhat";src:url("vendor/fonts/RiyastiHastlikhat.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:block}
+@font-face{font-family:"Puratan Hastlikhat";src:url("vendor/fonts/PuratanHastlikhat.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:block}
+:root.gf-riyasti{--gur-font:"Riyasti Hastlikhat"}
+:root.gf-puratan{--gur-font:"Puratan Hastlikhat"}
 .qc-gur{font-family:var(--gur-font);font-size:17px;font-weight:500}
+/* five fonts: the choice wraps to two rows rather than squeezing a name */
+#gurFontSeg{flex-wrap:wrap;border-radius:18px;row-gap:2px;max-width:100%}
+#gurFontSeg button{flex:1 0 30%;white-space:nowrap}

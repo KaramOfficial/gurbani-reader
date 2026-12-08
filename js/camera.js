@@ -10,8 +10,8 @@
    G2 shifts by one row when the spoken word's row reaches the section bottom;
    G0 (reset) places without a glide on loads. One glide at a time. */
 
-import { vh, scrollToY, lineHeightPx, lineEl, wordEl, lineTop, stream } from "./stream.js?v=t42.7";
-import { bus } from "./util.js?v=t42.7";
+import { vh, scrollToY, lineHeightPx, lineEl, wordEl, lineTop, stream } from "./stream.js?v=t42.8";
+import { bus } from "./util.js?v=t42.8";
 
 let zoneCache = null;
 export function zone() {

@@ -15,9 +15,10 @@
      scrollTo during a fling fights the fling and the text jumps. Append
      only adds below and runs at once. */
 
-import { getItem, peekItem, nextKey, prevKey, parseKey, itemPlace } from "./data.js?v=t42.7";
-import { esc, paNum, rlog, bus, cleanText } from "./util.js?v=t42.7";
-import { settings, isReview } from "./store.js?v=t42.7";
+import { getItem, peekItem, nextKey, prevKey, parseKey, itemPlace } from "./data.js?v=t42.8";
+import { esc, paNum, rlog, bus, cleanText } from "./util.js?v=t42.8";
+import { toAscii } from "./ascii.js?v=t42.8";
+import { settings, isReview, GUR_ASCII } from "./store.js?v=t42.8";
 
 const MAX_ITEMS = 7;             // §3.3
 const LOAD_AHEAD_SCREENS = 2;    // append/prepend when this close to an edge
@@ -61,7 +62,13 @@ export function scrollByY(dy) { if (Math.abs(dy) >= 0.5) scrollToY(window.scroll
    screen. Such a token may break after an inner ॥, and only when it must
    (§3.4), so no line ever overflows. */
 const numTok = t => /^[॥।੦-੯]+$/.test(t) && /[॥।]./.test(t);
-const numHTML = t => numTok(t) ? esc(t).replace(/([॥।])(?=.)/g, "$1<wbr>") : esc(t);
+const uniHTML = t => numTok(t) ? esc(t).replace(/([॥।])(?=.)/g, "$1<wbr>") : esc(t);
+/* §1.7 with a hand-written font the text is drawn in its ASCII encoding (॥ → ],
+   । → [); textMode flips together with the font, never ahead of it */
+export const textMode = { ascii: GUR_ASCII.has(settings.gurFont) };
+const SUBS = "₀₁₂₃₄₅₆₇₈₉";
+const asciiHTML = t => { const s = esc(toAscii(t)); return numTok(t) ? s.replace(/([\]\[])(?=.)/g, "$1<wbr>") : s.replace(/[₀-₉]+/g, m => `<sub class="sb">${[...m].map(c => SUBS.indexOf(c)).join("")}</sub>`); };
+const numHTML = t => textMode.ascii ? asciiHTML(t) : uniHTML(t);
 const plainSpan = t => `<span class="p${numTok(t) ? " num" : ""}">${numHTML(t)}</span>`;
 function wordHTML(item, li, line) {
   const parts = [];

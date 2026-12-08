@@ -76,17 +76,23 @@ colours off and on, in every mode; off, the word reads in the ink like its
 neighbours (the symbol stays hidden), and the button's dots are struck through. The choice is kept
 on the device and applied before the first paint.
 
-1.7 **Gurbani font:** the reading text is set in one of three open (SIL OFL),
-Unicode Gurmukhi fonts: **Noto Serif Gurmukhi** (the default), **Sant Lipi**
-(Shabad OS, served from `vendor/fonts` with its licence) or **Mukta Mahee**
-(Google Fonts). Chosen in Menu → Display → Gurbani font, or by cycling the
-quick cluster's ੳ button (in the text-size group; the ੳ shows the current
-font). Only the reading text changes; the chrome keeps its own type. The
-choice is kept on the device and applied before the first paint. Fonts that
-readgurbani.com also offers but that are not open (GuruGranthUni,
-AnmolUniBani: "requires express written permission for any internet use";
-Riyasti and Puratan Hastlikhat: no licence, legacy ASCII encoding) are not
-included.
+1.7 **Gurbani font:** the reading text is set in one of five fonts:
+**Noto Serif Gurmukhi** (the default), **Sant Lipi** (Shabad OS, SIL OFL,
+served from `vendor/fonts` with its licence), **Mukta Mahee** (SIL OFL, Google
+Fonts), and the hand-written **Riyasti** and **Puratan Hastlikhat** (from
+readgurbani.com, served from `vendor/fonts`; owner's choice, Dec 8 — the
+files name their makers, Uday Singh Nihung Singh / Tat Khalsa and Kulbir
+Singh Thind, and carry no licence). The hand-written fonts are drawn in the
+legacy ASCII encoding, so with one of them the text is converted
+(`js/ascii.js`, a port of Shabad OS gurmukhi-utils' to_ascii, MIT; it passes
+that library's own 84 conversion tests); the conversion is cached per word.
+Chosen in Menu → Display → Gurbani font, or by cycling the quick cluster's ੳ
+button (in the text-size group; the ੳ shows the current font). A new font is
+loaded first, then the text re-flows once around the line being read. Only the
+reading text changes; the chrome keeps its own type. The choice is kept on
+the device and applied before the first paint. GuruGranthUni and
+AnmolUniBani (readgurbani.com's other two) are not included: their files say
+"requires express written permission for any internet use".
 
 1.4 **Gurmukhi digits** for every Ang number in the UI (ਅੰਗ ੧੬੫).
 
