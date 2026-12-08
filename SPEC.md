@@ -395,6 +395,13 @@ away; on a landscape phone the island rises above the cluster's row). Nothing el
 island on scroll, pause, stop or arrival. The cluster's controls button
 (sliders) brings the bars back and ends lean; leaving full screen does not.
 
+7.11 **Control size follows the screen:** on a touch screen every control
+(top bar, player, quick cluster, island, Ang unit) is scaled by the screen's
+shorter side: 1x at 360 px, growing to at most 1.2x (about 1.14x at 412 px).
+A phone whose display settings report more pixels does not get smaller
+buttons. A mouse-driven screen stays at 1x.
+
+
 ## 8. Sync (optional, Google sign-in)
 
 8.1 One Firestore doc per user, `progress/{uid}`, shared with the Nitnem

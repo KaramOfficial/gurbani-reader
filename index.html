@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- reader-build:t42.3 -->
+<!-- reader-build:t42.4 -->
 <html lang="pa">
 <head>
 <meta charset="utf-8" />
@@ -10,11 +10,12 @@
 <link rel="apple-touch-icon" href="art-192.png" />
 <link rel="manifest" href="manifest.webmanifest" />
 <title>Gurbani Reader</title>
+<script>/* §7.11 controls scale with the screen (touch screens only) */(function(){var r=document.documentElement;function z(){var c=matchMedia("(pointer:coarse)").matches?Math.min(1.2,Math.max(1,Math.min(innerWidth,innerHeight)/360)):1;r.style.setProperty("--cz",c.toFixed(3))}z();addEventListener("resize",z)})();</script>
 <script>try{var ap=localStorage.getItem("gurbani-reader:appearance-v1");if(ap==="night"||ap==="day")document.documentElement.classList.add(ap);var fs=parseInt(localStorage.getItem("gurbani-reader:fontsize-v1"),10);var S=[20,22,24,26,29,32,36,40,44,48];if(fs>=0&&fs<S.length)document.documentElement.style.setProperty("--reader-fs",S[fs]+"px");}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Gurmukhi:wght@400;500;600;700&family=Noto+Serif+Gurmukhi:wght@500;600;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="styles.css?v=t42.3" />
+<link rel="stylesheet" href="styles.css?v=t42.4" />
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -137,6 +138,6 @@
 <div class="pv-toast msg-toast" id="toast" role="status"></div>
 <div class="pv-toast" id="pvPill" role="status"></div>
 
-<script type="module" src="js/main.js?v=t42.3"></script>
+<script type="module" src="js/main.js?v=t42.4"></script>
 </body>
 </html>

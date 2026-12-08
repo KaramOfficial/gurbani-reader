@@ -797,7 +797,7 @@
     /* the unit floats at the very top only when the chrome is
        away (full screen, bars hidden); while the top bar is up
        it tucks in just below it — never on top of it */
-    body:not(.bars-hidden) .ang-unit{top:calc(62px + env(safe-area-inset-top))}
+    body:not(.bars-hidden) .ang-unit{top:calc(26px + 36px * var(--cz) + env(safe-area-inset-top))}
   }
   /* ============ LANDSCAPE: CONTROLS ON THE SIDES (owner, Nov 25) ============
      Portrait keeps the top/bottom chrome at every size. In landscape
@@ -924,7 +924,7 @@
     .qc-sep{width:2px;height:0}
     /* lean full screen shows the island with the cluster (7.10): here the
        cluster's row holds the bottom edge, so the island rises above it */
-    body.bars-hidden.cluster-on .float-pair{bottom:calc(60px + env(safe-area-inset-bottom))}
+    body.bars-hidden.cluster-on .float-pair{bottom:calc(20px + 40px * var(--cz) + env(safe-area-inset-bottom))}
   }
 
 
@@ -932,6 +932,13 @@
    Additions for this build (same visual language as above)
    ====================================================================== */
 [hidden]{display:none !important}
+/* §7.11 one scale for every control: on a touch screen the buttons grow
+   with the screen's shorter side (1x at 360 px, 1.2x at most), so a phone
+   that reports more pixels does not get smaller buttons. --cz is set
+   before first paint (index.html) and on resize; zoom keeps each control's
+   own proportions, and the containers keep their places. */
+:root{--cz:1}
+.topbar .fbtn,.ctrl-row>button,.ctrl-row>.speed-wrap,.quick>*,.float-pair>*,.ang-unit>*{zoom:var(--cz)}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 /* double-tap belongs to the reader (play from this word), never to the
    browser's double-tap zoom; pinch-zoom stays (7.2) */
