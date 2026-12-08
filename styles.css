@@ -524,9 +524,9 @@
     font-family:var(--gur-font);
     /* capped so the longest word in Gurbani (5.9 em, ਨਿਰਗੁਣਿਆਰਿਆ) always
        fits the column: only phones under ~350 px ever see the cap (§3.4) */
-    font-size:min(var(--reader-fs), calc((100vw - 64px) / 6));
+    font-size:min(calc(var(--reader-fs) * var(--gs)), calc((100vw - 64px) / 6 / var(--gw)));
     overflow-wrap:anywhere;
-    line-height:2.05;
+    line-height:calc(2.05em / var(--gs));   /* the same spacing in every font (§1.7) */
     font-weight:500;
     color:var(--ink);
     margin:0;
@@ -550,7 +550,7 @@
      in paragraph/print flow too). Ik Onkar stays the line's first word,
      styled in place, never moved or duplicated. */
   .line.mool{display:block;text-align:center;
-    margin:1.15em 0 1.25em;font-size:calc(min(var(--reader-fs), calc((100vw - 64px) / 6)) * 1.12);line-height:1.9}
+    margin:1.15em 0 1.25em;font-size:calc(min(calc(var(--reader-fs) * var(--gs)), calc((100vw - 64px) / 6 / var(--gw))) * 1.12);line-height:calc(1.9em / var(--gs))}
   .lay-para .line.mool{display:block;text-align:center}
   .line.mool .w:first-child{font-size:1.45em;font-weight:700;color:var(--accent-strong);vertical-align:-.06em;margin-right:.1em}
   /* paragraph mode — print flow (readgurbani-style): panktis run inline and
@@ -1129,7 +1129,7 @@ body.audio-loading #playBtn svg,body.audio-loading #cPlay svg{animation:gr-breat
 .fav-list.rv{gap:8px}
 .rv-card{display:flex;flex-direction:column;border-radius:14px;padding:8px 4px 2px 6px}
 .rv-card > .fav-meta{order:2;padding:0 0 0 7px}
-.rv-card > .line{display:block;text-align:left;font-size:min(calc(var(--reader-fs) * .82), calc((100vw - 64px) / 6));line-height:1.75;padding:2px 7px}
+.rv-card > .line{display:block;text-align:left;font-size:min(calc(var(--reader-fs) * .82 * var(--gs)), calc((100vw - 64px) / 6 / var(--gw)));line-height:calc(1.75em / var(--gs));padding:2px 7px}
 .rv-card > .pbrk{display:none}
 .rv-card .fav-place{font:500 13px/1.3 "Noto Sans Gurmukhi",sans-serif}
 .rv-card .fav-tools button{width:36px;height:36px;min-height:36px}
@@ -1146,16 +1146,22 @@ body.audio-loading #playBtn svg,body.audio-loading #cPlay svg{animation:gr-breat
    Mahee (Google Fonts). Only the reading text and the ੳ sample change;
    the chrome keeps its own type. A face downloads only once chosen. */
 @font-face{font-family:"Sant Lipi";src:url("vendor/fonts/SantLipi-VF.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
-:root{--gur-font:"Noto Serif Gurmukhi","Noto Sans Gurmukhi",serif}
-:root.gf-santlipi{--gur-font:"Sant Lipi","Noto Sans Gurmukhi",sans-serif}
-:root.gf-mukta{--gur-font:"Mukta Mahee","Noto Sans Gurmukhi",sans-serif}
+/* one visual size for every font: --gs brings a font's letters (headline to
+   baseline) to Noto's height at the same text size; --gw is its width per em
+   against Noto, so the longest-word cap (§3.4, 5.9 Noto em) holds in any
+   font. Measured once per font (canvas, letters ਸਕਮਨ / skmn at 100 px):
+   Noto 62 high, 685 wide (ਸਤਿਨਾਮੁ ਕਰਤਾਪੁਰਖੁ); Sant Lipi 59 / 662; Mukta 58 / 690;
+   Riyasti 63 / 781; Puratan 98 / 1065. */
+:root{--gur-font:"Noto Serif Gurmukhi","Noto Sans Gurmukhi",serif;--gs:1;--gw:1}
+:root.gf-santlipi{--gur-font:"Sant Lipi","Noto Sans Gurmukhi",sans-serif;--gs:1.05;--gw:.97}
+:root.gf-mukta{--gur-font:"Mukta Mahee","Noto Sans Gurmukhi",sans-serif;--gs:1.07;--gw:1.01}
 /* the hand-written fonts: one weight each, used as drawn; font-display:block
    so their ASCII text never shows in a Latin fallback while they load */
 @font-face{font-family:"Riyasti Hastlikhat";src:url("vendor/fonts/RiyastiHastlikhat.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:block}
 @font-face{font-family:"Puratan Hastlikhat";src:url("vendor/fonts/PuratanHastlikhat.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:block}
-:root.gf-riyasti{--gur-font:"Riyasti Hastlikhat"}
-:root.gf-puratan{--gur-font:"Puratan Hastlikhat"}
-.qc-gur{font-family:var(--gur-font);font-size:17px;font-weight:500}
+:root.gf-riyasti{--gur-font:"Riyasti Hastlikhat";--gs:.98;--gw:1.14}
+:root.gf-puratan{--gur-font:"Puratan Hastlikhat";--gs:.63;--gw:1.55}
+.qc-gur{font-family:var(--gur-font);font-size:calc(17px * var(--gs));font-weight:500}
 /* five fonts: the choice wraps to two rows rather than squeezing a name */
 #gurFontSeg{flex-wrap:wrap;border-radius:18px;row-gap:2px;max-width:100%}
 #gurFontSeg button{flex:1 0 30%;white-space:nowrap}

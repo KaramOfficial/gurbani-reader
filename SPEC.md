@@ -88,7 +88,12 @@ legacy ASCII encoding, so with one of them the text is converted
 that library's own 84 conversion tests); the conversion is cached per word.
 Chosen in Menu → Display → Gurbani font, or by cycling the quick cluster's ੳ
 button (in the text-size group; the ੳ shows the current font). A new font is
-loaded first, then the text re-flows once around the line being read. Only the
+loaded first, then the text re-flows once around the line being read. Every
+font is drawn at one visual size: a per-font factor brings its letters
+(headline to baseline) to Noto's height at the chosen text size (Puratan's
+letters are ~1.6× Noto's, so it is set at 0.63), and a width factor keeps the
+longest-word cap (3.4) true in that font. Line spacing follows the letters, not
+the font size, so the gap between lines is the same in every font. Only the
 reading text changes; the chrome keeps its own type. The choice is kept on
 the device and applied before the first paint. GuruGranthUni and
 AnmolUniBani (readgurbani.com's other two) are not included: their files say
