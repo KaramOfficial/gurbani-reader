@@ -922,6 +922,9 @@
        is free, and right-anchored it stays clear of the left rail */
     .quick{flex-direction:row;align-items:center}
     .qc-sep{width:2px;height:0}
+    /* lean full screen shows the island with the cluster (7.10): here the
+       cluster's row holds the bottom edge, so the island rises above it */
+    body.bars-hidden.cluster-on .float-pair{bottom:calc(60px + env(safe-area-inset-bottom))}
   }
 
 

@@ -1,14 +1,14 @@
 /* Chrome: bars, taps, quick cluster, Ang unit, player controls, island,
    appearance, font size, media session, wake lock, resize settle. */
 
-import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t42.2";
-import { player } from "./audio.js?v=t42.2";
-import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t42.2";
-import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact } from "./stream.js?v=t42.2";
-import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t42.2";
-import { settings, setSetting, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW } from "./store.js?v=t42.2";
-import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t42.2";
-import * as E from "./engine.js?v=t42.2";
+import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t42.3";
+import { player } from "./audio.js?v=t42.3";
+import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t42.3";
+import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact } from "./stream.js?v=t42.3";
+import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t42.3";
+import { settings, setSetting, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW } from "./store.js?v=t42.3";
+import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t42.3";
+import * as E from "./engine.js?v=t42.3";
 
 const body = document.body;
 const UI_SEL = ".bar, #island, #cluster, #sheet, #popup, #angUnit, #float, #toast, #scrim, .stream-status, #selftest, .fav-tools, .fav-acts, .fav-fold, .fav-pv";
@@ -42,7 +42,8 @@ const BARS_MS = 3000, ISLAND_MS = BARS_MS + 1500;
 let barsHidden = false, barsT = 0;
 /* §7.10 lean full screen: from the moment full screen is entered, a tap
    only raises (or puts away) the quick cluster and nothing else comes up
-   by itself (not on scroll, pause, stop or arrival) until the reader asks
+   by itself (not on scroll, pause, stop or arrival); the island comes and
+   goes with the cluster, so Recenter is one tap away. This lasts until the reader asks
    for the controls back with the cluster's controls button. Leaving full
    screen keeps it lean. One flag, checked where the chrome is raised. */
 let lean = false;
@@ -157,7 +158,7 @@ const outsPending = () => outs().some(([id, o]) => $(id).classList.contains("out
 function settleOuts() { outs().forEach(([id, o]) => { const el = $(id); if (el.classList.contains("out") !== o) el.classList.toggle("out", o); }); }
 export function paintIsland() {
   paintLoop();
-  const on = !lean && islandShown({ calm: !anySurface() && !clusterOn, barsHidden, need: rec.show, hasHead: rec.hasHead, called: islandCalled });
+  const on = lean ? clusterOn && !anySurface() : islandShown({ calm: !anySurface() && !clusterOn, barsHidden, need: rec.show, hasHead: rec.hasHead, called: islandCalled });
   // §9.3 runs on every scroll frame: write only what changed
   const was = body.classList.contains("island-on");
   if (was !== on) body.classList.toggle("island-on", on);
@@ -491,7 +492,7 @@ document.addEventListener("click", e => {
   const fid = cardFolder(b); if (!fid) return;
   const card = b.closest(".fav-card");
   const ui = { progress: t => showFloat(t, null, null, 0), done: t => showFloat(t, null, null, 3500), fail: t => { hideFloat(); toast(t, 4500); } };
-  import("./download.js?v=t42.2").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
+  import("./download.js?v=t42.3").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
 });
 /* the grip lifts its card; the others slide aside as it passes their middle;
    cards are measured once at the lift, so every move is transforms only */

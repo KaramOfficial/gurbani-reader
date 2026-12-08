@@ -390,7 +390,8 @@ A browser without full screen (iPhone Safari) shows neither button.
 
 7.10 **Lean full screen:** once full screen is entered (by any button or by
 reading along), the reader goes lean. A tap only raises or puts away the quick
-cluster (with the Ang unit). Nothing else comes up by itself: no bars or
+cluster, together with the Ang unit and the island (so Recenter is one tap
+away; on a landscape phone the island rises above the cluster's row). Nothing else comes up by itself: no bars or
 island on scroll, pause, stop or arrival. The cluster's controls button
 (sliders) brings the bars back and ends lean; leaving full screen does not.
 
