@@ -1,14 +1,14 @@
 /* Chrome: bars, taps, quick cluster, Ang unit, player controls, island,
    appearance, font size, media session, wake lock, resize settle. */
 
-import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t42.9";
-import { player } from "./audio.js?v=t42.9";
-import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t42.9";
-import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact , textMode } from "./stream.js?v=t42.9";
-import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t42.9";
-import { settings, setSetting, GUR_FONTS, GUR_ASCII, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW } from "./store.js?v=t42.9";
-import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t42.9";
-import * as E from "./engine.js?v=t42.9";
+import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t42.10";
+import { player } from "./audio.js?v=t42.10";
+import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t42.10";
+import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact , textMode } from "./stream.js?v=t42.10";
+import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t42.10";
+import { settings, setSetting, GUR_FONTS, GUR_ASCII, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW } from "./store.js?v=t42.10";
+import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t42.10";
+import * as E from "./engine.js?v=t42.10";
 
 const body = document.body;
 const UI_SEL = ".bar, #island, #cluster, #sheet, #popup, #angUnit, #float, #toast, #scrim, .stream-status, #selftest, .fav-tools, .fav-acts, .fav-fold, .fav-pv";
@@ -288,6 +288,8 @@ $("back5").onclick = () => E.nudge(-5);
 $("fwd5").onclick = () => E.nudge(5);
 $("prevSecBtn").onclick = () => E.skipSection(-1);
 $("nextSecBtn").onclick = () => E.skipSection(1);
+$("cPrevSec").onclick = () => { clusterToggleAt = performance.now(); E.skipSection(-1); armCluster(); };
+$("cNextSec").onclick = () => { clusterToggleAt = performance.now(); E.skipSection(1); armCluster(); };
 $("autoBtn").onclick = () => setSetting("autoScroll", !settings.autoScroll);
 /* §12.6 loop: on the island in place of the save bookmark (a folder needs
    no saving), once the folder's audio has started; the folder's own choice */
@@ -471,7 +473,24 @@ window.addEventListener("resize", () => {
     placeVeils();
   }, 400);
 });
+// §7.12 the shabad jumps join the portrait player whenever the whole button row
+// still fits on one line at the current control size; plain arithmetic on the
+// buttons' widths, so nothing is toggled to find out
+function fitSecBtns() {
+  const row = document.querySelector(".ctrl-row"), avail = row.clientWidth;
+  if (!avail) return;
+  const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
+  let need = 0, n = 0;
+  for (const k of row.children) {
+    if (k.id === "nowPlaying") continue;
+    const w = k.getBoundingClientRect().width;
+    if (w) { need += w; n++; }
+  }
+  if (!$("prevSecBtn").getBoundingClientRect().width) { need += 2 * $("back5").getBoundingClientRect().width; n += 2; }
+  document.documentElement.classList.toggle("sec-fit", need + gap * (n - 1) <= avail);
+}
 function measurePlayer() {
+  fitSecBtns();
   const p = $("player"); const r = p.getBoundingClientRect();
   document.documentElement.style.setProperty("--player-h", Math.round(r.height) + "px");
 }
@@ -514,7 +533,7 @@ document.addEventListener("click", e => {
   const fid = cardFolder(b); if (!fid) return;
   const card = b.closest(".fav-card");
   const ui = { progress: t => showFloat(t, null, null, 0), done: t => showFloat(t, null, null, 3500), fail: t => { hideFloat(); toast(t, 4500); } };
-  import("./download.js?v=t42.9").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
+  import("./download.js?v=t42.10").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
 });
 /* the grip lifts its card; the others slide aside as it passes their middle;
    cards are measured once at the lift, so every move is transforms only */
@@ -668,6 +687,7 @@ export function initUI() {
   setLayout(currentLayout());
   measurePlayer();
   new ResizeObserver(measurePlayer).observe($("player"));
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(measurePlayer);
   setBars(true);
 }
 export { anySurface, hideCluster };

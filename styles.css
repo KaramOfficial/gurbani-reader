@@ -687,11 +687,13 @@
   #loopBtn[aria-pressed="false"] .pg-ico{color:var(--muted)}
   /* the island's jump buttons match its icon buttons */
   #island .jump-ico svg{width:17px;height:17px}
-  /* shabad skip: roomier layouts only — the small portrait
-     player never carries them */
+  /* shabad skip: always on roomy layouts; on a portrait phone only
+     when the row has room for them (ui.js fitSecBtns, §7.12) */
   .sec-btn{display:none}
   @media (min-width:761px){ .sec-btn{display:grid} }
   @media (orientation:landscape) and (max-height:500px){ .sec-btn{display:grid} }
+  /* §7.12 anywhere else they come in when the whole row still fits on one line */
+  :root.sec-fit .sec-btn{display:grid}
   .skip-btn svg{width:23px;height:23px}
   .play-btn{
     width:47px;height:47px;flex:none;border-radius:50%;

@@ -318,9 +318,9 @@ cluster and island away; not at the bars' timer or the next glide); with
 auto-scroll off the bars hide on their 3 s timer; 3 taps = slow preview (4.6).
 The **marking tap** also puts that pankti in Review (12.9): the third tap
 while auto-scroll is on, the second while it is off. During immersive playback one
-tap raises the **quick cluster** (play, speed, text size, search,
+tap raises the **quick cluster** (shabad jumps, play, speed, text size, search,
 Gurbani font, appearance, vishraam colours, fullscreen, bars) for 5 s: separate small orbs (40 px, 6 px
-apart) at the edge, with a little more air between groups (play · speed |
+apart) at the edge, with a little more air between groups (previous shabad · play · next shabad · speed |
 text size · font | search · appearance · vishraam · full screen | bars), a column on phones
 and a row in short landscape. A new quick control is another orb in a group
 (or starts one), at the same size.
@@ -428,6 +428,12 @@ island on scroll, pause, stop or arrival. The cluster's controls button
 shorter side: 1x at 360 px, growing to at most 1.2x (about 1.14x at 412 px).
 A phone whose display settings report more pixels does not get smaller
 buttons. A mouse-driven screen stays at 1x.
+
+7.12 **Shabad jumps in the player:** previous and next shabad sit either
+side of the ±5 s buttons. Wide screens and landscape phones always carry
+them; a portrait phone carries them whenever the whole button row (speed,
+jumps, ±5 s, play, auto-scroll) still fits on one line at its control size
+(7.11), and drops them, never the other buttons, when it does not.
 
 
 ## 8. Sync (optional, Google sign-in)
