@@ -20,8 +20,8 @@
    minute of writes. Every change is also written to IndexedDB (committed per
    transaction); at boot the newer of the two (by revision) wins. */
 
-import { ls, rlog, bus, latinNum, paNum } from "./util.js?v=t42.5";
-import { FONT_SIZES, SPEEDS, SPEEDS_ADV, baniById } from "./config.js?v=t42.5";
+import { ls, rlog, bus, latinNum, paNum } from "./util.js?v=t42.6";
+import { FONT_SIZES, SPEEDS, SPEEDS_ADV, baniById } from "./config.js?v=t42.6";
 
 /* ---------- settings ---------- */
 const raw = k => ls.raw(k);
@@ -45,6 +45,7 @@ function readSettings() {
     speed,
     hlMode: hl === "sentence" || hl === "word" ? hl : "off",
     autoScroll: raw("autoscroll-v1") !== "0",
+    vishraam: raw("vishraam-v1") !== "0",                     // §1.3 colours on unless turned off
     appearance: ap === "day" || ap === "night" ? ap : "auto",
     layoutWide: normLayout(raw("layout-wide-v1")) || "para",
     layoutNarrow: normLayout(raw("layout-narrow-v1")) || "lines",
@@ -58,7 +59,7 @@ function readSettings() {
 }
 const SETTING_KEYS = {
   fontIdx: ["fontsize-v1", v => v], advanced: ["advanced-v1", v => v ? "1" : "0"], speed: ["speed-v1", v => v],
-  hlMode: ["hlmode-v1", v => v], autoScroll: ["autoscroll-v1", v => v ? "1" : "0"], appearance: ["appearance-v1", v => v],
+  hlMode: ["hlmode-v1", v => v], autoScroll: ["autoscroll-v1", v => v ? "1" : "0"], vishraam: ["vishraam-v1", v => v ? "1" : "0"], appearance: ["appearance-v1", v => v],
   layoutWide: ["layout-wide-v1", v => v], layoutNarrow: ["layout-narrow-v1", v => v], paraHead: ["parahead-v1", v => v],
   falloff: ["falloff-v1", v => v], nitnemOpen: ["nitnem-open", v => v ? "1" : "0"], paathsOpen: ["paaths-open", v => v ? "1" : "0"],
   favsOpen: ["favs-open", v => v ? "1" : "0"], favCompact: ["fav-compact", v => v ? "1" : "0"],

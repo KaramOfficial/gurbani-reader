@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- reader-build:t42.5 -->
+<!-- reader-build:t42.6 -->
 <html lang="pa">
 <head>
 <meta charset="utf-8" />
@@ -11,11 +11,12 @@
 <link rel="manifest" href="manifest.webmanifest" />
 <title>Gurbani Reader</title>
 <script>/* §7.11 controls scale with the screen (touch screens only) */(function(){var r=document.documentElement;function z(){var c=matchMedia("(pointer:coarse)").matches?Math.min(1.2,Math.max(1,Math.min(innerWidth,innerHeight)/360)):1;r.style.setProperty("--cz",c.toFixed(3))}z();addEventListener("resize",z)})();</script>
+<script>try{if(localStorage.getItem("gurbani-reader:vishraam-v1")==="0")document.documentElement.classList.add("no-vis");}catch(e){}</script>
 <script>try{var ap=localStorage.getItem("gurbani-reader:appearance-v1");if(ap==="night"||ap==="day")document.documentElement.classList.add(ap);var fs=parseInt(localStorage.getItem("gurbani-reader:fontsize-v1"),10);var S=[20,22,24,26,29,32,36,40,44,48];if(fs>=0&&fs<S.length)document.documentElement.style.setProperty("--reader-fs",S[fs]+"px");}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Gurmukhi:wght@400;500;600;700&family=Noto+Serif+Gurmukhi:wght@500;600;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="styles.css?v=t42.5" />
+<link rel="stylesheet" href="styles.css?v=t42.6" />
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -23,6 +24,8 @@
     <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M20.5 20.5 16 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-sun" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g></symbol>
+    <symbol id="i-vis" viewBox="0 0 24 24"><g fill="currentColor"><circle cx="5" cy="16" r="3.2"/><circle cx="12" cy="12" r="3.2" opacity=".75"/><circle cx="19" cy="8" r="3.2" opacity=".5"/></g></symbol>
+    <symbol id="i-vis-off" viewBox="0 0 24 24"><g fill="currentColor" opacity=".55"><circle cx="5" cy="16" r="3.2"/><circle cx="12" cy="12" r="3.2"/><circle cx="19" cy="8" r="3.2"/></g><path d="M4 4l16 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
     <symbol id="i-auto" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18Z" fill="currentColor"/><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-full" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M16 3h3a2 2 0 0 1 2 2v3"/><path d="M8 21H5a2 2 0 0 1-2-2v-3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></g></symbol>
@@ -115,6 +118,7 @@
   <i class="qc-sep" aria-hidden="true"></i>
   <button class="orb" id="cSearch" aria-label="Search a pankti"><svg><use href="#i-search"/></svg></button>
   <button class="orb" id="cAppearance" aria-label="Appearance"><svg><use href="#i-auto"/></svg></button>
+  <button class="orb" id="cVis" aria-label="Vishraam colours" aria-pressed="true"><svg><use href="#i-vis"/></svg></button>
   <button class="orb" id="cFull" aria-label="Full screen"><svg><use href="#i-full"/></svg></button>
   <i class="qc-sep" aria-hidden="true"></i>
   <button class="orb" id="cBars" aria-label="Show the controls"><svg><use href="#i-sliders"/></svg></button>
@@ -138,6 +142,6 @@
 <div class="pv-toast msg-toast" id="toast" role="status"></div>
 <div class="pv-toast" id="pvPill" role="status"></div>
 
-<script type="module" src="js/main.js?v=t42.5"></script>
+<script type="module" src="js/main.js?v=t42.6"></script>
 </body>
 </html>

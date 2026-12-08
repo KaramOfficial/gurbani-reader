@@ -1135,3 +1135,8 @@ body.audio-loading #playBtn svg,body.audio-loading #cPlay svg{animation:gr-breat
 .rv-card .fav-tools button{width:36px;height:36px;min-height:36px}
 .rv-card .fav-tools svg{width:16px;height:16px}
 .rv-card.playing{border-color:color-mix(in srgb,var(--accent) 55%,var(--hairline))}
+
+/* §1.3 vishraam colours off (the cluster's vishraam button): the word takes
+   the ink like its neighbours, in Day, Auto and Night alike; the spoken or
+   tapped word keeps its own colour. Off, the orb's dots are struck through. */
+:root.no-vis .w:is(.large-pause,.medium-pause,.small-pause):not(.cur,.tap){color:inherit}

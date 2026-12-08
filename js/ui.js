@@ -1,14 +1,14 @@
 /* Chrome: bars, taps, quick cluster, Ang unit, player controls, island,
    appearance, font size, media session, wake lock, resize settle. */
 
-import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t42.5";
-import { player } from "./audio.js?v=t42.5";
-import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t42.5";
-import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact } from "./stream.js?v=t42.5";
-import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t42.5";
-import { settings, setSetting, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW } from "./store.js?v=t42.5";
-import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t42.5";
-import * as E from "./engine.js?v=t42.5";
+import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t42.6";
+import { player } from "./audio.js?v=t42.6";
+import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t42.6";
+import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact } from "./stream.js?v=t42.6";
+import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t42.6";
+import { settings, setSetting, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW } from "./store.js?v=t42.6";
+import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t42.6";
+import * as E from "./engine.js?v=t42.6";
 
 const body = document.body;
 const UI_SEL = ".bar, #island, #cluster, #sheet, #popup, #angUnit, #float, #toast, #scrim, .stream-status, #selftest, .fav-tools, .fav-acts, .fav-fold, .fav-pv";
@@ -375,11 +375,14 @@ export function applyAppearance() {
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.content = getComputedStyle(r).getPropertyValue("--bg").trim() || "#f7f2e9";
   body.classList.toggle("falloff-full", settings.falloff === "full");
+  r.classList.toggle("no-vis", !settings.vishraam);               // §1.3 vishraam colours off, in every mode
+  const v = $("cVis"); v.setAttribute("aria-pressed", settings.vishraam ? "true" : "false"); v.querySelector("use").setAttribute("href", settings.vishraam ? "#i-vis" : "#i-vis-off");
   body.classList.toggle("falloff-partial", settings.falloff === "partial");
   placeVeils();
 }
 function cycleAppearance() { const o = ["day", "auto", "night"]; setSetting("appearance", o[(o.indexOf(settings.appearance) + 1) % 3]); }
 ["appearanceBtn", "cAppearance"].forEach(id => $(id).onclick = () => { cycleAppearance(); armCluster(); });
+$("cVis").onclick = () => { setSetting("vishraam", !settings.vishraam); armCluster(); };
 
 function placeVeils() {
   const z = zone();
@@ -401,7 +404,7 @@ bus.on("setting", (name) => {
   if (name === "speed") { player.setRate(settings.speed); fillSpeed(); }
   if (name === "advanced") fillSpeed();   // §4.5 the speed stays; only the choices change
   if (name === "autoScroll") { paintAuto(); if (settings.autoScroll) { E.app.manualHold = false; trackerReset(); } E.evaluate(); }
-  if (name === "appearance" || name === "falloff") applyAppearance();
+  if (name === "appearance" || name === "falloff" || name === "vishraam") applyAppearance();
   if (name === "paraHead" && stream.layout === "para") { const ref = settleRef(); relayout(ref.line); settle(ref); }
 });
 
@@ -492,7 +495,7 @@ document.addEventListener("click", e => {
   const fid = cardFolder(b); if (!fid) return;
   const card = b.closest(".fav-card");
   const ui = { progress: t => showFloat(t, null, null, 0), done: t => showFloat(t, null, null, 3500), fail: t => { hideFloat(); toast(t, 4500); } };
-  import("./download.js?v=t42.5").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
+  import("./download.js?v=t42.6").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
 });
 /* the grip lifts its card; the others slide aside as it passes their middle;
    cards are measured once at the lift, so every move is transforms only */
