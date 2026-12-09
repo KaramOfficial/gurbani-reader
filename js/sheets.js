@@ -1,16 +1,17 @@
 /* Surfaces (§7.3–7.6): Menu / Library / Search sheet, Go-to-Ang + Paath popups. */
 
-import { $, bus, esc, paNum, latinNum, rlog, cleanText } from "./util.js?v=t42.23";
-import { BANIS, ANG_MAX, ANG_MIN, BUILD } from "./config.js?v=t42.23";
-import { angKey, baniKey, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t42.23";
-import { player, usesMse } from "./audio.js?v=t42.23";
+import { $, bus, esc, paNum, latinNum, rlog, cleanText } from "./util.js?v=t42.24";
+import { BANIS, ANG_MAX, ANG_MIN, BUILD } from "./config.js?v=t42.24";
+import { angKey, baniKey, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t42.24";
+import { player, usesMse } from "./audio.js?v=t42.24";
 import {
   settings, setSetting, getPaaths, addPaath, renamePaath, activeCtx, getHead, headKey, lastFreeCtx, paathById,
   getFavs, favById, addFolder, renameFolder, removeFolder, restoreFolder, removeFav, restoreFav, isReview, REVIEW, GUR_FONTS
-} from "./store.js?v=t42.23";
-import * as E from "./engine.js?v=t42.23";
-import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t42.23";
-import { openSearchPanel, closeSearchPanel } from "./search.js?v=t42.23";
+} from "./store.js?v=t42.24";
+import * as E from "./engine.js?v=t42.24";
+import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t42.24";
+import { openSearchPanel, closeSearchPanel } from "./search.js?v=t42.24";
+import { installKind, promptInstall } from "./install.js?v=t42.24";
 
 const body = document.body;
 
@@ -81,7 +82,23 @@ function navrow(icon, label, note, onClick) {
 }
 
 /* ---------- Menu ---------- */
+const INSTALL_ICO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.6"/><path d="M12 7.5v7"/><path d="M9 11.8l3 3 3-3"/><path d="M10.5 18.6h3"/></svg>';
+/* §11.5 offered first, only while the browser can install it */
+function installRow() {
+  const k = installKind();
+  if (k === "prompt") return navrow(INSTALL_ICO, "Install the app", "Its own icon and window, no browser bar", async () => {
+    const r = await promptInstall();
+    if (r === "accepted") toast("Installing — it will open from your home screen.");
+    renderSheet();
+  });
+  if (k === "ios") return navrow(INSTALL_ICO, "Add to Home Screen", "Opens like an app, full screen", () => {
+    toast("In Safari, tap Share (the square with the arrow), then “Add to Home Screen”.", 7000);
+  });
+  return null;
+}
+bus.on("install", () => { if (panel === "menu" && document.body.classList.contains("sheet-open")) renderSheet(); });
 function renderMenu(b) {
+  const inst = installRow(); if (inst) { inst.classList.add("menu-install"); b.appendChild(inst); }
   b.appendChild(h("h3", {}, "Display"));
   const fs = h("span", { style: "display:flex;gap:4px" });
   fs.appendChild(h("button", { class: "fbtn small", "aria-label": "Smaller text", on: { click: () => stepFont(-1) } }, "A−"));

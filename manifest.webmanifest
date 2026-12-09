@@ -1,14 +1,64 @@
 {
+  "id": "./",
   "name": "Gurbani Reader",
-  "short_name": "Reader",
+  "short_name": "Gurbani",
   "description": "Read and listen to Sri Guru Granth Sahib Ji and Nitnem Banis, with your place kept across devices.",
+  "lang": "pa",
+  "dir": "ltr",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
+  "display_override": [
+    "standalone"
+  ],
+  "orientation": "any",
   "background_color": "#f7f2e9",
   "theme_color": "#f7f2e9",
+  "categories": [
+    "books",
+    "education",
+    "lifestyle"
+  ],
   "icons": [
-    { "src": "art-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "art-512.png", "sizes": "512x512", "type": "image/png" }
+    {
+      "src": "art-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "art-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "art-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "art-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "shot-phone.png",
+      "sizes": "800x1687",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Reading Ang 1 with the audio player"
+    },
+    {
+      "src": "shot-wide.png",
+      "sizes": "800x500",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Reading on a wide screen"
+    }
   ]
 }

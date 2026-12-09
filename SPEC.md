@@ -530,7 +530,7 @@ re-placements stop as soon as the reader's hand moves.
 Book mode (to be rebuilt), screens-on-a-Paath presence and remote stop,
 per-account parked datasets, the in-app log viewer, pixel-exact restore,
 the WebAudio buffer engine and pitch stretcher, the offline service worker.
-`sw.js` remains only to retire workers installed by old builds.
+`sw.js` is now network-only (11.5): it caches nothing.
 
 ## 11. Build & deploy
 
@@ -546,6 +546,19 @@ the Checker repo and commit `reader/` with it.
 11.3 Local development: served from `localhost`, the app reads data from
 `/_gc` — a symlink to a Checker checkout — so data changes can be tried
 before they are pushed.
+
+11.5 Installing: the app is a complete installable web app. The manifest
+gives its name ("Gurbani Reader", "Gurbani" under the icon), id, start and
+scope, standalone display, theme colours, icons (plain and maskable, 192 and
+512) and phone and wide screenshots, so Chrome shows its full install sheet.
+`sw.js` is a network-only worker: pages always come from the network,
+nothing is cached, and on activation it clears caches left by old builds;
+it exists so every browser recognises the app as installable. When the
+browser offers installing (`beforeinstallprompt`, kept by a head script so
+it is never missed), the Menu opens with "Install the app", which brings up
+the browser's own install sheet. On an iPhone or iPad (Safari has no such
+offer) the row is "Add to Home Screen" and explains Share → Add to Home
+Screen. The row is gone once installed and inside the installed app.
 
 11.4 Self-check: open the app with `?selftest` to run the built-in checks.
 Each is named by the rule it guards: 1.3, 1.5, 2.1, 3.3, 3.4, 4.1 (audio
