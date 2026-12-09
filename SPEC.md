@@ -493,6 +493,10 @@ been still for 160 ms. The one exception is prepending when the reader is
 within a quarter screen of the top. A resize that only changes the height (a
 phone's address bar sliding, the keyboard) re-places nothing. A width or
 layout change keeps the line the reader sees at the top of the reading zone.
+That line is the one read when the page last came to rest, before the resize:
+by the time a rotation is reported the lines have already re-wrapped, so a
+place read then would be another line (rotating there and back returns to
+the same pankti).
 It keeps the spoken line only when the page is following the audio. Delayed
 re-placements stop as soon as the reader's hand moves.
 

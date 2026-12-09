@@ -1,14 +1,14 @@
 /* Chrome: bars, taps, quick cluster, Ang unit, player controls, island,
    appearance, font size, media session, wake lock, resize settle. */
 
-import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t42.12";
-import { player } from "./audio.js?v=t42.12";
-import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t42.12";
-import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact , textMode } from "./stream.js?v=t42.12";
-import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t42.12";
-import { settings, setSetting, GUR_FONTS, GUR_ASCII, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW } from "./store.js?v=t42.12";
-import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t42.12";
-import * as E from "./engine.js?v=t42.12";
+import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t42.13";
+import { player } from "./audio.js?v=t42.13";
+import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t42.13";
+import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact , textMode } from "./stream.js?v=t42.13";
+import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t42.13";
+import { settings, setSetting, GUR_FONTS, GUR_ASCII, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW } from "./store.js?v=t42.13";
+import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t42.13";
+import * as E from "./engine.js?v=t42.13";
 
 const body = document.body;
 const UI_SEL = ".bar, #island, #cluster, #sheet, #popup, #angUnit, #float, #toast, #scrim, .stream-status, #selftest, .fav-tools, .fav-acts, .fav-fold, .fav-pv";
@@ -256,7 +256,7 @@ async function toReview(key, idx) {
   const r = await E.addReview(key, idx).catch(() => null);
   if (!r) return;
   const card = lineEl(key, idx); if (card) { card.classList.remove("marked"); void card.offsetWidth; card.classList.add("marked"); setTimeout(() => card.classList.remove("marked"), 1200); }
-  const peek = () => import("./sheets.js?v=t42.12").then(m => m.openFolderPeek(REVIEW, r.e.id));
+  const peek = () => import("./sheets.js?v=t42.13").then(m => m.openFolderPeek(REVIEW, r.e.id));
   if (r.dup) { showFloat("Already in Review", peek, "Open", 4000); return; }
   showFloat("Added to Review", () => removeFav(REVIEW, r.e.id), "Undo", 6000, peek);
 }
@@ -452,7 +452,18 @@ function settle(ref) {
   };
   place(); setTimeout(place, 300); setTimeout(place, 900);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => setTimeout(place, 20));
+  clearTimeout(settledT); settledT = setTimeout(() => { resizing = false; stillRef = settleRef(); }, 1100);
 }
+/* §9.5 the place a rotation keeps is the one read while the page stood still
+   before it: by the first resize event the browser has already re-wrapped the
+   lines at the new width, so a place read then is some other line. It is
+   noted each time scrolling comes to rest (one lookup, never per frame), and
+   not while a resize is being settled. */
+let stillRef = null, stillT = 0, settledT = 0, resizing = false;
+window.addEventListener("scroll", () => {
+  clearTimeout(stillT);
+  stillT = setTimeout(() => { if (!resizing) stillRef = settleRef(); }, 180);
+}, { passive: true });
 let resizeT = 0, resizeRef = null, lastW = window.innerWidth, lastH = window.innerHeight;
 let resizeLite = 0;
 window.addEventListener("resize", () => {
@@ -462,7 +473,7 @@ window.addEventListener("resize", () => {
     clearTimeout(resizeLite); resizeLite = setTimeout(() => { lastH = window.innerHeight; measurePlayer(); placeVeils(); }, 200);
     return;
   }
-  if (!resizeRef) { resizeRef = settleRef(); stopGlide(); E.cancelLanding(); }
+  if (!resizeRef) { resizeRef = E.following() || !stillRef || !stillRef.line ? settleRef() : stillRef; resizing = true; clearTimeout(stillT); stopGlide(); E.cancelLanding(); }
   clearTimeout(resizeT);
   resizeT = setTimeout(() => {
     const ref = resizeRef; resizeRef = null;
@@ -537,7 +548,7 @@ document.addEventListener("click", e => {
   const fid = cardFolder(b); if (!fid) return;
   const card = b.closest(".fav-card");
   const ui = { progress: t => showFloat(t, null, null, 0), done: t => showFloat(t, null, null, 3500), fail: t => { hideFloat(); toast(t, 4500); } };
-  import("./download.js?v=t42.12").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
+  import("./download.js?v=t42.13").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
 });
 /* the grip lifts its card; the others slide aside as it passes their middle;
    cards are measured once at the lift, so every move is transforms only */
