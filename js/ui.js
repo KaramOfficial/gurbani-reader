@@ -1,14 +1,14 @@
 /* Chrome: bars, taps, quick cluster, Ang unit, player controls, island,
    appearance, font size, media session, wake lock, resize settle. */
 
-import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t42.16";
-import { player } from "./audio.js?v=t42.16";
-import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t42.16";
-import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact , textMode } from "./stream.js?v=t42.16";
-import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t42.16";
-import { settings, setSetting, GUR_FONTS, GUR_ASCII, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW } from "./store.js?v=t42.16";
-import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t42.16";
-import * as E from "./engine.js?v=t42.16";
+import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t42.17";
+import { player } from "./audio.js?v=t42.17";
+import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t42.17";
+import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact , textMode } from "./stream.js?v=t42.17";
+import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t42.17";
+import { settings, setSetting, GUR_FONTS, GUR_ASCII, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW } from "./store.js?v=t42.17";
+import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t42.17";
+import * as E from "./engine.js?v=t42.17";
 
 const body = document.body;
 const UI_SEL = ".bar, #island, #cluster, #sheet, #popup, #angUnit, #float, #toast, #scrim, .stream-status, #selftest, .fav-tools, .fav-acts, .fav-fold, .fav-pv";
@@ -256,7 +256,7 @@ async function toReview(key, idx, wi) {
   const r = await E.addReview(key, idx, wi).catch(() => null);
   if (!r) return;
   const card = lineEl(key, idx); if (card) { card.classList.remove("marked"); void card.offsetWidth; card.classList.add("marked"); setTimeout(() => card.classList.remove("marked"), 1200); }
-  const peek = () => import("./sheets.js?v=t42.16").then(m => m.openFolderPeek(REVIEW, r.e.id));
+  const peek = () => import("./sheets.js?v=t42.17").then(m => m.openFolderPeek(REVIEW, r.e.id));
   if (r.dup) { showFloat("Already in Review", peek, "Open", 4000); return; }
   showFloat("Added to Review", () => removeFav(REVIEW, r.e.id), "Undo", 6000, peek);
 }
@@ -383,6 +383,27 @@ export function stepFont(d) {
    around the line being read, like a text-size step: it never jumps twice */
 const GUR_FACE = { santlipi: '"Sant Lipi"', mukta: '"Mukta Mahee"', riyasti: '"Riyasti Hastlikhat"', puratan: '"Puratan Hastlikhat"' };
 let gfSeq = 0;
+/* §1.5 fit ੴ to the font: its ink height against the font's own letter
+   height picks the Mool Mantar size; whatever then rises above the line's
+   own room becomes padding above the line (in em, so every text size fits) */
+let ikCtx = null;
+function fitIk() {
+  const root = document.documentElement, cs = getComputedStyle(root);
+  const fam = cs.getPropertyValue("--gur-font").trim() || '"Noto Serif Gurmukhi"';
+  const gs = parseFloat(cs.getPropertyValue("--gs")) || 1;
+  const ascii = GUR_ASCII.has(settings.gurFont);
+  ikCtx = ikCtx || document.createElement("canvas").getContext("2d");
+  ikCtx.font = "600 100px " + fam;
+  const ik = ikCtx.measureText(ascii ? "<>" : "ੴ"), ref = ikCtx.measureText(ascii ? "k" : "ਕ");
+  const A = ik.actualBoundingBoxAscent, fA = ik.fontBoundingBoxAscent, fD = ik.fontBoundingBoxDescent, la = ref.actualBoundingBoxAscent;
+  if (!(A > 0 && la > 0 && fA > 0)) return;
+  const s = Math.min(1.3, Math.max(1.15, 1.93 * la / A));          // Noto's ੴ at 1.3x is ~1.93 letter heights tall
+  const room = (2.05 / gs * 100 - (fA + fD)) / 2 + fA;           // baseline to the top of a line's box
+  const pad = k => Math.max(0, k * A - room + (k * A > room ? 12 : 0)) / 100;
+  root.style.setProperty("--ik-s", s.toFixed(3));
+  root.style.setProperty("--ik-pad", pad(s).toFixed(3) + "em");
+  root.style.setProperty("--ik-pad1", pad(1).toFixed(3) + "em");
+}
 async function switchGurFont() {
   const seq = ++gfSeq, face = GUR_FACE[settings.gurFont];
   if (face) { try { await document.fonts.load("500 24px " + face, GUR_ASCII.has(settings.gurFont) ? "a" : "ੳ"); } catch {} }
@@ -390,6 +411,7 @@ async function switchGurFont() {
   const ref = settleRef();
   textMode.ascii = GUR_ASCII.has(settings.gurFont);
   applyAppearance();
+  fitIk();
   relayout(ref.line);
   settle(ref);
 }
@@ -558,7 +580,7 @@ document.addEventListener("click", e => {
   const fid = cardFolder(b); if (!fid) return;
   const card = b.closest(".fav-card");
   const ui = { progress: t => showFloat(t, null, null, 0), done: t => showFloat(t, null, null, 3500), fail: t => { hideFloat(); toast(t, 4500); } };
-  import("./download.js?v=t42.16").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
+  import("./download.js?v=t42.17").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
 });
 /* the grip lifts its card; the others slide aside as it passes their middle;
    cards are measured once at the lift, so every move is transforms only */
@@ -713,6 +735,9 @@ export function initUI() {
   measurePlayer();
   new ResizeObserver(measurePlayer).observe($("player"));
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(measurePlayer);
+  fitIk();
+  const face = GUR_FACE[settings.gurFont] || '"Noto Serif Gurmukhi"';
+  if (document.fonts) document.fonts.load("600 24px " + face, GUR_ASCII.has(settings.gurFont) ? "<>k" : "ੴਕ").then(fitIk).catch(() => {});
   setBars(true);
 }
 export { anySurface, hideCluster };

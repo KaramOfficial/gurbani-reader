@@ -15,10 +15,10 @@
      scrollTo during a fling fights the fling and the text jumps. Append
      only adds below and runs at once. */
 
-import { getItem, peekItem, nextKey, prevKey, parseKey, itemPlace } from "./data.js?v=t42.16";
-import { esc, paNum, rlog, bus, cleanText } from "./util.js?v=t42.16";
-import { toAscii } from "./ascii.js?v=t42.16";
-import { settings, isReview, GUR_ASCII } from "./store.js?v=t42.16";
+import { getItem, peekItem, nextKey, prevKey, parseKey, itemPlace } from "./data.js?v=t42.17";
+import { esc, paNum, rlog, bus, cleanText } from "./util.js?v=t42.17";
+import { toAscii } from "./ascii.js?v=t42.17";
+import { settings, isReview, GUR_ASCII } from "./store.js?v=t42.17";
 
 const MAX_ITEMS = 7;             // §3.3
 const LOAD_AHEAD_SCREENS = 2;    // append/prepend when this close to an edge
@@ -69,10 +69,8 @@ export const textMode = { ascii: GUR_ASCII.has(settings.gurFont) };
 const SUBS = "₀₁₂₃₄₅₆₇₈₉";
 const asciiHTML = t => { const s = esc(toAscii(t)); return numTok(t) ? s.replace(/([\]\[])(?=.)/g, "$1<wbr>") : s.replace(/[₀-₉]+/g, m => `<sub class="sb">${[...m].map(c => SUBS.indexOf(c)).join("")}</sub>`); };
 const numHTML = t => textMode.ascii ? asciiHTML(t) : uniHTML(t);
-/* §1.5 ੴ is always the Unicode glyph in Noto Serif, in every Gurbani font
-   (an ASCII font's own Ik Onkar is a different drawing, and some overrun) */
-const IK = '<span class="ik">ੴ</span>';
-const tokHTML = t => t === "ੴ" ? IK : numHTML(t);
+/* §1.5 ੴ in the reader's own Gurbani font, wrapped so it can be fitted */
+const tokHTML = t => t === "ੴ" ? `<span class="ik">${numHTML(t)}</span>` : numHTML(t);
 const plainSpan = t => `<span class="p${numTok(t) ? " num" : ""}">${tokHTML(t)}</span>`;
 function wordHTML(item, li, line) {
   const parts = [];
@@ -167,6 +165,7 @@ function sectionHTML(item, first) {
     if (l.groupStart && l.groupTitle && item.kind === "bani") h += `<div class="section-head"><h2>${esc(l.groupTitle)}</h2></div>`;
     let cls = "line";
     if (l.mool) cls += " mool";
+    else if (l.text.charAt(0) === "ੴ") cls += " ikl";
     if (l.hdr && flow) cls += ownHead ? " hdr own" : " hdr";
     h += `<p class="${cls}" data-i="${i}">${wordHTML(item, i, l)}</p>`;
     if (flow) h += brk[i] ? `<span class="pbrk"></span>` : " ";
