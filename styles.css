@@ -17,6 +17,7 @@
     --accent:#9c6200;
     --accent-strong:#7e4e00;
     --accent-soft:rgba(156,98,0,.15);
+    --on-accent:#fff;
     --line-hl:rgba(156,98,0,.06);
     --hairline:rgba(74,56,28,.13);
     --bar-bg:rgba(255,253,247,.92);
@@ -35,6 +36,7 @@
       --accent:#e6a94e;
       --accent-strong:#f0bc6d;
       --accent-soft:rgba(230,169,78,.20);
+      --on-accent:#1c1406;
       --line-hl:rgba(230,169,78,.09);
       --hairline:rgba(238,227,205,.14);
       --bar-bg:rgba(28,23,16,.9);
@@ -54,6 +56,7 @@
     --accent:#8a5600;
     --accent-strong:#6f4500;
     --accent-soft:rgba(138,86,0,.13);
+    --on-accent:#fff;
     --line-hl:rgba(138,86,0,.07);
     --hairline:rgba(74,56,28,.22);
     --bar-bg:rgba(255,255,255,.95);
@@ -75,6 +78,7 @@
     --accent:#826226;
     --accent-strong:#997431;
     --accent-soft:rgba(153,116,49,.16);
+    --on-accent:#000;
     --line-hl:rgba(153,116,49,.07);
     --hairline:rgba(220,205,170,.10);
     --bar-bg:rgba(0,0,0,.94);
@@ -156,13 +160,12 @@
   .sheet .fbtn{background:var(--bg)}
   .seg{display:flex;background:var(--bg);border:1px solid var(--hairline);border-radius:999px;padding:3px;gap:2px;flex:none}
   .seg button{border:0;background:transparent;padding:6px 9px;border-radius:999px;font:600 12px/1 "Inter",sans-serif;color:var(--muted);cursor:pointer}
-  .seg button.active{background:var(--accent);color:#fff}
+  .seg button.active{background:var(--accent);color:var(--on-accent)}
   .seg button:disabled{opacity:.38;cursor:default}
   #layoutSeg{display:grid;grid-template-columns:1fr 1fr;border-radius:16px}
   #layoutSeg button{padding:8px 9px}
   
   
-  @media (prefers-color-scheme: dark){.seg button.active{color:#1c1406}}
   .menu-navrow{display:flex;align-items:center;gap:11px;width:100%;margin-top:10px;padding:10px 12px;border:1px solid var(--hairline);border-radius:14px;background:var(--bg);color:var(--ink);cursor:pointer;text-align:left}
   .menu-navrow svg{width:21px;height:21px;flex:none;color:var(--accent-strong)}
   .menu-navrow-text{flex:1;min-width:0;display:flex;flex-direction:column}
@@ -228,7 +231,7 @@
     width:46px;flex:none;border-radius:14px;border:1px solid var(--hairline);
     background:var(--paper);color:var(--ink-soft);display:grid;place-items:center;cursor:pointer;
   }
-  .search-mic.listening{background:var(--accent);border-color:var(--accent);color:var(--paper);animation:micPulse 1.2s ease-in-out infinite}
+  .search-mic.listening{background:var(--accent);border-color:var(--accent);color:var(--on-accent);animation:micPulse 1.2s ease-in-out infinite}
   @keyframes micPulse{50%{transform:scale(1.07)}}
   .search-status{font-size:13px;color:var(--muted);margin:4px 2px 8px;min-height:17px}
   .search-results{display:flex;flex-direction:column;gap:8px}
@@ -261,9 +264,8 @@
     border:1px solid var(--hairline);background:var(--paper);font-size:16px;min-height:44px;
   }
   .ang-go{
-    padding:10px 20px;border-radius:12px;background:var(--accent);color:#fff;font-weight:700;min-height:44px;
+    padding:10px 20px;border-radius:12px;background:var(--accent);color:var(--on-accent);font-weight:700;min-height:44px;
   }
-  @media (prefers-color-scheme: dark){.ang-go{color:#1c1406}}
   .ang-hint{font-size:12.5px;color:var(--muted);margin:9px 0 0}
   /* ---------- ang switcher popup + nitnem expander ---------- */
   .pop-scrim{
@@ -617,8 +619,7 @@
   }
   @keyframes spin{to{transform:rotate(360deg)}}
   @media (prefers-reduced-motion: reduce){ .spinner{animation-duration:2.4s} }
-  .retry-btn{margin-top:16px;padding:10px 22px;border-radius:999px;background:var(--accent);color:#fff;font-weight:700;min-height:44px}
-  @media (prefers-color-scheme: dark){.retry-btn{color:#1c1406}}
+  .retry-btn{margin-top:16px;padding:10px 22px;border-radius:999px;background:var(--accent);color:var(--on-accent);font-weight:700;min-height:44px}
 
   /* ---------- bottom audio bar ---------- */
   .player{
@@ -706,12 +707,11 @@
   .skip-btn svg{width:23px;height:23px}
   .play-btn{
     width:47px;height:47px;flex:none;border-radius:50%;
-    background:var(--accent);color:#fff;display:grid;place-items:center;
+    background:var(--accent);color:var(--on-accent);display:grid;place-items:center;
     box-shadow:0 3px 10px rgba(120,70,0,.30);
   }
   .play-btn:active{transform:scale(.95)}
   .play-btn svg{width:21px;height:21px}
-  @media (prefers-color-scheme: dark){.play-btn{color:#1c1406}}
   .speed-wrap{flex:none;display:flex;align-items:center;margin-right:auto}
   .speed-wrap select{
     -webkit-appearance:none;appearance:none;
@@ -1002,7 +1002,7 @@ svg{display:block}
 .p{white-space:nowrap}
 .w.num,.p.num{white-space:normal}
 .stream-status{text-align:center;padding:70px 16px;color:var(--muted);font-size:14.5px;line-height:1.7}
-.stream-status .btn,.stream-status button{margin-top:16px;padding:10px 22px;border-radius:999px;background:var(--accent);color:#fff;font-weight:700;min-height:44px}
+.stream-status .btn,.stream-status button{margin-top:16px;padding:10px 22px;border-radius:999px;background:var(--accent);color:var(--on-accent);font-weight:700;min-height:44px}
 
 /* Ang unit: tucked under the strip in every layout where the strip is on top */
 .ang-unit{z-index:45}
@@ -1034,7 +1034,7 @@ body.bars-hidden .float-pair,body.bars-hidden.cluster-on .float-pair{bottom:calc
 #float.on{pointer-events:auto}
 #float>span{flex:1 1 auto;min-width:0;line-height:1.3}
 #float>button{flex:none;white-space:nowrap}
-#float .btn{border-radius:999px;background:var(--accent);color:#fff;font-weight:700;font-size:13px;padding:7px 16px;min-height:32px}
+#float .btn{border-radius:999px;background:var(--accent);color:var(--on-accent);font-weight:700;font-size:13px;padding:7px 16px;min-height:32px}
 :root.night #float .btn{background:var(--accent-soft);color:var(--accent-strong)}
 #float .ib{width:28px;height:28px;min-height:28px;min-width:28px;border-radius:50%;display:grid;place-items:center;color:var(--muted)}
 #float .ib svg{width:14px;height:14px}

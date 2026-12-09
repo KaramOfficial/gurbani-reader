@@ -412,7 +412,11 @@ where each pankti lives; a hit opens it as free reading. The matcher files
 in `vendor/` are never edited.
 
 7.7 **Appearance:** Day / Auto / Night. Night is true black, the ink
-washed down to the least light that still reads. **Dim outside focus**
+washed down to the least light that still reads. Text and icons standing on
+the gold (the chosen option, Play, Go, Retry, a notice's button) take the
+colour that theme gives them: white on the deep gold of the light themes,
+near-black on the light gold of dark Auto, black at Night. It follows the
+theme in use, not the phone's own light/dark setting. **Dim outside focus**
 (Night only): Off (the default), Partial (a veil below the focus band) or
 Full (the same veil above the band too, as deep). Vishraams at night have
 no hues of their own: they are **shades of the ink**, gentle steps of ~3 L*
