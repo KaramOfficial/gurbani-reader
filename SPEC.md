@@ -658,8 +658,10 @@ auto-scroll off), judged when the taps begin, before their own play; the
 tap's own play / preview happens as
 always. The pankti goes in as one line (a pankti tapped inside a folder goes
 in as its source line; Review's own lines are not added again), at the end,
-once only: a pankti already there gives "Already in Review" (Open, the folder peek 12.10) and
-stays where it is. A new one pulses softly and gives "Added to Review"
+once only: a pankti already there stays where it is and gives "Already in
+Review" with Remove (then "Removed from Review" with Undo), so a pankti
+marked by mistake can still be taken out after the first Undo has gone;
+tapping the notice's text opens the folder peek (12.10). A new one pulses softly and gives "Added to Review"
 with Undo. The entry keeps the word that was tapped (its word index, synced
 with the entry); Review colours that word in the theme's heading gold, in the
 reader and in the folder peek (12.10).
