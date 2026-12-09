@@ -549,10 +549,11 @@
      alone, centred, with air around it — never inline with the flow,
      in paragraph/print flow too). Ik Onkar stays the line's first word,
      styled in place, never moved or duplicated. */
-  .line.mool{display:block;text-align:center;
-    margin:1.15em 0 1.25em;font-size:calc(min(calc(var(--reader-fs) * var(--gs)), calc((100vw - 64px) / 6 / var(--gw))) * 1.12);line-height:calc(1.9em / var(--gs))}
+  .line.mool{display:block;text-align:center;margin:1.15em 0 1.25em;font-weight:600}
   .lay-para .line.mool{display:block;text-align:center}
-  .line.mool .w:first-child{font-size:1.45em;font-weight:700;color:var(--accent-strong);vertical-align:-.06em;margin-right:.1em}
+  /* §1.5 the whole mantar in the theme's heading gold, at the reading size;
+     a word being read or tapped still shows as such */
+  .line.mool .w:not(.cur):not(.tap){color:var(--accent-strong)}
   /* paragraph mode — print flow (readgurbani-style): panktis run inline and
      wrap at the column edge instead of stacking; .pbrk spacers open the
      paragraph gaps; every wash (lite / current / sentence / focus) paints
@@ -974,8 +975,11 @@ svg{display:block}
 .item > .book-head + .section{margin-top:34px}
 .section-head{margin:26px 0 6px}
 .lay-lines .line{display:block}
-.line.mool .w:first-child{display:inline-block}
-.lay-para .line.mool .w:first-child,.lay-print .line.mool .w:first-child{display:inline}
+/* §1.5 Ik Onkar: Noto Serif's glyph in every font, sized against Noto (so a
+   font's size factor never shrinks or swells it); in the Mool Mantar a third
+   larger, held to the line's height so it never pushes or overlaps a line */
+.ik{font-family:"Noto Serif Gurmukhi",serif;font-weight:600;font-size:calc(1em / var(--gs))}
+.line.mool .ik{display:inline-block;font-size:calc(1.3em / var(--gs));line-height:1;vertical-align:-.05em;margin-right:.08em}
 .line.mark{background:color-mix(in srgb, var(--accent) 10%, transparent);box-shadow:0 0 0 5px color-mix(in srgb, var(--accent) 10%, transparent);border-radius:8px}
 .lay-para .line.mark,.lay-print .line.mark{box-shadow:none}
 .line.flash{animation:lineflash 1.6s ease}

@@ -101,7 +101,13 @@ AnmolUniBani (readgurbani.com's other two) are not included: their files say
 
 1.4 **Gurmukhi digits** for every Ang number in the UI (ਅੰਗ ੧੬੫).
 
-1.5 The Mool Mantar pankti (ੴ … ਗੁਰਪ੍ਰਸਾਦਿ ॥) is set as a display line.
+1.5 The Mool Mantar pankti (ੴ … ਗੁਰਪ੍ਰਸਾਦਿ ॥) is set as a display line: its
+own centred line with air above and below (in every layout), at the reading
+size, the whole mantar in the theme's heading gold. ੴ, wherever it occurs, is
+always Noto Serif's glyph (an ASCII font's own drawing differs and can
+overrun), sized against Noto; in the Mool Mantar it is a third larger but
+held to the line's height, so it never pushes or overlaps a line. It stays
+the line's first word, styled in place.
 A header pankti is a section start. The dataset has no header flag, so a
 header is recognised by its words:
 - ਮਹਲਾ followed by a numeral (ਗਉੜੀ ਮਹਲਾ ੧ ॥, ਮਹਲਾ ਪਹਿਲਾ ੧, the long Vaar titles).

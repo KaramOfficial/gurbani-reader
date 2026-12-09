@@ -15,10 +15,10 @@
      scrollTo during a fling fights the fling and the text jumps. Append
      only adds below and runs at once. */
 
-import { getItem, peekItem, nextKey, prevKey, parseKey, itemPlace } from "./data.js?v=t42.15";
-import { esc, paNum, rlog, bus, cleanText } from "./util.js?v=t42.15";
-import { toAscii } from "./ascii.js?v=t42.15";
-import { settings, isReview, GUR_ASCII } from "./store.js?v=t42.15";
+import { getItem, peekItem, nextKey, prevKey, parseKey, itemPlace } from "./data.js?v=t42.16";
+import { esc, paNum, rlog, bus, cleanText } from "./util.js?v=t42.16";
+import { toAscii } from "./ascii.js?v=t42.16";
+import { settings, isReview, GUR_ASCII } from "./store.js?v=t42.16";
 
 const MAX_ITEMS = 7;             // §3.3
 const LOAD_AHEAD_SCREENS = 2;    // append/prepend when this close to an edge
@@ -69,7 +69,11 @@ export const textMode = { ascii: GUR_ASCII.has(settings.gurFont) };
 const SUBS = "₀₁₂₃₄₅₆₇₈₉";
 const asciiHTML = t => { const s = esc(toAscii(t)); return numTok(t) ? s.replace(/([\]\[])(?=.)/g, "$1<wbr>") : s.replace(/[₀-₉]+/g, m => `<sub class="sb">${[...m].map(c => SUBS.indexOf(c)).join("")}</sub>`); };
 const numHTML = t => textMode.ascii ? asciiHTML(t) : uniHTML(t);
-const plainSpan = t => `<span class="p${numTok(t) ? " num" : ""}">${numHTML(t)}</span>`;
+/* §1.5 ੴ is always the Unicode glyph in Noto Serif, in every Gurbani font
+   (an ASCII font's own Ik Onkar is a different drawing, and some overrun) */
+const IK = '<span class="ik">ੴ</span>';
+const tokHTML = t => t === "ੴ" ? IK : numHTML(t);
+const plainSpan = t => `<span class="p${numTok(t) ? " num" : ""}">${tokHTML(t)}</span>`;
 function wordHTML(item, li, line) {
   const parts = [];
   const W = line.words;
@@ -83,7 +87,7 @@ function wordHTML(item, li, line) {
       disp = tok.slice(0, -1);
     }
     if (line.mw === wi) cls += " mw";                // §12.9 the word tapped when it went into Review
-    return `<span class="${cls}${numTok(disp) ? " num" : ""}" data-w="${wi}">${numHTML(disp)}</span>`;
+    return `<span class="${cls}${numTok(disp) ? " num" : ""}" data-w="${wi}">${tokHTML(disp)}</span>`;
   };
   if (W.length) {
     // timed words may or may not carry the vishraam mark: compare bare
