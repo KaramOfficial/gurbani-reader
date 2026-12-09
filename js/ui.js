@@ -1,14 +1,14 @@
 /* Chrome: bars, taps, quick cluster, Ang unit, player controls, island,
    appearance, font size, media session, wake lock, resize settle. */
 
-import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t42.21";
-import { player } from "./audio.js?v=t42.21";
-import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t42.21";
-import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact , textMode } from "./stream.js?v=t42.21";
-import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t42.21";
-import { settings, setSetting, GUR_FONTS, GUR_ASCII, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW } from "./store.js?v=t42.21";
-import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t42.21";
-import * as E from "./engine.js?v=t42.21";
+import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t42.22";
+import { player } from "./audio.js?v=t42.22";
+import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t42.22";
+import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact , textMode } from "./stream.js?v=t42.22";
+import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t42.22";
+import { settings, setSetting, GUR_FONTS, GUR_ASCII, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW } from "./store.js?v=t42.22";
+import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t42.22";
+import * as E from "./engine.js?v=t42.22";
 
 const body = document.body;
 const UI_SEL = ".bar, #island, #cluster, #sheet, #popup, #angUnit, #float, #toast, #scrim, .stream-status, #selftest, .fav-tools, .fav-acts, .fav-fold, .fav-pv";
@@ -261,7 +261,7 @@ async function toReview(key, idx, wi) {
   const r = await E.addReview(key, idx, wi).catch(() => null);
   if (!r) return;
   const card = lineEl(key, idx); if (card) { card.classList.remove("marked"); void card.offsetWidth; card.classList.add("marked"); setTimeout(() => card.classList.remove("marked"), 1200); }
-  const peek = () => import("./sheets.js?v=t42.21").then(m => m.openFolderPeek(REVIEW, r.e.id));
+  const peek = () => import("./sheets.js?v=t42.22").then(m => m.openFolderPeek(REVIEW, r.e.id));
   /* §12.9 marking it again is the way back once Undo has gone: the notice
      offers Remove (itself undoable); its text opens the peek */
   if (r.dup) {
@@ -407,15 +407,18 @@ function fitIk() {
   const ascii = GUR_ASCII.has(settings.gurFont);
   ikCtx = ikCtx || document.createElement("canvas").getContext("2d");
   ikCtx.font = "600 100px " + fam;
-  const ik = ikCtx.measureText(ascii ? "<>" : "ੴ"), ref = ikCtx.measureText(ascii ? "k" : "ਕ");
-  const A = ik.actualBoundingBoxAscent, fA = ik.fontBoundingBoxAscent, fD = ik.fontBoundingBoxDescent, la = ref.actualBoundingBoxAscent;
-  if (!(A > 0 && la > 0 && fA > 0)) return;
-  const s = Math.min(1.3, Math.max(1.15, 1.93 * la / A));          // Noto's ੴ at 1.3x is ~1.93 letter heights tall
+  // an ASCII font draws ੴ as two glyphs: "<" the ੧ਓ body, ">" the loop over it
+  const ik = ikCtx.measureText(ascii ? "<>" : "ੴ"), body = ikCtx.measureText(ascii ? "<" : "ੴ"), ref = ikCtx.measureText(ascii ? "k" : "ਕ");
+  const A = ik.actualBoundingBoxAscent, B = body.actualBoundingBoxAscent, fA = ik.fontBoundingBoxAscent, fD = ik.fontBoundingBoxDescent, la = ref.actualBoundingBoxAscent;
+  if (!(A > 0 && B > 0 && la > 0 && fA > 0)) return;
+  // the body reads at the standard ੴ's size against its letters (Noto's is
+  // 1.48 letter heights); never below the text
+  const s = Math.min(1.6, Math.max(1, 1.48 * la / B));
   const room = (2.05 / gs * 100 - (fA + fD)) / 2 + fA;           // baseline to the top of a line's box
-  const pad = k => Math.max(0, k * A - room + (k * A > room ? 12 : 0)) / 100;
+  const over = s * A - room;                                      // how far the drawing rises past it
+  const pad = over > 0 ? (over + 25) / 100 : 0;                   // all of that, and air above it
   root.style.setProperty("--ik-s", s.toFixed(3));
-  root.style.setProperty("--ik-pad", pad(s).toFixed(3) + "em");
-  root.style.setProperty("--ik-pad1", pad(1).toFixed(3) + "em");
+  root.style.setProperty("--ik-pad", pad.toFixed(3) + "em");
 }
 async function switchGurFont() {
   const seq = ++gfSeq, face = GUR_FACE[settings.gurFont];
@@ -593,7 +596,7 @@ document.addEventListener("click", e => {
   const fid = cardFolder(b); if (!fid) return;
   const card = b.closest(".fav-card");
   const ui = { progress: t => showFloat(t, null, null, 0), done: t => showFloat(t, null, null, 3500), fail: t => { hideFloat(); toast(t, 4500); } };
-  import("./download.js?v=t42.21").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
+  import("./download.js?v=t42.22").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
 });
 /* the grip lifts its card; the others slide aside as it passes their middle;
    cards are measured once at the lift, so every move is transforms only */

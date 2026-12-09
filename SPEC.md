@@ -105,11 +105,12 @@ AnmolUniBani (readgurbani.com's other two) are not included: their files say
 own centred line with air above and below (in every layout), at the reading
 size, the whole mantar in the theme's heading gold. ੴ, wherever it occurs, is
 drawn in the reader's own Gurbani font, and fitted to it: its height is
-measured against that font's letters, which sets its Mool Mantar size (1.15x
-to 1.3x of the text; Puratan's tall drawing stays at 1.15x, Noto's is 1.3x).
-It never stretches its line; a line that starts with ੴ (the Mool
-Mantar, ੴ ਸਤਿਗੁਰ ਪ੍ਰਸਾਦਿ) gets exactly the room above that this font's ੴ
-rises past the line, so it never touches the line above. It stays the
+measured against that font's letters: its ੧ਓ body (without the loop drawn
+over it) reads at the size the standard ੴ does, never below the text, the
+same in every line (about 1.29x in Puratan, 1.2x in Riyasti, 1x in the
+Unicode fonts). It never stretches its line; a line that starts with ੴ (the
+Mool Mantar, ੴ ਸਤਿਗੁਰ ਪ੍ਰਸਾਦਿ) gets the room above that this font's whole
+drawing rises past the line, plus a quarter line of air. It stays the
 line's first word, styled in place. Headings keep their own look.
 A header pankti is a section start. The dataset has no header flag, so a
 header is recognised by its words:
@@ -438,9 +439,9 @@ A browser without full screen (iPhone Safari) shows neither button.
 reading along), the reader goes lean. A tap only raises or puts away the quick
 cluster, together with the Ang unit and the island (so Recenter is one tap
 away; on a landscape phone the island rises above the cluster's row). Nothing else comes up by itself: no bars or
-island on scroll, pause, stop or arrival. The island's buttons, Recenter and the
-Ang pill are the cluster's button size, and in portrait the island stands on
-the same line as the cluster's controls button, top and bottom edges level. The one exception is crossing into
+island on scroll, pause, stop or arrival. The Ang pill is the island's size
+(the height of Recenter), and in portrait the island's centre is level with
+the cluster's controls button. The one exception is crossing into
 another Ang or bani while reading by hand: the Ang unit drops in briefly to
 say where you are, as it does outside full screen. The cluster's controls button
 (sliders) brings the bars back and ends lean; leaving full screen does not.
