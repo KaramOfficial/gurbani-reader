@@ -20,8 +20,8 @@
    minute of writes. Every change is also written to IndexedDB (committed per
    transaction); at boot the newer of the two (by revision) wins. */
 
-import { ls, rlog, bus, latinNum, paNum } from "./util.js?v=t42.13";
-import { FONT_SIZES, SPEEDS, SPEEDS_ADV, baniById } from "./config.js?v=t42.13";
+import { ls, rlog, bus, latinNum, paNum } from "./util.js?v=t42.14";
+import { FONT_SIZES, SPEEDS, SPEEDS_ADV, baniById } from "./config.js?v=t42.14";
 
 /* ---------- settings ---------- */
 /* §1.7 the Gurbani text's fonts: [id, name] */
@@ -158,7 +158,10 @@ function cleanFolder(f) {
   if (!f || !f.id) return null;
   const items = (Array.isArray(f.items) ? f.items : []).map(e => {
     const parts = (Array.isArray(e && e.parts) ? e.parts : []).map(cleanPart).filter(Boolean);
-    return parts.length ? { id: String(e.id || "e" + Math.random().toString(36).slice(2, 9)), parts, ts: +e.ts || 0, pv: e.pv ? String(e.pv) : "" } : null;
+    if (!parts.length) return null;
+    const c = { id: String(e.id || "e" + Math.random().toString(36).slice(2, 9)), parts, ts: +e.ts || 0, pv: e.pv ? String(e.pv) : "" };
+    if (Number.isInteger(e.w) && e.w >= 0) c.w = e.w;      // §12.9 the word tapped
+    return c;
   }).filter(Boolean);
   return { id: String(f.id), name: String(f.name || "ਮਨਪਸੰਦ"), used: +f.used || 0, loop: f.loop !== false, items };
 }
@@ -224,9 +227,10 @@ export function restoreFolder(u) {
   if (u.head) ctx.heads["fav:" + u.f.id] = u.head;
   saveCtx(); saveFavs(u.f.id);
 }
-export function addFav(folderId, parts, pv) {
+export function addFav(folderId, parts, pv, w) {
   const f = favById(folderId); if (!f) return null;
   const e = { id: newId("e"), parts: parts.map(cleanPart).filter(Boolean), ts: Date.now(), pv: pv || "" };
+  if (Number.isInteger(w) && w >= 0) e.w = w;
   if (!e.parts.length) return null;
   f.items.push(e); f.used = Date.now(); saveFavs(folderId); return e;
 }

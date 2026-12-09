@@ -1079,6 +1079,11 @@ body.audio-loading #playBtn svg,body.audio-loading #cPlay svg{animation:gr-breat
 .peek-tag{display:inline-block;font:700 10.5px/1.5 "Inter",sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--accent-strong);margin-right:7px}
 .peek-row .sh-meta{font-family:"Noto Sans Gurmukhi",sans-serif}
 
+/* §12.9 the word tapped when a pankti went into Review: a highlighter
+   stroke under it, quieter than the playing word's fill */
+.w.mw:not(.cur):not(.tap){box-shadow:inset 0 -.36em 0 color-mix(in srgb,var(--accent) 48%,transparent);border-radius:.12em}
+.peek-row mark.mw{background:transparent;color:inherit;box-shadow:inset 0 -.4em 0 color-mix(in srgb,var(--accent) 48%,transparent);border-radius:.1em}
+
 /* the save popup */
 .pop-h{font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:14px 0 7px}
 .save-pv{font-family:"Noto Serif Gurmukhi",serif;font-size:15px;line-height:1.55;color:var(--ink);background:var(--bg);

@@ -15,10 +15,10 @@
      scrollTo during a fling fights the fling and the text jumps. Append
      only adds below and runs at once. */
 
-import { getItem, peekItem, nextKey, prevKey, parseKey, itemPlace } from "./data.js?v=t42.13";
-import { esc, paNum, rlog, bus, cleanText } from "./util.js?v=t42.13";
-import { toAscii } from "./ascii.js?v=t42.13";
-import { settings, isReview, GUR_ASCII } from "./store.js?v=t42.13";
+import { getItem, peekItem, nextKey, prevKey, parseKey, itemPlace } from "./data.js?v=t42.14";
+import { esc, paNum, rlog, bus, cleanText } from "./util.js?v=t42.14";
+import { toAscii } from "./ascii.js?v=t42.14";
+import { settings, isReview, GUR_ASCII } from "./store.js?v=t42.14";
 
 const MAX_ITEMS = 7;             // §3.3
 const LOAD_AHEAD_SCREENS = 2;    // append/prepend when this close to an edge
@@ -82,6 +82,7 @@ function wordHTML(item, li, line) {
       cls += lc === ";" ? " large-pause" : lc === "," ? " medium-pause" : " small-pause";
       disp = tok.slice(0, -1);
     }
+    if (line.mw === wi) cls += " mw";                // §12.9 the word tapped when it went into Review
     return `<span class="${cls}${numTok(disp) ? " num" : ""}" data-w="${wi}">${numHTML(disp)}</span>`;
   };
   if (W.length) {

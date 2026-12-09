@@ -226,7 +226,10 @@ changes the path: the measured pitch passed on the same phone that heard it
 raised), so the self-check (11.4) also offers a listening test.
 
 4.6 Triple-tap a word: hear it and the next few words one notch slower
-(1× when faster, else 0.75× / 0.5×), then the speed returns.
+(1× when faster, else 0.75× / 0.5×), then the speed returns. The audio starts
+a breath early: up to two words before the tapped one, never more than 2 s
+back, and never back into a title or another saved entry of a folder. The
+tapped pankti is still the one marked (and the one Review gets).
 
 4.7 Media Session: title = the Paath / Bani / ਅੰਗ N, artist = the pankti,
 artwork = the ੴ mark; play/pause/±5 s/previous/next section/seek.
@@ -639,7 +642,9 @@ always. The pankti goes in as one line (a pankti tapped inside a folder goes
 in as its source line; Review's own lines are not added again), at the end,
 once only: a pankti already there gives "Already in Review" (Open, the folder peek 12.10) and
 stays where it is. A new one pulses softly and gives "Added to Review"
-with Undo.
+with Undo. The entry keeps the word that was tapped (its word index, synced
+with the entry); Review draws that word with a soft highlighter stroke under
+it, in the reader and in the folder peek (12.10).
 Every entry is one pankti, so Review is drawn as a plain list like the
 search results, not as folder cards: each row is the pankti (left-aligned,
 a step under the reading size, still a stream line, so taps, follow-along

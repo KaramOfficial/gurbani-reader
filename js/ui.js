@@ -1,14 +1,14 @@
 /* Chrome: bars, taps, quick cluster, Ang unit, player controls, island,
    appearance, font size, media session, wake lock, resize settle. */
 
-import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t42.13";
-import { player } from "./audio.js?v=t42.13";
-import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t42.13";
-import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact , textMode } from "./stream.js?v=t42.13";
-import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t42.13";
-import { settings, setSetting, GUR_FONTS, GUR_ASCII, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW } from "./store.js?v=t42.13";
-import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t42.13";
-import * as E from "./engine.js?v=t42.13";
+import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t42.14";
+import { player } from "./audio.js?v=t42.14";
+import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t42.14";
+import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact , textMode } from "./stream.js?v=t42.14";
+import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t42.14";
+import { settings, setSetting, GUR_FONTS, GUR_ASCII, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW } from "./store.js?v=t42.14";
+import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t42.14";
+import * as E from "./engine.js?v=t42.14";
 
 const body = document.body;
 const UI_SEL = ".bar, #island, #cluster, #sheet, #popup, #angUnit, #float, #toast, #scrim, .stream-status, #selftest, .fav-tools, .fav-acts, .fav-fold, .fav-pv";
@@ -240,8 +240,8 @@ document.addEventListener("click", e => {
     E.clearMark();
     if (tap.n >= 2) { try { getSelection().removeAllRanges(); } catch {} }
     if (tap.n === 1) { byHand = player.paused || !settings.autoScroll; lite(wEl || lineE); toggleChrome(); return; }
-    if (tap.n === 2) { lite(null); paintTap(tap.key, tap.idx, tap.wi); E.playFrom(tap.key, tap.idx, tap.wi); immerse(); if (byHand) toReview(tap.key, tap.idx); return; }
-    if (tap.n === 3) { E.playFrom(tap.key, tap.idx, tap.wi, { preview: true }); if (!byHand) toReview(tap.key, tap.idx); return; }
+    if (tap.n === 2) { lite(null); paintTap(tap.key, tap.idx, tap.wi); E.playFrom(tap.key, tap.idx, tap.wi); immerse(); if (byHand) toReview(tap.key, tap.idx, tap.wi); return; }
+    if (tap.n === 3) { E.playFrom(tap.key, tap.idx, tap.wi, { preview: true }); if (!byHand) toReview(tap.key, tap.idx, tap.wi); return; }
     return;
   }
   tap.n = 0;
@@ -252,11 +252,11 @@ document.addEventListener("click", e => {
    auto-scroll on), the second while reading by hand (audio paused, or
    auto-scroll off). Judged at the run's first tap, before its own play. */
 let byHand = true;
-async function toReview(key, idx) {
-  const r = await E.addReview(key, idx).catch(() => null);
+async function toReview(key, idx, wi) {
+  const r = await E.addReview(key, idx, wi).catch(() => null);
   if (!r) return;
   const card = lineEl(key, idx); if (card) { card.classList.remove("marked"); void card.offsetWidth; card.classList.add("marked"); setTimeout(() => card.classList.remove("marked"), 1200); }
-  const peek = () => import("./sheets.js?v=t42.13").then(m => m.openFolderPeek(REVIEW, r.e.id));
+  const peek = () => import("./sheets.js?v=t42.14").then(m => m.openFolderPeek(REVIEW, r.e.id));
   if (r.dup) { showFloat("Already in Review", peek, "Open", 4000); return; }
   showFloat("Added to Review", () => removeFav(REVIEW, r.e.id), "Undo", 6000, peek);
 }
@@ -548,7 +548,7 @@ document.addEventListener("click", e => {
   const fid = cardFolder(b); if (!fid) return;
   const card = b.closest(".fav-card");
   const ui = { progress: t => showFloat(t, null, null, 0), done: t => showFloat(t, null, null, 3500), fail: t => { hideFloat(); toast(t, 4500); } };
-  import("./download.js?v=t42.13").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
+  import("./download.js?v=t42.14").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
 });
 /* the grip lifts its card; the others slide aside as it passes their middle;
    cards are measured once at the lift, so every move is transforms only */

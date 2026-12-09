@@ -13,17 +13,17 @@
       (spoken line still on screen) glides back, a real departure waits
       for Recenter (§6.3). */
 
-import { player } from "./audio.js?v=t42.13";
-import { getItem, peekItem, lineAt, wordAt, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t42.13";
-import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t42.13";
-import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t42.13";
+import { player } from "./audio.js?v=t42.14";
+import { getItem, peekItem, lineAt, wordAt, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t42.14";
+import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t42.14";
+import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t42.14";
 import {
   settings, activeCtx, setActiveCtx, getHead, setHead, headKey, ctxForItem, lastAngCtx,
   getView, setView, clearView, validCtxId, paathById, favById, addFav,
   folderLoops, REVIEW, reviewEntryOf,
-} from "./store.js?v=t42.13";
-import { bus, rlog, cleanText, previewText } from "./util.js?v=t42.13";
-import { baniById, BANI_CHAIN } from "./config.js?v=t42.13";
+} from "./store.js?v=t42.14";
+import { bus, rlog, cleanText, previewText } from "./util.js?v=t42.14";
+import { baniById, BANI_CHAIN } from "./config.js?v=t42.14";
 
 export const app = {
   manualHold: false,
@@ -275,13 +275,32 @@ export async function playFrom(key, idx, wi = 0, { preview = false } = {}) {
   cancelLanding();
   app.manualHold = false;
   trackerReset();
-  rlog("info", "play.from", { key, idx, wi });
-  startAt(key, item, t);
-  if (preview) startPreview(item, idx, wi);
+  const t0 = preview ? leadIn(item, idx, wi, t) : t;
+  rlog("info", "play.from", { key, idx, wi, lead: Math.round((t - t0) * 100) / 100 });
+  startAt(key, item, t0);
+  if (preview) startPreview(item, idx, wi, t0);
+}
+/* §4.6 a preview starts a breath early: up to two words before the tapped
+   one, never more than 2 s back, never into a title or another saved entry */
+function leadIn(item, idx, wi, t) {
+  let i = idx, j = wi, n = 0, at = t;
+  const eid = item.lines[idx].eid;
+  while (n < 2) {
+    if (--j < 0) {
+      if (--i < 0) break;
+      const L = item.lines[i];
+      if (L.hdr || L.eid !== eid || !L.words.length) break;
+      j = L.words.length - 1;
+    }
+    const w = item.lines[i].words[j];
+    if (!w || t - w.start > 2) break;
+    at = w.start; n++;
+  }
+  return at;
 }
 
 /* triple-tap: hear this word and the next few one notch clearer */
-function startPreview(item, idx, wi) {
+function startPreview(item, idx, wi, from) {
   const flat = [];
   for (let i = idx; i < item.lines.length && flat.length < 5; i++) {
     const W = item.lines[i].words;
@@ -290,7 +309,7 @@ function startPreview(item, idx, wi) {
   if (!flat.length) return;
   const cur = settings.speed;
   const rate = cur > 1 ? 1 : cur > 0.75 ? 0.75 : 0.5;
-  app.preview = { end: flat[flat.length - 1].end, rate, key: item.key, start: flat[0].start };
+  app.preview = { end: flat[flat.length - 1].end, rate, key: item.key, start: Math.min(flat[0].start, from != null ? from : Infinity) };
   player.setOverride(rate);
   bus.emit("preview", rate === 1 ? "Normal speed preview · 1×" : (rate === 0.75 ? "Slow preview · 0.75×" : "Slow preview · 0.5×"));
 }
@@ -635,7 +654,7 @@ export async function saveFav(folderId, line, scope, n) {
 /* §12.9 a reading gesture puts this pankti in Review (once: a pankti
    already there is left where it is). A pankti read inside a folder goes in
    as its own source line; Review's own lines are already there. */
-export async function addReview(key, idx) {
+export async function addReview(key, idx, wi) {
   if (key === "f:" + REVIEW) return null;
   const it = await itemOf(key).catch(() => null); const l = it && it.lines[idx];
   if (!l) return null;
@@ -643,7 +662,7 @@ export async function addReview(key, idx) {
   if (!src || !/^(a|b):/.test(src.key)) return null;
   const had = reviewEntryOf(src.key, src.idx);
   if (had) return { e: had, dup: true };
-  const e = addFav(REVIEW, [{ key: src.key, from: src.idx, to: src.idx }], previewText(l.text, 6));
+  const e = addFav(REVIEW, [{ key: src.key, from: src.idx, to: src.idx }], previewText(l.text, 6), wi);
   rlog("info", "review.add", { key: src.key, idx: src.idx });
   return e ? { e, dup: false } : null;
 }
