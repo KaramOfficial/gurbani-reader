@@ -1,14 +1,14 @@
 /* Chrome: bars, taps, quick cluster, Ang unit, player controls, island,
    appearance, font size, media session, wake lock, resize settle. */
 
-import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t42.17";
-import { player } from "./audio.js?v=t42.17";
-import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t42.17";
-import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact , textMode } from "./stream.js?v=t42.17";
-import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t42.17";
-import { settings, setSetting, GUR_FONTS, GUR_ASCII, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW } from "./store.js?v=t42.17";
-import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t42.17";
-import * as E from "./engine.js?v=t42.17";
+import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t42.18";
+import { player } from "./audio.js?v=t42.18";
+import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t42.18";
+import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact , textMode } from "./stream.js?v=t42.18";
+import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t42.18";
+import { settings, setSetting, GUR_FONTS, GUR_ASCII, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW } from "./store.js?v=t42.18";
+import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t42.18";
+import * as E from "./engine.js?v=t42.18";
 
 const body = document.body;
 const UI_SEL = ".bar, #island, #cluster, #sheet, #popup, #angUnit, #float, #toast, #scrim, .stream-status, #selftest, .fav-tools, .fav-acts, .fav-fold, .fav-pv";
@@ -105,6 +105,11 @@ function paintUnit(key) {
 }
 export function showUnit(ms = 1600, key) {
   if (lean && !clusterOn) return;
+  raiseUnit(ms, key);
+}
+/* the unit itself, unconditionally: crossing into another Ang or bani by
+   hand says where you are even in lean full screen (§7.10) */
+function raiseUnit(ms, key) {
   paintUnit(key);
   body.classList.add("unit-on");
   clearTimeout(unitT);
@@ -120,7 +125,7 @@ function trackView() {
   const k = E.viewedItemKey();
   if (k && k !== viewedKey) {
     const first = viewedKey == null; viewedKey = k;
-    if (!first && handActive()) showUnit(1600, k);
+    if (!first && (handActive() || !E.following())) raiseUnit(1600, k);
     else if (body.classList.contains("unit-on")) paintUnit(k);
   }
 }
@@ -256,7 +261,7 @@ async function toReview(key, idx, wi) {
   const r = await E.addReview(key, idx, wi).catch(() => null);
   if (!r) return;
   const card = lineEl(key, idx); if (card) { card.classList.remove("marked"); void card.offsetWidth; card.classList.add("marked"); setTimeout(() => card.classList.remove("marked"), 1200); }
-  const peek = () => import("./sheets.js?v=t42.17").then(m => m.openFolderPeek(REVIEW, r.e.id));
+  const peek = () => import("./sheets.js?v=t42.18").then(m => m.openFolderPeek(REVIEW, r.e.id));
   if (r.dup) { showFloat("Already in Review", peek, "Open", 4000); return; }
   showFloat("Added to Review", () => removeFav(REVIEW, r.e.id), "Undo", 6000, peek);
 }
@@ -580,7 +585,7 @@ document.addEventListener("click", e => {
   const fid = cardFolder(b); if (!fid) return;
   const card = b.closest(".fav-card");
   const ui = { progress: t => showFloat(t, null, null, 0), done: t => showFloat(t, null, null, 3500), fail: t => { hideFloat(); toast(t, 4500); } };
-  import("./download.js?v=t42.17").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
+  import("./download.js?v=t42.18").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
 });
 /* the grip lifts its card; the others slide aside as it passes their middle;
    cards are measured once at the lift, so every move is transforms only */

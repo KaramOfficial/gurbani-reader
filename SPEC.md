@@ -147,7 +147,7 @@ and ਆਸਾ ਦੀ ਵਾਰ stand alone.
 3.1 One continuous scroll in **both directions**: the next and previous
 items load as the reader nears either edge; the first item has the book
 head (ornament, ਅੰਗ N, "Sri Guru Granth Sahib Ji · Ang N"), every later one a
-hairline separator `ਅੰਗ N · Ang N`.
+hairline separator `ਅੰਗ N · Ang N`, with equal space above and below it.
 
 3.2 **The pankti under the eye never moves** when content changes above it
 (prepend, removal, relayout, font change): every such mutation measures a
@@ -438,7 +438,9 @@ A browser without full screen (iPhone Safari) shows neither button.
 reading along), the reader goes lean. A tap only raises or puts away the quick
 cluster, together with the Ang unit and the island (so Recenter is one tap
 away; on a landscape phone the island rises above the cluster's row). Nothing else comes up by itself: no bars or
-island on scroll, pause, stop or arrival. The cluster's controls button
+island on scroll, pause, stop or arrival. The one exception is crossing into
+another Ang or bani while reading by hand: the Ang unit drops in briefly to
+say where you are, as it does outside full screen. The cluster's controls button
 (sliders) brings the bars back and ends lean; leaving full screen does not.
 
 7.11 **Control size follows the screen:** on a touch screen every control
@@ -657,8 +659,8 @@ in as its source line; Review's own lines are not added again), at the end,
 once only: a pankti already there gives "Already in Review" (Open, the folder peek 12.10) and
 stays where it is. A new one pulses softly and gives "Added to Review"
 with Undo. The entry keeps the word that was tapped (its word index, synced
-with the entry); Review draws that word with a soft highlighter stroke under
-it, in the reader and in the folder peek (12.10).
+with the entry); Review colours that word in the theme's heading gold, in the
+reader and in the folder peek (12.10).
 Every entry is one pankti, so Review is drawn as a plain list like the
 search results, not as folder cards: each row is the pankti (left-aligned,
 a step under the reading size, still a stream line, so taps, follow-along
