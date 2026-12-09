@@ -1,14 +1,14 @@
 /* Chrome: bars, taps, quick cluster, Ang unit, player controls, island,
    appearance, font size, media session, wake lock, resize settle. */
 
-import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t42.14";
-import { player } from "./audio.js?v=t42.14";
-import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t42.14";
-import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact , textMode } from "./stream.js?v=t42.14";
-import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t42.14";
-import { settings, setSetting, GUR_FONTS, GUR_ASCII, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW } from "./store.js?v=t42.14";
-import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t42.14";
-import * as E from "./engine.js?v=t42.14";
+import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t42.15";
+import { player } from "./audio.js?v=t42.15";
+import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t42.15";
+import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact , textMode } from "./stream.js?v=t42.15";
+import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t42.15";
+import { settings, setSetting, GUR_FONTS, GUR_ASCII, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW } from "./store.js?v=t42.15";
+import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t42.15";
+import * as E from "./engine.js?v=t42.15";
 
 const body = document.body;
 const UI_SEL = ".bar, #island, #cluster, #sheet, #popup, #angUnit, #float, #toast, #scrim, .stream-status, #selftest, .fav-tools, .fav-acts, .fav-fold, .fav-pv";
@@ -256,7 +256,7 @@ async function toReview(key, idx, wi) {
   const r = await E.addReview(key, idx, wi).catch(() => null);
   if (!r) return;
   const card = lineEl(key, idx); if (card) { card.classList.remove("marked"); void card.offsetWidth; card.classList.add("marked"); setTimeout(() => card.classList.remove("marked"), 1200); }
-  const peek = () => import("./sheets.js?v=t42.14").then(m => m.openFolderPeek(REVIEW, r.e.id));
+  const peek = () => import("./sheets.js?v=t42.15").then(m => m.openFolderPeek(REVIEW, r.e.id));
   if (r.dup) { showFloat("Already in Review", peek, "Open", 4000); return; }
   showFloat("Added to Review", () => removeFav(REVIEW, r.e.id), "Undo", 6000, peek);
 }
@@ -360,9 +360,19 @@ bus.on("audio:blocked", name => { paintPlay(); if (name === "NotAllowedError") t
 export function applyFont() {
   document.documentElement.style.setProperty("--reader-fs", FONT_SIZES[settings.fontIdx] + "px");
 }
+/* §3.4 the size a step really shows: the step, capped so the widest word fits */
+function shownSize(i) {
+  const cs = getComputedStyle(document.documentElement);
+  const gs = parseFloat(cs.getPropertyValue("--gs")) || 1, gw = parseFloat(cs.getPropertyValue("--gw")) || 1;
+  return Math.min(FONT_SIZES[i] * gs, (window.innerWidth - 64) / 6 / gw);
+}
+/* a step always changes what is seen: steps the screen's cap would swallow
+   are passed over, and at the cap A+ says so instead of doing nothing */
 export function stepFont(d) {
-  const i = clamp(settings.fontIdx + d, 0, FONT_SIZES.length - 1);
-  if (i === settings.fontIdx) return;
+  const cur = shownSize(settings.fontIdx);
+  let i = settings.fontIdx;
+  do i += d; while (i >= 0 && i < FONT_SIZES.length && Math.abs(shownSize(i) - cur) < 0.5);
+  if (i < 0 || i >= FONT_SIZES.length) { if (d > 0) toast(window.innerWidth < window.innerHeight ? "Largest text that fits this screen — turn the phone for bigger." : "Largest text size."); return; }
   const ref = settleRef();
   setSetting("fontIdx", i);
   applyFont();
@@ -548,7 +558,7 @@ document.addEventListener("click", e => {
   const fid = cardFolder(b); if (!fid) return;
   const card = b.closest(".fav-card");
   const ui = { progress: t => showFloat(t, null, null, 0), done: t => showFloat(t, null, null, 3500), fail: t => { hideFloat(); toast(t, 4500); } };
-  import("./download.js?v=t42.14").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
+  import("./download.js?v=t42.15").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
 });
 /* the grip lifts its card; the others slide aside as it passes their middle;
    cards are measured once at the lift, so every move is transforms only */

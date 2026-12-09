@@ -156,7 +156,12 @@ the word before it, so a ॥ never starts a line, but the glue gives way when
 the pair doesn't fit (`overflow-wrap: anywhere` on the line), and a long
 number may break after an inner ॥. The reading size is capped at (screen
 width − 64 px) ÷ 6, because the widest word in Gurbani
-(ਨਿਰਗੁਣਿਆਰਿਆ) is 5.9 em; only phones under ~350 px ever see the cap. The self-check (11.4)
+(ਨਿਰਗੁਣਿਆਰਿਆ) is 5.9 em. The text-size steps run 20–77 px (20, 22, 24, 26,
+29, 32, 36, 40, 44, 48, 53, 58, 64, 70, 77); a portrait phone tops out at its
+cap (about 58 px at 412 px wide), landscape and wider screens go further. A
+step always changes what is seen: steps the cap would swallow are passed
+over, and at the cap A+ says it is the largest that fits (turn the phone for
+bigger) instead of doing nothing. The self-check (11.4)
 renders the stream at the largest text size, plus that worst word glued to
 a long verse number, and fails if anything runs past the edge.
 

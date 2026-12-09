@@ -1,6 +1,6 @@
 /* Static facts: data locations, Bani names (source-exact), ladders. */
 
-export const BUILD = "t42.14";
+export const BUILD = "t42.15";
 
 /* local development serves a checkout of the Checker repo at /_gc */
 export const DATA_BASE = location.hostname === "localhost" ? "/_gc" : "https://karamofficial.github.io/gurbani-checker";
@@ -28,7 +28,7 @@ export const BANI_CHAIN = ["japji", "jaap", "tav", "chaupai", "anand", "sukhmani
 export const COLLECTION_SGGS = "ਸ੍ਰੀ ਗੁਰੂ ਗ੍ਰੰਥ ਸਾਹਿਬ ਜੀ";
 
 /* New sizes are only ever appended: a saved index keeps its meaning */
-export const FONT_SIZES = [20, 22, 24, 26, 29, 32, 36, 40, 44, 48];
+export const FONT_SIZES = [20, 22, 24, 26, 29, 32, 36, 40, 44, 48, 53, 58, 64, 70, 77];
 /* §4.5 one ladder per mode, never mixed: fine quarter steps where the ear
    reads closely (up to 2×), half steps beyond it, where a quarter is
    barely heard */
