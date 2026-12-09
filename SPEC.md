@@ -440,9 +440,12 @@ reading along), the reader goes lean. A tap only raises or puts away the quick
 cluster, together with the Ang unit and the island (so Recenter is one tap
 away; on a landscape phone the island rises above the cluster's row). Nothing else comes up by itself: no bars or
 island on scroll, pause, stop or arrival. The Ang pill is the island's size
-(the height of Recenter). With the cluster up, the island's centre is level
-with the cluster's controls button on every device; its place comes from the
-shared control sizes and the cluster's edge, not from per-device numbers. On
+(the height of Recenter). The cluster's last button, controls, is a little
+larger than the rest, centred on the column's line, and anchors the bottom
+line, which sits a little above the screen's edge. With the bars away, the
+island's centre is level with it on every device (cluster up or not, so the
+island never jumps); its place comes from the shared control sizes and the
+bottom line, not from per-device numbers. On
 a landscape phone, where the cluster is a row along the bottom, the island
 rises above that row. The one exception is crossing into
 another Ang or bani while reading by hand: the Ang unit drops in briefly to

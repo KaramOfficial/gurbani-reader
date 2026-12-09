@@ -1,12 +1,13 @@
 /* Gurbani Reader — the original's stylesheet, mapped onto this build's
    element ids and state classes, plus what the new engine adds (end). */
 
-  /* §7.10 control tokens: the cluster's round button (--ctl), the island's
-     buttons and the Ang pill (--isl), and the cluster's distance from the
-     bottom edge (--q-edge, set per layout below). The island's place beside
-     the cluster is derived from these, never hand-tuned, so it stays level
-     on every device and at every --cz */
-  :root{--ctl:40px;--isl:36px;--q-edge:8px}
+  /* §7.10 control tokens: the cluster's round button (--ctl), its last
+     button, the controls (--ctl-end: a little larger, it anchors the
+     column and the bottom line), the island's buttons and the Ang pill
+     (--isl), and the bottom line's distance from the edge (--q-edge, set per
+     layout below). The island's place is derived from these, never
+     hand-tuned, so it stays level on every device and at every --cz */
+  :root{--ctl:40px;--ctl-end:44px;--isl:36px;--q-edge:20px}
   :root{
     --bg:#f7f2e9;
     --paper:#fffdf7;
@@ -968,6 +969,9 @@ svg{display:block}
 .ang-pill-btn{display:grid}
 .ang-pill-btn svg{width:20px;height:20px}
 #cPlay svg,#cBars svg{width:19px;height:19px}
+/* the controls button: --ctl-end across, still centred on the column's line */
+.quick #cBars{width:var(--ctl-end);height:var(--ctl-end);min-width:var(--ctl-end);min-height:var(--ctl-end);margin-right:calc((var(--ctl) - var(--ctl-end)) / 2)}
+#cBars svg{width:20px;height:20px}
 .recenter .pg-ico svg{width:16px;height:16px}
 .recenter .pg-ico svg.bm{width:15px;height:15px}
 .sheet-close svg{width:16px;height:16px}
@@ -1007,13 +1011,15 @@ svg{display:block}
 .float-pair{bottom:calc(var(--player-h,110px) + 12px);transition:bottom .34s cubic-bezier(.4,0,.2,1)}
 body.bars-hidden .float-pair{bottom:calc(18px + env(safe-area-inset-bottom))}
 /* §7.10 the Ang pill is the island's size (--isl, like Recenter). With the
-   cluster up, the island's centre is level with the cluster's last button
-   (controls), from the tokens alone: the cluster's edge plus half the
-   difference of the two sizes. On a landscape phone the cluster's row holds
-   the bottom edge, so there the island rises above that row instead. */
+   bars away, the island stands on the bottom line: its centre level with
+   the cluster's controls button (whether or not the cluster is up, so it
+   never jumps), from the tokens alone. On a landscape phone the cluster's
+   row holds the bottom edge, so there the island rises above that row. */
 .ang-unit .ang-island{height:var(--isl);padding:0 16px;font-size:15px;display:flex;align-items:center}
-body.bars-hidden.cluster-on .float-pair{bottom:calc(var(--q-edge) + (var(--ctl) - var(--isl)) / 2 * var(--cz) + env(safe-area-inset-bottom))}
+body.bars-hidden .float-pair,body.bars-hidden.cluster-on .float-pair{bottom:calc(var(--q-edge) + (var(--ctl-end) - var(--isl)) / 2 * var(--cz) + env(safe-area-inset-bottom))}
 @media (orientation:landscape) and (max-height:500px){
+  :root{--q-edge:8px;--ctl-end:var(--ctl)}
+  body.bars-hidden .float-pair{bottom:calc(18px + env(safe-area-inset-bottom))}
   body.bars-hidden.cluster-on .float-pair{bottom:calc(var(--q-edge) + 12px + var(--ctl) * var(--cz) + env(safe-area-inset-bottom))}
 }
 
