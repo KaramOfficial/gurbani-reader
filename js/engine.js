@@ -13,17 +13,17 @@
       (spoken line still on screen) glides back, a real departure waits
       for Recenter (§6.3). */
 
-import { player } from "./audio.js?v=t42.25";
-import { getItem, peekItem, lineAt, wordAt, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t42.25";
-import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t42.25";
-import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t42.25";
+import { player } from "./audio.js?v=t42.26";
+import { getItem, peekItem, lineAt, wordAt, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t42.26";
+import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t42.26";
+import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t42.26";
 import {
   settings, activeCtx, setActiveCtx, getHead, setHead, headKey, ctxForItem, lastAngCtx,
   getView, setView, clearView, validCtxId, paathById, favById, addFav,
-  folderLoops, REVIEW, reviewEntryOf,
-} from "./store.js?v=t42.25";
-import { bus, rlog, cleanText, previewText } from "./util.js?v=t42.25";
-import { baniById, BANI_CHAIN } from "./config.js?v=t42.25";
+  folderLoops, REVIEW, reviewEntryOf, entryWords, markWord,
+} from "./store.js?v=t42.26";
+import { bus, rlog, cleanText, previewText } from "./util.js?v=t42.26";
+import { baniById, BANI_CHAIN } from "./config.js?v=t42.26";
 
 export const app = {
   manualHold: false,
@@ -661,7 +661,10 @@ export async function addReview(key, idx, wi) {
   const src = key.startsWith("f:") ? l.src : { key, idx };
   if (!src || !/^(a|b):/.test(src.key)) return null;
   const had = reviewEntryOf(src.key, src.idx);
-  if (had) return { e: had, dup: true };
+  if (had) {
+    if (Number.isInteger(wi) && wi >= 0 && !entryWords(had).includes(wi) && markWord(REVIEW, had.id, wi, true)) return { e: had, word: wi };
+    return { e: had, dup: true };
+  }
   const e = addFav(REVIEW, [{ key: src.key, from: src.idx, to: src.idx }], previewText(l.text, 6), wi);
   rlog("info", "review.add", { key: src.key, idx: src.idx });
   return e ? { e, dup: false } : null;

@@ -3,14 +3,14 @@
    plays sound after a gesture) and measure what really comes out of the
    speaker path on this device. */
 
-import { getItem, angKey, baniKey, buildFav } from "./data.js?v=t42.25";
-import { favRange } from "./engine.js?v=t42.25";
-import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t42.25";
-import { flushPlace, favById, REVIEW, renameFolder, removeFolder } from "./store.js?v=t42.25";
-import { stream } from "./stream.js?v=t42.25";
-import { nextTap, TAP_GAP, islandShown } from "./util.js?v=t42.25";
-import { FONT_SIZES } from "./config.js?v=t42.25";
-import { screenKeptOn, screenLockError } from "./ui.js?v=t42.25";
+import { getItem, angKey, baniKey, buildFav } from "./data.js?v=t42.26";
+import { favRange } from "./engine.js?v=t42.26";
+import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t42.26";
+import { flushPlace, favById, REVIEW, renameFolder, removeFolder, cleanFolder, entryWords } from "./store.js?v=t42.26";
+import { stream } from "./stream.js?v=t42.26";
+import { nextTap, TAP_GAP, islandShown } from "./util.js?v=t42.26";
+import { FONT_SIZES } from "./config.js?v=t42.26";
+import { screenKeptOn, screenLockError } from "./ui.js?v=t42.26";
 
 export async function runSelfTest() {
   const out = [];
@@ -134,10 +134,16 @@ export async function runSelfTest() {
     assert(removeFolder(REVIEW) === null && favById(REVIEW), "Review could be deleted");
     assert(!document.querySelector("#player #loopBtn") && document.querySelector("#island #loopBtn"), "the loop button is not on the island");
     assert(![...document.querySelectorAll("#island > button")].some(b => b.hidden), "an island button is hidden instead of folded (§7.4)");
+    // the words marked in one pankti survive the sync's cleaning, and an old entry keeps its one word
+    const parts = [{ key: "a:1", from: 2, to: 2 }];
+    const many = cleanFolder({ id: "t", items: [{ id: "e", parts, ws: [5, 1, 5, -1] }] }).items[0];
+    assert(entryWords(many).join() === "1,5" && many.w === 1, "marked words lost: " + JSON.stringify(many));
+    const old = cleanFolder({ id: "t", items: [{ id: "e", parts, w: 3 }] }).items[0];
+    assert(entryWords(old).join() === "3" && !old.ws, "an older entry's word changed");
     return r.items.length + " to review";
   });
   await check("§12.7 a download is the clip cut from its mp3", async () => {
-    const { buildAudio } = await import("./download.js?v=t42.25");
+    const { buildAudio } = await import("./download.js?v=t42.26");
     const it = await getItem(angKey(225));
     const a = it.lines[3].start, b = it.lines[4].start;
     const s = it.segs[0], clip = { urls: s.urls, start: 0, dur: b - a, from: (s.from || 0) + a - s.start };

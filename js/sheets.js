@@ -1,17 +1,16 @@
 /* Surfaces (§7.3–7.6): Menu / Library / Search sheet, Go-to-Ang + Paath popups. */
 
-import { $, bus, esc, paNum, latinNum, rlog, cleanText } from "./util.js?v=t42.25";
-import { BANIS, ANG_MAX, ANG_MIN, BUILD } from "./config.js?v=t42.25";
-import { angKey, baniKey, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t42.25";
-import { player, usesMse } from "./audio.js?v=t42.25";
+import { $, bus, esc, paNum, latinNum, rlog, cleanText } from "./util.js?v=t42.26";
+import { BANIS, ANG_MAX, ANG_MIN, BUILD } from "./config.js?v=t42.26";
+import { angKey, baniKey, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t42.26";
+import { player, usesMse } from "./audio.js?v=t42.26";
 import {
   settings, setSetting, getPaaths, addPaath, renamePaath, activeCtx, getHead, headKey, lastFreeCtx, paathById,
-  getFavs, favById, addFolder, renameFolder, removeFolder, restoreFolder, removeFav, restoreFav, isReview, REVIEW, GUR_FONTS
-} from "./store.js?v=t42.25";
-import * as E from "./engine.js?v=t42.25";
-import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t42.25";
-import { openSearchPanel, closeSearchPanel } from "./search.js?v=t42.25";
-import { installKind, promptInstall } from "./install.js?v=t42.25";
+  getFavs, favById, addFolder, renameFolder, removeFolder, restoreFolder, removeFav, restoreFav, isReview, REVIEW, GUR_FONTS, entryWords } from "./store.js?v=t42.26";
+import * as E from "./engine.js?v=t42.26";
+import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t42.26";
+import { openSearchPanel, closeSearchPanel } from "./search.js?v=t42.26";
+import { installKind, promptInstall } from "./install.js?v=t42.26";
 
 const body = document.body;
 
@@ -398,11 +397,14 @@ function renderPeek(c, head, title) {
       const l = it && (it.lines.slice(p0.from, p0.to + 1).find(x => !x.hdr) || it.lines[p0.from]);
       if (!l) { txt.textContent = e.pv; return; }
       const toks = cleanText(l.text).split(" ");
-      const tw = e.w != null && cnt === 1 && l.words[e.w] ? l.words[e.w].word.replace(/[;,.]$/, "") : null;
-      // the tapped word, matched by spelling nearest its own place in the line
-      let mi = -1;
-      if (tw) toks.forEach((tk, k) => { if (tk === tw && (mi < 0 || Math.abs(k - e.w) < Math.abs(mi - e.w))) mi = k; });
-      txt.innerHTML = toks.map((tk, k) => k === mi ? `<mark class="mw">${esc(tk)}</mark>` : esc(tk)).join(" ");
+      // the marked words, each matched by spelling nearest its own place in the line
+      const marks = new Set();
+      if (cnt === 1) entryWords(e).forEach(w => {
+        const tw = l.words[w] ? l.words[w].word.replace(/[;,.]$/, "") : null; if (!tw) return;
+        let mi = -1; toks.forEach((tk, k) => { if (tk === tw && !marks.has(k) && (mi < 0 || Math.abs(k - w) < Math.abs(mi - w))) mi = k; });
+        if (mi >= 0) marks.add(mi);
+      });
+      txt.innerHTML = toks.map((tk, k) => marks.has(k) ? `<mark class="mw">${esc(tk)}</mark>` : esc(tk)).join(" ");
     };
     const it = peekItem(p0.key);
     if (it) fill(it); else { txt.textContent = e.pv; getItem(p0.key).then(fill).catch(() => {}); }

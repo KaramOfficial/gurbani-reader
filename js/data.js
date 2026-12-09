@@ -7,9 +7,9 @@
    Keys: "a:<ang>", "b:<baniId>", and "f:<folderId>" (a favourites folder,
    built from its source items: §12). */
 
-import { ANG_MIN, ANG_MAX, angDataUrl, angAudioUrl, angAudioFallback, baniById, baniDataUrl, baniSegUrl, chainNext, chainPrev } from "./config.js?v=t42.25";
-import { paNum, rlog } from "./util.js?v=t42.25";
-import { favById } from "./store.js?v=t42.25";
+import { ANG_MIN, ANG_MAX, angDataUrl, angAudioUrl, angAudioFallback, baniById, baniDataUrl, baniSegUrl, chainNext, chainPrev } from "./config.js?v=t42.26";
+import { paNum, rlog } from "./util.js?v=t42.26";
+import { favById, entryWords } from "./store.js?v=t42.26";
 
 const KEEP = 40;
 const cache = new Map();        // key -> Promise<Item>
@@ -137,7 +137,7 @@ export function buildFav(folder, items) {
           ...l, start: l.start + shift, end: Math.min(l.end, b) + shift,
           words: l.words.map(w => ({ word: w.word, start: w.start + shift, end: w.end + shift })),
           groupStart: first, groupTitle: first ? itemPlace(p.key) : null,
-          src: { key: p.key, idx: i }, eid: e.id, mw: e.w != null && e.parts.length === 1 && p.from === p.to ? e.w : null,
+          src: { key: p.key, idx: i }, eid: e.id, mw: e.parts.length === 1 && p.from === p.to ? entryWords(e) : [],
         });
         first = false;
       }

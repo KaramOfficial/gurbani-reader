@@ -20,8 +20,8 @@
    minute of writes. Every change is also written to IndexedDB (committed per
    transaction); at boot the newer of the two (by revision) wins. */
 
-import { ls, rlog, bus, latinNum, paNum } from "./util.js?v=t42.25";
-import { FONT_SIZES, SPEEDS, SPEEDS_ADV, baniById } from "./config.js?v=t42.25";
+import { ls, rlog, bus, latinNum, paNum } from "./util.js?v=t42.26";
+import { FONT_SIZES, SPEEDS, SPEEDS_ADV, baniById } from "./config.js?v=t42.26";
 
 /* ---------- settings ---------- */
 /* §1.7 the Gurbani text's fonts: [id, name] */
@@ -153,14 +153,33 @@ export function applyPaathList(list) {
      ts: when saved (the folder preview shows the newest); pv: its preview;
      used: when the folder was last saved to (the save list shows the most
      used first). */
+/* §12.9 the words marked in a Review entry, in line order: ws when it has
+   several, else w (the only field older builds know, kept = ws[0]) */
+export function entryWords(e) {
+  const a = Array.isArray(e && e.ws) ? e.ws : e && e.w != null ? [e.w] : [];
+  return [...new Set(a.filter(w => Number.isInteger(w) && w >= 0))].sort((x, y) => x - y);
+}
+function setWords(e, ws) {
+  ws = [...new Set(ws)].sort((x, y) => x - y);
+  delete e.w; delete e.ws;
+  if (ws.length) { e.w = ws[0]; if (ws.length > 1) e.ws = ws; }
+}
+/* add (on) or take out one marked word of a folder entry */
+export function markWord(folderId, entryId, w, on) {
+  const f = favById(folderId); const e = f && f.items.find(x => x.id === entryId);
+  if (!e || !Number.isInteger(w) || w < 0) return false;
+  const ws = entryWords(e), has = ws.includes(w);
+  if (has === !!on) return false;
+  setWords(e, on ? ws.concat(w) : ws.filter(x => x !== w)); saveFavs(folderId); return true;
+}
 const cleanPart = p => p && typeof p.key === "string" && /^(a|b):/.test(p.key) ? { key: p.key, from: Math.max(0, p.from | 0), to: Math.max(p.from | 0, p.to | 0) } : null;
-function cleanFolder(f) {
+export function cleanFolder(f) {
   if (!f || !f.id) return null;
   const items = (Array.isArray(f.items) ? f.items : []).map(e => {
     const parts = (Array.isArray(e && e.parts) ? e.parts : []).map(cleanPart).filter(Boolean);
     if (!parts.length) return null;
     const c = { id: String(e.id || "e" + Math.random().toString(36).slice(2, 9)), parts, ts: +e.ts || 0, pv: e.pv ? String(e.pv) : "" };
-    if (Number.isInteger(e.w) && e.w >= 0) c.w = e.w;      // §12.9 the word tapped
+    const ws = entryWords(e); if (ws.length) { c.w = ws[0]; if (ws.length > 1) c.ws = ws; }  // §12.9 the words marked
     return c;
   }).filter(Boolean);
   return { id: String(f.id), name: String(f.name || "ਮਨਪਸੰਦ"), used: +f.used || 0, loop: f.loop !== false, items };

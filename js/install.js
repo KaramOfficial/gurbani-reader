@@ -6,7 +6,7 @@
    on an iPhone or iPad the row explains Share → Add to Home Screen instead.
    Once installed, or when already running as the installed app, the row is
    gone. */
-import { bus } from "./util.js?v=t42.25";
+import { bus } from "./util.js?v=t42.26";
 
 const standalone = () => matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: fullscreen)").matches || navigator.standalone === true;
 const ios = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
