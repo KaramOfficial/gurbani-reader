@@ -317,7 +317,8 @@ from that word and, with auto-scroll on, go immersive at once (bars,
 cluster and island away; not at the bars' timer or the next glide); with
 auto-scroll off the bars hide on their 3 s timer; 3 taps = slow preview (4.6).
 The **marking tap** also puts that pankti in Review (12.9): the third tap
-while auto-scroll is on, the second while it is off. During immersive playback one
+while listening (audio playing, auto-scroll on), the second while reading by
+hand (audio paused, or auto-scroll off). During immersive playback one
 tap raises the **quick cluster** (shabad jumps, play, speed, text size, search,
 Gurbani font, appearance, vishraam colours, fullscreen, bars) for 5 s: separate small orbs (40 px, 6 px
 apart) at the edge, with a little more air between groups (previous shabad · play · next shabad · speed |
@@ -626,8 +627,10 @@ place, loop, downloads ("Download all"), drag, remove with Undo, and it
 syncs inside rec_favs — but it can't be renamed or deleted,
 is not listed with the Favourites folders or offered in the save list, and
 is always present (a list arriving by sync without it gets it back). It is
-fed by the marking tap (7.2): the third tap while auto-scroll is on, the
-second while reading by hand; the tap's own play / preview happens as
+fed by the marking tap (7.2): the third tap while listening (audio playing
+with auto-scroll on), the second while reading by hand (audio paused, or
+auto-scroll off), judged when the taps begin, before their own play; the
+tap's own play / preview happens as
 always. The pankti goes in as one line (a pankti tapped inside a folder goes
 in as its source line; Review's own lines are not added again), at the end,
 once only: a pankti already there gives "Already in Review" (Open) and
