@@ -13,17 +13,17 @@
       (spoken line still on screen) glides back, a real departure waits
       for Recenter (§6.3). */
 
-import { player } from "./audio.js?v=t42.11";
-import { getItem, peekItem, lineAt, wordAt, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t42.11";
-import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t42.11";
-import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t42.11";
+import { player } from "./audio.js?v=t42.12";
+import { getItem, peekItem, lineAt, wordAt, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t42.12";
+import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t42.12";
+import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t42.12";
 import {
   settings, activeCtx, setActiveCtx, getHead, setHead, headKey, ctxForItem, lastAngCtx,
   getView, setView, clearView, validCtxId, paathById, favById, addFav,
   folderLoops, REVIEW, reviewEntryOf,
-} from "./store.js?v=t42.11";
-import { bus, rlog, cleanText, previewText } from "./util.js?v=t42.11";
-import { baniById, BANI_CHAIN } from "./config.js?v=t42.11";
+} from "./store.js?v=t42.12";
+import { bus, rlog, cleanText, previewText } from "./util.js?v=t42.12";
+import { baniById, BANI_CHAIN } from "./config.js?v=t42.12";
 
 export const app = {
   manualHold: false,
@@ -212,6 +212,16 @@ export function openBani(id) {
 }
 /* §12 a favourites folder opens on its own, at its own place */
 export function openFav(id) { if (!favById(id)) return; return enterCtx("fav:" + id); }
+/* §12.10 a folder opened at one of its entries (from the folder peek) */
+export async function openFavAt(id, eid) {
+  if (!favById(id)) return;
+  const key = "f:" + id, it = await getItem(key).catch(() => null);
+  const idx = it ? it.lines.findIndex(l => l.eid === eid) : -1;
+  if (idx < 0) return openFav(id);
+  if (!player.paused) player.pause();
+  noteJump({ key, idx }, "fav:" + id);
+  await enterCtx("fav:" + id, { target: { key, idx } });
+}
 
 /* a targeted arrival (search result / deep link): free world, that exact pankti */
 export async function openTarget(key, idx) {

@@ -633,7 +633,7 @@ auto-scroll off), judged when the taps begin, before their own play; the
 tap's own play / preview happens as
 always. The pankti goes in as one line (a pankti tapped inside a folder goes
 in as its source line; Review's own lines are not added again), at the end,
-once only: a pankti already there gives "Already in Review" (Open) and
+once only: a pankti already there gives "Already in Review" (Open, the folder peek 12.10) and
 stays where it is. A new one pulses softly and gives "Added to Review"
 with Undo.
 Every entry is one pankti, so Review is drawn as a plain list like the
@@ -643,3 +643,13 @@ and the camera work as anywhere), and beneath it, muted, where it is from
 (`ਅੰਗ N · ਪੰਕਤੀ M`, or the Bani) with download, remove and drag. No card
 header, no fold and no Collapse/Expand; the playing row's border turns
 gold.
+
+12.10 **Folder peek.** The notice after a save ("Added to Review", "Saved
+to <folder> · N ਪੰਕਤੀ") is itself a button (its message carries a ›): a tap
+opens that folder in a pop-up card, the same card as the Ang switcher. It
+lists the folder newest first, each row the pankti and where it is from
+(Ang or Bani and its line, or how many panktis), and marks the one just
+saved ("Just added" / "Just saved"). A row opens the folder in the reader
+at that entry; the head's Open button opens the whole folder there; × or a
+tap outside closes it. Undo while it is open updates the list in place.
+The notice's own Undo and dismiss stay as they were.

@@ -1061,6 +1061,24 @@ body.audio-loading #playBtn svg,body.audio-loading #cPlay svg{animation:gr-breat
 .lib-tab:disabled svg{color:var(--muted)}
 .fav-trash{color:#b4532f}
 
+/* §12.10 a notice that opens its list: the message itself is the button */
+#float .float-msg{flex:1 1 auto;min-width:0;display:inline-flex;align-items:center;gap:3px;text-align:left;line-height:1.3;
+  font:inherit;color:inherit;background:transparent;border:0;padding:4px 0;min-height:32px;cursor:pointer;white-space:normal}
+#float .float-msg svg{width:14px;height:14px;flex:none;color:var(--muted)}
+/* §12.10 the folder peek: the switcher's card, its head held while the list scrolls */
+#popup.peek-pop .ang-pop-head{position:sticky;top:-15px;z-index:1;background:var(--sheet-bg);margin:-15px -16px 0;padding:15px 16px 4px;border-radius:20px 20px 0 0}
+#popup.peek-pop .ang-pop-head h2{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.peek-acts{display:flex;align-items:center;gap:8px;flex:none;margin-left:10px}
+.peek-open{display:inline-flex;align-items:center;gap:6px;height:32px;min-height:32px;padding:0 13px 0 10px;border-radius:999px;
+  border:1px solid color-mix(in srgb,var(--accent) 40%,var(--hairline));background:var(--paper);color:var(--accent-strong);font:600 13px/1 "Inter",sans-serif}
+.peek-open:active{background:var(--accent-soft)}
+.peek-open svg{width:14px;height:14px}
+#popup.peek-pop .sheet-close{width:32px;height:32px}
+.peek-list{display:flex;flex-direction:column;gap:8px}
+.peek-row.just{border-color:color-mix(in srgb,var(--accent) 55%,var(--hairline));background:color-mix(in srgb,var(--accent-soft) 60%,var(--paper))}
+.peek-tag{display:inline-block;font:700 10.5px/1.5 "Inter",sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--accent-strong);margin-right:7px}
+.peek-row .sh-meta{font-family:"Noto Sans Gurmukhi",sans-serif}
+
 /* the save popup */
 .pop-h{font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:14px 0 7px}
 .save-pv{font-family:"Noto Serif Gurmukhi",serif;font-size:15px;line-height:1.55;color:var(--ink);background:var(--bg);

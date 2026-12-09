@@ -1,16 +1,16 @@
 /* Surfaces (§7.3–7.6): Menu / Library / Search sheet, Go-to-Ang + Paath popups. */
 
-import { $, bus, esc, paNum, latinNum, rlog, cleanText } from "./util.js?v=t42.11";
-import { BANIS, ANG_MAX, ANG_MIN, BUILD } from "./config.js?v=t42.11";
-import { angKey, baniKey, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t42.11";
-import { player, usesMse } from "./audio.js?v=t42.11";
+import { $, bus, esc, paNum, latinNum, rlog, cleanText } from "./util.js?v=t42.12";
+import { BANIS, ANG_MAX, ANG_MIN, BUILD } from "./config.js?v=t42.12";
+import { angKey, baniKey, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t42.12";
+import { player, usesMse } from "./audio.js?v=t42.12";
 import {
   settings, setSetting, getPaaths, addPaath, renamePaath, activeCtx, getHead, headKey, lastFreeCtx, paathById,
   getFavs, favById, addFolder, renameFolder, removeFolder, restoreFolder, removeFav, restoreFav, isReview, REVIEW, GUR_FONTS
-} from "./store.js?v=t42.11";
-import * as E from "./engine.js?v=t42.11";
-import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t42.11";
-import { openSearchPanel, closeSearchPanel } from "./search.js?v=t42.11";
+} from "./store.js?v=t42.12";
+import * as E from "./engine.js?v=t42.12";
+import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t42.12";
+import { openSearchPanel, closeSearchPanel } from "./search.js?v=t42.12";
 
 const body = document.body;
 
@@ -55,7 +55,7 @@ $("searchBtn").onclick = () => panel === "search" ? closeSheet() : openSheet("se
 $("cSearch").onclick = () => openSheet("search");
 window.addEventListener("keydown", e => { if (e.key === "Escape") { if (body.classList.contains("popup-open")) closePopup(); else closeSheet(); } });
 bus.on("ctx", () => { if (panel === "library" || panel === "menu" || panel === "favs") renderSheet(); });
-bus.on("favs", () => { if (panel === "favs" && !editingFav) renderSheet(); });
+bus.on("favs", () => { if (panel === "favs" && !editingFav) renderSheet(); if (popupKind === "folder") renderPopup(); });
 
 function h(tag, attrs = {}, html = "") {
   const el = document.createElement(tag);
@@ -301,6 +301,15 @@ function renderFavs(b) {
 
 /* ---------- popup ---------- */
 let popupKind = null, popupLine = null, popupPankti = null, saveTo = null, favsAll = false;
+let peekId = null, peekEid = null;
+/* §12.10 the folder peek: a saved pankti's notice opens its folder here */
+export function openFolderPeek(id, eid) {
+  if (!favById(id)) return;
+  peekId = id; peekEid = eid || null;
+  openPopup("folder");
+  const just = $("popupCard").querySelector(".peek-row.just");
+  if (just) just.scrollIntoView({ block: "nearest" });
+}
 export function openPopup(kind) {
   hideCluster();
   if (panel) closeSheet();
@@ -313,7 +322,7 @@ export function openPopup(kind) {
 }
 export function closePopup() {
   if (!popupKind) return;
-  popupKind = null; editing = null; editingFav = null; saveTo = null;
+  popupKind = null; editing = null; editingFav = null; saveTo = null; peekId = peekEid = null;
   body.classList.remove("popup-open");
   paintIsland();
 }
@@ -325,7 +334,9 @@ function renderPopup() {
   head.appendChild(title);
   head.appendChild(h("button", { class: "sheet-close", "aria-label": "Close", on: { click: closePopup } }, X_ICO));
   c.appendChild(head);
-  $("popup").classList.toggle("paath-pop", popupKind !== "goto");
+  $("popup").classList.toggle("paath-pop", popupKind !== "goto" && popupKind !== "folder");
+  $("popup").classList.toggle("peek-pop", popupKind === "folder");
+  if (popupKind === "folder") { renderPeek(c, head, title); return; }
   if (popupKind === "goto") {
     title.textContent = "Go to Ang";
     c.appendChild(h("p", { class: "ang-pop-cur" }, esc(curLabel())));
@@ -346,6 +357,32 @@ function renderPopup() {
     else c.appendChild(h("p", { class: "ang-pop-cur" }, "A Sehaj Paath follows Angs — this pankti is from a Bani."));
     favSaveList(c);
   }
+}
+/* §12.10 the folder peek: the folder as a list, newest first, the pankti just
+   saved marked; a row opens the folder at it, Open opens the whole folder */
+function renderPeek(c, head, title) {
+  const f = favById(peekId); if (!f) { closePopup(); return; }
+  const rv = isReview(f.id);
+  title.textContent = f.name;
+  const open = h("button", { class: "peek-open", "aria-label": "Open " + f.name + " in the reader", on: { click: () => { closePopup(); E.openFav(f.id); } } }, '<svg aria-hidden="true"><use href="#i-expand"/></svg>Open');
+  head.insertBefore(h("span", { class: "peek-acts" }), head.lastChild).append(open, head.lastChild);
+  const n = f.items.length;
+  c.appendChild(h("p", { class: "ang-pop-cur" }, n ? `${paNum(n)} ${rv ? "to review" : "saved"} · newest first` : "Empty"));
+  const list = h("div", { class: "peek-list" });
+  [...f.items].reverse().forEach(e => {
+    const p0 = e.parts[0]; if (!p0) return;
+    const cnt = e.parts.reduce((a, p) => a + p.to - p.from + 1, 0);
+    const where = itemPlace(p0.key) + (cnt === 1 ? " · ਪੰਕਤੀ " + paNum(p0.from + 1) : " · " + paNum(cnt) + " ਪੰਕਤੀਆਂ");
+    const just = e.id === peekEid;
+    const row = h("button", { class: "search-hit peek-row" + (just ? " just" : ""), on: { click: () => { closePopup(); E.openFavAt(f.id, e.id); } } },
+      `<span class="sh-text"></span><span class="sh-meta">${just ? `<b class="peek-tag">${rv ? "Just added" : "Just saved"}</b>` : ""}${esc(where)}</span>`);
+    const txt = row.firstChild;
+    const fill = it => { const l = it && (it.lines.slice(p0.from, p0.to + 1).find(x => !x.hdr) || it.lines[p0.from]); txt.textContent = l ? cleanText(l.text) : e.pv; };
+    const it = peekItem(p0.key);
+    if (it) fill(it); else { txt.textContent = e.pv; getItem(p0.key).then(fill).catch(() => {}); }
+    list.appendChild(row);
+  });
+  c.appendChild(list);
 }
 /* the pankti being saved, as the reader knows it */
 function panktiCard(line) {
@@ -373,7 +410,7 @@ function renderSaveScope(c, title) {
     const r = await E.saveFav(f.id, popupPankti, scope, n).catch(() => null);
     closePopup();
     if (!r) { toast("Couldn't save that — check your connection and try again."); return; }
-    showFloat(`Saved to ${f.name} · ${paNum(r.count)} ${r.count === 1 ? "ਪੰਕਤੀ" : "ਪੰਕਤੀਆਂ"}`, () => removeFav(f.id, r.e.id), "Undo", 6000);
+    showFloat(`Saved to ${f.name} · ${paNum(r.count)} ${r.count === 1 ? "ਪੰਕਤੀ" : "ਪੰਕਤੀਆਂ"}`, () => removeFav(f.id, r.e.id), "Undo", 7000, () => openFolderPeek(f.id, r.e.id));
   };
   const opt = (label, sub, onClick, cls = "") => h("button", { class: "scope-row " + cls, on: { click: onClick } }, `<span class="paath-text"><span class="paath-name">${esc(label)}</span>${sub ? `<span class="paath-sub">${esc(sub)}</span>` : ""}</span>`);
   c.appendChild(opt("This pankti", "Just this one line", () => go("one")));
