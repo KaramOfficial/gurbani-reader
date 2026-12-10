@@ -1013,6 +1013,17 @@ svg{display:block}
   filter:var(--ik-glow);
 }
 #stream .ik *{color:transparent;-webkit-text-fill-color:transparent}
+/* §1.5 the whole Mool Mantar is gilded the same way, ੴ to ਗੁਰਪ੍ਰਸਾਦਿ ॥,
+   the dandis too: each word and mark carries the metal top to bottom, so
+   at one height the line reads as one piece. A word being read or tapped
+   keeps its own highlight. */
+#stream .line.mool .w:not(.cur):not(.tap),#stream .line.mool .p{
+  padding:.3em .06em .25em;margin:0 -.06em;
+  background:var(--ik-gild);-webkit-background-clip:text;background-clip:text;
+  color:transparent;-webkit-text-fill-color:transparent;
+  filter:var(--ik-glow);
+}
+#stream .line.mool .w:not(.cur):not(.tap) *,#stream .line.mool .p *{color:transparent;-webkit-text-fill-color:transparent}
 .line.mool{padding-top:var(--ik-pad,0)}
 .lay-lines .line.ikl,.line.ikl.own{padding-top:var(--ik-pad,0)}
 .line.mark{background:color-mix(in srgb, var(--accent) 10%, transparent);box-shadow:0 0 0 5px color-mix(in srgb, var(--accent) 10%, transparent);border-radius:8px}
