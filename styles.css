@@ -18,6 +18,8 @@
     --accent-strong:#7e4e00;
     --accent-soft:rgba(156,98,0,.15);
     --on-accent:#fff;
+    --ik-gild:linear-gradient(172deg,#e0ac45 0%,#b97f17 34%,#8a5600 58%,#5f3b00 78%,#a8741f 100%);
+    --ik-glow:drop-shadow(0 .035em 0 rgba(255,246,220,.95)) drop-shadow(0 .05em .09em rgba(110,64,0,.28));
     --line-hl:rgba(156,98,0,.06);
     --hairline:rgba(74,56,28,.13);
     --bar-bg:rgba(255,253,247,.92);
@@ -37,6 +39,8 @@
       --accent-strong:#f0bc6d;
       --accent-soft:rgba(230,169,78,.20);
       --on-accent:#1c1406;
+      --ik-gild:linear-gradient(172deg,#fff3cf 0%,#ffd88a 30%,#f0b75c 55%,#d18e36 80%,#f6c878 100%);
+      --ik-glow:drop-shadow(0 0 .09em rgba(255,196,96,.55)) drop-shadow(0 0 .32em rgba(240,170,70,.30));
       --line-hl:rgba(230,169,78,.09);
       --hairline:rgba(238,227,205,.14);
       --bar-bg:rgba(28,23,16,.9);
@@ -57,6 +61,8 @@
     --accent-strong:#6f4500;
     --accent-soft:rgba(138,86,0,.13);
     --on-accent:#fff;
+    --ik-gild:linear-gradient(172deg,#d9a33c 0%,#ad7410 34%,#7e4e00 58%,#553400 78%,#9c6a1a 100%);
+    --ik-glow:drop-shadow(0 .035em 0 rgba(255,255,255,.95)) drop-shadow(0 .05em .09em rgba(100,58,0,.26));
     --line-hl:rgba(138,86,0,.07);
     --hairline:rgba(74,56,28,.22);
     --bar-bg:rgba(255,255,255,.95);
@@ -79,6 +85,8 @@
     --accent-strong:#997431;
     --accent-soft:rgba(153,116,49,.16);
     --on-accent:#000;
+    --ik-gild:linear-gradient(172deg,#a8843f 0%,#8f6d2c 50%,#6f5420 100%);
+    --ik-glow:none;
     --line-hl:rgba(153,116,49,.07);
     --hairline:rgba(220,205,170,.10);
     --bar-bg:rgba(0,0,0,.94);
@@ -992,6 +1000,19 @@ svg{display:block}
    line that starts with it gets room above for the whole drawing plus air
    (--ik-pad) */
 .ik{line-height:0;font-size:calc(var(--ik-s,1) * 1em)}
+/* §1.5 ੴ is gilded in the reading text: the theme's gold as a metal
+   (--ik-gild) with its own light (--ik-glow: an embossed edge on the light
+   themes, a soft glow on dark Auto, none at Night). The padding only
+   widens the painted area to the whole drawing (the loop arcs up and over
+   the next word in some fonts); it never moves the line, and it lets taps
+   through to the word underneath. */
+#stream .ik{
+  padding:2.2em 3.2em .4em .3em;margin:0 -3.2em 0 -.3em;pointer-events:none;
+  background:var(--ik-gild);-webkit-background-clip:text;background-clip:text;
+  color:transparent;-webkit-text-fill-color:transparent;
+  filter:var(--ik-glow);
+}
+#stream .ik *{color:transparent;-webkit-text-fill-color:transparent}
 .line.mool{padding-top:var(--ik-pad,0)}
 .lay-lines .line.ikl,.line.ikl.own{padding-top:var(--ik-pad,0)}
 .line.mark{background:color-mix(in srgb, var(--accent) 10%, transparent);box-shadow:0 0 0 5px color-mix(in srgb, var(--accent) 10%, transparent);border-radius:8px}

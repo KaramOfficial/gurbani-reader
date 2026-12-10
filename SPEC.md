@@ -111,7 +111,10 @@ same in every line (about 1.29x in Puratan, 1.2x in Riyasti, 1x in the
 Unicode fonts). It never stretches its line; a line that starts with ੴ (the
 Mool Mantar, ੴ ਸਤਿਗੁਰ ਪ੍ਰਸਾਦਿ) gets the room above that this font's whole
 drawing rises past the line, plus a quarter line of air. It stays the
-line's first word, styled in place. Headings keep their own look.
+line's first word, styled in place. In the reading text ੴ is gilded: the
+theme's gold as a metal, with its own light — on the light themes a deep
+gold with an embossed edge, on dark Auto a bright gold with a soft glow, at
+Night the dim night gold with no glow (it adds no light). Headings keep their own look.
 A header pankti is a section start. The dataset has no header flag, so a
 header is recognised by its words:
 - ਮਹਲਾ followed by a numeral (ਗਉੜੀ ਮਹਲਾ ੧ ॥, ਮਹਲਾ ਪਹਿਲਾ ੧, the long Vaar titles).

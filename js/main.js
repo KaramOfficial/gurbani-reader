@@ -1,14 +1,14 @@
 /* Boot. */
-import "./install.js?v=t42.27";
-import { $, rlog } from "./util.js?v=t42.27";
-import { BUILD, ANG_MIN, ANG_MAX, baniById } from "./config.js?v=t42.27";
-import { angKey, baniKey } from "./data.js?v=t42.27";
-import { initStream } from "./stream.js?v=t42.27";
-import { activeCtx, lastAngCtx, ready as placeReady, flushPlace } from "./store.js?v=t42.27";
-import * as E from "./engine.js?v=t42.27";
-import { initUI } from "./ui.js?v=t42.27";
-import "./sheets.js?v=t42.27";
-import { initSync } from "./sync.js?v=t42.27";
+import "./install.js?v=t42.28";
+import { $, rlog } from "./util.js?v=t42.28";
+import { BUILD, ANG_MIN, ANG_MAX, baniById } from "./config.js?v=t42.28";
+import { angKey, baniKey } from "./data.js?v=t42.28";
+import { initStream } from "./stream.js?v=t42.28";
+import { activeCtx, lastAngCtx, ready as placeReady, flushPlace } from "./store.js?v=t42.28";
+import * as E from "./engine.js?v=t42.28";
+import { initUI } from "./ui.js?v=t42.28";
+import "./sheets.js?v=t42.28";
+import { initSync } from "./sync.js?v=t42.28";
 
 try { if ("scrollRestoration" in history) history.scrollRestoration = "manual"; } catch {}
 
@@ -41,7 +41,7 @@ async function boot() {
   }
   else await E.enterCtx(activeCtx());
   initSync();
-  if (new URLSearchParams(location.search).has("selftest")) setTimeout(() => import("./selftest.js?v=t42.27").then(m => m.runSelfTest()), 1500);
+  if (new URLSearchParams(location.search).has("selftest")) setTimeout(() => import("./selftest.js?v=t42.28").then(m => m.runSelfTest()), 1500);
 }
 
 window.addEventListener("pagehide", () => { E.saveViewNow(); flushPlace(); });
