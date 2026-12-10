@@ -562,8 +562,8 @@
   .line.mool{display:block;text-align:center;margin:1.15em 0 1.25em;font-weight:600}
   .lay-para .line.mool{display:block;text-align:center}
   /* §1.5 the whole mantar in the theme's heading gold, at the reading size;
-     a word being read or tapped still shows as such */
-  .line.mool .w:not(.cur):not(.tap){color:var(--accent-strong)}
+     its dandis too; a word being read or tapped still shows as such */
+  .line.mool .w:not(.cur):not(.tap),.line.mool .p{color:var(--accent-strong)}
   /* paragraph mode — print flow (readgurbani-style): panktis run inline and
      wrap at the column edge instead of stacking; .pbrk spacers open the
      paragraph gaps; every wash (lite / current / sentence / focus) paints

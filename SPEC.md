@@ -103,7 +103,7 @@ AnmolUniBani (readgurbani.com's other two) are not included: their files say
 
 1.5 The Mool Mantar pankti (ੴ … ਗੁਰਪ੍ਰਸਾਦਿ ॥) is set as a display line: its
 own centred line with air above and below (in every layout), at the reading
-size, the whole mantar in the theme's heading gold. ੴ, wherever it occurs, is
+size, the whole mantar, its dandis too, in the theme's heading gold. ੴ, wherever it occurs, is
 drawn in the reader's own Gurbani font, and fitted to it: its height is
 measured against that font's letters: its ੧ਓ body (without the loop drawn
 over it) reads at the size the standard ੴ does, never below the text, the

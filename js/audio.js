@@ -22,7 +22,7 @@
          every point a browser may drop them (a new source resets
          playbackRate), and a rate we did not ask for is corrected. */
 
-import { rlog, bus } from "./util.js?v=t42.30";
+import { rlog, bus } from "./util.js?v=t42.31";
 
 const KEEP = 3;                 // fetched segments held (current, next, one spare)
 const PLAY_WAIT = 2500;         // §4.4
