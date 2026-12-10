@@ -1,16 +1,16 @@
 /* Surfaces (§7.3–7.6): Menu / Library / Search sheet, Go-to-Ang + Paath popups. */
 
-import { $, bus, esc, paNum, latinNum, rlog, cleanText } from "./util.js?v=t42.29";
-import { BANIS, ANG_MAX, ANG_MIN, BUILD } from "./config.js?v=t42.29";
-import { angKey, baniKey, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t42.29";
-import { player, usesMse } from "./audio.js?v=t42.29";
+import { $, bus, esc, paNum, latinNum, rlog, cleanText } from "./util.js?v=t42.30";
+import { BANIS, ANG_MAX, ANG_MIN, BUILD } from "./config.js?v=t42.30";
+import { angKey, baniKey, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t42.30";
+import { player, usesMse } from "./audio.js?v=t42.30";
 import {
   settings, setSetting, getPaaths, addPaath, renamePaath, activeCtx, getHead, headKey, lastFreeCtx, paathById,
-  getFavs, favById, addFolder, renameFolder, removeFolder, restoreFolder, removeFav, restoreFav, isReview, REVIEW, GUR_FONTS, entryWords } from "./store.js?v=t42.29";
-import * as E from "./engine.js?v=t42.29";
-import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t42.29";
-import { openSearchPanel, closeSearchPanel } from "./search.js?v=t42.29";
-import { installKind, promptInstall } from "./install.js?v=t42.29";
+  getFavs, favById, addFolder, renameFolder, removeFolder, restoreFolder, removeFav, restoreFav, isReview, REVIEW, GUR_FONTS, entryWords } from "./store.js?v=t42.30";
+import * as E from "./engine.js?v=t42.30";
+import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t42.30";
+import { openSearchPanel, closeSearchPanel } from "./search.js?v=t42.30";
+import { installKind, promptInstall } from "./install.js?v=t42.30";
 
 const body = document.body;
 

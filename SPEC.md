@@ -103,7 +103,7 @@ AnmolUniBani (readgurbani.com's other two) are not included: their files say
 
 1.5 The Mool Mantar pankti (ੴ … ਗੁਰਪ੍ਰਸਾਦਿ ॥) is set as a display line: its
 own centred line with air above and below (in every layout), at the reading
-size, the whole mantar gilded in the theme's gold (below). ੴ, wherever it occurs, is
+size, the whole mantar in the theme's heading gold. ੴ, wherever it occurs, is
 drawn in the reader's own Gurbani font, and fitted to it: its height is
 measured against that font's letters: its ੧ਓ body (without the loop drawn
 over it) reads at the size the standard ੴ does, never below the text, the
@@ -111,12 +111,7 @@ same in every line (about 1.29x in Puratan, 1.2x in Riyasti, 1x in the
 Unicode fonts). It never stretches its line; a line that starts with ੴ (the
 Mool Mantar, ੴ ਸਤਿਗੁਰ ਪ੍ਰਸਾਦਿ) gets the room above that this font's whole
 drawing rises past the line, plus a quarter line of air. It stays the
-line's first word, styled in place. In the reading text ੴ, and the whole
-Mool Mantar with it (to ਗੁਰਪ੍ਰਸਾਦਿ ॥, the dandis too), is gilded: the
-theme's gold as a metal, with its own light — on the light themes a deep
-gold with an embossed edge, on dark Auto a bright gold with a soft glow, at
-Night the dim night gold with no glow (it adds no light). A word being read
-or tapped in it keeps its own highlight. Headings keep their own look.
+line's first word, styled in place. Headings keep their own look.
 A header pankti is a section start. The dataset has no header flag, so a
 header is recognised by its words:
 - ਮਹਲਾ followed by a numeral (ਗਉੜੀ ਮਹਲਾ ੧ ॥, ਮਹਲਾ ਪਹਿਲਾ ੧, the long Vaar titles).
