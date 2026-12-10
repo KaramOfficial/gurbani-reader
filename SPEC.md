@@ -383,7 +383,8 @@ instead of folded.
 
 **Save this pankti** (the bookmark): the pankti (the spoken one, else the one
 at the top of the reading zone), the Sehaj Paaths (make it a Paath's resume
-point; Ang panktis only; the notice "<Paath> set to ਅੰਗ N" offers Undo,
+point; Ang panktis only; the notice "<Paath> set to ਅੰਗ N" offers Go there
+(opens that Paath at the pankti) and Undo,
 which puts back the place it replaced — Ang 1 for a Paath never begun —
 stamped as the newest place so it syncs like any other), and below them the
 favourites folders (12.3).
@@ -417,6 +418,17 @@ dimmed backdrop takes that press; on a wide screen the sheet is a panel docked
 at the right with no dim and the reading live beside it, and a press anywhere
 outside the panel closes it the same way (the press still acts where it
 lands). A popup or notice the sheet raised counts as part of it.
+
+7.5b **Notices** (the card at the top): a message, its actions, and × to
+dismiss. Every action is the same gold pill, side by side (the folder peek's
+Open wears it too); the message itself is never a button. **A notice about a change made somewhere other
+than where the reader is looking always offers the way there**, first:
+"Go there" for a place (a Paath set to a pankti, your latest place from
+another device), "Open" for a list (a save to a folder or Review, which opens
+the folder peek, 12.10). Undo, or Remove, comes after it, nearest the ×.
+A notice about something removed offers only Undo (there is nowhere left to
+go). Every notice is built by one function with this shape, so a new notice
+cannot leave the way there out by accident.
 
 7.6 **Search:** type English or ਪੰਜਾਬੀ, or recite into the mic; results show
 where each pankti lives; a hit opens it as free reading. The matcher files
@@ -711,9 +723,9 @@ and the camera work as anywhere), and beneath it, muted, where it is from
 header, no fold and no Collapse/Expand; the playing row's border turns
 gold.
 
-12.10 **Folder peek.** The notice after a save ("Added to Review", "Saved
-to <folder> · N ਪੰਕਤੀ") is itself a button (its message carries a ›): a tap
-opens that folder in a pop-up card, the same card as the Ang switcher. It
+12.10 **Folder peek.** The notice after a save ("Added to Review", "Word
+marked in Review", "Already in Review", "Saved to <folder> · N ਪੰਕਤੀ") offers
+**Open** (7.5b), which opens that folder in a pop-up card, the same card as the Ang switcher. It
 lists the folder newest first, each row the pankti and where it is from
 (Ang or Bani and its line, or how many panktis), and marks the one just
 saved ("Just added" / "Just saved"). A row opens the folder in the reader

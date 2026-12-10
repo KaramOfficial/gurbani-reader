@@ -1,14 +1,14 @@
 /* Chrome: bars, taps, quick cluster, Ang unit, player controls, island,
    appearance, font size, media session, wake lock, resize settle. */
 
-import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t42.32";
-import { player } from "./audio.js?v=t42.32";
-import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t42.32";
-import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact , textMode } from "./stream.js?v=t42.32";
-import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t42.32";
-import { settings, setSetting, GUR_FONTS, GUR_ASCII, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW, markWord } from "./store.js?v=t42.32";
-import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t42.32";
-import * as E from "./engine.js?v=t42.32";
+import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t42.33";
+import { player } from "./audio.js?v=t42.33";
+import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t42.33";
+import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact , textMode } from "./stream.js?v=t42.33";
+import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t42.33";
+import { settings, setSetting, GUR_FONTS, GUR_ASCII, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW, markWord } from "./store.js?v=t42.33";
+import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t42.33";
+import * as E from "./engine.js?v=t42.33";
 
 const body = document.body;
 const UI_SEL = ".bar, #island, #cluster, #sheet, #popup, #angUnit, #float, #toast, #scrim, .stream-status, #selftest, .fav-tools, .fav-acts, .fav-fold, .fav-pv";
@@ -21,11 +21,13 @@ export function toast(msg, ms = 3200) {
 }
 bus.on("toast", m => toast(m));
 let floatT = 0;
-export function showFloat(text, action, label, ms = 8000, onText = null) {
+/* §7.5b a notice: its message, then its actions, each the same gold pill,
+   in the order given: the way to where the change was made ("Go there",
+   "Open") first, Undo last, beside the dismiss. acts: [[label, run], …] */
+export function showFloat(text, acts = [], ms = 8000) {
   const f = $("float"); f.innerHTML = "";
-  const s = document.createElement(onText ? "button" : "span"); s.textContent = text; f.appendChild(s);
-  if (onText) { s.className = "float-msg"; s.innerHTML += '<svg aria-hidden="true"><use href="#i-chev-r"/></svg>'; s.onclick = () => { hideFloat(); onText(); }; }
-  if (action) { const b = document.createElement("button"); b.className = "btn"; b.textContent = label || "OK"; b.onclick = () => { hideFloat(); action(); }; f.appendChild(b); }
+  const s = document.createElement("span"); s.textContent = text; f.appendChild(s);
+  acts.forEach(([label, run]) => { const b = document.createElement("button"); b.className = "btn"; b.textContent = label; b.onclick = () => { hideFloat(); run(); }; f.appendChild(b); });
   const x = document.createElement("button"); x.className = "ib small"; x.setAttribute("aria-label", "Dismiss"); x.innerHTML = '<svg><use href="#i-close"/></svg>'; x.onclick = hideFloat; f.appendChild(x);
   f.classList.add("on"); clearTimeout(floatT); if (ms) floatT = setTimeout(hideFloat, ms);
 }
@@ -265,22 +267,22 @@ async function toReview(key, idx, wi) {
   const r = await E.addReview(key, idx, wi).catch(() => null);
   if (!r) return;
   const card = lineEl(key, idx); if (card) { card.classList.remove("marked"); void card.offsetWidth; card.classList.add("marked"); setTimeout(() => card.classList.remove("marked"), 1200); }
-  const peek = () => import("./sheets.js?v=t42.32").then(m => m.openFolderPeek(REVIEW, r.e.id));
+  const peek = () => import("./sheets.js?v=t42.33").then(m => m.openFolderPeek(REVIEW, r.e.id));
   /* §12.9 marking it again is the way back once Undo has gone: the notice
      offers Remove (itself undoable); its text opens the peek */
   if (r.word != null) {
     const wi = r.word;
-    showFloat("Word marked in Review", () => markWord(REVIEW, r.e.id, wi, false), "Undo", 6000, peek);
+    showFloat("Word marked in Review", [["Open", peek], ["Undo", () => markWord(REVIEW, r.e.id, wi, false)]], 6000);
     return;
   }
   if (r.dup) {
-    showFloat("Already in Review", () => {
+    showFloat("Already in Review", [["Open", peek], ["Remove", () => {
       const u = removeFav(REVIEW, r.e.id); if (!u) return;
-      showFloat("Removed from Review", () => restoreFav(REVIEW, u), "Undo", 6000);
-    }, "Remove", 6000, peek);
+      showFloat("Removed from Review", [["Undo", () => restoreFav(REVIEW, u)]], 6000);
+    }]], 6000);
     return;
   }
-  showFloat("Added to Review", () => removeFav(REVIEW, r.e.id), "Undo", 6000, peek);
+  showFloat("Added to Review", [["Open", peek], ["Undo", () => removeFav(REVIEW, r.e.id)]], 6000);
 }
 function paintTap(key, idx, wi) {
   const w = lineEl(key, idx) && lineEl(key, idx).querySelector(`.w[data-w="${wi}"]`);
@@ -588,7 +590,7 @@ document.addEventListener("click", e => {
   const card = del.closest(".fav-card"), fid = cardFolder(del); if (!card || !fid) return;
   const u = removeFav(fid, card.dataset.e); if (!u) return;
   const f = favById(fid);
-  showFloat("Removed from " + (f ? f.name : "the folder"), () => restoreFav(fid, u), "Undo", 6000);
+  showFloat("Removed from " + (f ? f.name : "the folder"), [["Undo", () => restoreFav(fid, u)]], 6000);
 });
 /* §12.8 fold / unfold: a card's header or the title page's button; in the
    compact list a card's preview opens it (unfolds, that card held in place) */
@@ -604,8 +606,8 @@ document.addEventListener("click", e => {
   const b = e.target.closest && e.target.closest(".fav-dl, .fav-dl-all"); if (!b) return;
   const fid = cardFolder(b); if (!fid) return;
   const card = b.closest(".fav-card");
-  const ui = { progress: t => showFloat(t, null, null, 0), done: t => showFloat(t, null, null, 3500), fail: t => { hideFloat(); toast(t, 4500); } };
-  import("./download.js?v=t42.32").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
+  const ui = { progress: t => showFloat(t, [], 0), done: t => showFloat(t, [], 3500), fail: t => { hideFloat(); toast(t, 4500); } };
+  import("./download.js?v=t42.33").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
 });
 /* the grip lifts its card; the others slide aside as it passes their middle;
    cards are measured once at the lift, so every move is transforms only */

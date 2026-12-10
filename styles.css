@@ -1034,8 +1034,10 @@ body.bars-hidden .float-pair,body.bars-hidden.cluster-on .float-pair{bottom:calc
 #float.on{pointer-events:auto}
 #float>span{flex:1 1 auto;min-width:0;line-height:1.3}
 #float>button{flex:none;white-space:nowrap}
-#float .btn{border-radius:999px;background:var(--accent);color:var(--on-accent);font-weight:700;font-size:13px;padding:7px 16px;min-height:32px}
-:root.night #float .btn{background:var(--accent-soft);color:var(--accent-strong)}
+/* §7.5b the action pill: every "do it" button on a notice or a card it
+   opens (Undo, Go there, Open, Refresh) wears this one look */
+#float .btn,.peek-open{border:0;border-radius:999px;background:var(--accent);color:var(--on-accent);font:700 13px/1 "Inter",sans-serif;padding:7px 16px;min-height:32px}
+:root.night #float .btn,:root.night .peek-open{background:var(--accent-soft);color:var(--accent-strong)}
 #float .ib{width:28px;height:28px;min-height:28px;min-width:28px;border-radius:50%;display:grid;place-items:center;color:var(--muted)}
 #float .ib svg{width:14px;height:14px}
 
@@ -1091,17 +1093,14 @@ body.audio-loading #playBtn svg,body.audio-loading #cPlay svg{animation:gr-breat
 .lib-tab:disabled svg{color:var(--muted)}
 .fav-trash{color:#b4532f}
 
-/* §12.10 a notice that opens its list: the message itself is the button */
-#float .float-msg{flex:1 1 auto;min-width:0;display:inline-flex;align-items:center;gap:3px;text-align:left;line-height:1.3;
-  font:inherit;color:inherit;background:transparent;border:0;padding:4px 0;min-height:32px;cursor:pointer;white-space:normal}
-#float .float-msg svg{width:14px;height:14px;flex:none;color:var(--muted)}
+/* §7.5b a notice's actions sit side by side, the same pill each */
+#float .btn+.btn{margin-left:-4px}
 /* §12.10 the folder peek: the switcher's card, its head held while the list scrolls */
 #popup.peek-pop .ang-pop-head{position:sticky;top:-15px;z-index:1;background:var(--sheet-bg);margin:-15px -16px 0;padding:15px 16px 4px;border-radius:20px 20px 0 0}
 #popup.peek-pop .ang-pop-head h2{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .peek-acts{display:flex;align-items:center;gap:8px;flex:none;margin-left:10px}
-.peek-open{display:inline-flex;align-items:center;gap:6px;height:32px;min-height:32px;padding:0 13px 0 10px;border-radius:999px;
-  border:1px solid color-mix(in srgb,var(--accent) 40%,var(--hairline));background:var(--paper);color:var(--accent-strong);font:600 13px/1 "Inter",sans-serif}
-.peek-open:active{background:var(--accent-soft)}
+.peek-open{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 15px 0 12px}
+.peek-open:active{filter:brightness(.92)}
 .peek-open svg{width:14px;height:14px}
 #popup.peek-pop .sheet-close{width:32px;height:32px}
 .peek-list{display:flex;flex-direction:column;gap:8px}

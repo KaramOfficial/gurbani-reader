@@ -1,16 +1,16 @@
 /* Surfaces (§7.3–7.6): Menu / Library / Search sheet, Go-to-Ang + Paath popups. */
 
-import { $, bus, esc, paNum, latinNum, rlog, cleanText } from "./util.js?v=t42.32";
-import { BANIS, ANG_MAX, ANG_MIN, BUILD } from "./config.js?v=t42.32";
-import { angKey, baniKey, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t42.32";
-import { player, usesMse } from "./audio.js?v=t42.32";
+import { $, bus, esc, paNum, latinNum, rlog, cleanText } from "./util.js?v=t42.33";
+import { BANIS, ANG_MAX, ANG_MIN, BUILD } from "./config.js?v=t42.33";
+import { angKey, baniKey, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t42.33";
+import { player, usesMse } from "./audio.js?v=t42.33";
 import {
   settings, setSetting, getPaaths, addPaath, renamePaath, activeCtx, getHead, headKey, lastFreeCtx, paathById,
-  getFavs, favById, addFolder, renameFolder, removeFolder, restoreFolder, removeFav, restoreFav, isReview, REVIEW, GUR_FONTS, entryWords } from "./store.js?v=t42.32";
-import * as E from "./engine.js?v=t42.32";
-import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t42.32";
-import { openSearchPanel, closeSearchPanel } from "./search.js?v=t42.32";
-import { installKind, promptInstall } from "./install.js?v=t42.32";
+  getFavs, favById, addFolder, renameFolder, removeFolder, restoreFolder, removeFav, restoreFav, isReview, REVIEW, GUR_FONTS, entryWords } from "./store.js?v=t42.33";
+import * as E from "./engine.js?v=t42.33";
+import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t42.33";
+import { openSearchPanel, closeSearchPanel } from "./search.js?v=t42.33";
+import { installKind, promptInstall } from "./install.js?v=t42.33";
 
 const body = document.body;
 
@@ -257,7 +257,8 @@ function paathRows(container, { assign = false, line = null, done }) {
         const r = await E.assignTo(p.id, line);
         done();
         if (!r) { toast("Choose an Ang pankti first — a Paath only follows Angs."); return; }
-        showFloat(`${p.name} set to ਅੰਗ ${paNum(line.key.slice(2))}`, () => E.unassign(p.id, r.prev), "Undo", 7000);
+        const there = () => activeCtx() === "paath:" + p.id ? E.recenter() : E.enterCtx("paath:" + p.id);
+        showFloat(`${p.name} set to ਅੰਗ ${paNum(line.key.slice(2))}`, [["Go there", there], ["Undo", () => E.unassign(p.id, r.prev)]], 7000);
         return;
       }
       done();
@@ -308,7 +309,7 @@ function folderRow(f, { save = false, onPick }) {
     const wasActive = activeCtx() === "fav:" + f.id;
     const u = removeFolder(f.id); rerender();
     if (wasActive) E.enterCtx(activeCtx());
-    showFloat("Deleted " + f.name, () => restoreFolder(u), "Undo", 7000);
+    showFloat("Deleted " + f.name, [["Undo", () => restoreFolder(u)]], 7000);
   } } }, TRASH));
   else if (!save) r.appendChild(h("button", { class: "paath-edit", "aria-label": "Rename", on: { click: e => { e.stopPropagation(); editingFav = f.id; rerender(); } } }, PENCIL));
   const pick = () => { if (editingFav === f.id) return; onPick(f); };
@@ -448,7 +449,7 @@ function renderSaveScope(c, title) {
     const r = await E.saveFav(f.id, popupPankti, scope, n).catch(() => null);
     closePopup();
     if (!r) { toast("Couldn't save that — check your connection and try again."); return; }
-    showFloat(`Saved to ${f.name} · ${paNum(r.count)} ${r.count === 1 ? "ਪੰਕਤੀ" : "ਪੰਕਤੀਆਂ"}`, () => removeFav(f.id, r.e.id), "Undo", 7000, () => openFolderPeek(f.id, r.e.id));
+    showFloat(`Saved to ${f.name} · ${paNum(r.count)} ${r.count === 1 ? "ਪੰਕਤੀ" : "ਪੰਕਤੀਆਂ"}`, [["Open", () => openFolderPeek(f.id, r.e.id)], ["Undo", () => removeFav(f.id, r.e.id)]], 7000);
   };
   const opt = (label, sub, onClick, cls = "") => h("button", { class: "scope-row " + cls, on: { click: onClick } }, `<span class="paath-text"><span class="paath-name">${esc(label)}</span>${sub ? `<span class="paath-sub">${esc(sub)}</span>` : ""}</span>`);
   c.appendChild(opt("This pankti", "Just this one line", () => go("one")));
