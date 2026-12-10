@@ -13,17 +13,17 @@
       (spoken line still on screen) glides back, a real departure waits
       for Recenter (§6.3). */
 
-import { player } from "./audio.js?v=t42.31";
-import { getItem, peekItem, lineAt, wordAt, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t42.31";
-import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t42.31";
-import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t42.31";
+import { player } from "./audio.js?v=t42.32";
+import { getItem, peekItem, lineAt, wordAt, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t42.32";
+import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t42.32";
+import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t42.32";
 import {
   settings, activeCtx, setActiveCtx, getHead, setHead, headKey, ctxForItem, lastAngCtx,
   getView, setView, clearView, validCtxId, paathById, favById, addFav,
   folderLoops, REVIEW, reviewEntryOf, entryWords, markWord,
-} from "./store.js?v=t42.31";
-import { bus, rlog, cleanText, previewText } from "./util.js?v=t42.31";
-import { baniById, BANI_CHAIN } from "./config.js?v=t42.31";
+} from "./store.js?v=t42.32";
+import { bus, rlog, cleanText, previewText } from "./util.js?v=t42.32";
+import { baniById, BANI_CHAIN } from "./config.js?v=t42.32";
 
 export const app = {
   manualHold: false,
@@ -551,14 +551,21 @@ export function noteJump(dest, ctx = activeCtx()) {
   st.undo.push({ ...cur, playing: !player.paused });
   if (st.undo.length > 3) st.undo.shift();
   st.redo.length = 0;
+  walked = false;
   bus.emit("hist");
 }
 export function canUndo() { return H().undo.length > 0; }
 export function canRedo() { return H().redo.length > 0; }
+/* after an Undo or Redo the reader is walking the history: they stand on a
+   line they jumped to, where Recenter is not needed, and both ways stay open
+   until the next deliberate jump (§5.5) */
+let walked = false;
+export function walking() { return walked && (canUndo() || canRedo()); }
 export async function undo() { return walk(H().undo, H().redo); }
 export async function redo() { return walk(H().redo, H().undo); }
 async function walk(from, to) {
   const e = from.pop(); if (!e) return;
+  walked = true;
   const cur = headRef(); if (cur) { to.push({ ...cur, playing: !player.paused }); if (to.length > 3) to.shift(); }
   bus.emit("hist");
   const item = await getItem(e.key).catch(() => null); if (!item) return;

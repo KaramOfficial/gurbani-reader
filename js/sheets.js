@@ -1,16 +1,16 @@
 /* Surfaces (§7.3–7.6): Menu / Library / Search sheet, Go-to-Ang + Paath popups. */
 
-import { $, bus, esc, paNum, latinNum, rlog, cleanText } from "./util.js?v=t42.31";
-import { BANIS, ANG_MAX, ANG_MIN, BUILD } from "./config.js?v=t42.31";
-import { angKey, baniKey, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t42.31";
-import { player, usesMse } from "./audio.js?v=t42.31";
+import { $, bus, esc, paNum, latinNum, rlog, cleanText } from "./util.js?v=t42.32";
+import { BANIS, ANG_MAX, ANG_MIN, BUILD } from "./config.js?v=t42.32";
+import { angKey, baniKey, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t42.32";
+import { player, usesMse } from "./audio.js?v=t42.32";
 import {
   settings, setSetting, getPaaths, addPaath, renamePaath, activeCtx, getHead, headKey, lastFreeCtx, paathById,
-  getFavs, favById, addFolder, renameFolder, removeFolder, restoreFolder, removeFav, restoreFav, isReview, REVIEW, GUR_FONTS, entryWords } from "./store.js?v=t42.31";
-import * as E from "./engine.js?v=t42.31";
-import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t42.31";
-import { openSearchPanel, closeSearchPanel } from "./search.js?v=t42.31";
-import { installKind, promptInstall } from "./install.js?v=t42.31";
+  getFavs, favById, addFolder, renameFolder, removeFolder, restoreFolder, removeFav, restoreFav, isReview, REVIEW, GUR_FONTS, entryWords } from "./store.js?v=t42.32";
+import * as E from "./engine.js?v=t42.32";
+import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t42.32";
+import { openSearchPanel, closeSearchPanel } from "./search.js?v=t42.32";
+import { installKind, promptInstall } from "./install.js?v=t42.32";
 
 const body = document.body;
 
@@ -49,6 +49,16 @@ function renderSheet() {
 $("sheetClose").onclick = closeSheet;
 $("sheetBack").onclick = () => { panel = "menu"; renderSheet(); };
 $("scrim").onclick = () => { closeSheet(); closePopup(); };
+/* §7.5 a sheet goes away at any press outside it, on every screen: the
+   phone's dimmed backdrop and the wide screen's undimmed dock alike (the
+   dock leaves the reading live, so it has no backdrop to catch the press).
+   What the sheet raised (a popup, a notice) belongs to it, and the buttons
+   that open a sheet toggle it themselves. */
+const SHEET_OWN = "#sheet, #popup, #toast, #float, #menuBtn, #libraryBtn, #searchBtn, #cSearch";
+document.addEventListener("pointerdown", e => {
+  if (!panel || (e.target.closest && e.target.closest(SHEET_OWN))) return;
+  closeSheet();
+}, true);
 $("menuBtn").onclick = () => panel === "menu" ? closeSheet() : openSheet("menu");
 $("libraryBtn").onclick = () => panel === "library" || panel === "favs" ? closeSheet() : openSheet("library");
 $("searchBtn").onclick = () => panel === "search" ? closeSheet() : openSheet("search");

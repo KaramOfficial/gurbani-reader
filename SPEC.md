@@ -275,7 +275,11 @@ to the same screen. Following playback clears it.
 
 5.5 **Undo/Redo:** every deliberate jump records the line left behind;
 three per context, on this device only, never synced. Their buttons are on
-the island, beside Recenter (7.4). Keys: Ctrl/⌘+Z, Ctrl/⌘+Shift+Z, Ctrl+Y.
+the island, beside Recenter (7.4). Undo and Redo land on a line the reader
+jumped from or to, where Recenter is no longer needed, so **walking the
+jumps** is a reason for the island on its own: after an Undo or Redo the
+island is called and both buttons stay (each while it has a jump to take),
+back and forth, until the next deliberate jump, which also clears Redo. Keys: Ctrl/⌘+Z, Ctrl/⌘+Shift+Z, Ctrl+Y.
 
 5.6 Settings (text size, speed, layout, appearance, highlight, auto-scroll,
 advanced) persist per device and never sync.
@@ -363,12 +367,12 @@ button on it is listed here, with when it is present:
 
 | Button | Present when |
 |---|---|
-| Undo jump | Recenter is, and there is a jump to undo (5.5) |
+| Undo jump | there is a jump to undo, and Recenter is or the reader is walking the jumps (5.5) |
 | Sehaj Paath (book) | always; opens the Paath switcher |
 | **Recenter** | the head is out of the band (6.4) |
 | Save (bookmark) | outside a folder |
 | Loop | inside a folder (Review too), once its audio has started (12.6) |
-| Redo jump | Recenter is, and there is a jump to redo (5.5) |
+| Redo jump | there is a jump to redo, and Recenter is or the reader is walking the jumps (5.5) |
 
 Recenter is a small text pill (no arrow); the icon buttons are circles of
 the same 36 px height, so the row reads as one set. A button that isn't
@@ -406,6 +410,13 @@ class, paragraph header style, appearance + night falloff), Reading
 **History** (shown, marked Soon, not yet active) — then Go to Ang, Nitnem Banis, Sehaj
 Paaths (switch, rename, add, Default free reading). Review opens the Review
 folder (12.9); its note counts what is in it.
+
+7.5a **Closing a sheet** (Menu, Library, Search): ✕, Escape, its own top-bar
+button again, or **any press outside it**, on every screen. On a phone the
+dimmed backdrop takes that press; on a wide screen the sheet is a panel docked
+at the right with no dim and the reading live beside it, and a press anywhere
+outside the panel closes it the same way (the press still acts where it
+lands). A popup or notice the sheet raised counts as part of it.
 
 7.6 **Search:** type English or ਪੰਜਾਬੀ, or recite into the mic; results show
 where each pankti lives; a hit opens it as free reading. The matcher files
