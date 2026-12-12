@@ -3,15 +3,15 @@
    plays sound after a gesture) and measure what really comes out of the
    speaker path on this device. */
 
-import { getItem, angKey, baniKey, buildFav } from "./data.js?v=t42.34";
-import { favRange } from "./engine.js?v=t42.34";
-import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t42.34";
-import { flushPlace, favById, REVIEW, renameFolder, removeFolder, cleanFolder, entryWords, folderOrder } from "./store.js?v=t42.34";
-import { switchLayers } from "./nav.js?v=t42.34";
-import { stream } from "./stream.js?v=t42.34";
-import { nextTap, TAP_GAP, islandShown } from "./util.js?v=t42.34";
-import { FONT_SIZES } from "./config.js?v=t42.34";
-import { screenKeptOn, screenLockError } from "./ui.js?v=t42.34";
+import { getItem, angKey, baniKey, buildFav } from "./data.js?v=t42.35";
+import { favRange } from "./engine.js?v=t42.35";
+import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t42.35";
+import { flushPlace, favById, REVIEW, renameFolder, removeFolder, cleanFolder, entryWords, folderOrder } from "./store.js?v=t42.35";
+import { switchLayers } from "./nav.js?v=t42.35";
+import { stream } from "./stream.js?v=t42.35";
+import { nextTap, TAP_GAP, islandShown } from "./util.js?v=t42.35";
+import { FONT_SIZES } from "./config.js?v=t42.35";
+import { screenKeptOn, screenLockError, showFloat, hideFloat, floatTexts, STACK_MAX, stackDrop } from "./ui.js?v=t42.35";
 
 export async function runSelfTest() {
   const out = [];
@@ -87,6 +87,30 @@ export async function runSelfTest() {
     assert(!islandShown({ ...base, called: true, calm: false }), "shown over a sheet or the cluster");
     assert(!islandShown({ ...base, need: false, called: true }), "shown with the bars away and nothing to recenter");
     return "hand-reading, called, with bars, behind sheets: all right";
+  });
+  await check("§7.5c notices stack, none lost early", async () => {
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const k = list => list.map(keep => ({ keep }));
+    assert(stackDrop(k([false, true, false, true])) === 2, "the oldest without Undo did not give way");
+    assert(stackDrop(k([true, true, true, true])) === 3, "with Undo on every one, the oldest did not give way");
+    hideFloat(); await wait(320);
+    const none = () => {};
+    showFloat("st-undo", [["Undo", none]], 4000);
+    showFloat("st-a", [], 4000); showFloat("st-b", [], 4000); showFloat("st-c", [], 4000);
+    let on = floatTexts();
+    assert(on.length === STACK_MAX, on.length + " on screen, not " + STACK_MAX);
+    assert(on.join() === "st-c,st-b,st-undo", "stack is " + on.join() + ": the newest must be on top and the Undo kept");
+    const box = document.getElementById("float"); await wait(400);
+    const tops = [...box.querySelectorAll(".note:not(.out)")].map(n => n.getBoundingClientRect().top);
+    assert(tops.length === STACK_MAX && tops[0] < tops[1] && tops[1] < tops[2], "cards overlap: tops " + tops.map(Math.round).join(", "));
+    hideFloat(); await wait(320);
+    showFloat("st-early", [], 450); await wait(250); showFloat("st-late", [], 450);
+    on = floatTexts(); assert(on.join() === "st-late,st-early", "a new notice closed the one before it");
+    await wait(300); on = floatTexts(); assert(on.join() === "st-late", "timers are not their own: " + on.join());
+    showFloat("st-dl 1", [], 0, "st-key"); showFloat("st-dl 2", [], 0, "st-key");
+    on = floatTexts(); assert(on.filter(t => t.startsWith("st-dl")).join() === "st-dl 2", "a keyed notice was stacked, not updated in place");
+    hideFloat(); await wait(320);
+    return STACK_MAX + " at most, newest on top, Undo kept, own timers, keyed in place";
   });
   await check("§3.4 no line is wider than the screen, even at the largest text", async () => {
     const root = document.documentElement, was = root.style.getPropertyValue("--reader-fs");
@@ -173,7 +197,7 @@ export async function runSelfTest() {
     return "the stack walks back and never loops";
   });
   await check("§12.7 a download is the clip cut from its mp3", async () => {
-    const { buildAudio } = await import("./download.js?v=t42.34");
+    const { buildAudio } = await import("./download.js?v=t42.35");
     const it = await getItem(angKey(225));
     const a = it.lines[3].start, b = it.lines[4].start;
     const s = it.segs[0], clip = { urls: s.urls, start: 0, dur: b - a, from: (s.from || 0) + a - s.start };

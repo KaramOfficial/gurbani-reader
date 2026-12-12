@@ -13,7 +13,7 @@
    stack back to below it (Paath → Review → Paath leaves nothing to go back to).
    The context layers last for the session (sessionStorage), so a reload or an
    iPhone bringing the app back keeps the way back. */
-import { bus, rlog } from "./util.js?v=t42.34";
+import { bus, rlog } from "./util.js?v=t42.35";
 
 const SS = "gurbani-reader:back-v1";
 const MAX = 12;
