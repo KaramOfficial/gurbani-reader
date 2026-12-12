@@ -1,17 +1,18 @@
 /* Chrome: bars, taps, quick cluster, Ang unit, player controls, island,
    appearance, font size, media session, wake lock, resize settle. */
 
-import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t42.33";
-import { player } from "./audio.js?v=t42.33";
-import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t42.33";
-import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact , textMode } from "./stream.js?v=t42.33";
-import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t42.33";
-import { settings, setSetting, GUR_FONTS, GUR_ASCII, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW, markWord } from "./store.js?v=t42.33";
-import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t42.33";
-import * as E from "./engine.js?v=t42.33";
+import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t42.34";
+import { player } from "./audio.js?v=t42.34";
+import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t42.34";
+import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact , textMode } from "./stream.js?v=t42.34";
+import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t42.34";
+import { settings, setSetting, GUR_FONTS, GUR_ASCII, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW, markWord } from "./store.js?v=t42.34";
+import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t42.34";
+import * as E from "./engine.js?v=t42.34";
+import { backTarget, back } from "./nav.js?v=t42.34";
 
 const body = document.body;
-const UI_SEL = ".bar, #island, #cluster, #sheet, #popup, #angUnit, #float, #toast, #scrim, .stream-status, #selftest, .fav-tools, .fav-acts, .fav-fold, .fav-pv";
+const UI_SEL = ".bar, #island, #cluster, #sheet, #popup, #angUnit, #float, #toast, #scrim, .stream-status, #selftest, .fav-tools, .fav-acts, .fav-fold, .fav-pv, .rv-sort";
 
 /* ---------- toast / float / preview pill ---------- */
 let toastT = 0;
@@ -159,6 +160,7 @@ let outT = 0;
 const outs = () => {
   const fid = folderOfCtx();
   return [
+    ["backBtn", !backTarget()],                            // §7.13 somewhere to go back to
     ["undoBtn", !((rec.show || walking()) && E.canUndo())],
     ["recenterBtn", !rec.show],
     ["assignBtn", !!fid],                                   // a folder needs no saving…
@@ -267,7 +269,7 @@ async function toReview(key, idx, wi) {
   const r = await E.addReview(key, idx, wi).catch(() => null);
   if (!r) return;
   const card = lineEl(key, idx); if (card) { card.classList.remove("marked"); void card.offsetWidth; card.classList.add("marked"); setTimeout(() => card.classList.remove("marked"), 1200); }
-  const peek = () => import("./sheets.js?v=t42.33").then(m => m.openFolderPeek(REVIEW, r.e.id));
+  const peek = () => import("./sheets.js?v=t42.34").then(m => m.openFolderPeek(REVIEW, r.e.id));
   /* §12.9 marking it again is the way back once Undo has gone: the notice
      offers Remove (itself undoable); its text opens the peek */
   if (r.word != null) {
@@ -577,11 +579,29 @@ export function paintBrand() {
   else if (ctx.startsWith("fav:")) { const f = favById(ctx.slice(4)); s = isReview(ctx.slice(4)) ? "Review" : "ਮਨਪਸੰਦ · " + (f ? f.name : ""); }
   $("brandSub").textContent = s;
   $("npTitle").textContent = s;
+  paintBack();
   paintIsland();
 }
 bus.on("ctx", paintBrand);
 bus.on("favs", () => { paintBrand(); if (unitKey && unitKey.startsWith("f:")) paintUnit(unitKey); });
 bus.on("paaths", paintBrand);
+
+/* ---------- §7.13 Back (the island's pill; the phone's own Back is nav.js) ---------- */
+function ctxShortName(ctx) {
+  if (ctx === "free") return "Default";
+  if (ctx.startsWith("bani:")) { const b = baniById(ctx.slice(5)); return b ? b.pa : ""; }
+  if (ctx.startsWith("paath:")) { const p = paathById(ctx.slice(6)); return p ? p.name : "ਸਹਜ ਪਾਠ"; }
+  if (ctx.startsWith("fav:")) { const f = favById(ctx.slice(4)); return isReview(ctx.slice(4)) ? "Review" : f ? f.name : ""; }
+  return "";
+}
+function paintBack() {
+  const t = backTarget(), b = $("backBtn");
+  if (!t) return;                                       // folded; keeps its last label through the fold
+  const name = ctxShortName(t);
+  if ($("backLabel").textContent !== name) { $("backLabel").textContent = name; b.setAttribute("aria-label", "Back to " + name); b.title = "Back to " + name; }
+}
+bus.on("back", () => { paintBack(); paintIsland(); });
+$("backBtn").onclick = () => back();
 
 /* ---------- favourites cards: remove, drag to reorder (§12) ---------- */
 const cardFolder = el => { const sec = el.closest("section.item"); return sec && sec.dataset.k.startsWith("f:") ? sec.dataset.k.slice(2) : null; };
@@ -601,13 +621,18 @@ document.addEventListener("click", e => {
   setSetting("favCompact", on);
   setFavCompact(on, t.closest(".fav-card"));
 });
+/* §12.11 Review's order, chosen on its title page (kept on this device) */
+document.addEventListener("click", e => {
+  const b = e.target.closest && e.target.closest(".rv-sort [data-sort]"); if (!b) return;
+  setSetting("reviewSort", b.dataset.sort);
+});
 /* §12.7 download one entry, or the whole folder (the module loads on first use) */
 document.addEventListener("click", e => {
   const b = e.target.closest && e.target.closest(".fav-dl, .fav-dl-all"); if (!b) return;
   const fid = cardFolder(b); if (!fid) return;
   const card = b.closest(".fav-card");
   const ui = { progress: t => showFloat(t, [], 0), done: t => showFloat(t, [], 3500), fail: t => { hideFloat(); toast(t, 4500); } };
-  import("./download.js?v=t42.33").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
+  import("./download.js?v=t42.34").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
 });
 /* the grip lifts its card; the others slide aside as it passes their middle;
    cards are measured once at the lift, so every move is transforms only */

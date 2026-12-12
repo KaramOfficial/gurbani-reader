@@ -7,9 +7,9 @@
    Keys: "a:<ang>", "b:<baniId>", and "f:<folderId>" (a favourites folder,
    built from its source items: §12). */
 
-import { ANG_MIN, ANG_MAX, angDataUrl, angAudioUrl, angAudioFallback, baniById, baniDataUrl, baniSegUrl, chainNext, chainPrev } from "./config.js?v=t42.33";
-import { paNum, rlog } from "./util.js?v=t42.33";
-import { favById, entryWords } from "./store.js?v=t42.33";
+import { ANG_MIN, ANG_MAX, angDataUrl, angAudioUrl, angAudioFallback, baniById, baniDataUrl, baniSegUrl, chainNext, chainPrev } from "./config.js?v=t42.34";
+import { paNum, rlog } from "./util.js?v=t42.34";
+import { favById, entryWords, folderOrder } from "./store.js?v=t42.34";
 
 const KEEP = 40;
 const cache = new Map();        // key -> Promise<Item>
@@ -113,12 +113,13 @@ function buildBani(b, j) {
    the file); a range that crosses a Bani's chunk files becomes one clip per
    file. A clip runs from its first line's start to the next source line's
    start, so the natural pause after the last pankti is kept. Lines keep
-   their source address (src) and their entry (eid). Pure: the self-check
+   their source address (src) and their entry (eid). Review is laid out in
+   its chosen order (§12.11). Pure apart from that setting: the self-check
    builds folders with it. */
-export function buildFav(folder, items) {
+export function buildFav(folder, items, sort) {
   const lines = [], segs = [];
   let t = 0;
-  folder.items.forEach(e => {
+  folderOrder(folder, sort).forEach(e => {
     let first = true;
     e.parts.forEach(p => {
       const src = items[p.key]; if (!src || !src.lines.length) return;

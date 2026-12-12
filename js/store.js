@@ -20,8 +20,8 @@
    minute of writes. Every change is also written to IndexedDB (committed per
    transaction); at boot the newer of the two (by revision) wins. */
 
-import { ls, rlog, bus, latinNum, paNum } from "./util.js?v=t42.33";
-import { FONT_SIZES, SPEEDS, SPEEDS_ADV, baniById } from "./config.js?v=t42.33";
+import { ls, rlog, bus, latinNum, paNum } from "./util.js?v=t42.34";
+import { FONT_SIZES, SPEEDS, SPEEDS_ADV, BANIS, baniById } from "./config.js?v=t42.34";
 
 /* ---------- settings ---------- */
 /* §1.7 the Gurbani text's fonts: [id, name] */
@@ -61,6 +61,7 @@ function readSettings() {
     paathsOpen: raw("paaths-open") === "1",
     favsOpen: raw("favs-open") === "1",
     favCompact: raw("fav-compact") === "1",
+    reviewSort: ["new", "ang", "own"].includes(raw("review-sort")) ? raw("review-sort") : "new",   // §12.11 newest first unless chosen
   };
 }
 const SETTING_KEYS = {
@@ -69,6 +70,7 @@ const SETTING_KEYS = {
   layoutWide: ["layout-wide-v1", v => v], layoutNarrow: ["layout-narrow-v1", v => v], paraHead: ["parahead-v1", v => v],
   falloff: ["falloff-v1", v => v], nitnemOpen: ["nitnem-open", v => v ? "1" : "0"], paathsOpen: ["paaths-open", v => v ? "1" : "0"],
   favsOpen: ["favs-open", v => v ? "1" : "0"], favCompact: ["fav-compact", v => v ? "1" : "0"],
+  reviewSort: ["review-sort", v => v],
 };
 export const settings = readSettings();
 export function setSetting(name, value) {
@@ -252,6 +254,24 @@ export function addFav(folderId, parts, pv, w) {
   if (Number.isInteger(w) && w >= 0) e.w = w;
   if (!e.parts.length) return null;
   f.items.push(e); f.used = Date.now(); saveFavs(folderId); return e;
+}
+/* §12.11 the order Review is read, played and downloaded in: newest first
+   (the default), by position (the Angs in order, then the Banis, each by
+   line), or the reader's own (the stored order, which drag changes). Any
+   other folder is always its stored order. Pure apart from the setting. */
+const BANI_ORDER = BANIS.map(b => b.id);
+function entryPlace(e) {
+  const p = e.parts[0], k = p ? p.key : "";
+  if (k.startsWith("a:")) return [0, parseInt(k.slice(2), 10) || 0, p.from];
+  const b = BANI_ORDER.indexOf(k.slice(2));
+  return [1, b < 0 ? BANI_ORDER.length : b, p ? p.from : 0];
+}
+export function folderOrder(f, sort = settings.reviewSort) {
+  if (!f || !isReview(f.id) || sort === "own") return f ? f.items : [];
+  const at = f.items.map((e, i) => ({ e, i }));
+  if (sort === "ang") at.sort((x, y) => { const a = entryPlace(x.e), b = entryPlace(y.e); return a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || x.i - y.i; });
+  else at.sort((x, y) => (y.e.ts || 0) - (x.e.ts || 0) || y.i - x.i);   // newest first; undated (older builds) by their stored order, latest first
+  return at.map(x => x.e);
 }
 /* the Review entry that is exactly this one pankti, if any */
 export function reviewEntryOf(key, idx) {

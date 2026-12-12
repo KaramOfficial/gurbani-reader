@@ -15,10 +15,10 @@
      scrollTo during a fling fights the fling and the text jumps. Append
      only adds below and runs at once. */
 
-import { getItem, peekItem, nextKey, prevKey, parseKey, itemPlace } from "./data.js?v=t42.33";
-import { esc, paNum, rlog, bus, cleanText } from "./util.js?v=t42.33";
-import { toAscii } from "./ascii.js?v=t42.33";
-import { settings, isReview, GUR_ASCII } from "./store.js?v=t42.33";
+import { getItem, peekItem, nextKey, prevKey, parseKey, itemPlace } from "./data.js?v=t42.34";
+import { esc, paNum, rlog, bus, cleanText } from "./util.js?v=t42.34";
+import { toAscii } from "./ascii.js?v=t42.34";
+import { settings, isReview, GUR_ASCII } from "./store.js?v=t42.34";
 
 const MAX_ITEMS = 7;             // §3.3
 const LOAD_AHEAD_SCREENS = 2;    // append/prepend when this close to an edge
@@ -126,8 +126,14 @@ function headHTML(item) {
   const n = item.kind === "fav" ? new Set(item.lines.map(l => l.eid)).size : 0;
   const en = item.kind === "ang" ? "Sri Guru Granth Sahib Ji · " + item.titleEn : item.kind === "fav" ? (isReview(item.id) ? "Review · " + n + " to review" : "Favourites · " + n + " saved") : item.titleEn;
   const rv = item.kind === "fav" && isReview(item.id);
-  const acts = !n ? "" : rv ? `<div class="fav-acts"><button class="fav-dl-all"><svg aria-hidden="true"><use href="#i-download"/></svg>Download all</button></div>` : `<div class="fav-acts"><button class="fav-dl-all"><svg aria-hidden="true"><use href="#i-download"/></svg>Download folder</button><button class="fav-fold-all" aria-pressed="${settings.favCompact}"><span class="when-full"><svg aria-hidden="true"><use href="#i-fold-in"/></svg>Collapse</span><span class="when-compact"><svg aria-hidden="true"><use href="#i-fold-out"/></svg>Expand</span></button></div>`;
+  const acts = !n ? "" : rv ? `<div class="fav-acts"><button class="fav-dl-all"><svg aria-hidden="true"><use href="#i-download"/></svg>Download all</button></div>${rvSortHTML()}` : `<div class="fav-acts"><button class="fav-dl-all"><svg aria-hidden="true"><use href="#i-download"/></svg>Download folder</button><button class="fav-fold-all" aria-pressed="${settings.favCompact}"><span class="when-full"><svg aria-hidden="true"><use href="#i-fold-in"/></svg>Collapse</span><span class="when-compact"><svg aria-hidden="true"><use href="#i-fold-out"/></svg>Expand</span></button></div>`;
   return `<header class="book-head"><div class="ornament" aria-hidden="true">· · ·</div><div class="pa-title">${esc(item.titlePa)}</div><div class="en-title">${esc(en)}</div>${item.location ? `<div class="loc">${esc(item.location)}</div>` : ""}${acts}<div class="rule" aria-hidden="true"></div></header>`;
+}
+/* §12.11 Review's order: newest first (the default), by Ang, or your own
+   (the only one that can be dragged) */
+const RV_SORTS = [["new", "Newest"], ["ang", "By Ang"], ["own", "Your order"]];
+function rvSortHTML() {
+  return `<div class="rv-sort" role="radiogroup" aria-label="Order">${RV_SORTS.map(([v, l]) => `<button role="radio" data-sort="${v}" aria-checked="${settings.reviewSort === v}">${l}</button>`).join("")}</div>`;
 }
 /* §12 a favourites folder: one card per saved entry (where it is from, how
    many panktis, download, remove, drag to reorder); the panktis inside are ordinary
@@ -150,7 +156,7 @@ function favCardHead(item, i) {
 function rvCardHead(item, i) {
   const l = item.lines[i];
   const where = itemPlace(l.src.key) + " · ਪੰਕਤੀ " + paNum(l.src.idx + 1);
-  return `<div class="fav-card rv-card" data-e="${esc(l.eid)}"><div class="fav-meta"><span class="fav-place">${esc(where)}</span><span class="fav-tools"><button class="fav-dl" aria-label="Download this as audio"><svg aria-hidden="true"><use href="#i-download"/></svg></button><button class="fav-del" aria-label="Remove from Review">${DEL}</button><button class="fav-grip" aria-label="Drag to reorder">${GRIP}</button></span></div>`;
+  return `<div class="fav-card rv-card" data-e="${esc(l.eid)}"><div class="fav-meta"><span class="fav-place">${esc(where)}</span><span class="fav-tools"><button class="fav-dl" aria-label="Download this as audio"><svg aria-hidden="true"><use href="#i-download"/></svg></button><button class="fav-del" aria-label="Remove from Review">${DEL}</button>${settings.reviewSort === "own" ? `<button class="fav-grip" aria-label="Drag to reorder">${GRIP}</button>` : ""}</span></div>`;
 }
 function sectionHTML(item, first) {
   let h = first ? headHTML(item) : sepHTML(item);

@@ -24,7 +24,7 @@ that is reused, and the citations move with it in the same commit.
 | 7 Interface | chrome, taps, the island, menus, appearance |
 | 8 Sync · 9 Performance | across devices, within budget |
 | 10 Removed · 11 Build | what is gone on purpose, how it ships |
-| 12 Favourites | folders, Review, loop, downloads |
+| 12 Favourites | folders, Review and its order, loop, downloads |
 
 ---
 
@@ -282,7 +282,7 @@ island is called and both buttons stay (each while it has a jump to take),
 back and forth, until the next deliberate jump, which also clears Redo. Keys: Ctrl/⌘+Z, Ctrl/⌘+Shift+Z, Ctrl+Y.
 
 5.6 Settings (text size, speed, layout, appearance, highlight, auto-scroll,
-advanced) persist per device and never sync.
+advanced, Review's order) persist per device and never sync.
 
 5.7 **Your place survives the browser being killed.** Every change to the
 contexts, heads and Paath list is written to IndexedDB (within ~0.1 s, and
@@ -367,6 +367,7 @@ button on it is listed here, with when it is present:
 
 | Button | Present when |
 |---|---|
+| Back (‹ and the place's name) | there is a place to go back to (7.13) |
 | Undo jump | there is a jump to undo, and Recenter is or the reader is walking the jumps (5.5) |
 | Sehaj Paath (book) | always; opens the Paath switcher |
 | **Recenter** | the head is out of the band (6.4) |
@@ -491,6 +492,23 @@ them; a portrait phone carries them whenever the whole button row (speed,
 jumps, ±5 s, play, auto-scroll) still fits on one line at its control size
 (7.11), and drops them, never the other buttons, when it does not.
 
+7.13 **Back.** Leaving a reading context for another — a Sehaj Paath left for
+Review or a folder, a pankti opened from the folder peek or a search (free
+reading), a Bani, another Paath — leaves a way back. The phone's own Back
+(Android, a browser's back) takes it, and so does the island's **Back** pill
+(‹ and the name of where it goes: ‹ ਸਹਜ ਪਾਠ ੧, ‹ Review, ‹ Default), for an
+iPhone, which has no Back. Back re-enters that context at the screen it was
+left on (its view memory, 5.4); its head is untouched. The way back is a
+stack, newest first: Paath → Review → a pankti, then Back, Back, is the
+Paath again. It never loops: coming to a context that is already on the
+stack (by Back or by hand) takes the stack back to below it, so Paath →
+Review → Paath leaves nothing to go back to. An open sheet or popup is on
+top of the stack: Back closes it first (Favourites goes back to the Library
+it came from). With nothing left, Back leaves the app as it always did: the
+browser history holds one entry of the app's own, only while there is
+somewhere to go back to. The way back lasts the session (a reload keeps it),
+on this device only, never synced. The self-check (11.4) walks the stack.
+
 
 ## 8. Sync (optional, Google sign-in)
 
@@ -592,7 +610,7 @@ Screen. The row is gone once installed and inside the installed app.
 
 11.4 Self-check: open the app with `?selftest` to run the built-in checks.
 Each is named by the rule it guards: 1.3, 1.5, 2.1, 3.3, 3.4, 4.1 (audio
-path), 4.7, 5.7, 7.2, 7.4, 12.1, 12.7, 12.9. A rule that can break silently gets
+path), 4.7, 5.7, 7.2, 7.4, 7.13, 12.1, 12.7, 12.9, 12.11. A rule that can break silently gets
 a check when it is written. A button then measures on the device itself: it seeks to
 three word starts the way the player does and compares the audio heard
 with the decoded reference (pass: within 5 ms), and plays a 440 Hz tone at
@@ -713,15 +731,17 @@ marked by mistake can still be taken out after the first Undo has gone;
 tapping the notice's text opens the folder peek (12.10). A new one pulses softly and gives "Added to Review"
 with Undo. The entry keeps the words that were tapped (their word indexes,
 synced with the entry: `ws`, with `w` its first for older builds); Review
-colours those words in the theme's heading gold, in the reader and in the
-folder peek (12.10).
+marks those words in the theme's heading gold (the Mool Mantar's, 1.5) over
+a highlighter stroke of the same gold, in the reader and in the folder peek
+(12.10) alike. The stroke is what tells a marked word from a vishraam's
+colour; with vishraam colours off a marked word keeps its gold.
 Every entry is one pankti, so Review is drawn as a plain list like the
 search results, not as folder cards: each row is the pankti (left-aligned,
 a step under the reading size, still a stream line, so taps, follow-along
 and the camera work as anywhere), and beneath it, muted, where it is from
-(`ਅੰਗ N · ਪੰਕਤੀ M`, or the Bani) with download, remove and drag. No card
-header, no fold and no Collapse/Expand; the playing row's border turns
-gold.
+(`ਅੰਗ N · ਪੰਕਤੀ M`, or the Bani) with download, remove and, in Your order,
+drag. No card header, no fold and no Collapse/Expand; the playing row's
+border turns gold. Its order is chosen on its title page (12.11).
 
 12.10 **Folder peek.** The notice after a save ("Added to Review", "Word
 marked in Review", "Already in Review", "Saved to <folder> · N ਪੰਕਤੀ") offers
@@ -732,3 +752,17 @@ saved ("Just added" / "Just saved"). A row opens the folder in the reader
 at that entry; the head's Open button opens the whole folder there; × or a
 tap outside closes it. Undo while it is open updates the list in place.
 The notice's own Undo and dismiss stay as they were.
+
+12.11 **Review's order.** Under Review's "Download all", a segmented control
+picks the order Review is read, played, looped and downloaded in:
+**Newest** (the default: the latest marked first, as in the folder peek),
+**By Ang** (by position: the Angs of Sri Guru Granth Sahib Ji in order and
+each by its line, then the Banis in the Nitnem order), or **Your order** (the
+stored order; the only one with drag grips, and drag changes it). The choice
+is a setting on this device (5.6); the entries and the stored order sync as
+before (8.2), untouched by it. Choosing an order rebuilds Review in place
+like any folder change (12.5) — a playing Review carries on in the same
+clip, the head stays on its pankti — but the page stays where it is, at the
+top of the list where the order is chosen, rather than following a pankti
+that moved. Other folders keep their stored order. The folder peek (12.10)
+is always newest first. The self-check (11.4) checks the three orders.

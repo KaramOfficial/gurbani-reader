@@ -3,14 +3,15 @@
    plays sound after a gesture) and measure what really comes out of the
    speaker path on this device. */
 
-import { getItem, angKey, baniKey, buildFav } from "./data.js?v=t42.33";
-import { favRange } from "./engine.js?v=t42.33";
-import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t42.33";
-import { flushPlace, favById, REVIEW, renameFolder, removeFolder, cleanFolder, entryWords } from "./store.js?v=t42.33";
-import { stream } from "./stream.js?v=t42.33";
-import { nextTap, TAP_GAP, islandShown } from "./util.js?v=t42.33";
-import { FONT_SIZES } from "./config.js?v=t42.33";
-import { screenKeptOn, screenLockError } from "./ui.js?v=t42.33";
+import { getItem, angKey, baniKey, buildFav } from "./data.js?v=t42.34";
+import { favRange } from "./engine.js?v=t42.34";
+import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t42.34";
+import { flushPlace, favById, REVIEW, renameFolder, removeFolder, cleanFolder, entryWords, folderOrder } from "./store.js?v=t42.34";
+import { switchLayers } from "./nav.js?v=t42.34";
+import { stream } from "./stream.js?v=t42.34";
+import { nextTap, TAP_GAP, islandShown } from "./util.js?v=t42.34";
+import { FONT_SIZES } from "./config.js?v=t42.34";
+import { screenKeptOn, screenLockError } from "./ui.js?v=t42.34";
 
 export async function runSelfTest() {
   const out = [];
@@ -142,8 +143,37 @@ export async function runSelfTest() {
     assert(entryWords(old).join() === "3" && !old.ws, "an older entry's word changed");
     return r.items.length + " to review";
   });
+  await check("§12.11 Review is read in the order chosen", async () => {
+    const rv = { id: REVIEW, name: "Review", items: [
+      { id: "x1", parts: [{ key: "a:225", from: 3, to: 3 }], ts: 300 },
+      { id: "x2", parts: [{ key: "b:japji", from: 10, to: 10 }], ts: 500 },
+      { id: "x3", parts: [{ key: "a:5", from: 6, to: 6 }], ts: 100 },
+      { id: "x4", parts: [{ key: "a:5", from: 2, to: 2 }], ts: 400 }] };
+    const ids = sort => folderOrder(rv, sort).map(e => e.id).join();
+    assert(ids("new") === "x2,x4,x1,x3", "newest first is " + ids("new"));
+    assert(ids("ang") === "x4,x3,x1,x2", "by Ang is " + ids("ang"));
+    assert(ids("own") === "x1,x2,x3,x4", "your order is " + ids("own"));
+    assert(folderOrder({ ...rv, id: "other" }, "new").map(e => e.id).join() === "x1,x2,x3,x4", "another folder was sorted");
+    const items = {}; for (const k of ["a:225", "b:japji", "a:5"]) items[k] = await getItem(k);
+    const f = buildFav(rv, items, "ang");
+    assert(f.lines.map(l => l.eid).join() === "x4,x3,x1,x2", "the track is not in the chosen order");
+    return "newest · by Ang · your order";
+  });
+  await check("§7.13 Back returns the way the reader came, never in a loop", () => {
+    const ctxs = ls => ls.filter(l => l.kind === "ctx").map(l => l.ctx).join();
+    let ls = switchLayers([], "paath:a", "fav:review");
+    ls = switchLayers(ls, "fav:review", "free");
+    assert(ctxs(ls) === "paath:a,fav:review", "Paath → Review → a pankti: " + ctxs(ls));
+    assert(ctxs(switchLayers(ls, "free", "paath:a")) === "", "going home by hand left a way back: " + ctxs(switchLayers(ls, "free", "paath:a")));
+    assert(ctxs(switchLayers(ls, "free", "fav:review")) === "paath:a", "returning to Review left it on the stack");
+    const sheet = { kind: "surface", id: "sheet" };
+    assert(switchLayers([sheet], "free", "bani:japji").includes(sheet), "an open sheet was dropped");
+    const b = document.getElementById("backBtn");
+    assert(b && b.parentElement.id === "island" && !b.hidden, "the Back pill is not on the island, folded");
+    return "the stack walks back and never loops";
+  });
   await check("§12.7 a download is the clip cut from its mp3", async () => {
-    const { buildAudio } = await import("./download.js?v=t42.33");
+    const { buildAudio } = await import("./download.js?v=t42.34");
     const it = await getItem(angKey(225));
     const a = it.lines[3].start, b = it.lines[4].start;
     const s = it.segs[0], clip = { urls: s.urls, start: 0, dur: b - a, from: (s.from || 0) + a - s.start };

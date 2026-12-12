@@ -13,17 +13,18 @@
       (spoken line still on screen) glides back, a real departure waits
       for Recenter (§6.3). */
 
-import { player } from "./audio.js?v=t42.33";
-import { getItem, peekItem, lineAt, wordAt, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t42.33";
-import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t42.33";
-import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t42.33";
+import { player } from "./audio.js?v=t42.34";
+import { getItem, peekItem, lineAt, wordAt, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t42.34";
+import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t42.34";
+import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t42.34";
 import {
   settings, activeCtx, setActiveCtx, getHead, setHead, headKey, ctxForItem, lastAngCtx,
   getView, setView, clearView, validCtxId, paathById, favById, addFav,
   folderLoops, REVIEW, reviewEntryOf, entryWords, markWord,
-} from "./store.js?v=t42.33";
-import { bus, rlog, cleanText, previewText } from "./util.js?v=t42.33";
-import { baniById, BANI_CHAIN } from "./config.js?v=t42.33";
+} from "./store.js?v=t42.34";
+import { bus, rlog, cleanText, previewText } from "./util.js?v=t42.34";
+import { baniById, BANI_CHAIN } from "./config.js?v=t42.34";
+import { noteCtxSwitch, setCtxBack } from "./nav.js?v=t42.34";
 
 export const app = {
   manualHold: false,
@@ -153,7 +154,7 @@ export async function enterCtx(ctx, opts = {}) {
   if (!validCtxId(ctx)) ctx = "free";
   const prev = activeCtx();
   if (prev !== ctx && !player.paused) player.pause();
-  if (prev !== ctx) { saveViewNow(); setActiveCtx(ctx); }
+  if (prev !== ctx) { saveViewNow(); noteCtxSwitch(prev, ctx); setActiveCtx(ctx); }   // §7.13 the way back
   let h = getHead(ctx);
   if (opts.target) {
     const it = await getItem(opts.target.key).catch(() => null);
@@ -191,7 +192,7 @@ export async function gotoItem(key) {
   const ctx = ctxOfKey(key);
   if (ctx !== activeCtx()) {
     if (!player.paused) player.pause();
-    saveViewNow(); setActiveCtx(ctx);
+    saveViewNow(); noteCtxSwitch(activeCtx(), ctx); setActiveCtx(ctx);
   }
   const h = getHead(ctx);
   if (h && headKey(h) === key) { await land(key, h.idx, { mark: true }); bus.emit("arrive", key); evaluate(); return; }
@@ -206,6 +207,8 @@ export async function gotoItem(key) {
   bus.emit("arrive", key);
   evaluate();
 }
+/* §7.13 Back re-enters the context left, at the screen it was left on */
+setCtxBack(ctx => enterCtx(ctx), validCtxId);
 export function openBani(id) {
   const b = baniById(id); if (!b) return;
   return enterCtx("bani:" + id);
@@ -677,8 +680,13 @@ export async function addReview(key, idx, wi) {
   return e ? { e, dup: false } : null;
 }
 /* a folder changed: rebuild its item; the screen keeps its line, the head
-   keeps its pankti, and a playing folder carries on in the same clip */
-bus.on("favs", async id => {
+   keeps its pankti, and a playing folder carries on in the same clip.
+   A new order for Review (§12.11) is rebuilt the same way, except that the
+   page stays where it is (the order is chosen at the top of the list, so the
+   list stays at its top too, never chasing a pankti that moved away) */
+bus.on("favs", id => rebuildFolders(id, true));
+bus.on("setting", name => { if (name === "reviewSort") rebuildFolders(REVIEW, false); });
+async function rebuildFolders(id, hold) {
   const keys = id ? ["f:" + id] : stream.sections.map(s => s.key).filter(k => k.startsWith("f:")).concat(player.key && player.key.startsWith("f:") ? [player.key] : []);
   for (const key of new Set(keys)) {
     const old = peekItem(key);
@@ -698,10 +706,10 @@ bus.on("favs", async id => {
       else if (!player.paused && it.segs.length) { const hh = getHead(ctx); player.load(key, it.segs, hh ? it.lines[Math.min(hh.idx, it.lines.length - 1)].start : 0, true); }
       else player.segs = it.segs;
     }
-    if (shown) { if (it.lines.length) replaceItem(key, it, i => map({ idx: i })); else if (activeCtx() === ctx) enterCtx(ctx); }
+    if (shown) { if (it.lines.length) replaceItem(key, it, hold ? i => map({ idx: i }) : null); else if (activeCtx() === ctx) enterCtx(ctx); }
     evaluate();
   }
-});
+}
 /* returns the place it replaced ({ prev }, prev null for a Paath never begun), or null */
 export async function assignTo(paathId, line) {
   if (!line || !line.key.startsWith("a:") || !paathById(paathId)) return null;

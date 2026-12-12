@@ -1,16 +1,17 @@
 /* Surfaces (§7.3–7.6): Menu / Library / Search sheet, Go-to-Ang + Paath popups. */
 
-import { $, bus, esc, paNum, latinNum, rlog, cleanText } from "./util.js?v=t42.33";
-import { BANIS, ANG_MAX, ANG_MIN, BUILD } from "./config.js?v=t42.33";
-import { angKey, baniKey, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t42.33";
-import { player, usesMse } from "./audio.js?v=t42.33";
+import { $, bus, esc, paNum, latinNum, rlog, cleanText } from "./util.js?v=t42.34";
+import { BANIS, ANG_MAX, ANG_MIN, BUILD } from "./config.js?v=t42.34";
+import { angKey, baniKey, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t42.34";
+import { player, usesMse } from "./audio.js?v=t42.34";
 import {
   settings, setSetting, getPaaths, addPaath, renamePaath, activeCtx, getHead, headKey, lastFreeCtx, paathById,
-  getFavs, favById, addFolder, renameFolder, removeFolder, restoreFolder, removeFav, restoreFav, isReview, REVIEW, GUR_FONTS, entryWords } from "./store.js?v=t42.33";
-import * as E from "./engine.js?v=t42.33";
-import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t42.33";
-import { openSearchPanel, closeSearchPanel } from "./search.js?v=t42.33";
-import { installKind, promptInstall } from "./install.js?v=t42.33";
+  getFavs, favById, addFolder, renameFolder, removeFolder, restoreFolder, removeFav, restoreFav, isReview, REVIEW, GUR_FONTS, entryWords } from "./store.js?v=t42.34";
+import * as E from "./engine.js?v=t42.34";
+import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t42.34";
+import { openSearchPanel, closeSearchPanel } from "./search.js?v=t42.34";
+import { installKind, promptInstall } from "./install.js?v=t42.34";
+import { openSurface, closeSurface } from "./nav.js?v=t42.34";
 
 const body = document.body;
 
@@ -21,6 +22,7 @@ export function openSheet(p) {
   hideCluster();
   if (body.classList.contains("popup-open")) closePopup();
   lastFocus = document.activeElement;
+  if (!panel) openSurface("sheet", sheetBack);         // §7.13 Back closes it
   panel = p;
   body.classList.add("sheet-open");
   renderSheet();
@@ -31,6 +33,7 @@ export function closeSheet() {
   if (!panel) return;
   if (panel === "search") closeSearchPanel();
   panel = null;
+  closeSurface("sheet");
   body.classList.remove("sheet-open");
   paintIsland();
   try { lastFocus && lastFocus.focus({ preventScroll: true }); } catch {}
@@ -45,6 +48,12 @@ function renderSheet() {
   else if (panel === "favs") renderFavs(b);
   else if (panel === "search") openSearchPanel(b);
   b.scrollTop = 0;
+}
+/* §7.13 Back in a sheet: Favourites goes back to the Library it was opened
+   from (and stays a layer); anything else closes */
+function sheetBack() {
+  if (panel === "favs") { panel = "library"; renderSheet(); openSurface("sheet", sheetBack); return; }
+  closeSheet();
 }
 $("sheetClose").onclick = closeSheet;
 $("sheetBack").onclick = () => { panel = "menu"; renderSheet(); };
@@ -343,6 +352,7 @@ export function openPopup(kind) {
   popupKind = kind;
   if (kind === "assign") { popupLine = E.captureAssignLine(); popupPankti = E.capturePankti(); saveTo = null; favsAll = false; }
   editing = null; editingFav = null;
+  openSurface("popup", closePopup);                    // §7.13 Back closes it
   body.classList.add("popup-open");
   renderPopup();
   paintIsland();
@@ -350,6 +360,7 @@ export function openPopup(kind) {
 export function closePopup() {
   if (!popupKind) return;
   popupKind = null; editing = null; editingFav = null; saveTo = null; peekId = peekEid = null;
+  closeSurface("popup");
   body.classList.remove("popup-open");
   paintIsland();
 }
