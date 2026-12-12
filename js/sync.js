@@ -17,12 +17,12 @@
         pause and hide push at once; one write in flight.
    §8.6 the SDK loads only for a device that signed in before, or on tap. */
 
-import { FIREBASE, BUILD } from "./config.js?v=t42.35";
-import { ls, bus, rlog, paNum, esc } from "./util.js?v=t42.35";
-import { player } from "./audio.js?v=t42.35";
-import { getPaaths, applyPaathList, getHead, setHead, activeCtx, paathById, getFavs, applyFavs, favById } from "./store.js?v=t42.35";
-import * as E from "./engine.js?v=t42.35";
-import { showFloat } from "./ui.js?v=t42.35";
+import { FIREBASE, BUILD } from "./config.js?v=t42.36";
+import { ls, bus, rlog, paNum, esc } from "./util.js?v=t42.36";
+import { player } from "./audio.js?v=t42.36";
+import { getPaaths, applyPaathList, getHead, setHead, activeCtx, paathById, getFavs, applyFavs, favById } from "./store.js?v=t42.36";
+import * as E from "./engine.js?v=t42.36";
+import { showFloat } from "./ui.js?v=t42.36";
 
 const META_KEY = "sync-v2";
 const meta = Object.assign({ cid: null, ownerUid: null, sent: {}, seen: {} }, ls.get(META_KEY, {}) || {});
@@ -116,7 +116,7 @@ function applyDoc(data) {
   if (moved) {                                                    // §8.4
     E.evaluate();
     const lbl = moved.mode === "ang" ? " · ਅੰਗ " + paNum(moved.item) : moved.mode === "fav" && favById(moved.item) ? " · " + favById(moved.item).name : "";
-    showFloat("Your latest place" + lbl, [["Go there", () => E.recenter()]], 9000, "place");
+    showFloat("Your latest place" + lbl, [["Go there", () => E.recenter()]], 9000);
   }
 }
 
@@ -240,7 +240,7 @@ function checkBuild() {
     const m = /reader-build:([\w.-]+)/.exec(t);
     if (!m || m[1] === BUILD || ls.raw("upd-seen") === m[1]) return;
     try { localStorage.setItem("gurbani-reader:upd-seen", m[1]); } catch {}
-    showFloat("A new version is ready", [["Refresh", () => location.reload()]], 0, "version");
+    showFloat("A new version is ready", [["Refresh", () => location.reload()]], 0);
   }).catch(() => {});
 }
 window.addEventListener("focus", checkBuild);

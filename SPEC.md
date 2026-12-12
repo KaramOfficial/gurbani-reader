@@ -420,7 +420,7 @@ at the right with no dim and the reading live beside it, and a press anywhere
 outside the panel closes it the same way (the press still acts where it
 lands). A popup or notice the sheet raised counts as part of it.
 
-7.5b **Notices** (the card at the top; several stack, 7.5c): a message, its actions, and × to
+7.5b **Notices** (the card at the top): a message, its actions, and × to
 dismiss. Every action is the same gold pill, side by side (the folder peek's
 Open wears it too); the message itself is never a button. **A notice about a change made somewhere other
 than where the reader is looking always offers the way there**, first:
@@ -430,18 +430,6 @@ the folder peek, 12.10). Undo, or Remove, comes after it, nearest the ×.
 A notice about something removed offers only Undo (there is nowhere left to
 go). Every notice is built by one function with this shape, so a new notice
 cannot leave the way there out by accident.
-
-7.5c **Notices stack.** A notice never covers or wipes out the one before it.
-The newest comes in on top and the ones already showing move down below it,
-up to **3** on screen. Each closes on its own timer, counted from when it
-appeared, so a new one never cuts an older one short; × or one of its
-actions closes only that one, and the rest slide up into its place. When a
-fourth arrives, the one that gives way is the oldest that offers no Undo and
-would close by itself; only if all three offer Undo (or stay until dismissed,
-like "A new version is ready") does the oldest go. A notice that reports on
-one ongoing thing (a download's progress, your latest place, a new version)
-is shown again in place: its text updates and its timer restarts, rather
-than stacking copies. The self-check (11.4) drives the stack.
 
 7.6 **Search:** type English or ਪੰਜਾਬੀ, or recite into the mic; results show
 where each pankti lives; a hit opens it as free reading. The matcher files
@@ -622,7 +610,7 @@ Screen. The row is gone once installed and inside the installed app.
 
 11.4 Self-check: open the app with `?selftest` to run the built-in checks.
 Each is named by the rule it guards: 1.3, 1.5, 2.1, 3.3, 3.4, 4.1 (audio
-path), 4.7, 5.7, 7.2, 7.4, 7.5c, 7.13, 12.1, 12.7, 12.9, 12.11. A rule that can break silently gets
+path), 4.7, 5.7, 7.2, 7.4, 7.13, 12.1, 12.7, 12.9, 12.11. A rule that can break silently gets
 a check when it is written. A button then measures on the device itself: it seeks to
 three word starts the way the player does and compares the audio heard
 with the decoded reference (pass: within 5 ms), and plays a 440 Hz tone at
