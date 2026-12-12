@@ -1,15 +1,15 @@
 /* Chrome: bars, taps, quick cluster, Ang unit, player controls, island,
    appearance, font size, media session, wake lock, resize settle. */
 
-import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t42.36";
-import { player } from "./audio.js?v=t42.36";
-import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t42.36";
-import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact , textMode } from "./stream.js?v=t42.36";
-import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t42.36";
-import { settings, setSetting, GUR_FONTS, GUR_ASCII, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW, markWord } from "./store.js?v=t42.36";
-import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t42.36";
-import * as E from "./engine.js?v=t42.36";
-import { backTarget, back } from "./nav.js?v=t42.36";
+import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t43";
+import { player } from "./audio.js?v=t43";
+import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t43";
+import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact , textMode } from "./stream.js?v=t43";
+import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t43";
+import { settings, setSetting, GUR_FONTS, GUR_ASCII, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW, markWord } from "./store.js?v=t43";
+import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t43";
+import * as E from "./engine.js?v=t43";
+import { backTarget, back } from "./nav.js?v=t43";
 
 const body = document.body;
 const UI_SEL = ".bar, #island, #cluster, #sheet, #popup, #angUnit, #float, #toast, #scrim, .stream-status, #selftest, .fav-tools, .fav-acts, .fav-fold, .fav-pv, .rv-sort";
@@ -21,18 +21,64 @@ export function toast(msg, ms = 3200) {
   clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), ms);
 }
 bus.on("toast", m => toast(m));
-let floatT = 0;
 /* §7.5b a notice: its message, then its actions, each the same gold pill,
    in the order given: the way to where the change was made ("Go there",
-   "Open") first, Undo last, beside the dismiss. acts: [[label, run], …] */
-export function showFloat(text, acts = [], ms = 8000) {
-  const f = $("float"); f.innerHTML = "";
-  const s = document.createElement("span"); s.textContent = text; f.appendChild(s);
-  acts.forEach(([label, run]) => { const b = document.createElement("button"); b.className = "btn"; b.textContent = label; b.onclick = () => { hideFloat(); run(); }; f.appendChild(b); });
-  const x = document.createElement("button"); x.className = "ib small"; x.setAttribute("aria-label", "Dismiss"); x.innerHTML = '<svg><use href="#i-close"/></svg>'; x.onclick = hideFloat; f.appendChild(x);
-  f.classList.add("on"); clearTimeout(floatT); if (ms) floatT = setTimeout(hideFloat, ms);
+   "Open") first, Undo last, beside the dismiss. acts: [[label, run], …].
+   §7.5c notices stack: the newest on top, the older ones moved down, at
+   most STACK_MAX, each closing on its own timer (ms 0 = until dismissed).
+   A notice shown again under the same key is updated in place (a download's
+   progress, your latest place), keeping its spot and restarting its timer. */
+export const STACK_MAX = 3;
+const notes = [];                                   // newest first: { el, key, keep, t }
+/* which notice gives way when one more arrives: the oldest that offers no
+   Undo and would close by itself; if every one does, the oldest of all */
+export function stackDrop(list) {
+  for (let i = list.length - 1; i >= 0; i--) if (!list[i].keep) return i;
+  return list.length - 1;
 }
-export function hideFloat() { $("float").classList.remove("on"); }
+/* the stack moves, it never jumps: what stays slides from where it was */
+function flipStack(change) {
+  const box = $("float"), was = new Map([...box.children].map(c => [c, c.getBoundingClientRect().top]));
+  change();
+  for (const c of box.children) {
+    if (!was.has(c) || c.classList.contains("out")) continue;
+    const dy = was.get(c) - c.getBoundingClientRect().top; if (!dy) continue;
+    c.style.transition = "none"; c.style.translate = `0 ${dy}px`;
+    c.getBoundingClientRect();
+    c.style.transition = ""; c.style.translate = "";
+  }
+}
+function closeNote(n) {
+  const i = notes.indexOf(n); if (i < 0) return;
+  notes.splice(i, 1); clearTimeout(n.t);
+  n.el.classList.add("out");
+  setTimeout(() => flipStack(() => n.el.remove()), 280);
+}
+export function showFloat(text, acts = [], ms = 8000, key = "") {
+  let n = key ? notes.find(x => x.key === key) : null;
+  const fresh = !n;
+  if (fresh) {
+    n = { el: document.createElement("div"), key };
+    n.el.className = "note in";
+  }
+  n.keep = !ms || acts.some(([label]) => label === "Undo");
+  const f = n.el; f.innerHTML = "";
+  const s = document.createElement("span"); s.textContent = text; f.appendChild(s);
+  acts.forEach(([label, run]) => { const b = document.createElement("button"); b.className = "btn"; b.textContent = label; b.onclick = () => { closeNote(n); run(); }; f.appendChild(b); });
+  const x = document.createElement("button"); x.className = "ib small"; x.setAttribute("aria-label", "Dismiss"); x.innerHTML = '<svg><use href="#i-close"/></svg>'; x.onclick = () => closeNote(n); f.appendChild(x);
+  if (fresh) {
+    flipStack(() => $("float").prepend(f));
+    notes.unshift(n);
+    while (notes.length > STACK_MAX) closeNote(notes[stackDrop(notes)]);
+    requestAnimationFrame(() => requestAnimationFrame(() => f.classList.remove("in")));
+  }
+  clearTimeout(n.t); if (ms) n.t = setTimeout(() => closeNote(n), ms);
+  return n;
+}
+/* close the notice shown under this key, or, with no key, every notice */
+export function hideFloat(key) { notes.filter(n => !key || n.key === key).forEach(closeNote); }
+/* the messages on screen, newest first (for the self-check) */
+export function floatTexts() { return notes.map(n => n.el.firstChild.textContent); }
 bus.on("preview", label => { const p = $("pvPill"); if (label) { p.textContent = label; p.classList.add("on"); } else p.classList.remove("on"); });
 
 /* ---------- chrome visibility (§7.1) ----------
@@ -269,7 +315,7 @@ async function toReview(key, idx, wi) {
   const r = await E.addReview(key, idx, wi).catch(() => null);
   if (!r) return;
   const card = lineEl(key, idx); if (card) { card.classList.remove("marked"); void card.offsetWidth; card.classList.add("marked"); setTimeout(() => card.classList.remove("marked"), 1200); }
-  const peek = () => import("./sheets.js?v=t42.36").then(m => m.openFolderPeek(REVIEW, r.e.id));
+  const peek = () => import("./sheets.js?v=t43").then(m => m.openFolderPeek(REVIEW, r.e.id));
   /* §12.9 marking it again is the way back once Undo has gone: the notice
      offers Remove (itself undoable); its text opens the peek */
   if (r.word != null) {
@@ -631,8 +677,8 @@ document.addEventListener("click", e => {
   const b = e.target.closest && e.target.closest(".fav-dl, .fav-dl-all"); if (!b) return;
   const fid = cardFolder(b); if (!fid) return;
   const card = b.closest(".fav-card");
-  const ui = { progress: t => showFloat(t, [], 0), done: t => showFloat(t, [], 3500), fail: t => { hideFloat(); toast(t, 4500); } };
-  import("./download.js?v=t42.36").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
+  const ui = { progress: t => showFloat(t, [], 0, "download"), done: t => showFloat(t, [], 3500, "download"), fail: t => { hideFloat("download"); toast(t, 4500); } };
+  import("./download.js?v=t43").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
 });
 /* the grip lifts its card; the others slide aside as it passes their middle;
    cards are measured once at the lift, so every move is transforms only */
