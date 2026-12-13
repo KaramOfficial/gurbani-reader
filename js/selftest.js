@@ -3,16 +3,17 @@
    plays sound after a gesture) and measure what really comes out of the
    speaker path on this device. */
 
-import { getItem, angKey, baniKey, buildFav, nextKey } from "./data.js?v=t44.2";
-import { FollowCore, FM } from "./followcore.js?v=t44.2";
-import { favRange } from "./engine.js?v=t44.2";
-import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t44.2";
-import { flushPlace, favById, REVIEW, renameFolder, removeFolder, cleanFolder, entryWords, folderOrder } from "./store.js?v=t44.2";
-import { switchLayers } from "./nav.js?v=t44.2";
-import { stream } from "./stream.js?v=t44.2";
-import { nextTap, TAP_GAP, islandShown } from "./util.js?v=t44.2";
-import { FONT_SIZES, BUILD } from "./config.js?v=t44.2";
-import { screenKeptOn, screenLockError, showFloat, hideFloat, floatTexts, STACK_MAX, stackDrop } from "./ui.js?v=t44.2";
+import { getItem, angKey, baniKey, buildFav, nextKey } from "./data.js?v=t45";
+import { FollowCore, FM } from "./followcore.js?v=t45";
+import { favRange } from "./engine.js?v=t45";
+import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t45";
+import { flushPlace, favById, REVIEW, renameFolder, removeFolder, cleanFolder, entryWords, folderOrder } from "./store.js?v=t45";
+import { switchLayers } from "./nav.js?v=t45";
+import { stream } from "./stream.js?v=t45";
+import { nextTap, TAP_GAP, islandShown } from "./util.js?v=t45";
+import { FONT_SIZES, BUILD } from "./config.js?v=t45";
+import { HIST, openSession, credit, step, keepable, summary as histSummary, groupOf, angSpans } from "./history.js?v=t45";
+import { screenKeptOn, screenLockError, showFloat, hideFloat, floatTexts, STACK_MAX, stackDrop } from "./ui.js?v=t45";
 
 export async function runSelfTest() {
   const out = [];
@@ -219,8 +220,39 @@ export async function runSelfTest() {
     core.stop();
     return "locked on Ang 2 line " + li + ", followed on, dropped after quiet";
   });
+  await check("§14 History: a session counts what was read, not what was skipped", () => {
+    const sizes = { "a:10": 20, "a:11": 18, "a:40": 22, "b:japji": 100, "b:jaap": 200 };
+    const size = k => sizes[k] || 0, next = k => k.startsWith("a:") ? "a:" + (parseInt(k.slice(2), 10) + 1) : k === "b:japji" ? "b:jaap" : null;
+    const at = (key, idx) => ({ key, idx, n: size(key), pv: "" });
+    // listening runs on across an Ang's edge: every pankti in between is read
+    let t = 0; const s = openSession("paath:p1", "paath:p1", t, "ਪਾਠ");
+    step(s, at("a:10", 15), { size, next });
+    for (let i = 0; i < 5; i++) { t += 2000; credit(s, 2000, "audio", t); }
+    step(s, at("a:11", 4), { size, next });
+    let sm = histSummary(s);
+    assert(sm.angs.join() === "10,11" && sm.lines === 10, "audio across the edge read " + sm.lines + " panktis on Angs " + sm.angs);
+    // a jump far ahead is not read through
+    t += 2000; credit(s, 2000, "audio", t);
+    step(s, at("a:40", 6), { size, next });
+    sm = histSummary(s);
+    assert(sm.lines === 11 && s.jumps === 1 && angSpans(sm.angs).length === 2, "the jump to Ang 40 was filled in (" + sm.lines + " panktis)");
+    assert(s.from.key === "a:10" && s.from.idx === 15 && s.to.key === "a:40" && s.to.idx === 6, "start or stop pankti wrong");
+    assert(s.act < HIST.MIN_MS && sm.lines >= HIST.MIN_LINES && keepable(s), "a short session that went through " + sm.lines + " panktis was not kept");
+    // Nitnem: all the Banis are one session, each with its share read
+    assert(groupOf("bani:japji") === "nitnem" && groupOf("bani:sohila") === "nitnem" && groupOf("paath:x") === "paath:x", "groups");
+    const n = openSession("nitnem", "bani:japji", 0, "");
+    step(n, at("b:japji", 0), { size, next });
+    for (let i = 1; i <= 99; i++) { credit(n, 1000, "follow", i * 1000); step(n, at("b:japji", i), { size, next }); }
+    for (let i = 0; i < 60; i++) { credit(n, 1000, "follow", 1e5 + i * 1000); step(n, at("b:jaap", i), { size, next }); }
+    const nb = histSummary(n).banis;
+    assert(nb.length === 2 && nb[0].done && nb[0].pct === 100 && nb[1].pct === 30 && !nb[1].done, "Nitnem shares " + nb.map(b => b.id + " " + b.pct + "%").join(", "));
+    // too short and too little is not kept
+    const tiny = openSession("free", "free", 0, ""); step(tiny, at("a:10", 0), { size, next }); credit(tiny, 5000, "hand", 5000);
+    assert(!keepable(tiny), "a five-second glance was kept");
+    return "audio fills 10 panktis across an Ang, a jump is not filled, Japji 100% and Jaap 30% in one Nitnem";
+  });
   await check("§12.7 a download is the clip cut from its mp3", async () => {
-    const { buildAudio } = await import("./download.js?v=t44.2");
+    const { buildAudio } = await import("./download.js?v=t45");
     const it = await getItem(angKey(225));
     const a = it.lines[3].start, b = it.lines[4].start;
     const s = it.segs[0], clip = { urls: s.urls, start: 0, dur: b - a, from: (s.from || 0) + a - s.start };

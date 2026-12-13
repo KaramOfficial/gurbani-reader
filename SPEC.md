@@ -26,6 +26,7 @@ that is reused, and the citations move with it in the same commit.
 | 10 Removed · 11 Build | what is gone on purpose, how it ships |
 | 12 Favourites | folders, Review and its order, loop, downloads |
 | 13 Follow me | reading aloud from your own gutka: the page listens and follows (experimental) |
+| 14 History | what you read, when, for how long, and how |
 
 ---
 
@@ -410,10 +411,12 @@ fade-in. Nothing on it ever leaves ahead of the rest.
 class, paragraph header style, appearance + night falloff), Reading
 (follow-along Off / Sentence / Word, auto-scroll, advanced), Account
 (Google sign-in for sync). **Library:** three buttons on top —
-**Favourites** (opens the folder list, §12.2), **Review** (12.9) and
-**History** (shown, marked Soon, not yet active) — then Go to Ang, Nitnem Banis, Sehaj
+**Favourites** (opens the folder list, §12.2), **History** (14.6) and
+**Review** (12.9) — then Go to Ang, Nitnem Banis, Sehaj
 Paaths (switch, rename, add, Default free reading). Review opens the Review
-folder (12.9); its note counts what is in it.
+folder (12.9); its note counts what is in it. History's note is today's
+reading time once it reaches a minute, else how many sessions are kept, else
+"Empty".
 
 7.5a **Closing a sheet** (Menu, Library, Search): ✕, Escape, its own top-bar
 button again, or **any press outside it**, on every screen. On a phone the
@@ -535,7 +538,7 @@ on this device only, never synced. The self-check (11.4) walks the stack.
 8.1 One Firestore doc per user, `progress/{uid}`, shared with the Nitnem
 Tracker (merge writes only). Synced: the Paath list and each Paath's head,
 free reading's head, the favourites folders and each folder's head. Not synced: Bani places, settings, view memory,
-undo history.
+undo history, reading history (14.5).
 
 8.2 Fields (compatible with earlier Reader builds): `rec_paaths`
 `{"list":[{id,name}]}`, `rec_ctx_<id>` `{"glf":head}`, `rec_free`
@@ -631,7 +634,8 @@ Screen. The row is gone once installed and inside the installed app.
 
 11.4 Self-check: open the app with `?selftest` to run the built-in checks.
 Each is named by the rule it guards: 1.3, 1.5, 2.1, 3.3, 3.4, 4.1 (audio
-path), 4.7, 5.7, 7.2, 7.4, 7.5c, 7.13, 12.1, 12.7, 12.9, 12.11, 13. A rule that can break silently gets
+path), 4.7, 5.7, 7.2, 7.4, 7.5c, 7.13, 12.1, 12.7, 12.9, 12.11, 13, 14.
+A self-check run is never recorded in History (14.5). A rule that can break silently gets
 a check when it is written. A button then measures on the device itself: it seeks to
 three word starts the way the player does and compares the audio heard
 with the decoded reference (pass: within 5 ms), and plays a 440 Hz tone at
@@ -878,3 +882,80 @@ toward the 20 s quiet that drops the window (13.4). A mic that has been
 live for 40 s with nothing coming back is restarted the same way, since the
 service can keep a session open and stop sending. Some phones play their
 own short sound each time the mic starts; the app cannot silence it.
+
+---
+
+## 14. History (from t45)
+
+What you read, when, for how long, and how: kept as sessions on this device,
+shown behind History in the Library (7.5). The core (`js/history.js`) is
+pure: given the time, the reading line and each item's size, it opens,
+extends and closes sessions, so the self-check drives it with made-up
+readings. The screen is `js/historyview.js`.
+
+14.1 **A session is one stretch of one kind of reading.** The kinds follow
+the contexts (5.1): a Sehaj Paath (one session kind per Paath), Default free
+reading, a favourites folder (Review included), and **Nitnem**: every Bani
+belongs to one Nitnem kind, so Japji Sahib then Jaap Sahib then Chaupai
+Sahib is one session with a share of each Bani. Moving to another kind ends
+the session and starts the next.
+
+14.2 **Start, end, kept.** A session starts at the first moment of reading
+(14.4) in its kind and ends when another kind starts, or when nothing has
+been read for 10 minutes; a pause shorter than that continues the same
+session (a phone call in the middle of Sukhmani Sahib stays one session). It
+records its start, its end (the last moment read), the **reading time**
+(idle time left out, so it can be shorter than end − start), the time spent
+each way (listening to the audio, Follow me, reading by hand), the pankti it
+started at and the pankti it stopped at. A session is kept when it has at
+least a minute of reading or went through at least 8 panktis; a glance is
+not history. The newest 400 sessions are kept.
+
+14.3 **What was read.** The reading line is sampled every 2 s: the pankti the
+audio is on while playing, else the line at the top of the reading
+area (the same line view memory uses, 5.4) — which Follow me keeps on the
+pankti being read (13.6). Moving forward from one sample to the next counts
+every pankti in between as read, across an Ang's or a Bani's edge into the
+next one in the stream (2.3), **if the time spent could have read them**:
+each second of reading earns panktis at a pace for its way of reading (audio
+4 a second, Follow me 1, by hand 1 every 1.2 s, saved up to 60). A move
+further than that, or backwards, or to an unrelated place (a search hit,
+Go to Ang) is a **jump**: only where it lands counts. Each Ang or Bani keeps
+the panktis read as merged ranges, so reading a stretch twice counts it
+once. From this a session shows the Angs it went through and how many
+panktis; a Bani shows the share of its panktis read, and counts as complete
+at 95% (a header or a skipped line does not leave it unfinished).
+
+14.4 **What counts as reading.** Listening counts while the audio plays,
+screen on or off. Follow me counts while it is on and the app is in front.
+Reading by hand counts while the app is in front with no sheet or popup open
+and the reader has touched, scrolled, tapped or arrived somewhere (a jump, a
+context switch) within the last 4 minutes; after that the page is idle and
+only the first 30 s after the last touch are kept. The page's own movement
+(auto-scroll following the audio, the camera following Follow me) is not a
+touch. One sample never credits more than 75 s, so a sleeping device or a
+throttled tab adds nothing.
+
+14.5 **Device only.** History lives in this browser's storage
+(`history-v1`) and is never synced (8.1). A `?selftest` run records nothing.
+The session under way is written every 10 s while reading and at once when
+the app is hidden or closed, so a session survives the app being killed;
+reopening within 10 minutes continues it.
+
+14.6 **The History screen** (Library → History). On top, the last 7 days: a
+bar per day for its reading time (today in the accent colour), the week's
+total, its sessions, the distinct Angs read and the Banis completed. Below,
+the sessions by day (Today, Yesterday, then dates), newest first; the one
+under way first, marked Now and kept current while the screen is open. A
+card shows the kind and name (the Paath's name, ਨਿਤਨੇਮ, Default reading, the
+folder), the start time, icons for the ways it was read, and the reading
+time. A Sehaj Paath or free reading card shows the Angs (ਅੰਗ ੧੦ – ੧੨), how many
+Angs and panktis, and a thin bar placing them in the whole Granth (1–1430); a
+Nitnem card shows each Bani read with its share, or ✓ when complete; a folder
+card shows its panktis. Tapping a card opens it: the pankti it started at and
+the one it stopped at (place and text), the time each way, start – end, and
+**Open where you stopped**, which opens that pankti like a search hit (7.6,
+never moving a Paath's head; a folder opens the folder), and **Remove**
+(with Undo, 7.5b). At the bottom, **Clear history** (with Undo) and a line
+saying it is kept on this device only. Empty, the screen says what will
+gather there.

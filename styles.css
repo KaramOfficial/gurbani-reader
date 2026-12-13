@@ -1261,3 +1261,80 @@ body.audio-loading #playBtn svg,body.audio-loading #cPlay svg{animation:gr-breat
 /* five fonts: the choice wraps to two rows rather than squeezing a name */
 #gurFontSeg{flex-wrap:wrap;border-radius:18px;row-gap:2px;max-width:100%}
 #gurFontSeg button{flex:1 0 30%;white-space:nowrap}
+
+/* ======================================================================
+   History (§14.6) — the week at a glance, then each session as a card in
+   the same language as the Paath rows
+   ====================================================================== */
+.hist-week{margin:10px 0 6px;padding:14px 14px 12px;border:1px solid var(--hairline);border-radius:16px;background:var(--paper)}
+.hist-week-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.hist-k{font-size:12px;font-weight:650;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.hist-total{font-size:22px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.hist-total small,.hc-dur small{font-size:.62em;font-weight:600;color:var(--muted)}
+.hist-bars{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;height:84px;margin:12px 0 10px}
+.hist-bar{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0}
+.hb-col{flex:1;width:100%;max-width:26px;display:flex;align-items:flex-end;border-radius:7px;background:var(--accent-soft);overflow:hidden}
+.hb-col i{display:block;width:100%;border-radius:7px;background:color-mix(in srgb,var(--accent) 55%,transparent)}
+.hist-bar.today .hb-col i{background:var(--accent)}
+.hist-bar.none .hb-col{opacity:.55}
+.hb-day{font-size:11px;font-weight:600;color:var(--muted);line-height:1}
+.hist-bar.today .hb-day{color:var(--accent-strong)}
+.hist-stats{display:flex;gap:6px;border-top:1px solid var(--hairline);padding-top:10px}
+.hist-stat{flex:1;display:flex;flex-direction:column;align-items:flex-start;font-size:11.5px;color:var(--muted)}
+.hist-stat b{font-family:"Noto Sans Gurmukhi","Inter",sans-serif;font-size:17px;font-weight:700;color:var(--ink);line-height:1.25}
+.sheet h3.hist-day{position:sticky;top:-1px;z-index:1;background:var(--sheet-bg);padding-top:10px;padding-bottom:6px;margin-bottom:2px}
+.hist-list{display:flex;flex-direction:column;gap:8px}
+.hist-card{border:1px solid var(--hairline);border-radius:14px;background:var(--bg);padding:11px 12px 11px;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:border-color .2s,box-shadow .2s}
+.hist-card:active{background:var(--accent-soft)}
+.hist-card:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.hist-card.live{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.hist-card.open{box-shadow:0 6px 20px rgba(0,0,0,.08)}
+.hist-card.live.open{box-shadow:inset 0 0 0 1px var(--accent),0 6px 20px rgba(0,0,0,.08)}
+.hc-top{display:flex;align-items:center;gap:10px}
+.hc-ico{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:var(--accent-soft);color:var(--accent-strong)}
+.hc-ico svg{width:18px;height:18px}
+.hc-title{flex:1;min-width:0;display:flex;flex-direction:column}
+.hc-name{font-family:"Noto Sans Gurmukhi","Inter",sans-serif;font-size:15px;font-weight:650;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hc-name.latin{font-family:inherit;font-size:14.5px}
+.hc-sub{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin-top:1px;font-variant-numeric:tabular-nums}
+.hc-now{display:inline-flex;align-items:center;gap:4px;font-weight:700;color:var(--accent-strong)}
+.hc-now::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--accent);animation:gr-breathe 1.6s ease-in-out infinite}
+.hc-mis{display:inline-flex;gap:3px}
+.hc-mi svg{width:13px;height:13px;display:block}
+.hc-dur{flex:none;font-size:17px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.hc-body{margin:9px 0 0 44px}
+.hc-span{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px}
+.hc-place{font-family:"Noto Sans Gurmukhi",sans-serif;font-size:14px;font-weight:600;color:var(--ink-soft)}
+.hc-muted{font-family:"Noto Sans Gurmukhi","Inter",sans-serif;font-size:12px;color:var(--muted)}
+.hc-granth{position:relative;height:4px;margin-top:8px;border-radius:2px;background:var(--hairline);overflow:hidden}
+.hc-granth i{position:absolute;top:0;bottom:0;min-width:4px;border-radius:2px;background:var(--accent)}
+.hc-bani{display:grid;grid-template-columns:minmax(0,9.5em) 1fr 34px;align-items:center;gap:10px;padding:3px 0}
+.hc-bname{font-family:"Noto Sans Gurmukhi",sans-serif;font-size:13.5px;font-weight:600;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hc-bar{height:5px;border-radius:3px;background:var(--hairline);overflow:hidden}
+.hc-bar i{display:block;height:100%;border-radius:3px;background:color-mix(in srgb,var(--accent) 60%,transparent)}
+.hc-bani.done .hc-bar i{background:var(--accent)}
+.hc-pct{font-size:11.5px;font-weight:600;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+.hc-pct svg{width:15px;height:15px;color:var(--accent-strong);vertical-align:-3px}
+.hc-more{margin:12px 0 0 44px;padding-top:10px;border-top:1px solid var(--hairline);cursor:default}
+.hc-pk{display:flex;flex-direction:column;margin:0 0 10px}
+.hc-pk-k{font-size:11px;font-weight:650;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.hc-pk-place{font-family:"Noto Sans Gurmukhi",sans-serif;font-size:12.5px;color:var(--accent-strong);margin-top:1px}
+.hc-pk-text{font-family:"Noto Serif Gurmukhi",serif;font-size:15.5px;line-height:1.5;color:var(--ink);margin-top:2px}
+.hc-hows{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 8px}
+.hc-how{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--ink-soft);padding:4px 9px 4px 7px;border-radius:999px;background:var(--accent-soft)}
+.hc-how svg{width:13px;height:13px}
+.hc-when{font-size:12px;color:var(--muted);margin:0 0 10px;font-variant-numeric:tabular-nums}
+.hc-acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.hc-go{border:0;border-radius:999px;background:var(--accent);color:var(--on-accent);font:700 13px/1 "Inter",sans-serif;padding:9px 16px;min-height:34px;cursor:pointer}
+.hc-del{border:1px solid var(--hairline);border-radius:999px;background:transparent;color:var(--muted);font:600 13px/1 "Inter",sans-serif;padding:8px 14px;min-height:34px;margin-left:auto;cursor:pointer}
+.hc-del:active{color:#b4532f;border-color:#b4532f}
+:root.night .hc-go{background:var(--accent-soft);color:var(--accent-strong)}
+:root.night .hist-card.open{box-shadow:0 6px 20px rgba(0,0,0,.4)}
+.hist-clear{display:block;margin:20px auto 0;border:0;background:transparent;color:var(--muted);font:600 13px/1 "Inter",sans-serif;padding:10px 14px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.hist-foot{text-align:center;margin:4px 0 6px}
+.hist-empty{display:flex;flex-direction:column;align-items:center;text-align:center;padding:36px 18px 20px}
+.hist-empty-ico{display:grid;place-items:center;width:52px;height:52px;border-radius:16px;background:var(--accent-soft);color:var(--accent-strong)}
+.hist-empty-ico svg{width:26px;height:26px}
+.hist-empty-h{font-size:16px;font-weight:650;color:var(--ink);margin:14px 0 0}
+.hist-empty .ang-hint{max-width:300px;line-height:1.5}
+@media (max-width:360px){.hc-body,.hc-more{margin-left:0}.hc-bani{grid-template-columns:minmax(0,8em) 1fr 30px}}

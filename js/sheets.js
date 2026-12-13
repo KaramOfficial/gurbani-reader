@@ -1,17 +1,19 @@
 /* Surfaces (§7.3–7.6): Menu / Library / Search sheet, Go-to-Ang + Paath popups. */
 
-import { $, bus, esc, paNum, latinNum, rlog, cleanText } from "./util.js?v=t44.2";
-import { BANIS, ANG_MAX, ANG_MIN, BUILD } from "./config.js?v=t44.2";
-import { angKey, baniKey, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t44.2";
-import { player, usesMse } from "./audio.js?v=t44.2";
+import { $, bus, esc, paNum, latinNum, rlog, cleanText } from "./util.js?v=t45";
+import { BANIS, ANG_MAX, ANG_MIN, BUILD } from "./config.js?v=t45";
+import { angKey, baniKey, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t45";
+import { player, usesMse } from "./audio.js?v=t45";
 import {
   settings, setSetting, getPaaths, addPaath, renamePaath, activeCtx, getHead, headKey, lastFreeCtx, paathById,
-  getFavs, favById, addFolder, renameFolder, removeFolder, restoreFolder, removeFav, restoreFav, isReview, REVIEW, GUR_FONTS, entryWords } from "./store.js?v=t44.2";
-import * as E from "./engine.js?v=t44.2";
-import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t44.2";
-import { openSearchPanel, closeSearchPanel } from "./search.js?v=t44.2";
-import { installKind, promptInstall } from "./install.js?v=t44.2";
-import { openSurface, closeSurface } from "./nav.js?v=t44.2";
+  getFavs, favById, addFolder, renameFolder, removeFolder, restoreFolder, removeFav, restoreFav, isReview, REVIEW, GUR_FONTS, entryWords } from "./store.js?v=t45";
+import * as E from "./engine.js?v=t45";
+import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t45";
+import { openSearchPanel, closeSearchPanel } from "./search.js?v=t45";
+import { installKind, promptInstall } from "./install.js?v=t45";
+import { openSurface, closeSurface } from "./nav.js?v=t45";
+import { renderHistory, fmtDur } from "./historyview.js?v=t45";
+import { sessions as histSessions, todayMs } from "./history.js?v=t45";
 
 const body = document.body;
 
@@ -38,21 +40,23 @@ export function closeSheet() {
   paintIsland();
   try { lastFocus && lastFocus.focus({ preventScroll: true }); } catch {}
 }
-function renderSheet() {
-  const b = $("sheetBody");
+function renderSheet(keep = false) {
+  const b = $("sheetBody"), top = b.scrollTop;
   $("sheetBack").hidden = true;
-  $("sheetTitle").textContent = panel === "library" ? "Library" : panel === "favs" ? "Favourites" : panel === "search" ? "Search" : "Menu";
+  $("sheetTitle").textContent = panel === "library" ? "Library" : panel === "favs" ? "Favourites" : panel === "history" ? "History" : panel === "search" ? "Search" : "Menu";
   b.innerHTML = "";
   if (panel === "menu") renderMenu(b);
   else if (panel === "library") renderLibrary(b);
   else if (panel === "favs") renderFavs(b);
+  else if (panel === "history") renderHistory(b, { done: closeSheet, rerender: () => renderSheet(true), back: toLibrary });
   else if (panel === "search") openSearchPanel(b);
-  b.scrollTop = 0;
+  b.scrollTop = keep ? top : 0;
 }
-/* §7.13 Back in a sheet: Favourites goes back to the Library it was opened
-   from (and stays a layer); anything else closes */
+function toLibrary() { panel = "library"; renderSheet(); }
+/* §7.13 Back in a sheet: Favourites and History go back to the Library they
+   were opened from (and stay a layer); anything else closes */
 function sheetBack() {
-  if (panel === "favs") { panel = "library"; renderSheet(); openSurface("sheet", sheetBack); return; }
+  if (panel === "favs" || panel === "history") { panel = "library"; renderSheet(); openSurface("sheet", sheetBack); return; }
   closeSheet();
 }
 $("sheetClose").onclick = closeSheet;
@@ -69,11 +73,15 @@ document.addEventListener("pointerdown", e => {
   closeSheet();
 }, true);
 $("menuBtn").onclick = () => panel === "menu" ? closeSheet() : openSheet("menu");
-$("libraryBtn").onclick = () => panel === "library" || panel === "favs" ? closeSheet() : openSheet("library");
+$("libraryBtn").onclick = () => panel === "library" || panel === "favs" || panel === "history" ? closeSheet() : openSheet("library");
 $("searchBtn").onclick = () => panel === "search" ? closeSheet() : openSheet("search");
 $("cSearch").onclick = () => openSheet("search");
 window.addEventListener("keydown", e => { if (e.key === "Escape") { if (body.classList.contains("popup-open")) closePopup(); else closeSheet(); } });
 bus.on("ctx", () => { if (panel === "library" || panel === "menu" || panel === "favs") renderSheet(); });
+/* §14.6 History stays current while open: a new or closed session, and the
+   live one's minutes */
+bus.on("history", () => { if (panel === "history") renderSheet(true); });
+setInterval(() => { if (panel === "history" && document.visibilityState === "visible" && histSessions().some(s => s.live)) renderSheet(true); }, 20e3);
 bus.on("favs", () => { if (panel === "favs" && !editingFav) renderSheet(); if (popupKind === "folder") renderPopup(); });
 
 function h(tag, attrs = {}, html = "") {
@@ -151,13 +159,14 @@ function renderMenu(b) {
 const HEART = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.2-9.4C1.6 7.7 3.9 4.5 7.3 4.5c2 0 3.6 1.1 4.7 2.8 1.1-1.7 2.7-2.8 4.7-2.8 3.4 0 5.7 3.2 4.5 6.6-1.7 4.8-9.2 9.4-9.2 9.4z"/></svg>';
 const CLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>';
 const REVIEW_ICO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/></svg>';
-/* §7.5 the Library's three doors: Favourites, Review (§12.9); History is reserved */
+/* §7.5 the Library's three doors: Favourites, History (§14), Review (§12.9) */
 function libTabs() {
   const t = h("div", { class: "lib-tabs", role: "group", "aria-label": "Your collections" });
   const n = getFavs().folders.filter(f => !isReview(f.id)).length;
   const rv = favById(REVIEW), rn = rv ? rv.items.length : 0;
   t.appendChild(h("button", { class: "lib-tab", on: { click: () => { panel = "favs"; renderSheet(); } } }, `${HEART}<span class="lib-tab-label">Favourites</span><span class="lib-tab-note">${paNum(n)} ${n === 1 ? "folder" : "folders"}</span>`));
-  t.appendChild(h("button", { class: "lib-tab", disabled: true, "aria-disabled": "true" }, `${CLOCK}<span class="lib-tab-label">History</span><span class="lib-tab-note">Soon</span>`));
+  const today = todayMs(), hn = histSessions().length;
+  t.appendChild(h("button", { class: "lib-tab", on: { click: () => { panel = "history"; renderSheet(); } } }, `${CLOCK}<span class="lib-tab-label">History</span><span class="lib-tab-note">${today >= 60e3 ? esc(fmtDur(today)) + " today" : hn ? paNum(hn) + (hn === 1 ? " session" : " sessions") : "Empty"}</span>`));
   t.appendChild(h("button", { class: "lib-tab" + (activeCtx() === "fav:" + REVIEW ? " current" : ""), on: { click: () => { closeSheet(); E.openFav(REVIEW); } } }, `${REVIEW_ICO}<span class="lib-tab-label">Review</span><span class="lib-tab-note">${rn ? paNum(rn) + " to review" : "Empty"}</span>`));
   return t;
 }
