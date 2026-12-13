@@ -1,0 +1,207 @@
+/* Follow me — the follower itself (§13). Pure: no DOM, no imports, so the
+   same file runs in the page and in a Node test. Everything it needs comes
+   in through the constructor.
+
+   Two phases (§13.2):
+   - SEARCH: every heard word goes into a short rolling buffer; every couple
+     of words the last ~10 are sent to the Pankti Search matcher over all of
+     Gurbani (the same quick search as the mic in Search). A confident hit
+     LOCKS: the reader's place is found.
+   - FOLLOW: a Cracker tracker (vendor/cracker-aligner.js, unedited) runs
+     over a WINDOW only: a couple of lines behind the found pankti and about
+     two Angs ahead. Each heard word moves it; the window is refilled ahead
+     as the reader nears its end. If nothing moves the place forward for
+     IDLE_MS, the window is dropped and it is back to SEARCH, listening,
+     until the reader speaks again. While following, words that keep not
+     fitting also run the outside search, so a jump to another place is
+     found without waiting for the idle drop. */
+
+export const FM = {
+  QUERY_MAX: 10,       // words sent to the search
+  QUERY_MIN: 4,        // fewer than this never search
+  QUERY_EVERY: 2,      // new words between searches
+  LOCK_HIGH: 0.78,     // the matcher's "high" band: locks on a clear or repeated hit
+  LOCK_MED: 0.62,      // "medium": locks only when it repeats and stands clear
+  CLEAR_BY: 0.06,      // a different pankti this close to the top is a rival
+  STANDS_OUT: 0.15,    // a medium hit this far above any rival is no accident
+  NEAR_PREF: 0.04,     // a twin near the reader wins over a far one within this much
+  BEHIND_LINES: 2,     // window starts this many lines before the found pankti
+  AHEAD: 650,          // window holds about this many words ahead (~2 Angs)
+  REFILL: 200,         // refill when this close to the window's end
+  IDLE_MS: 20000,      // no forward progress this long: back to SEARCH
+  STRAY: 8,            // words without progress before the outside search runs
+  RELOCATE: 0.6,       // outside hit needed to move a following window (repeated,
+  RELOCATE_BY: 0.2,    //   and this far above any rival)
+};
+
+const textKey = t => String(t || "").replace(/[\s;,.॥।੦-੯]+/g, "");
+
+export class FollowCore {
+  /* deps: { Tracker, foldWord, search(text) -> Promise<[{key, li, score, text}]>,
+             getItem(key) -> Promise<{lines:[{text}]}>, nextKey(key), near() -> key|null,
+             now(), onPos(pos|null), onPhase(phase) } */
+  constructor(deps) {
+    this.d = deps;
+    this.phase = "off";
+    this.reset();
+  }
+  reset() {
+    this.buf = []; this.newSince = 0; this.inflight = false; this.again = false;
+    this.lastPick = null; this.streak = 0; this.gen = (this.gen || 0) + 1;
+    this.tracker = null; this.win = null; this.maxIdx = -1; this.lastIdx = -1;
+    this.sinceProgress = 0; this.lastProgressAt = 0; this.refilling = false;
+  }
+  setPhase(p) { if (this.phase !== p) { this.phase = p; this.d.onPhase && this.d.onPhase(p); } }
+  start() { this.reset(); this.setPhase("search"); }
+  stop() { this.reset(); this.setPhase("off"); this.d.onPos && this.d.onPos(null); }
+  /* back to listening: forget the window, keep the screen where it is */
+  drop() { this.reset(); this.setPhase("search"); this.d.onPos && this.d.onPos(null); }
+
+  /* one stable heard word; pause = the reader paused before it (>1 s) */
+  heard(word, pause = false) {
+    if (this.phase === "off" || !word) return;
+    if (!this.d.foldWord(word)) return;
+    this.buf.push(word);
+    if (this.buf.length > FM.QUERY_MAX * 2) this.buf.shift();
+    this.newSince++;
+    if (this.phase === "follow") {
+      this.feed(word, pause);
+      if (this.sinceProgress >= FM.STRAY && this.newSince >= FM.QUERY_EVERY) this.query(true);
+    } else {
+      if (pause) this.newSince = Math.max(this.newSince, FM.QUERY_EVERY);
+      if (this.newSince >= FM.QUERY_EVERY) this.query(false);
+    }
+  }
+  /* call about once a second: the idle drop */
+  tick() {
+    if (this.phase === "follow" && this.d.now() - this.lastProgressAt > FM.IDLE_MS) this.drop();
+  }
+
+  /* ---------- SEARCH ---------- */
+  async query(outside) {
+    if (this.buf.length < FM.QUERY_MIN) return;
+    if (this.inflight) { this.again = true; return; }
+    this.inflight = true; this.newSince = 0;
+    const gen = this.gen, words = this.buf.slice(-FM.QUERY_MAX);
+    let res = [];
+    try { res = await this.d.search(words.join(" ")); } catch { res = []; }
+    this.inflight = false;
+    if (gen !== this.gen || this.phase === "off") return;
+    const pick = this.choose(res, outside);
+    if (pick) await this.lock(pick, words);
+    if (this.again && gen === this.gen) { this.again = false; if (this.newSince >= FM.QUERY_EVERY) this.query(this.phase === "follow"); }
+  }
+  /* the best hit, its twins resolved toward the reader, and whether it locks */
+  choose(res, outside) {
+    if (!res || !res.length) { this.lastPick = null; this.streak = 0; return null; }
+    const top = res[0];
+    const band = res.filter(r => r.score >= top.score - FM.NEAR_PREF && textKey(r.text) === textKey(top.text));
+    const near = this.d.near ? this.d.near() : null;
+    const dist = r => distance(near, r.key);
+    const pick = band.slice().sort((a, b) => dist(a) - dist(b) || b.score - a.score)[0];
+    // a rival is another pankti somewhere else: the next line of the same
+    // shabad scoring second is the same place, not a rival
+    const rival = res.find(r => textKey(r.text) !== textKey(top.text) && !(r.key === top.key && Math.abs(r.li - top.li) <= 2));
+    const margin = rival ? top.score - rival.score : top.score;
+    const clear = margin >= FM.CLEAR_BY;
+    const same = this.lastPick && this.lastPick.key === pick.key && Math.abs(this.lastPick.li - pick.li) <= 2;
+    this.streak = same ? this.streak + 1 : 1;
+    this.lastPick = { key: pick.key, li: pick.li };
+    if (outside) {
+      if (top.score < FM.RELOCATE || this.streak < 2 || margin < FM.RELOCATE_BY) return null;
+      // where the screen already is: the tracker's job, not a move
+      const here = this.win && this.win.words[Math.max(0, Math.min(this.lastIdx, this.win.words.length - 1))];
+      if (here && here.key === pick.key && Math.abs(here.li - pick.li) <= 2) return null;
+      return pick;
+    }
+    if (top.score >= FM.LOCK_HIGH && (clear || this.streak >= 2)) return pick;
+    if (top.score >= FM.LOCK_MED && margin >= FM.STANDS_OUT && this.streak >= 2) return pick;
+    return null;
+  }
+
+  /* ---------- FOLLOW ---------- */
+  async buildWindow(key, li) {
+    const D = this.d, words = [], lineFirst = {};
+    let k = key, it = await D.getItem(k), l = Math.max(0, li - FM.BEHIND_LINES), lineNo = 0, ahead = -1, more = false;
+    if (!it) return null;
+    outer: for (;;) {
+      for (; l < it.lines.length; l++) {
+        if (k === key && l === li) ahead = 0;
+        lineFirst[k + ":" + l] = words.length;
+        const toks = String(it.lines[l].text || "").split(/\s+/).filter(Boolean);
+        toks.forEach((t, ti) => { if (D.foldWord(t)) { words.push({ w: t, line: lineNo, key: k, li: l, tok: ti }); if (ahead >= 0) ahead++; } });
+        lineNo++;
+        if (ahead >= FM.AHEAD) { more = l + 1 < it.lines.length || !!D.nextKey(k); break outer; }
+      }
+      const nk = D.nextKey(k); if (!nk) break;
+      const ni = await D.getItem(nk).catch(() => null); if (!ni) { more = true; break; }
+      k = nk; it = ni; l = 0;
+    }
+    return words.length ? { words, lineFirst, more } : null;
+  }
+  async lock(pick, qWords) {
+    const gen = this.gen;
+    const win = await this.buildWindow(pick.key, pick.li);
+    if (!win || gen !== this.gen || this.phase === "off") return;
+    const tr = new this.d.Tracker(win.words);
+    tr.setEscapeMode("auto");
+    tr.softReset();                         // an open re-acquisition window, as after Listen
+    let snap = tr.snapshot();
+    qWords.forEach(w => { snap = tr.feed(w); });
+    let idx = snap.state === "searching" ? win.lineFirst[pick.key + ":" + pick.li] : snap.wordIdx;
+    this.win = win; this.tracker = tr;
+    this.maxIdx = idx; this.lastIdx = -1; this.sinceProgress = 0; this.newSince = 0;
+    this.lastProgressAt = this.d.now();
+    this.lastPick = null; this.streak = 0;
+    this.setPhase("follow");
+    this.emit(idx, true);
+  }
+  feed(word, pause) {
+    const tr = this.tracker; if (!tr) return;
+    if (pause) tr.notePause();
+    const snap = tr.feed(word), idx = snap.wordIdx;
+    // progress = the place moved forward (a line restart that then reads on counts too)
+    if (idx > this.lastIdx && this.lastIdx >= 0 || idx > this.maxIdx) { this.maxIdx = Math.max(this.maxIdx, idx); this.lastProgressAt = this.d.now(); this.sinceProgress = 0; }
+    else this.sinceProgress++;
+    if (idx !== this.lastIdx) this.emit(idx, false);
+    if (this.win.more && this.win.words.length - idx < FM.REFILL) this.refill(idx);
+  }
+  /* a fresh window from where the reader is now; the old one keeps following meanwhile */
+  async refill(atIdx) {
+    if (this.refilling) return;
+    this.refilling = true;
+    const gen = this.gen, w0 = this.win.words[Math.min(atIdx, this.win.words.length - 1)];
+    const win = await this.buildWindow(w0.key, w0.li).catch(() => null);
+    this.refilling = false;
+    if (!win || gen !== this.gen || !this.tracker) return;
+    const cur = this.win.words[Math.min(this.tracker.snapshot().wordIdx, this.win.words.length - 1)];
+    let at = win.words.findIndex(x => x.key === cur.key && x.li === cur.li && x.tok === cur.tok);
+    if (at < 0) at = win.lineFirst[cur.key + ":" + cur.li] || 0;
+    const tr = new this.d.Tracker(win.words);
+    tr.setEscapeMode("auto");
+    tr.setPosition(at);
+    this.win = win; this.tracker = tr;
+    this.maxIdx = at; this.lastIdx = at;
+  }
+  /* the place, as the screen needs it: the pankti of the next expected word
+     and the words of that pankti already said */
+  emit(idx, arrive) {
+    this.lastIdx = idx;
+    const W = this.win.words, n = W.length;
+    const i = Math.max(0, Math.min(idx, n - 1)), w = W[i];
+    const first = this.win.lineFirst[w.key + ":" + w.li];
+    const said = [];
+    for (let j = first; j < Math.min(idx, n) && W[j].li === w.li && W[j].key === w.key; j++) said.push(W[j].tok);
+    this.d.onPos && this.d.onPos({ key: w.key, li: w.li, tok: idx < n ? w.tok : -1, said, arrive, mode: this.tracker.snapshot().mode });
+  }
+}
+
+/* how far a hit is from where the reader is: same item 0, then Angs apart */
+export function distance(nearKey, key) {
+  if (!nearKey) return 0;
+  if (nearKey === key) return 0;
+  const a = /^a:(\d+)$/.exec(nearKey), b = /^a:(\d+)$/.exec(key);
+  if (a && b) return Math.abs(+a[1] - +b[1]);
+  if (nearKey.startsWith("b:") && key.startsWith("b:")) return 500;
+  return 2000;
+}

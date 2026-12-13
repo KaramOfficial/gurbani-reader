@@ -25,6 +25,7 @@ that is reused, and the citations move with it in the same commit.
 | 8 Sync · 9 Performance | across devices, within budget |
 | 10 Removed · 11 Build | what is gone on purpose, how it ships |
 | 12 Favourites | folders, Review and its order, loop, downloads |
+| 13 Follow me | reading aloud from your own gutka: the page listens and follows (experimental) |
 
 ---
 
@@ -368,12 +369,13 @@ button on it is listed here, with when it is present:
 | Button | Present when |
 |---|---|
 | Back (‹ and the place's name) | there is a place to go back to (7.13) |
-| Undo jump | there is a jump to undo, and Recenter is or the reader is walking the jumps (5.5) |
+| Undo jump | there is a jump to undo, and Recenter is or the reader is walking the jumps (5.5); never while Follow me is on |
 | Sehaj Paath (book) | always; opens the Paath switcher |
-| **Recenter** | the head is out of the band (6.4) |
+| **Recenter** | the head is out of the band (6.4); never while Follow me is on |
 | Save (bookmark) | outside a folder |
 | Loop | inside a folder (Review too), once its audio has started (12.6) |
-| Redo jump | there is a jump to redo, and Recenter is or the reader is walking the jumps (5.5) |
+| Follow me (mic) | the browser can listen (13.1); while on it is the Listening pill with ✕ |
+| Redo jump | there is a jump to redo, and Recenter is or the reader is walking the jumps (5.5); never while Follow me is on |
 
 Recenter is a small text pill (no arrow); the icon buttons are circles of
 the same 36 px height, so the row reads as one set. A button that isn't
@@ -397,7 +399,7 @@ reader touches it; the call lapses 4.5 s later (1.5 s after the bars' own
 auto-hide). So reading by hand away from the spoken line shows Recenter once,
 then lets the page be; a tap brings it back, and a tap that puts the chrome
 away takes it too. Hidden behind any sheet and the quick cluster; always on
-while there is no place yet. The self-check (11.4) drives this rule.
+while there is no place yet, and always on while Follow me is on (13.1). The self-check (11.4) drives this rule.
 
 **It comes and goes as one.** When the island hides, every button fades with
 it and the folds settle only after the fade; while it stays, buttons fold in
@@ -557,8 +559,9 @@ when Sign in is tapped.
 ## 9. Performance budget
 
 9.1 Startup downloads only the app, the fonts and the one item on screen.
-Firebase (8.6), search (loaded on first open) and audio (fetched once the
-page is idle, or on play) stay out of the first paint.
+Firebase (8.6), search (loaded on first open), the Cracker aligner (loaded
+when Follow me is first tapped, 13.8) and audio (fetched once the page is
+idle, or on play) stay out of the first paint.
 
 9.2 While playing, per-frame work happens only when the spoken word
 changes; the seek bar repaints at the media element's own ~4 Hz.
@@ -622,7 +625,7 @@ Screen. The row is gone once installed and inside the installed app.
 
 11.4 Self-check: open the app with `?selftest` to run the built-in checks.
 Each is named by the rule it guards: 1.3, 1.5, 2.1, 3.3, 3.4, 4.1 (audio
-path), 4.7, 5.7, 7.2, 7.4, 7.5c, 7.13, 12.1, 12.7, 12.9, 12.11. A rule that can break silently gets
+path), 4.7, 5.7, 7.2, 7.4, 7.5c, 7.13, 12.1, 12.7, 12.9, 12.11, 13. A rule that can break silently gets
 a check when it is written. A button then measures on the device itself: it seeks to
 three word starts the way the player does and compares the audio heard
 with the decoded reference (pass: within 5 ms), and plays a 440 Hz tone at
@@ -778,3 +781,70 @@ clip, the head stays on its pankti — but the page stays where it is, at the
 top of the list where the order is chosen, rather than following a pankti
 that moved. Other folders keep their stored order. The folder peek (12.10)
 is always newest first. The self-check (11.4) checks the three orders.
+
+## 13. Follow me (experimental, from t44)
+
+For reading Gurbani aloud from a gutka, another screen or memory, not from
+the app's audio. The page listens, finds where the reader is, and then
+scrolls and highlights along with them. Experimental: the thresholds below
+were tuned on simulated speech, and real voices may need them moved.
+
+13.1 **The button.** A mic circle on the island, after Save (7.4). It is
+present wherever the browser can listen (Speech Recognition); elsewhere it
+stays folded. A tap starts Follow me: the button opens into a pill, a dot
+and "Listening" while it looks for the place, "Following" (the dot steady)
+once it has it, and a ✕. One tap anywhere on the pill stops it. While Follow
+me is on the island stays on screen (behind sheets only), and Recenter,
+Undo and Redo fold, because Follow me places the page itself.
+
+13.2 **Finding the place (SEARCH).** Every heard word goes into a short
+rolling buffer. Every 2 new words (sooner after a pause), the last 10 (at
+least 4) go to the Pankti Search matcher over all of Gurbani (7.6's index,
+nothing displayed). A hit **locks** when it scores in the matcher's high band
+(≥ 0.78) and stands clear of any other pankti (by 0.06) or repeats on the
+next search; or in the medium band (≥ 0.62) when it repeats and stands
+0.15 above any rival. The next line of the same shabad scoring second is the
+same place, not a rival. When the same text is in an Ang and a Bani, the one
+nearer what is on screen wins.
+
+13.3 **Following (FOLLOW).** After a lock, a Cracker tracker
+(`vendor/cracker-aligner.js`, 13.8) runs over a **window** only: 2 panktis
+before the found one and about 650 words (about two Angs) after it,
+crossing into the next Ang or the next Bani of the chain. Each heard word
+moves it. Within 200 words of the window's end a new window is built from
+where the reader is. Words reach the follower the way Cracker feeds them: a
+word only once two interim transcripts agree on it, the rest when the
+result is final, a final delivered twice never; a gap over 1 s is a pause.
+
+13.4 **Losing and finding again.** If the place has not moved forward for
+20 s, the window is dropped and it is back to SEARCH, listening, the page
+left where it is. While following, 8 words in a row that move nothing also
+run the outside search; a hit there (≥ 0.6, repeated, 0.2 above any rival,
+and more than 2 panktis from the shown place) moves the window to it at once,
+so a jump or a repeated line is found without waiting for the quiet.
+
+13.5 **The highlight.** The reader's pankti holds the highlight band
+(`--line-hl`, the sentence highlight's own); the words of it already said
+step back (quieter, their vishraam colours kept); the next word to say is
+softly lit. The audio's own highlight stands down while Follow me is on.
+
+13.6 **The page.** The camera follows Follow me's place as it follows the
+audio (6): a new pankti glides into the band, a word on the next row glides
+the row up. A place in the next item grows the stream (3.1); a place
+anywhere else arrives like a search hit (7.6), as a jump Undo can walk back
+after Follow me stops. The reader's hand holds the camera while a finger is
+on the page or it is moving; once still for 1.2 s it follows the voice
+again. The screen's place is saved as a view (5.4); Follow me never moves
+the head or any Sehaj Paath.
+
+13.7 **One sound at a time.** Starting Follow me pauses the app's audio;
+playing audio stops Follow me; so does the mic in Search, and leaving the
+app. A blocked or missing microphone, or no network, stops it with a
+notice saying which.
+
+13.8 **Vendor rule.** `vendor/cracker-aligner.js` is the Cracker prototype's
+aligner (`gurbani-checker/cracker-prototype/aligner.js`) byte for byte; it
+is never edited, like the search files (9.1). It loads the first time
+Follow me is tapped. The follower (`js/followcore.js`) has no page in it, so
+the same file runs in a Node test; `js/followme.js` is the microphone, the
+screen and the island.

@@ -1,15 +1,16 @@
 /* Chrome: bars, taps, quick cluster, Ang unit, player controls, island,
    appearance, font size, media session, wake lock, resize settle. */
 
-import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t43";
-import { player } from "./audio.js?v=t43";
-import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t43";
-import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact , textMode } from "./stream.js?v=t43";
-import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t43";
-import { settings, setSetting, GUR_FONTS, GUR_ASCII, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW, markWord } from "./store.js?v=t43";
-import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t43";
-import * as E from "./engine.js?v=t43";
-import { backTarget, back } from "./nav.js?v=t43";
+import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t44";
+import { player } from "./audio.js?v=t44";
+import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t44";
+import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact , textMode } from "./stream.js?v=t44";
+import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t44";
+import { settings, setSetting, GUR_FONTS, GUR_ASCII, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW, markWord } from "./store.js?v=t44";
+import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t44";
+import * as E from "./engine.js?v=t44";
+import { backTarget, back } from "./nav.js?v=t44";
+import { fmAvailable } from "./followme.js?v=t44";
 
 const body = document.body;
 const UI_SEL = ".bar, #island, #cluster, #sheet, #popup, #angUnit, #float, #toast, #scrim, .stream-status, #selftest, .fav-tools, .fav-acts, .fav-fold, .fav-pv, .rv-sort";
@@ -203,22 +204,26 @@ $("island").addEventListener("pointerdown", () => { callIsland(); }, { passive: 
    wanted folds (.out) rather than being hidden, so nothing on the island
    ever appears or leaves on its own (§7.4) */
 let outT = 0;
+let fm = { on: false, phase: "off" };                     // Follow me (§13), told by followme.js
+bus.on("fm", f => { fm = f; paintIsland(); });
 const outs = () => {
   const fid = folderOfCtx();
   return [
     ["backBtn", !backTarget()],                            // §7.13 somewhere to go back to
-    ["undoBtn", !((rec.show || walking()) && E.canUndo())],
-    ["recenterBtn", !rec.show],
+    ["undoBtn", fm.on || !((rec.show || walking()) && E.canUndo())],
+    ["recenterBtn", !rec.show || fm.on],                    // §13.6 Follow me places the page itself
     ["assignBtn", !!fid],                                   // a folder needs no saving…
     ["loopBtn", !(fid && loopFor === fid && player.key === "f:" + fid)],   // …its audio loops instead (§12.6)
-    ["redoBtn", !((rec.show || walking()) && E.canRedo())],
+    ["followBtn", !fmAvailable],                            // §13.1 only where the browser can listen
+    ["redoBtn", fm.on || !((rec.show || walking()) && E.canRedo())],
   ];
 };
 const outsPending = () => outs().some(([id, o]) => $(id).classList.contains("out") !== o);
 function settleOuts() { outs().forEach(([id, o]) => { const el = $(id); if (el.classList.contains("out") !== o) el.classList.toggle("out", o); }); }
 export function paintIsland() {
   paintLoop();
-  const on = lean ? clusterOn && !anySurface() : islandShown({ calm: !anySurface() && !clusterOn, barsHidden, need: rec.show || walking(), hasHead: rec.hasHead, called: islandCalled });
+  // §13.1 while Follow me is on, the island stays: its ✕ is the way to stop
+  const on = fm.on && !anySurface() || (lean ? clusterOn && !anySurface() : islandShown({ calm: !anySurface() && !clusterOn, barsHidden, need: rec.show || walking(), hasHead: rec.hasHead, called: islandCalled }));
   // §9.3 runs on every scroll frame: write only what changed
   const was = body.classList.contains("island-on");
   if (was !== on) body.classList.toggle("island-on", on);
@@ -315,7 +320,7 @@ async function toReview(key, idx, wi) {
   const r = await E.addReview(key, idx, wi).catch(() => null);
   if (!r) return;
   const card = lineEl(key, idx); if (card) { card.classList.remove("marked"); void card.offsetWidth; card.classList.add("marked"); setTimeout(() => card.classList.remove("marked"), 1200); }
-  const peek = () => import("./sheets.js?v=t43").then(m => m.openFolderPeek(REVIEW, r.e.id));
+  const peek = () => import("./sheets.js?v=t44").then(m => m.openFolderPeek(REVIEW, r.e.id));
   /* §12.9 marking it again is the way back once Undo has gone: the notice
      offers Remove (itself undoable); its text opens the peek */
   if (r.word != null) {
@@ -678,7 +683,7 @@ document.addEventListener("click", e => {
   const fid = cardFolder(b); if (!fid) return;
   const card = b.closest(".fav-card");
   const ui = { progress: t => showFloat(t, [], 0, "download"), done: t => showFloat(t, [], 3500, "download"), fail: t => { hideFloat("download"); toast(t, 4500); } };
-  import("./download.js?v=t43").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
+  import("./download.js?v=t44").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
 });
 /* the grip lifts its card; the others slide aside as it passes their middle;
    cards are measured once at the lift, so every move is transforms only */

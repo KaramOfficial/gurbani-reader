@@ -3,15 +3,16 @@
    plays sound after a gesture) and measure what really comes out of the
    speaker path on this device. */
 
-import { getItem, angKey, baniKey, buildFav } from "./data.js?v=t43";
-import { favRange } from "./engine.js?v=t43";
-import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t43";
-import { flushPlace, favById, REVIEW, renameFolder, removeFolder, cleanFolder, entryWords, folderOrder } from "./store.js?v=t43";
-import { switchLayers } from "./nav.js?v=t43";
-import { stream } from "./stream.js?v=t43";
-import { nextTap, TAP_GAP, islandShown } from "./util.js?v=t43";
-import { FONT_SIZES } from "./config.js?v=t43";
-import { screenKeptOn, screenLockError, showFloat, hideFloat, floatTexts, STACK_MAX, stackDrop } from "./ui.js?v=t43";
+import { getItem, angKey, baniKey, buildFav, nextKey } from "./data.js?v=t44";
+import { FollowCore, FM } from "./followcore.js?v=t44";
+import { favRange } from "./engine.js?v=t44";
+import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t44";
+import { flushPlace, favById, REVIEW, renameFolder, removeFolder, cleanFolder, entryWords, folderOrder } from "./store.js?v=t44";
+import { switchLayers } from "./nav.js?v=t44";
+import { stream } from "./stream.js?v=t44";
+import { nextTap, TAP_GAP, islandShown } from "./util.js?v=t44";
+import { FONT_SIZES, BUILD } from "./config.js?v=t44";
+import { screenKeptOn, screenLockError, showFloat, hideFloat, floatTexts, STACK_MAX, stackDrop } from "./ui.js?v=t44";
 
 export async function runSelfTest() {
   const out = [];
@@ -196,8 +197,30 @@ export async function runSelfTest() {
     assert(b && b.parentElement.id === "island" && !b.hidden, "the Back pill is not on the island, folded");
     return "the stack walks back and never loops";
   });
+  await check("§13 Follow me finds a pankti and follows it", async () => {
+    const b = document.querySelector("#island > #followBtn");
+    assert(b, "the Follow me button is not on the island");
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    assert(b.classList.contains("out") === !SR, SR ? "Follow me is folded on a browser that can listen" : "Follow me shows on a browser that cannot listen");
+    if (!window.CrackerAligner) await new Promise((res, rej) => { const s = document.createElement("script"); s.src = "vendor/cracker-aligner.js?v=" + BUILD; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+    const A = window.CrackerAligner, it = await getItem(angKey(2));
+    const li = it.lines.findIndex((l, i) => i > 2 && !l.hdr && l.text.split(/\s+/).length >= 6);
+    let last = null, t = 0;
+    const core = new FollowCore({ Tracker: A.Tracker, foldWord: A.foldWord, getItem, nextKey, near: () => "a:2", now: () => t,
+      search: async () => [{ key: "a:2", li, score: 0.9, text: it.lines[li].text }], onPos: p => { last = p; }, onPhase: () => {} });
+    core.start();
+    const say = async l => { for (const w of it.lines[l].text.split(/\s+/)) { t += 400; core.heard(w); await new Promise(r => setTimeout(r, 0)); } };
+    await say(li); await new Promise(r => setTimeout(r, 30));
+    assert(core.phase === "follow" && last && last.key === "a:2", "no lock on Ang 2 line " + li + " (" + core.phase + ")");
+    await say(li + 1);
+    assert(last.li >= li + 1, "did not follow to the next pankti (at " + last.li + ")");
+    t += FM.IDLE_MS + 1; core.tick();
+    assert(core.phase === "search" && core.win === null, "the window was not dropped after the quiet");
+    core.stop();
+    return "locked on Ang 2 line " + li + ", followed on, dropped after quiet";
+  });
   await check("§12.7 a download is the clip cut from its mp3", async () => {
-    const { buildAudio } = await import("./download.js?v=t43");
+    const { buildAudio } = await import("./download.js?v=t44");
     const it = await getItem(angKey(225));
     const a = it.lines[3].start, b = it.lines[4].start;
     const s = it.segs[0], clip = { urls: s.urls, start: 0, dur: b - a, from: (s.from || 0) + a - s.start };

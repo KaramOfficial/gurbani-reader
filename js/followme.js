@@ -1,0 +1,229 @@
+/* Follow me (§13, experimental from t44): for reading Gurbani aloud from a
+   gutka, a screen or memory, not from the app's audio. The island's mic
+   listens all the time; the page finds where the reader is and then
+   scrolls and highlights along with them, until the ✕ on the island's
+   Listening pill closes it.
+
+   This file is the page side: the microphone, the screen and the island.
+   The follower itself (search to find the place, the Cracker window to
+   follow it) is followcore.js, which knows nothing of the page. */
+
+import { $, bus, rlog } from "./util.js?v=t44";
+import { BUILD } from "./config.js?v=t44";
+import { player } from "./audio.js?v=t44";
+import { getItem, nextKey } from "./data.js?v=t44";
+import { hasItem, lineEl, ensureItem } from "./stream.js?v=t44";
+import { follow as camFollow, trackerReset, stopGlide } from "./camera.js?v=t44";
+import * as E from "./engine.js?v=t44";
+import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t44";
+import { FollowCore } from "./followcore.js?v=t44";
+
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+export const fmAvailable = !!SR;
+const body = document.body;
+const HOLD_MS = 1200;                     // §13.6 the hand's hold, as in §6.3
+
+let on = false, core = null, recog = null, tickT = 0, phase = "off";
+let recogState = {}, lastFinal = {}, lastFeedAt = 0;
+let pos = null, painted = { line: null, said: [], next: null };
+let handUntil = 0, handDown = false, heldPos = null, arriving = 0, opening = false;
+
+/* §9.1-style lazy vendor load: the Cracker aligner, unedited */
+let alignerP = null;
+function loadAligner() {
+  if (window.CrackerAligner) return Promise.resolve();
+  if (alignerP) return alignerP;
+  alignerP = new Promise((res, rej) => { const s = document.createElement("script"); s.src = "vendor/cracker-aligner.js?v=" + BUILD; s.onload = res; s.onerror = rej; document.head.appendChild(s); })
+    .catch(e => { alignerP = null; throw e; });
+  return alignerP;
+}
+
+function near() { return E.viewedItemKey() || (pos && pos.key) || null; }
+
+/* ---------- start / stop ---------- */
+export async function start() {
+  if (on) return;
+  if (!SR) { bus.emit("toast", "Follow me needs a browser that can listen, such as Chrome."); return; }
+  if (!player.paused) player.pause();          // §13.7 the app's own audio and the mic never run together
+  searchMicStop();
+  on = true; setPhase("search"); paintBtn();
+  bus.emit("fm", { on: true, phase });
+  try { await loadAligner(); } catch { failStart("Follow me couldn't load — check your connection and try again."); return; }
+  if (!on) return;
+  const A = window.CrackerAligner;
+  core = new FollowCore({
+    Tracker: A.Tracker, foldWord: A.foldWord,
+    search: t => searchPlaces(t),
+    getItem: k => getItem(k).catch(() => null),
+    nextKey, near, now: () => Date.now(),
+    onPos: p => show(p), onPhase: p => { setPhase(p); },
+  });
+  core.start();
+  warmSearch();
+  trackerReset();
+  startRecog();
+  tickT = setInterval(() => core && core.tick(), 1000);
+  rlog("info", "fm.start", { near: near() });
+}
+export function stop(reason) {
+  if (!on) return;
+  on = false;
+  clearInterval(tickT); tickT = 0;
+  stopRecog();
+  if (core) { core.stop(); core = null; }
+  clearPaint(); pos = null; heldPos = null;
+  setPhase("off"); paintBtn();
+  E.scheduleViewSave();
+  bus.emit("fm", { on: false, phase });
+  rlog("info", "fm.stop", { reason: reason || "close" });
+}
+function failStart(msg) { bus.emit("toast", msg); stop("fail"); }
+
+function setPhase(p) {
+  if (phase === p) return;
+  phase = p;
+  body.classList.toggle("fm-on", p !== "off");
+  body.classList.toggle("fm-following", p === "follow");
+  paintBtn();
+  if (on) bus.emit("fm", { on: true, phase: p });
+}
+
+/* ---------- the microphone ----------
+   Cracker's stable-word feeding: an interim transcript is a forecast that
+   keeps changing, so a word goes to the follower only once two snapshots
+   in a row agree on it; the rest lands when the result is final, and a
+   final delivered twice feeds nothing (§13.3). */
+function startRecog() {
+  recogState = {}; lastFinal = {};
+  recog = new SR();
+  recog.lang = "pa-IN"; recog.continuous = true; recog.interimResults = true; recog.maxAlternatives = 1;
+  recog.onresult = ev => {
+    for (let i = ev.resultIndex; i < ev.results.length; i++) {
+      const tr = ev.results[i][0].transcript.trim();
+      if (tr) feedStable(i, tr, ev.results[i].isFinal);
+    }
+  };
+  recog.onend = () => { if (on && recog) { recogState = {}; lastFinal = {}; try { recog.start(); } catch {} } };
+  recog.onerror = ev => {
+    const m = { "not-allowed": "The microphone is blocked for this site — allow it, then tap Follow me again.",
+      "service-not-allowed": "The microphone is blocked for this site — allow it, then tap Follow me again.",
+      "audio-capture": "No microphone found — check the device's mic, then tap Follow me again.",
+      "network": "Listening needs a network connection — check it, then tap Follow me again." }[ev.error];
+    if (m) { bus.emit("toast", m); stop("mic:" + ev.error); }
+  };
+  try { recog.start(); } catch {}
+}
+function stopRecog() { if (recog) { const r = recog; recog = null; r.onend = null; try { r.stop(); } catch {} } }
+function feedStable(i, tr, isFinal) {
+  const ws = tr.split(/\s+/);
+  if (isFinal && lastFinal[i] === tr) { delete recogState[i]; return; }
+  const st = recogState[i] || (recogState[i] = { last: [], fed: 0 });
+  if (isFinal) {
+    ws.slice(st.fed).forEach(hear);
+    lastFinal[i] = tr; delete recogState[i];
+  } else {
+    let stable = 0;
+    while (stable < st.last.length && stable < ws.length && st.last[stable] === ws[stable]) stable++;
+    if (stable > st.fed) { ws.slice(st.fed, stable).forEach(hear); st.fed = stable; }
+    st.last = ws;
+  }
+}
+function hear(w) {
+  if (!core) return;
+  const now = Date.now(), pause = lastFeedAt && now - lastFeedAt > 1000;
+  lastFeedAt = now;
+  core.heard(w, pause);
+}
+
+/* ---------- the screen ---------- */
+async function show(p) {
+  if (!on) return;
+  if (!p) { pos = null; clearPaint(); return; }      // dropped: the screen stays where it is (§13.4)
+  pos = p;
+  if (handHeld()) { heldPos = p; return; }
+  await place(p);
+}
+async function place(p) {
+  const my = ++arriving;
+  if (!hasItem(p.key) || !lineEl(p.key, p.li)) {
+    // the next Ang or Bani just past the stream's end: grow the stream
+    if (opening) return;                            // an arrival is under way: it places the newest position
+    if (!(await ensureItem(p.key))) {
+      // somewhere else entirely: arrive there like a search hit (§7.6)
+      opening = true;
+      try { await E.openTarget(p.key, p.li); } finally { opening = false; }
+      trackerReset();
+      if (on && pos && pos !== p) { place(pos); return; }
+    }
+    if (my !== arriving || !on || pos !== p) return;
+  }
+  paint(p);
+  const w = wordIndexAt(p.key, p.li, p.tok);
+  camFollow(p.key, p.li, w);
+  E.scheduleViewSave();
+}
+/* the token's span → its data-w (timed words), else −1 (the line is placed, not the row) */
+function tokEls(key, li) { const el = lineEl(key, li); return el ? el.querySelectorAll(":scope > .w, :scope > .p") : []; }
+function wordIndexAt(key, li, tok) {
+  if (tok < 0) return -1;
+  const s = tokEls(key, li)[tok];
+  return s && s.dataset.w != null ? +s.dataset.w : -1;
+}
+/* §13.5 the reader's line holds the highlight band; the words of it
+   already said step back; the next word to say carries a soft underline */
+function paint(p) {
+  const lineE = lineEl(p.key, p.li);
+  if (painted.line !== lineE) { painted.line && painted.line.classList.remove("fm-line"); lineE && lineE.classList.add("fm-line"); painted.line = lineE; }
+  const toks = tokEls(p.key, p.li);
+  const said = new Set(p.said);
+  const nowSaid = [];
+  toks.forEach((s, i) => { if (said.has(i)) nowSaid.push(s); });
+  painted.said.forEach(s => { if (!nowSaid.includes(s)) s.classList.remove("fm-said"); });
+  nowSaid.forEach(s => s.classList.add("fm-said"));
+  painted.said = nowSaid;
+  const nx = p.tok >= 0 ? toks[p.tok] || null : null;
+  if (painted.next !== nx) { painted.next && painted.next.classList.remove("fm-next"); nx && nx.classList.add("fm-next"); painted.next = nx; }
+}
+function clearPaint() {
+  painted.line && painted.line.classList.remove("fm-line");
+  painted.said.forEach(s => s.classList.remove("fm-said"));
+  painted.next && painted.next.classList.remove("fm-next");
+  painted = { line: null, said: [], next: null };
+}
+/* a re-rendered stream (layout, font, a prepend's re-render) drops the classes: paint again */
+bus.on("stream:changed", () => { if (on && pos && painted.line && !painted.line.isConnected) { painted = { line: null, said: [], next: null }; paint(pos); } });
+
+/* §13.6 the reader's hand: while a finger is on the page or it is moving,
+   the camera holds; once still for HOLD_MS it follows again, from wherever
+   the voice is by then */
+function handHeld() { return handDown || Date.now() < handUntil; }
+function touched() {
+  if (!on) return;
+  handUntil = Date.now() + HOLD_MS; stopGlide();
+  clearTimeout(touched.t);
+  touched.t = setTimeout(() => { if (on && !handHeld() && heldPos) { const p = heldPos; heldPos = null; if (p === pos) place(p); } }, HOLD_MS + 30);
+}
+window.addEventListener("touchstart", () => { handDown = true; touched(); }, { passive: true });
+["touchend", "touchcancel"].forEach(ev => window.addEventListener(ev, e => { if (!e.touches.length) { handDown = false; touched(); } }, { passive: true }));
+window.addEventListener("touchmove", e => { if (!(e.target.closest && e.target.closest("#island, #sheet, #popup"))) touched(); }, { passive: true });
+window.addEventListener("wheel", e => { if (!(e.target.closest && e.target.closest("#sheet, #popup"))) touched(); }, { passive: true });
+
+/* ---------- the island button ---------- */
+function paintBtn() {
+  const b = $("followBtn"); if (!b) return;
+  b.classList.toggle("live", on);
+  b.classList.toggle("locked", phase === "follow");
+  b.setAttribute("aria-pressed", on ? "true" : "false");
+  b.setAttribute("aria-label", on ? "Stop Follow me" : "Follow me — listen and follow along as you recite");
+  b.title = on ? "Stop Follow me" : "Follow me — recite from your own gutka or screen, the page follows";
+  const l = b.querySelector(".fm-label"); if (l) l.textContent = phase === "follow" ? "Following" : "Listening";
+}
+const btn = $("followBtn");
+if (btn) btn.onclick = () => { on ? stop("close") : start(); };
+
+/* §13.7 audio and the mic never run together: playing the app's audio closes Follow me */
+bus.on("audio:play", () => { if (on) stop("audio"); });
+bus.on("fm:stop", () => stop("search-mic"));
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && on) stop("hidden"); });
+
+export const fmOn = () => on;

@@ -3,10 +3,10 @@
    What was heard is never displayed. A hit opens the pankti as a free
    reading detour — no Sehaj Paath is ever disturbed. */
 
-import { SEARCH_BASE, BUILD, baniById } from "./config.js?v=t43";
-import { esc, paNum, cleanText, rlog, debounce } from "./util.js?v=t43";
-import { angKey, baniKey } from "./data.js?v=t43";
-import * as E from "./engine.js?v=t43";
+import { SEARCH_BASE, BUILD, baniById } from "./config.js?v=t44";
+import { esc, paNum, cleanText, rlog, debounce, bus } from "./util.js?v=t44";
+import { angKey, baniKey } from "./data.js?v=t44";
+import * as E from "./engine.js?v=t44";
 
 let matcher = null, panktis = [], shardRanges = [], shardLoaded = {}, shardPromises = {}, initPromise = null;
 let ui = null;   // { input, mic, status, results }
@@ -86,7 +86,7 @@ function render(groups, folded) {
     b.innerHTML = `<span class="sh-text">${esc(cleanText(p.t))}</span><span class="sh-meta">${esc(locLabel(r) + (others.length ? " · also in " + others.join(", ") : ""))}</span>`;
     b.onclick = () => {
       rlog("info", "search.open", { ang: r.ang, bani: r.bani, line: r.line });
-      import("./sheets.js?v=t43").then(m => m.closeSheet());
+      import("./sheets.js?v=t44").then(m => m.closeSheet());
       if (r.bani) E.openTarget(baniKey(r.bani), r.line);
       else E.openTarget(angKey(r.ang), r.line);
     };
@@ -121,6 +121,31 @@ async function runSearch(text) {
 }
 const debounced = debounce(runSearch, 260);
 
+/* §13.2 Follow me's quick search: the same matcher over the same index,
+   nothing displayed. Each hit is the pankti's place in the reader:
+   { key: "a:N" | "b:id", li, score, text }. Loading the index sets no
+   panel status (there may be no panel open). */
+export async function searchPlaces(text, n = 30) {
+  text = (text || "").trim();
+  if (!text) return [];
+  if (!(await ensureIndex())) throw new Error("search index");
+  const PM = window.PanktiMatcher;
+  let cand = [];
+  try { cand = matcher.candidates(PM.foldHeard(text)); } catch {}
+  const files = new Set();
+  cand.forEach(id => { const s = shardForId(id); if (s) files.add(s.file); });
+  const list = [...files];
+  const loadedNew = list.some(f => !shardLoaded[f]);
+  await Promise.all(list.map(loadShard));
+  if (matcher._skel && loadedNew) matcher._skel = null;
+  let raw = [];
+  try { raw = matcher.search(text, n).filter(r => panktis[r.id]); } catch (e) { rlog("error", "fm.search", String(e && e.message)); }
+  return raw.filter(r => (r.bani || r.src !== "D" && r.ang != null) && r.line != null)   // Dasam outside a reader Bani has no place here
+    .map(r => ({ key: r.bani ? baniKey(r.bani) : angKey(r.ang), li: r.line, score: r.score, text: r.text || (panktis[r.id] || {}).t || "" }));
+}
+export function searchMicStop() { stopMic(); }
+export function warmSearch() { return ensureIndex(); }
+
 /* voice: finals only, never displayed */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let recog = null, listening = false;
@@ -141,6 +166,7 @@ export function openSearchPanel(container) {
   if (SR) ui.mic.onclick = async () => {
     if (listening) { stopMic(); return; }
     if (!(await ensureIndex())) return;
+    bus.emit("fm:stop");                                  // §13.7 one microphone at a time
     recog = new SR(); recog.lang = "pa-IN"; recog.interimResults = false; recog.continuous = false; recog.maxAlternatives = 1;
     recog.onresult = ev => { const t = Array.from(ev.results).filter(r => r.isFinal).map(r => r[0].transcript.trim()).join(" "); if (t) runSearch(t); };
     recog.onend = () => { listening = false; ui && ui.mic.classList.remove("listening"); };
