@@ -8,15 +8,15 @@
    The follower itself (search to find the place, the Cracker window to
    follow it) is followcore.js, which knows nothing of the page. */
 
-import { $, bus, rlog } from "./util.js?v=t47";
-import { BUILD } from "./config.js?v=t47";
-import { player } from "./audio.js?v=t47";
-import { getItem, nextKey } from "./data.js?v=t47";
-import { hasItem, lineEl, ensureItem } from "./stream.js?v=t47";
-import { follow as camFollow, trackerReset, stopGlide } from "./camera.js?v=t47";
-import * as E from "./engine.js?v=t47";
-import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t47";
-import { FollowCore } from "./followcore.js?v=t47";
+import { $, bus, rlog } from "./util.js?v=t48";
+import { BUILD } from "./config.js?v=t48";
+import { player } from "./audio.js?v=t48";
+import { getItem, nextKey } from "./data.js?v=t48";
+import { hasItem, lineEl, ensureItem } from "./stream.js?v=t48";
+import { follow as camFollow, trackerReset, stopGlide } from "./camera.js?v=t48";
+import * as E from "./engine.js?v=t48";
+import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t48";
+import { FollowCore } from "./followcore.js?v=t48";
 
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 export const fmAvailable = !!SR;

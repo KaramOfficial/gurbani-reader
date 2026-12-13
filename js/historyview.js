@@ -3,13 +3,14 @@
    long and how; tapped, it opens to where it started and stopped, with the
    way back there and Remove. */
 
-import { esc, paNum, cleanText } from "./util.js?v=t47";
-import { BANIS, ANG_MAX, baniById } from "./config.js?v=t47";
-import { peekItem, getItem, itemPlace } from "./data.js?v=t47";
-import { paathById, favById, isReview } from "./store.js?v=t47";
-import * as E from "./engine.js?v=t47";
-import { showFloat } from "./ui.js?v=t47";
-import { sessions, summary, angSpans, kindOf, removeSession, restoreSession, clearHistory, restoreHistory } from "./history.js?v=t47";
+import { esc, paNum, cleanText } from "./util.js?v=t48";
+import { BANIS, ANG_MAX, baniById } from "./config.js?v=t48";
+import { peekItem, getItem, itemPlace } from "./data.js?v=t48";
+import { paathById, favById, isReview } from "./store.js?v=t48";
+import { workById } from "./texts.js?v=t48";
+import * as E from "./engine.js?v=t48";
+import { showFloat } from "./ui.js?v=t48";
+import { sessions, summary, angSpans, kindOf, removeSession, restoreSession, clearHistory, restoreHistory } from "./history.js?v=t48";
 
 let openId = null;          // the card that is open, kept across re-renders
 
@@ -62,6 +63,7 @@ function titleOf(s) {
   const k = kindOf(s.g);
   if (k === "nitnem") return { name: "ਨਿਤਨੇਮ", kind: "Nitnem", ico: ICO.nitnem };
   if (k === "free") return { name: "Default reading", kind: "Just reading", ico: ICO.free, latin: true };
+  if (k === "text") { const w = workById(s.g.slice(5)); return { name: w ? w.pa : "", kind: w ? w.en : "", ico: ICO.free }; }
   if (k === "paath") { const p = paathById(s.g.slice(6)); return { name: p ? p.name : s.name || "ਸਹਜ ਪਾਠ", kind: "Sehaj Paath", ico: ICO.paath }; }
   const id = s.g.slice(4), f = favById(id);
   if (isReview(id)) return { name: "Review", kind: "Panktis to review", ico: ICO.review, latin: true };

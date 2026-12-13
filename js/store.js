@@ -20,8 +20,9 @@
    minute of writes. Every change is also written to IndexedDB (committed per
    transaction); at boot the newer of the two (by revision) wins. */
 
-import { ls, rlog, bus, latinNum, paNum } from "./util.js?v=t47";
-import { FONT_SIZES, SPEEDS, SPEEDS_ADV, BANIS, baniById } from "./config.js?v=t47";
+import { ls, rlog, bus, latinNum, paNum } from "./util.js?v=t48";
+import { FONT_SIZES, SPEEDS, SPEEDS_ADV, BANIS, baniById } from "./config.js?v=t48";
+import { parseTextId, workById } from "./texts.js?v=t48";
 
 /* ---------- settings ---------- */
 /* §1.7 the Gurbani text's fonts: [id, name] */
@@ -60,6 +61,7 @@ function readSettings() {
     nitnemOpen: raw("nitnem-open") === "1",
     paathsOpen: raw("paaths-open") === "1",
     favsOpen: raw("favs-open") === "1",
+    textsOpen: raw("texts-open") === "1",
     favCompact: raw("fav-compact") === "1",
     reviewSort: ["new", "ang", "own"].includes(raw("review-sort")) ? raw("review-sort") : "new",   // §12.11 newest first unless chosen
   };
@@ -69,7 +71,7 @@ const SETTING_KEYS = {
   hlMode: ["hlmode-v1", v => v], autoScroll: ["autoscroll-v1", v => v ? "1" : "0"], vishraam: ["vishraam-v1", v => v ? "1" : "0"], gurFont: ["gurfont-v1", v => v], appearance: ["appearance-v1", v => v],
   layoutWide: ["layout-wide-v1", v => v], layoutNarrow: ["layout-narrow-v1", v => v], paraHead: ["parahead-v1", v => v],
   falloff: ["falloff-v1", v => v], nitnemOpen: ["nitnem-open", v => v ? "1" : "0"], paathsOpen: ["paaths-open", v => v ? "1" : "0"],
-  favsOpen: ["favs-open", v => v ? "1" : "0"], favCompact: ["fav-compact", v => v ? "1" : "0"],
+  favsOpen: ["favs-open", v => v ? "1" : "0"], textsOpen: ["texts-open", v => v ? "1" : "0"], favCompact: ["fav-compact", v => v ? "1" : "0"],
   reviewSort: ["review-sort", v => v],
 };
 export const settings = readSettings();
@@ -310,6 +312,7 @@ function validHead(h) {
   if (h.mode === "ang") { const a = parseInt(h.item, 10); if (!(a >= 1 && a <= 1430)) return null; return { ...h, item: a, idx: Math.max(0, parseInt(h.idx, 10) || 0) }; }
   if (h.mode === "bani") { if (!baniById(h.item)) return null; return { ...h, idx: Math.max(0, parseInt(h.idx, 10) || 0) }; }
   if (h.mode === "fav") { if (!favById(String(h.item))) return null; return { ...h, item: String(h.item), idx: Math.max(0, parseInt(h.idx, 10) || 0) }; }
+  if (h.mode === "text") { if (!parseTextId(h.item)) return null; return { ...h, item: String(h.item), idx: Math.max(0, parseInt(h.idx, 10) || 0) }; }
   return null;
 }
 
@@ -348,6 +351,7 @@ export function validCtxId(id) {
   if (id.startsWith("bani:")) return !!baniById(id.slice(5));
   if (id.startsWith("paath:")) return !!paathById(id.slice(6));
   if (id.startsWith("fav:")) return !!favById(id.slice(4));
+  if (id.startsWith("text:")) return !!workById(id.slice(5));
   return false;
 }
 function saveCtx() { ls.set(CTX_KEY, ctx); bump(); }
@@ -357,15 +361,16 @@ export function setActiveCtx(id) {
   if (!validCtxId(id) || ctx.active === id) return;
   ctx.active = id;
   if (id.startsWith("paath:")) setCurrentPaath(id.slice(6));
-  if (id === "free" || id.startsWith("bani:")) ctx.lastFree = id;
+  if (id === "free" || id.startsWith("bani:") || id.startsWith("text:")) ctx.lastFree = id;
   if (id === "free" || id.startsWith("paath:")) ctx.lastAngCtx = id;
   saveCtx(); bus.emit("ctx", id);
 }
-export function ctxKind(id) { return id === "free" ? "free" : id.startsWith("bani:") ? "bani" : id.startsWith("fav:") ? "fav" : "paath"; }
+export function ctxKind(id) { return id === "free" ? "free" : id.startsWith("bani:") ? "bani" : id.startsWith("fav:") ? "fav" : id.startsWith("text:") ? "text" : "paath"; }
 /* which context a line in an item belongs to, given the active one */
 export function ctxForItem(key, active = ctx.active) {
   if (key.startsWith("b:")) return "bani:" + key.slice(2);
   if (key.startsWith("f:")) return "fav:" + key.slice(2);
+  if (key.startsWith("t:")) return "text:" + key.slice(2).split(":")[0];
   return active.startsWith("paath:") ? active : (active === "free" ? "free" : (ctx.lastAngCtx && validCtxId(ctx.lastAngCtx) ? ctx.lastAngCtx : "free"));
 }
 export function lastFreeCtx() { return ctx.lastFree && validCtxId(ctx.lastFree) ? ctx.lastFree : "free"; }
@@ -380,6 +385,7 @@ export function setHead(id, head, opts = {}) {
   if (id.startsWith("bani:") && (h.mode !== "bani" || h.item !== id.slice(5))) return;
   if (id === "free" && h.mode !== "ang") return;
   if (id.startsWith("fav:") !== (h.mode === "fav") || (h.mode === "fav" && h.item !== id.slice(4))) return;
+  if (id.startsWith("text:") !== (h.mode === "text") || (h.mode === "text" && h.item.split(":")[0] !== id.slice(5))) return;
   const prev = ctx.heads[id];
   const same = prev && prev.mode === h.mode && prev.item === h.item && prev.idx === h.idx;
   h.ts = same && !opts.remote ? (prev.ts || Date.now()) : (h.ts || Date.now());
@@ -389,7 +395,7 @@ export function setHead(id, head, opts = {}) {
   if (!same) bus.emit("head", id, h, opts);
   if (!opts.remote && !same) bus.emit("dirty", id, opts);
 }
-export function headKey(h) { return h ? (h.mode === "ang" ? "a:" + h.item : h.mode === "fav" ? "f:" + h.item : "b:" + h.item) : null; }
+export function headKey(h) { return h ? (h.mode === "ang" ? "a:" + h.item : h.mode === "fav" ? "f:" + h.item : h.mode === "text" ? "t:" + h.item : "b:" + h.item) : null; }
 export function getView(id = ctx.active) { return ctx.views[id] || null; }
 export function setView(id, v) { ctx.views[id] = v; saveCtx(); }
 export function clearView(id) { delete ctx.views[id]; saveCtx(); }

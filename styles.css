@@ -1350,3 +1350,9 @@ body.audio-loading #playBtn svg,body.audio-loading #cPlay svg{animation:gr-breat
 .hist-empty-h{font-size:16px;font-weight:650;color:var(--ink);margin:14px 0 0}
 .hist-empty .ang-hint{max-width:300px;line-height:1.5}
 @media (max-width:360px){.hc-body,.hc-more{margin-left:0}.hc-bani{grid-template-columns:minmax(0,8em) 1fr 30px}}
+/* §2.5 More Banis and Granths; a Gursevak Bani inside Dasam Granth */
+.lib-sub{font-size:12.5px;font-weight:600;color:var(--muted);letter-spacing:.02em;margin:16px 0 8px}
+.lib-sub:first-child{margin-top:4px}
+p.line.link-line{margin:.6em 0}
+.bani-link{display:inline-flex;flex-wrap:wrap;align-items:baseline;gap:.25em .6em;font:inherit;color:inherit;background:var(--accent-soft);border:1px solid var(--hairline);border-radius:12px;padding:.25em .7em;cursor:pointer;text-align:start}
+.bani-link .bani-link-note{font-family:system-ui,sans-serif;font-size:max(12px,.45em);color:var(--accent-strong);white-space:nowrap}

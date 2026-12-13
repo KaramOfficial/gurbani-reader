@@ -1,15 +1,18 @@
 /* Data: the Checker's slim reader files (§2.1), normalised into one Item.
 
-   Item = { key, kind: "ang"|"bani"|"fav", id, titlePa, titleEn, location,
+   Item = { key, kind: "ang"|"bani"|"fav"|"text", id, titlePa, titleEn, location,
             duration, segs: [{ urls, start, dur, from? }], lines, sectionStarts }
    Line = { text, start, end, words: [{ word, start, end }], mool, hdr,
             groupStart, groupTitle, src?, eid? }
-   Keys: "a:<ang>", "b:<baniId>", and "f:<folderId>" (a favourites folder,
-   built from its source items: §12). */
+   Keys: "a:<ang>", "b:<baniId>", "f:<folderId>" (a favourites folder,
+   built from its source items: §12), and "t:<work>:<n>" (a unit of a
+   text-only work, §2.5: no recording, so segs is empty; a line that is a
+   Gursevak Bani is a link line, { link: "b:<id>" }). */
 
-import { ANG_MIN, ANG_MAX, angDataUrl, angAudioUrl, angAudioFallback, baniById, baniDataUrl, baniSegUrl, chainNext, chainPrev } from "./config.js?v=t47";
-import { paNum, rlog } from "./util.js?v=t47";
-import { favById, entryWords, folderOrder } from "./store.js?v=t47";
+import { ANG_MIN, ANG_MAX, angDataUrl, angAudioUrl, angAudioFallback, baniById, baniDataUrl, baniSegUrl, chainNext, chainPrev } from "./config.js?v=t48";
+import { paNum, rlog } from "./util.js?v=t48";
+import { favById, entryWords, folderOrder } from "./store.js?v=t48";
+import { parseTextId, workById, textDataUrl, unitName } from "./texts.js?v=t48";
 
 const KEEP = 40;
 const cache = new Map();        // key -> Promise<Item>
@@ -17,17 +20,27 @@ const resolved = new Map();     // key -> Item
 
 export function angKey(ang) { return "a:" + ang; }
 export function baniKey(id) { return "b:" + id; }
+export function textKey(id) { return "t:" + id; }
 export function parseKey(key) {
   if (typeof key !== "string") return null;
   if (key.startsWith("a:")) { const n = parseInt(key.slice(2), 10); return n >= ANG_MIN && n <= ANG_MAX ? { kind: "ang", id: n } : null; }
   if (key.startsWith("b:")) { const b = baniById(key.slice(2)); return b ? { kind: "bani", id: b.id } : null; }
   if (key.startsWith("f:")) { const f = favById(key.slice(2)); return f ? { kind: "fav", id: f.id } : null; }
+  if (key.startsWith("t:")) { const t = parseTextId(key.slice(2)); return t ? { kind: "text", id: t.w.id + ":" + t.n } : null; }
   return null;
+}
+/* §2.5 a text unit's names: Dasam Granth by page, the rest by its part */
+export function textTitle(id) {
+  const t = parseTextId(id); if (!t) return { pa: "", en: "" };
+  const { w, n } = t;
+  return w.units
+    ? { pa: w.pa + (w.n > 1 ? " · " + paNum(n) : ""), en: w.en + (w.n > 1 ? " · " + unitName(w, n) : "") }
+    : { pa: w.pa + " · " + w.unitPa + " " + paNum(n), en: w.en + " · " + unitName(w, n) };
 }
 /* where a source item sits, in words a reader knows */
 export function itemPlace(key) {
   const k = parseKey(key); if (!k) return "";
-  return k.kind === "ang" ? "ਅੰਗ " + paNum(k.id) : k.kind === "bani" ? baniById(k.id).pa : "";
+  return k.kind === "ang" ? "ਅੰਗ " + paNum(k.id) : k.kind === "bani" ? baniById(k.id).pa : k.kind === "text" ? textTitle(k.id).pa : "";
 }
 
 function fetchJSON(url, tries = 2) {
@@ -107,6 +120,32 @@ function buildBani(b, j) {
   });
 }
 
+/* §2.5 a text unit: read, not played. Its lines get even, made-up times
+   (LINE_S apart, the words spread inside), only so the engine's place rules
+   (lineAt, the head, the camera) work as for any item; nothing plays them. */
+const LINE_S = 4;
+function buildText(id, j) {
+  const { w, n } = parseTextId(id);
+  const names = Object.fromEntries((j.g || []).map(([i, t]) => [i, t]));
+  const lines = j.l.map((x, i) => {
+    const start = i * LINE_S, end = start + LINE_S - 0.1;
+    if (x && typeof x === "object") {                // §2.5 a Gursevak Bani inside Dasam Granth
+      const b = baniById(x.link);
+      return { text: b ? b.pa : x.link, start, end, words: [], mool: false, hdr: false, link: "b:" + x.link };
+    }
+    const toks = x.split(" ").filter(Boolean), dw = (LINE_S - 0.1) / Math.max(1, toks.length);
+    return { text: x, start, end, words: toks.map((t, k) => ({ word: t, start: start + k * dw, end: start + (k + 1) * dw })), mool: isMool(x), hdr: isHeader(x) };
+  });
+  lines.forEach((l, i) => { if (i in names) { l.groupStart = true; l.groupTitle = names[i]; } });
+  if (lines[0]) lines[0].groupStart = true;
+  const t = textTitle(id);
+  return finish({
+    key: textKey(id), kind: "text", id, work: w.id, n,
+    titlePa: t.pa, titleEn: t.en, location: w.by || "",
+    duration: lines.length * LINE_S, lines, segs: [],
+  });
+}
+
 /* §12 a favourites folder as ONE item: every saved range, in the folder's
    order, laid end to end on one timeline. Each range's audio is a clip of its
    source file ({urls, start, dur, from}: global start, length, offset into
@@ -167,6 +206,8 @@ function load(key) {
   if (k.kind === "fav") return loadFav(k.id).catch(e => { cache.delete(key); throw e; });
   const p = k.kind === "ang"
     ? fetchJSON(angDataUrl(k.id)).then(j => buildAng(k.id, j))
+    : k.kind === "text"
+    ? fetchJSON(textDataUrl(...k.id.split(":"))).then(j => buildText(k.id, j))
     : fetchJSON(baniDataUrl(baniById(k.id))).then(j => buildBani(baniById(k.id), j));
   return p.catch(e => { cache.delete(key); rlog("error", "data.load", { key, err: String(e.message || e) }); throw e; });
 }
@@ -186,12 +227,14 @@ export function nextKey(key) {
   const k = parseKey(key); if (!k) return null;
   if (k.kind === "ang") return k.id < ANG_MAX ? angKey(k.id + 1) : null;
   if (k.kind === "fav") return null;                 // a folder is one track
+  if (k.kind === "text") { const t = parseTextId(k.id); return t.n < t.w.n ? textKey(t.w.id + ":" + (t.n + 1)) : null; }
   const n = chainNext(k.id); return n ? baniKey(n) : null;
 }
 export function prevKey(key) {
   const k = parseKey(key); if (!k) return null;
   if (k.kind === "ang") return k.id > ANG_MIN ? angKey(k.id - 1) : null;
   if (k.kind === "fav") return null;
+  if (k.kind === "text") { const t = parseTextId(k.id); return t.n > 1 ? textKey(t.w.id + ":" + (t.n - 1)) : null; }
   const p = chainPrev(k.id); return p ? baniKey(p) : null;
 }
 

@@ -1,20 +1,21 @@
 /* Surfaces (§7.3–7.6): Menu / Library / Search sheet, Go-to-Ang + Paath popups. */
 
-import { $, bus, esc, paNum, latinNum, rlog, cleanText } from "./util.js?v=t47";
-import { BANIS, ANG_MAX, ANG_MIN, BUILD } from "./config.js?v=t47";
-import { angKey, baniKey, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t47";
-import { player, usesMse } from "./audio.js?v=t47";
+import { $, bus, esc, paNum, latinNum, rlog, cleanText } from "./util.js?v=t48";
+import { BANIS, ANG_MAX, ANG_MIN, BUILD } from "./config.js?v=t48";
+import { angKey, baniKey, textKey, textTitle, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t48";
+import { WORKS, SGGS_BANIS, workById } from "./texts.js?v=t48";
+import { player, usesMse } from "./audio.js?v=t48";
 import {
   settings, setSetting, getPaaths, addPaath, renamePaath, activeCtx, getHead, headKey, lastFreeCtx, paathById,
-  getFavs, favById, addFolder, renameFolder, removeFolder, restoreFolder, removeFav, restoreFav, isReview, REVIEW, GUR_FONTS, entryWords } from "./store.js?v=t47";
-import * as E from "./engine.js?v=t47";
-import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t47";
-import { openSearchPanel, closeSearchPanel } from "./search.js?v=t47";
-import { installKind, promptInstall } from "./install.js?v=t47";
-import { SOURCES, DEFAULT_SOURCE, sourceOf, sourceName, sourceLine, sourceBadge } from "./sources.js?v=t47";
-import { openSurface, closeSurface } from "./nav.js?v=t47";
-import { renderHistory, fmtDur } from "./historyview.js?v=t47";
-import { sessions as histSessions, todayMs } from "./history.js?v=t47";
+  getFavs, favById, addFolder, renameFolder, removeFolder, restoreFolder, removeFav, restoreFav, isReview, REVIEW, GUR_FONTS, entryWords } from "./store.js?v=t48";
+import * as E from "./engine.js?v=t48";
+import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t48";
+import { openSearchPanel, closeSearchPanel } from "./search.js?v=t48";
+import { installKind, promptInstall } from "./install.js?v=t48";
+import { SOURCES, DEFAULT_SOURCE, sourceOf, sourceName, sourceLine, sourceBadge } from "./sources.js?v=t48";
+import { openSurface, closeSurface } from "./nav.js?v=t48";
+import { renderHistory, fmtDur } from "./historyview.js?v=t48";
+import { sessions as histSessions, todayMs } from "./history.js?v=t48";
 
 const body = document.body;
 
@@ -150,7 +151,7 @@ function renderMenu(b) {
   b.appendChild(acct);
   bus.emit("account:render", acct);
 
-  b.appendChild(navrow(LIB_ICO, "Library", "Sri Guru Granth Sahib Ji · Nitnem Banis", () => { panel = "library"; renderSheet(); }));
+  b.appendChild(navrow(LIB_ICO, "Library", "Sri Guru Granth Sahib Ji · Nitnem · Dasam Granth and more", () => { panel = "library"; renderSheet(); }));
 
   const src = sourceRow(); if (src) b.appendChild(src);
 
@@ -196,6 +197,7 @@ function renderLibrary(b) {
   b.appendChild(h("h3", {}, "Go to Ang"));
   b.appendChild(gotoBlock(() => closeSheet(), false));
   b.appendChild(nitnemBlock(() => closeSheet()));
+  b.appendChild(textsBlock(() => closeSheet()));
   b.appendChild(paathBlock(() => closeSheet()));
   // §2.4 the default source is named once, here
   const d = SOURCES[DEFAULT_SOURCE];
@@ -210,7 +212,7 @@ function viewedAng() {
 function curLabel() {
   const vk = E.viewedItemKey(); const vp = vk && parseKey(vk);
   if (!vp) return "";
-  return vp.kind === "ang" ? "ਹੁਣ · ਅੰਗ " + paNum(vp.id) + " · Ang " + vp.id : "ਹੁਣ · " + BANIS.find(x => x.id === vp.id).pa;
+  return vp.kind === "ang" ? "ਹੁਣ · ਅੰਗ " + paNum(vp.id) + " · Ang " + vp.id : vp.kind === "text" ? "ਹੁਣ · " + textTitle(vp.id).pa : vp.kind === "fav" ? "" : "ਹੁਣ · " + BANIS.find(x => x.id === vp.id).pa;
 }
 function gotoBlock(done, steps) {
   const wrap = h("div");
@@ -251,6 +253,48 @@ function nitnemBlock(done) {
     const act = activeCtx();
     BANIS.forEach(b => g.appendChild(h("button", { class: "bani-btn" + (act === "bani:" + b.id ? " active" : ""), on: { click: () => { done(); E.openBani(b.id); } } }, `<span class="pa">${esc(b.pa)}</span><span class="en">${esc(b.en)}</span>${srcTag(baniKey(b.id))}`)));
     el.appendChild(g);
+  });
+}
+
+/* §2.5 More Banis and Granths. Banis of Sri Guru Granth Sahib Ji open at the
+   Ang where they begin (Gursevak text and audio); Dasam Granth, Bhai Gurdas,
+   Bhai Nand Lal and Ardas are Shabad OS text, read without audio, and say so */
+function textBtn(pa, en, tag, active, onClick) {
+  return h("button", { class: "bani-btn" + (active ? " active" : ""), on: { click: onClick } }, `<span class="pa">${esc(pa)}</span><span class="en">${esc(en)}</span>${tag ? `<span class="src-tag">${esc(tag)}</span>` : ""}`);
+}
+function textsBlock(done) {
+  const n = SGGS_BANIS.length + WORKS.length;
+  return expander("ਹੋਰ ਬਾਣੀਆਂ ਤੇ ਗ੍ਰੰਥ", "More Banis and Granths · " + n, settings.textsOpen, v => setSetting("textsOpen", v), el => {
+    const act = activeCtx(), so = sourceName("shabados");
+    el.appendChild(h("h4", { class: "lib-sub" }, "Banis in Sri Guru Granth Sahib Ji"));
+    const g1 = h("div", { class: "bani-grid" });
+    SGGS_BANIS.forEach(b => g1.appendChild(textBtn(b.pa, b.en + " · Ang " + b.ang, "", false, () => { done(); E.openTarget(angKey(b.ang), b.idx || 0); })));
+    el.appendChild(g1);
+    const dg = workById("dg");
+    if (dg) {
+      el.appendChild(h("h4", { class: "lib-sub" }, esc(dg.pa) + " · " + esc(dg.en)));
+      const f = h("form", { class: "ang-row" });
+      const inp = h("input", { type: "number", inputmode: "numeric", min: "1", max: String(dg.n), placeholder: "Page · 1 – " + dg.n, "aria-label": "Dasam Granth page", autocomplete: "off" });
+      f.appendChild(inp); f.appendChild(h("button", { class: "ang-go", type: "submit" }, "Read page"));
+      f.addEventListener("submit", e => {
+        e.preventDefault();
+        const p = parseInt(latinNum(inp.value.trim()), 10);
+        if (!(p >= 1 && p <= dg.n)) { toast("Type a page number from 1 to " + dg.n + "."); return; }
+        done(); E.openText("dg", p, 0);
+      });
+      el.appendChild(f);
+      const g2 = h("div", { class: "bani-grid", style: "margin-top:9px" });
+      g2.appendChild(textBtn(dg.pa, act === "text:dg" ? "Where you left off" : "From where you left off", so, act === "text:dg", () => { done(); E.openText("dg"); }));
+      dg.banis.forEach(b => g2.appendChild(textBtn(b.pa, b.en + " · page " + b.unit, so, false, () => { done(); E.openText("dg", b.unit, b.idx); })));
+      dg.toc.forEach(([name, p, i]) => g2.appendChild(textBtn(name, "Page " + p, so, false, () => { done(); E.openText("dg", p, i); })));
+      el.appendChild(g2);
+      el.appendChild(h("p", { class: "ang-hint" }, "Where Dasam Granth has Jaap Sahib, Tav Prasad Savaiye or Chaupai Sahib, the page opens those Banis above, with audio."));
+    }
+    el.appendChild(h("h4", { class: "lib-sub" }, "Bhai Gurdas · Bhai Nand Lal · Ardas"));
+    const g3 = h("div", { class: "bani-grid" });
+    WORKS.filter(w => w.id !== "dg").forEach(w => g3.appendChild(textBtn(w.pa, w.en, so, act === "text:" + w.id, () => { done(); E.openText(w.id); })));
+    el.appendChild(g3);
+    el.appendChild(h("p", { class: "ang-hint" }, "Text from " + so + ". There's no recording of these yet, so they're read without audio."));
   });
 }
 
@@ -490,6 +534,7 @@ function renderSaveScope(c, title) {
   c.appendChild(h("button", { class: "menu-back", on: { click: () => { saveTo = null; renderPopup(); } } }, "‹ Back"));
   c.appendChild(panktiCard(popupPankti));
   const go = async (scope, n) => {
+    if (popupPankti && popupPankti.key.startsWith("t:")) { closePopup(); toast("Saving needs a recording, and this text has none yet."); return; }
     const r = await E.saveFav(f.id, popupPankti, scope, n).catch(() => null);
     closePopup();
     if (!r) { toast("Couldn't save that — check your connection and try again."); return; }

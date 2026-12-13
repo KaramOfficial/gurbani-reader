@@ -13,18 +13,18 @@
       (spoken line still on screen) glides back, a real departure waits
       for Recenter (§6.3). */
 
-import { player } from "./audio.js?v=t47";
-import { getItem, peekItem, lineAt, wordAt, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t47";
-import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t47";
-import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t47";
+import { player } from "./audio.js?v=t48";
+import { getItem, peekItem, lineAt, wordAt, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t48";
+import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t48";
+import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t48";
 import {
   settings, activeCtx, setActiveCtx, getHead, setHead, headKey, ctxForItem, lastAngCtx,
   getView, setView, clearView, validCtxId, paathById, favById, addFav,
   folderLoops, REVIEW, reviewEntryOf, entryWords, markWord,
-} from "./store.js?v=t47";
-import { bus, rlog, cleanText, previewText } from "./util.js?v=t47";
-import { baniById, BANI_CHAIN } from "./config.js?v=t47";
-import { noteCtxSwitch, setCtxBack } from "./nav.js?v=t47";
+} from "./store.js?v=t48";
+import { bus, rlog, cleanText, previewText } from "./util.js?v=t48";
+import { baniById, BANI_CHAIN } from "./config.js?v=t48";
+import { noteCtxSwitch, setCtxBack } from "./nav.js?v=t48";
 
 export const app = {
   manualHold: false,
@@ -47,15 +47,18 @@ function headFromLine(key, idx, item, t) {
   const k = parseKey(key); const l = item && item.lines[idx];
   return { mode: k.kind, item: k.id, idx, start: l ? l.start : null, t: t != null ? t : (l ? l.start : 0), ts: Date.now(), pv: l ? previewText(l.text) : null };
 }
+const textCtx = key => "text:" + key.slice(2).split(":")[0];
 export function ctxOfKey(key) {
   if (key.startsWith("b:")) return "bani:" + key.slice(2);
   if (key.startsWith("f:")) return "fav:" + key.slice(2);
+  if (key.startsWith("t:")) return textCtx(key);
   const a = activeCtx();
   return (a === "free" || a.startsWith("paath:")) ? a : lastAngCtx();
 }
 export function defaultHead(ctx) {
   if (ctx.startsWith("bani:")) return { mode: "bani", item: ctx.slice(5), idx: 0 };
   if (ctx.startsWith("fav:")) return { mode: "fav", item: ctx.slice(4), idx: 0 };
+  if (ctx.startsWith("text:")) return { mode: "text", item: ctx.slice(5) + ":1", idx: 0 };
   return { mode: "ang", item: 1, idx: 0 };
 }
 
@@ -169,7 +172,7 @@ export async function enterCtx(ctx, opts = {}) {
   const v = !opts.target && !opts.noView ? getView(ctx) : null;
   const vk = v && v.key;
   const viewOk = vk && (ctx.startsWith("bani:") ? vk === "b:" + ctx.slice(5) || BANI_CHAIN.includes(vk.slice(2)) && BANI_CHAIN.includes(ctx.slice(5))
-    : ctx.startsWith("fav:") ? vk === "f:" + ctx.slice(4) : vk.startsWith("a:"));
+    : ctx.startsWith("fav:") ? vk === "f:" + ctx.slice(4) : ctx.startsWith("text:") ? vk.startsWith("t:") && textCtx(vk) === ctx : vk.startsWith("a:"));
   rlog("info", "ctx.enter", { ctx, head: headKey(h) + "/" + h.idx, view: viewOk ? vk + "/" + v.idx : null });
   bus.emit("ctx:entered", ctx);
   if (viewOk) {
@@ -213,6 +216,16 @@ export function openBani(id) {
   const b = baniById(id); if (!b) return;
   return enterCtx("bani:" + id);
 }
+/* §2.5 a text-only work: at its own place, or at a unit and line (its contents) */
+export function openText(work, n, idx = 0) {
+  const ctx = "text:" + work; if (!validCtxId(ctx)) return;
+  if (n == null) return enterCtx(ctx);
+  const key = "t:" + work + ":" + n;
+  if (!player.paused) player.pause();
+  noteJump({ key, idx }, ctx);
+  return enterCtx(ctx, { target: { key, idx } });
+}
+const NO_AUDIO = "There's no recording of this text yet, so it's here to read.";
 /* §12 a favourites folder opens on its own, at its own place */
 export function openFav(id) { if (!favById(id)) return; return enterCtx("fav:" + id); }
 /* §12.10 a folder opened at one of its entries (from the folder peek) */
@@ -228,7 +241,7 @@ export async function openFavAt(id, eid) {
 
 /* a targeted arrival (search result / deep link): free world, that exact pankti */
 export async function openTarget(key, idx) {
-  const ctx = key.startsWith("b:") ? "bani:" + key.slice(2) : "free";
+  const ctx = key.startsWith("b:") ? "bani:" + key.slice(2) : key.startsWith("t:") ? textCtx(key) : "free";
   if (!player.paused) player.pause();
   noteJump({ key, idx }, ctx);
   await enterCtx(ctx, { target: { key, idx } });
@@ -249,6 +262,7 @@ export async function playFromHead() {
   const key = headKey(h);
   const item = await getItem(key).catch(() => null);
   if (!item) { bus.emit("toast", "Couldn't load this page — check your connection, then tap play."); return; }
+  if (item.kind === "text") { bus.emit("toast", NO_AUDIO); return; }
   if (!item.lines.length || !item.segs.length) { bus.emit("toast", "This folder is empty — save a pankti to it first."); return; }
   const l = item.lines[Math.min(h.idx, item.lines.length - 1)];
   const nextStart = item.lines[h.idx + 1] ? item.lines[h.idx + 1].start : Infinity;
@@ -274,6 +288,7 @@ export async function playFrom(key, idx, wi = 0, { preview = false } = {}) {
   const w = line.words[wi] || line.words[0];
   const t = w ? w.start : line.start;
   setHead(ctx, headFromLine(key, idx, item, t));
+  if (item.kind === "text") { setMark(key, idx); bus.emit("toast", NO_AUDIO); return; }   // §2.5 the place moves; nothing plays
   clearMark(); clearView(ctx);
   cancelLanding();
   app.manualHold = false;
@@ -540,7 +555,8 @@ export function saveViewNow() {
 function ctxOfKeyFor(key, ctx) {
   if (key.startsWith("b:")) return ctx.startsWith("bani:") ? ctx : "bani:" + key.slice(2);
   if (key.startsWith("f:")) return "fav:" + key.slice(2);
-  return ctx.startsWith("bani:") ? lastAngCtx() : ctx;
+  if (key.startsWith("t:")) return textCtx(key);
+  return ctx.startsWith("bani:") || ctx.startsWith("text:") ? lastAngCtx() : ctx;
 }
 export function scheduleViewSave() { clearTimeout(viewTimer); viewTimer = setTimeout(saveViewNow, 500); }
 
@@ -607,7 +623,7 @@ export function captureAssignLine() {
 /* ---------- favourites (§12) ---------- */
 /* what each save choice covers, from a source line. Ranges may cross into
    the next / previous Ang (Banis stay within their own item). */
-const isHead = (it, i) => it.lines[i].hdr || (it.kind === "bani" && it.lines[i].groupStart && i > 0);
+const isHead = (it, i) => it.lines[i].hdr || ((it.kind === "bani" || it.kind === "text") && it.lines[i].groupStart && i > 0);
 async function itemOf(key) { return peekItem(key) || await getItem(key); }
 export async function favRange(line, scope, n = 2) {
   const it = await itemOf(line.key);
@@ -652,6 +668,7 @@ export async function favRange(line, scope, n = 2) {
   return parts.filter(p => p.to >= p.from);
 }
 export async function saveFav(folderId, line, scope, n) {
+  if (!line || line.key.startsWith("t:")) return null;     // §2.5 a folder plays its panktis; these have no recording
   const parts = await favRange(line, scope, n);
   if (!parts.length) return null;
   const first = await itemOf(parts[0].key);

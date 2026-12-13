@@ -1,16 +1,17 @@
 /* Chrome: bars, taps, quick cluster, Ang unit, player controls, island,
    appearance, font size, media session, wake lock, resize settle. */
 
-import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t47";
-import { player } from "./audio.js?v=t47";
-import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey } from "./data.js?v=t47";
-import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact , textMode } from "./stream.js?v=t47";
-import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t47";
-import { settings, setSetting, GUR_FONTS, GUR_ASCII, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW, markWord } from "./store.js?v=t47";
-import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t47";
-import * as E from "./engine.js?v=t47";
-import { backTarget, back } from "./nav.js?v=t47";
-import { fmAvailable } from "./followme.js?v=t47";
+import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t48";
+import { player } from "./audio.js?v=t48";
+import { workById } from "./texts.js?v=t48";
+import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey, textTitle } from "./data.js?v=t48";
+import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact, textMode } from "./stream.js?v=t48";
+import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t48";
+import { settings, setSetting, GUR_FONTS, GUR_ASCII, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW, markWord } from "./store.js?v=t48";
+import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t48";
+import * as E from "./engine.js?v=t48";
+import { backTarget, back } from "./nav.js?v=t48";
+import { fmAvailable } from "./followme.js?v=t48";
 
 const body = document.body;
 const UI_SEL = ".bar, #island, #cluster, #sheet, #popup, #angUnit, #float, #toast, #scrim, .stream-status, #selftest, .fav-tools, .fav-acts, .fav-fold, .fav-pv, .rv-sort";
@@ -142,7 +143,7 @@ function immersive() { return !player.paused && settings.autoScroll && barsHidde
 let unitT = 0, unitKey = null;
 function itemLabel(key) {
   const k = parseKey(key); if (!k) return "";
-  return k.kind === "ang" ? "ਅੰਗ " + paNum(k.id) : k.kind === "fav" ? favById(k.id).name : baniById(k.id).pa;
+  return k.kind === "ang" ? "ਅੰਗ " + paNum(k.id) : k.kind === "fav" ? favById(k.id).name : k.kind === "text" ? textTitle(k.id).pa : baniById(k.id).pa;
 }
 function paintUnit(key) {
   key = key || E.viewedItemKey() || (getHead() && headKey(getHead()));
@@ -295,6 +296,8 @@ function lite(el) {
 }
 document.addEventListener("click", e => {
   if (e.target.closest(UI_SEL)) return;
+  const bl = e.target.closest("#stream .bani-link");      // §2.5 a Gursevak Bani inside Dasam Granth
+  if (bl) { E.openBani(bl.dataset.b); return; }
   const lineE = e.target.closest("#stream p.line");
   const now = performance.now();
   if (lineE) {
@@ -320,7 +323,7 @@ async function toReview(key, idx, wi) {
   const r = await E.addReview(key, idx, wi).catch(() => null);
   if (!r) return;
   const card = lineEl(key, idx); if (card) { card.classList.remove("marked"); void card.offsetWidth; card.classList.add("marked"); setTimeout(() => card.classList.remove("marked"), 1200); }
-  const peek = () => import("./sheets.js?v=t47").then(m => m.openFolderPeek(REVIEW, r.e.id));
+  const peek = () => import("./sheets.js?v=t48").then(m => m.openFolderPeek(REVIEW, r.e.id));
   /* §12.9 marking it again is the way back once Undo has gone: the notice
      offers Remove (itself undoable); its text opens the peek */
   if (r.word != null) {
@@ -628,6 +631,7 @@ export function paintBrand() {
   if (ctx.startsWith("bani:")) s = baniById(ctx.slice(5)).pa;
   else if (ctx.startsWith("paath:")) { const p = paathById(ctx.slice(6)); s = "ਸਹਜ ਪਾਠ · " + (p ? p.name : ""); }
   else if (ctx.startsWith("fav:")) { const f = favById(ctx.slice(4)); s = isReview(ctx.slice(4)) ? "Review" : "ਮਨਪਸੰਦ · " + (f ? f.name : ""); }
+  else if (ctx.startsWith("text:")) { const w = workById(ctx.slice(5)); s = w ? w.pa : ""; }
   $("brandSub").textContent = s;
   $("npTitle").textContent = s;
   paintBack();
@@ -643,6 +647,7 @@ function ctxShortName(ctx) {
   if (ctx.startsWith("bani:")) { const b = baniById(ctx.slice(5)); return b ? b.pa : ""; }
   if (ctx.startsWith("paath:")) { const p = paathById(ctx.slice(6)); return p ? p.name : "ਸਹਜ ਪਾਠ"; }
   if (ctx.startsWith("fav:")) { const f = favById(ctx.slice(4)); return isReview(ctx.slice(4)) ? "Review" : f ? f.name : ""; }
+  if (ctx.startsWith("text:")) { const w = workById(ctx.slice(5)); return w ? w.pa : ""; }
   return "";
 }
 function paintBack() {
@@ -683,7 +688,7 @@ document.addEventListener("click", e => {
   const fid = cardFolder(b); if (!fid) return;
   const card = b.closest(".fav-card");
   const ui = { progress: t => showFloat(t, [], 0, "download"), done: t => showFloat(t, [], 3500, "download"), fail: t => { hideFloat("download"); toast(t, 4500); } };
-  import("./download.js?v=t47").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
+  import("./download.js?v=t48").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
 });
 /* the grip lifts its card; the others slide aside as it passes their middle;
    cards are measured once at the lift, so every move is transforms only */
@@ -786,7 +791,7 @@ function paintMedia() {
   if (!("mediaSession" in navigator)) return;
   const key = player.key || (getHead() && headKey(getHead())); if (!key) return;
   const k = parseKey(key); const ctx = activeCtx();
-  let title = k.kind === "ang" ? "ਅੰਗ " + paNum(k.id) : k.kind === "fav" ? favById(k.id).name : baniById(k.id).pa;
+  let title = k.kind === "ang" ? "ਅੰਗ " + paNum(k.id) : k.kind === "fav" ? favById(k.id).name : k.kind === "text" ? textTitle(k.id).pa : baniById(k.id).pa;
   let prefix = "";
   if (ctx.startsWith("paath:") && k.kind === "ang") { const p = paathById(ctx.slice(6)); if (p) { title = p.name; prefix = "ਅੰਗ " + paNum(k.id) + " · "; } }
   const item = peekItem(key); const h = getHead();

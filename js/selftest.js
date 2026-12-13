@@ -3,18 +3,19 @@
    plays sound after a gesture) and measure what really comes out of the
    speaker path on this device. */
 
-import { getItem, angKey, baniKey, buildFav, nextKey } from "./data.js?v=t47";
-import { FollowCore, FM } from "./followcore.js?v=t47";
-import { favRange } from "./engine.js?v=t47";
-import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t47";
-import { flushPlace, favById, REVIEW, renameFolder, removeFolder, cleanFolder, entryWords, folderOrder } from "./store.js?v=t47";
-import { switchLayers } from "./nav.js?v=t47";
-import { stream } from "./stream.js?v=t47";
-import { nextTap, TAP_GAP, islandShown } from "./util.js?v=t47";
-import { FONT_SIZES, BUILD, BANIS, MEANING_BASE, baniById } from "./config.js?v=t47";
-import { SOURCES, sourceOf } from "./sources.js?v=t47";
-import { HIST, openSession, credit, step, keepable, summary as histSummary, groupOf, angSpans } from "./history.js?v=t47";
-import { screenKeptOn, screenLockError, showFloat, hideFloat, floatTexts, STACK_MAX, stackDrop } from "./ui.js?v=t47";
+import { getItem, angKey, baniKey, textKey, buildFav, nextKey, prevKey, parseKey } from "./data.js?v=t48";
+import { WORKS } from "./texts.js?v=t48";
+import { FollowCore, FM } from "./followcore.js?v=t48";
+import { favRange } from "./engine.js?v=t48";
+import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t48";
+import { flushPlace, favById, REVIEW, renameFolder, removeFolder, cleanFolder, entryWords, folderOrder } from "./store.js?v=t48";
+import { switchLayers } from "./nav.js?v=t48";
+import { stream } from "./stream.js?v=t48";
+import { nextTap, TAP_GAP, islandShown } from "./util.js?v=t48";
+import { FONT_SIZES, BUILD, BANIS, MEANING_BASE, baniById } from "./config.js?v=t48";
+import { SOURCES, sourceOf } from "./sources.js?v=t48";
+import { HIST, openSession, credit, step, keepable, summary as histSummary, groupOf, angSpans } from "./history.js?v=t48";
+import { screenKeptOn, screenLockError, showFloat, hideFloat, floatTexts, STACK_MAX, stackDrop } from "./ui.js?v=t48";
 
 export async function runSelfTest() {
   const out = [];
@@ -37,7 +38,20 @@ export async function runSelfTest() {
   await check("§2.4 every text has exactly one known source", () => {
     const keys = [angKey(1), angKey(1430), ...BANIS.map(b => baniKey(b.id))];
     for (const k of keys) { const s = sourceOf(k); assert(s && SOURCES[s.text] && SOURCES[s.audio] && SOURCES[s.timings], k + " has no known source"); }
-    return keys.length + " texts · " + [...new Set(keys.map(k => sourceOf(k).text))].join(", ");
+    const tk = WORKS.map(w => textKey(w.id + ":1"));
+    for (const k of tk) { const s = sourceOf(k); assert(s && s.text === "shabados" && !s.audio, k + " should be Shabad OS text with no recording"); }
+    return keys.length + tk.length + " texts · " + [...new Set(keys.concat(tk).map(k => sourceOf(k).text))].join(", ");
+  });
+  await check("§2.5 text-only works load, chain, and link to the Gursevak Banis", async () => {
+    const p1 = await getItem(textKey("dg:1")), p12 = await getItem(textKey("dg:12")), v = await getItem(textKey("vbg:2"));
+    assert(p1.kind === "text" && !p1.segs.length, "Dasam page 1 should be text with no audio");
+    assert(p1.lines.some(l => l.link === "b:jaap"), "Dasam page 1 should link to Jaap Sahib");
+    assert(p12.lines.some(l => l.link === "b:tav"), "Dasam page 12 should link to Tav Prasad Savaiye");
+    assert(v.lines.length > 20 && v.lines[1].words.length > 0, "Vaar 2 should have lines with words");
+    assert(nextKey(textKey("dg:1")) === textKey("dg:2") && prevKey(textKey("dg:1")) === null && nextKey(textKey("dg:1428")) === null, "page chain");
+    assert(parseKey(textKey("dg:1429")) === null && parseKey(textKey("xx:1")) === null, "bad keys are refused");
+    for (let i = 1; i < p12.lines.length; i++) assert(p12.lines[i].start > p12.lines[i - 1].start, "times must rise");
+    return WORKS.length + " works · " + WORKS.reduce((a, w) => a + w.n, 0) + " units";
   });
   await check("§1.5 headers recognised from their words", async () => {
     const at = async (ang, i) => (await getItem(angKey(ang))).lines[i];
@@ -258,7 +272,7 @@ export async function runSelfTest() {
     return "audio fills 10 panktis across an Ang, a jump is not filled, Japji 100% and Jaap 30% in one Nitnem";
   });
   await check("§7.14 Search by meaning: its index, tokenizer and pankti places", async () => {
-    const { makeTokenizer } = await import("./meaningmodel.js?v=t47");
+    const { makeTokenizer } = await import("./meaningmodel.js?v=t48");
     const get = (f, how) => fetch(MEANING_BASE + f, { cache: "no-cache" }).then(r => { assert(r.ok, f + " HTTP " + r.status); return r[how](); });
     const ix = await get("index.json", "json");
     assert(ix.vectors.rows >= ix.docs.n && ix.vectors.dim > 0 && ix.model.bytes > 1e6, "index sizes");
@@ -272,7 +286,7 @@ export async function runSelfTest() {
       const it = await getItem(k); assert(li >= 0 && li < it.lines.length, k + " has no line " + li);
     }
     let q = "";
-    const m = await import("./meaning.js?v=t47");
+    const m = await import("./meaning.js?v=t48");
     if (m.meaningAgreed()) {     // downloaded on this device: one real query (no new download)
       await m.loadMeaning();
       const res = await m.searchMeaning("air is the guru, water the father and the earth the great mother");
@@ -282,7 +296,7 @@ export async function runSelfTest() {
     return ix.docs.n + " panktis, " + Math.round((ix.model.bytes + ix.vectors.bytes) / 1e6) + " MB" + q;
   });
   await check("§12.7 a download is the clip cut from its mp3", async () => {
-    const { buildAudio } = await import("./download.js?v=t47");
+    const { buildAudio } = await import("./download.js?v=t48");
     const it = await getItem(angKey(225));
     const a = it.lines[3].start, b = it.lines[4].start;
     const s = it.segs[0], clip = { urls: s.urls, start: 0, dur: b - a, from: (s.from || 0) + a - s.start };

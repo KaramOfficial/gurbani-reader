@@ -15,10 +15,11 @@
      scrollTo during a fling fights the fling and the text jumps. Append
      only adds below and runs at once. */
 
-import { getItem, peekItem, nextKey, prevKey, parseKey, itemPlace } from "./data.js?v=t47";
-import { esc, paNum, rlog, bus, cleanText } from "./util.js?v=t47";
-import { toAscii } from "./ascii.js?v=t47";
-import { settings, isReview, GUR_ASCII } from "./store.js?v=t47";
+import { getItem, peekItem, nextKey, prevKey, parseKey, itemPlace } from "./data.js?v=t48";
+import { esc, paNum, rlog, bus, cleanText } from "./util.js?v=t48";
+import { toAscii } from "./ascii.js?v=t48";
+import { settings, isReview, GUR_ASCII } from "./store.js?v=t48";
+import { sourceBadge } from "./sources.js?v=t48";
 
 const MAX_ITEMS = 7;             // §3.3
 const LOAD_AHEAD_SCREENS = 2;    // append/prepend when this close to an edge
@@ -124,7 +125,7 @@ export function sepHTML(item) {
 }
 function headHTML(item) {
   const n = item.kind === "fav" ? new Set(item.lines.map(l => l.eid)).size : 0;
-  const en = item.kind === "ang" ? "Sri Guru Granth Sahib Ji · " + item.titleEn : item.kind === "fav" ? (isReview(item.id) ? "Review · " + n + " to review" : "Favourites · " + n + " saved") : item.titleEn;
+  const en = item.kind === "ang" ? "Sri Guru Granth Sahib Ji · " + item.titleEn : item.kind === "text" ? item.titleEn + " · " + sourceBadge(item.key) : item.kind === "fav" ? (isReview(item.id) ? "Review · " + n + " to review" : "Favourites · " + n + " saved") : item.titleEn;
   const rv = item.kind === "fav" && isReview(item.id);
   const acts = !n ? "" : rv ? `<div class="fav-acts"><button class="fav-dl-all"><svg aria-hidden="true"><use href="#i-download"/></svg>Download all</button></div>${rvSortHTML()}` : `<div class="fav-acts"><button class="fav-dl-all"><svg aria-hidden="true"><use href="#i-download"/></svg>Download folder</button><button class="fav-fold-all" aria-pressed="${settings.favCompact}"><span class="when-full"><svg aria-hidden="true"><use href="#i-fold-in"/></svg>Collapse</span><span class="when-compact"><svg aria-hidden="true"><use href="#i-fold-out"/></svg>Expand</span></button></div>`;
   return `<header class="book-head"><div class="ornament" aria-hidden="true">· · ·</div><div class="pa-title">${esc(item.titlePa)}</div><div class="en-title">${esc(en)}</div>${item.location ? `<div class="loc">${esc(item.location)}</div>` : ""}${acts}<div class="rule" aria-hidden="true"></div></header>`;
@@ -168,7 +169,8 @@ function sectionHTML(item, first) {
   h += `<div class="lines section${rv ? " fav-list rv" : fav ? " fav-list" + (settings.favCompact ? " compact" : "") : ""}">`;
   item.lines.forEach((l, i) => {
     if (fav && l.groupStart) h += (i ? `</div>` : "") + (rv ? rvCardHead(item, i) : favCardHead(item, i));
-    if (l.groupStart && l.groupTitle && item.kind === "bani") h += `<div class="section-head"><h2>${esc(l.groupTitle)}</h2></div>`;
+    if (l.groupStart && l.groupTitle && (item.kind === "bani" || item.kind === "text")) h += `<div class="section-head"><h2>${esc(l.groupTitle)}</h2></div>`;
+    if (l.link) { h += `<p class="line link-line" data-i="${i}"><button class="bani-link" data-b="${esc(l.link.slice(2))}"><span class="p">${tokHTML(l.text)}</span><span class="bani-link-note">Open it with audio ›</span></button></p>`; if (flow) h += " "; return; }
     let cls = "line";
     if (l.mool) cls += " mool";
     else if (l.text.charAt(0) === "ੴ") cls += " ikl";

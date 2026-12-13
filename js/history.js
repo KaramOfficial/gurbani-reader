@@ -13,12 +13,12 @@
 
    Kept on this device only (14.5, 8.1): never synced. */
 
-import { bus, ls, rlog, previewText } from "./util.js?v=t47";
-import { player } from "./audio.js?v=t47";
-import { peekItem, lineAt, nextKey } from "./data.js?v=t47";
-import { lineAtY, stream } from "./stream.js?v=t47";
-import { zone } from "./camera.js?v=t47";
-import { activeCtx, ctxForItem, paathById, favById, isReview } from "./store.js?v=t47";
+import { bus, ls, rlog, previewText } from "./util.js?v=t48";
+import { player } from "./audio.js?v=t48";
+import { peekItem, lineAt, nextKey } from "./data.js?v=t48";
+import { lineAtY, stream } from "./stream.js?v=t48";
+import { zone } from "./camera.js?v=t48";
+import { activeCtx, ctxForItem, paathById, favById, isReview } from "./store.js?v=t48";
 
 /* ---------- the rules (§14.2, §14.3, §14.4) ---------- */
 export const HIST = {
@@ -40,10 +40,10 @@ export const HIST = {
 export function groupOf(ctx) {
   if (!ctx) return null;
   if (ctx.startsWith("bani:")) return "nitnem";
-  return ctx;                                   // free, paath:<id>, fav:<id>
+  return ctx;                                   // free, paath:<id>, fav:<id>, text:<work>
 }
 export function kindOf(group) {
-  return group === "nitnem" ? "nitnem" : group === "free" ? "free" : group.startsWith("paath:") ? "paath" : "fav";
+  return group === "nitnem" ? "nitnem" : group === "free" ? "free" : group.startsWith("paath:") ? "paath" : group.startsWith("text:") ? "text" : "fav";
 }
 
 /* ---------- ranges: sorted, merged [from, to] pankti spans ---------- */

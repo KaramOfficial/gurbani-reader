@@ -62,9 +62,12 @@ engine instead of growing a parallel one.
 1.1 **Bani names are source-exact**, never coined or shortened:
 ਜਪੁਜੀ ਸਾਹਿਬ · ਜਾਪੁ ਸਾਹਿਬ · ਤ੍ਵਪ੍ਰਸਾਦਿ ਸ੍ਵਯੇ · ਚੌਪਈ ਸਾਹਿਬ · ਅਨੰਦੁ ਸਾਹਿਬ ·
 ਰਹਰਾਸਿ ਸਾਹਿਬ · ਕੀਰਤਨ ਸੋਹਿਲਾ · ਸੁਖਮਨੀ ਸਾਹਿਬ · ਆਸਾ ਦੀ ਵਾਰ. Collections:
-ਸ੍ਰੀ ਗੁਰੂ ਗ੍ਰੰਥ ਸਾਹਿਬ ਜੀ (Angs), ਨਿਤਨੇਮ (Banis).
+ਸ੍ਰੀ ਗੁਰੂ ਗ੍ਰੰਥ ਸਾਹਿਬ ਜੀ (Angs), ਨਿਤਨੇਮ (Banis), and the text-only works of 2.5
+(ਦਸਮ ਗ੍ਰੰਥ, ਵਾਰਾਂ ਭਾਈ ਗੁਰਦਾਸ, ਕਬਿੱਤ ਸਵੱਯੇ, ਭਾਈ ਨੰਦ ਲਾਲ ਜੀ's works, ਅਰਦਾਸ), named as
+Shabad OS names them.
 
-1.2 **Text is the Gursevak vishraam text** (readgurbani.com; sources, 2.4). Lines render
+1.2 **Text is the Gursevak vishraam text** (readgurbani.com; sources, 2.4),
+except the text-only works, which are Shabad OS text (2.5). Lines render
 from `text` tokens, so the dandi (॥ ।) always renders, glued to the word
 before it. Tokens that match the timed words (compared without vishraam
 marks) are tappable.
@@ -159,6 +162,7 @@ index is built from the same catalog. Today (13 Dec 2026):
 | ਸ੍ਰੀ ਗੁਰੂ ਗ੍ਰੰਥ ਸਾਹਿਬ ਜੀ, Angs 1–1430 | Gursevak (GursevakDB, readgurbani.com) | Gursevak: Sehaj Paath, Bhagat Jaswant Singh Ji | Gurbani Checker V4 |
 | ਜਪੁਜੀ, ਅਨੰਦੁ, ਸੁਖਮਨੀ, ਆਸਾ ਦੀ ਵਾਰ | Gursevak (Learn Shudh Gurbani app) | Gursevak: Sehaj Paath Angs, joined | Gurbani Checker V4 |
 | ਜਾਪੁ, ਤ੍ਵਪ੍ਰਸਾਦਿ ਸ੍ਵਯੇ, ਚੌਪਈ, ਰਹਰਾਸਿ, ਕੀਰਤਨ ਸੋਹਿਲਾ | Gursevak (Learn Shudh Gurbani app) | Gursevak: Sundar Gutka, Bhagat Jaswant Singh Ji | Gurbani Checker V4 |
+| ਦਸਮ ਗ੍ਰੰਥ (rest), ਵਾਰਾਂ ਭਾਈ ਗੁਰਦਾਸ, ਕਬਿੱਤ ਸਵੱਯੇ, ਭਾਈ ਨੰਦ ਲਾਲ ਜੀ, ਅਰਦਾਸ (2.5) | Shabad OS database 5.0.0-next.0 (MIT) | none yet | none (even spacing) |
 
 Gursevak publishes no licence for its text; it is used exactly as it
 stands (0.1). Angs 1 and 917 were checked word for word against
@@ -169,6 +173,35 @@ other source carries the source's name on its Library button. The Menu's
 what is being read, with a link to the text source; in a favourites folder
 it names the sources of its lines' own Angs and Banis. The self-check
 (11.4) confirms every text has one known source.
+
+Not added, on purpose: Sarbloh Granth (Shabad OS holds only 78 lines of it)
+and Sri Gur Pratap Suraj Granth (no open source with a licence). The app's
+SGGS Banis that are not Nitnem (Shabad Hazare, Barah Maha, Bavan Akhri,
+Sidh Gosht, Oankaar, Raamkali Sadd, Alahnian, Lavan, Salok Mahalla 9) are
+places in the Gursevak Angs, not copies (2.5).
+
+2.5 **Text-only works (from t48).** Texts Gursevak does not publish come
+from the Shabad OS database (npm `@shabados/database` 5.0.0-next.0, MIT,
+licence copied in `data/texts/LICENSE-shabados.md`), converted once by
+`tools/texts/convert.py` into `data/texts/<work>/<n>.json`:
+`{l: [line | {link: "jaap"}], g: [[lineIdx, title]]}`. Works (`js/texts.js`,
+`WORKS`, generated from `tools/texts/texts.head.js`): ਦਸਮ ਗ੍ਰੰਥ by page
+(`dg`, 1428 pages, its contents list and its Banis Akal Ustat, Tav Prasad
+Doheray, Shabad Hazare Patshahi 10 and Chandi Di Vaar), ਵਾਰਾਂ ਭਾਈ ਗੁਰਦਾਸ
+(`vbg`, 40 Vaars, long ones in parts), ਕਬਿੱਤ ਸਵੱਯੇ (`ks`), ਗੰਜ ਨਾਮਾ (`gn`),
+ਦੀਵਾਨ-ਏ-ਗੋਯਾ (`dv`), ਜੋਤ ਬਿਗਾਸ (`jb`), ਜ਼ਿੰਦਗੀ ਨਾਮਾ (`zn`) and ਅਰਦਾਸ (`ardas`);
+1526 units. A unit's key is `t:<work>:<n>`; its context is `text:<work>`,
+which chains unit to unit like the Angs and keeps its own place (5).
+*One source, no repeats:* the Dasam Granth panktis of ਜਾਪੁ ਸਾਹਿਬ,
+ਤ੍ਵਪ੍ਰਸਾਦਿ ਸ੍ਵਯੇ and ਚੌਪਈ ਸਾਹਿਬ (matched by Shabad OS's Bani lists and by the
+Gursevak text, runs of 5+ lines) are not shown from Shabad OS; each run is
+one line, the Bani's name with "Open it with audio ›", which opens the
+Gursevak Bani (pages 1–10 are only that link). *No audio:* these units have
+no recording and no word timings; words are spaced evenly in time (4 s a
+pankti) so Follow-along, the camera and History work, but Play says
+"There's no recording of this text yet, so it's here to read." They can't be
+saved to favourites or Review yet. Search covers them once its index is
+rebuilt from this catalog (7.14). Self-check 2.5.
 
 ## 3. The stream
 
@@ -438,7 +471,10 @@ class, paragraph header style, appearance + night falloff), Reading
 (Google sign-in for sync). **Library:** three buttons on top —
 **Favourites** (opens the folder list, §12.2), **History** (14.6) and
 **Review** (12.9) — then Go to Ang, Nitnem Banis, Sehaj
-Paaths (switch, rename, add, Default free reading), and at its foot the
+Paaths (switch, rename, add, Default free reading), **More Banis and
+Granths** (folded: the SGGS Banis of 2.4 as places in the Angs; ਦਸਮ ਗ੍ਰੰਥ
+with Read page N, where you left off, its Banis and contents; then the other
+works of 2.5, with a note that they are text only), and at its foot the
 default text source (2.4). Review opens the Review
 folder (12.9); its note counts what is in it. History's note is today's
 reading time once it reaches a minute, else how many sessions are kept, else
@@ -681,6 +717,11 @@ the Checker repo and commit `reader/` with it.
 `/_gc` — a symlink to a Checker checkout — so data changes can be tried
 before they are pushed.
 
+11.3a The text-only works (2.5) live in this repo, not the Checker:
+`python3 -I tools/texts/convert.py <master.sqlite> .` rebuilds `data/texts/`
+and `js/texts.js` from the Shabad OS database and the Checker's Bani files
+(for the Jaap, Tav Prasad and Chaupai links); it takes a few seconds.
+
 11.5 Installing: the app is a complete installable web app. The manifest
 gives its name ("Gurbani Reader", "Gurbani" under the icon), id, start and
 scope, standalone display, theme colours, icons (plain and maskable, 192 and
@@ -695,7 +736,7 @@ offer) the row is "Add to Home Screen" and explains Share → Add to Home
 Screen. The row is gone once installed and inside the installed app.
 
 11.4 Self-check: open the app with `?selftest` to run the built-in checks.
-Each is named by the rule it guards: 1.3, 1.5, 2.1, 2.4, 3.3, 3.4, 4.1 (audio
+Each is named by the rule it guards: 1.3, 1.5, 2.1, 2.4, 2.5, 3.3, 3.4, 4.1 (audio
 path), 4.7, 5.7, 7.2, 7.4, 7.5c, 7.13, 7.14, 12.1, 12.7, 12.9, 12.11, 13, 14.
 A self-check run is never recorded in History (14.5). A rule that can break silently gets
 a check when it is written. A button then measures on the device itself: it seeks to
