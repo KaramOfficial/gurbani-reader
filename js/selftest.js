@@ -3,18 +3,18 @@
    plays sound after a gesture) and measure what really comes out of the
    speaker path on this device. */
 
-import { getItem, angKey, baniKey, buildFav, nextKey } from "./data.js?v=t46";
-import { FollowCore, FM } from "./followcore.js?v=t46";
-import { favRange } from "./engine.js?v=t46";
-import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t46";
-import { flushPlace, favById, REVIEW, renameFolder, removeFolder, cleanFolder, entryWords, folderOrder } from "./store.js?v=t46";
-import { switchLayers } from "./nav.js?v=t46";
-import { stream } from "./stream.js?v=t46";
-import { nextTap, TAP_GAP, islandShown } from "./util.js?v=t46";
-import { FONT_SIZES, BUILD, BANIS } from "./config.js?v=t46";
-import { SOURCES, sourceOf } from "./sources.js?v=t46";
-import { HIST, openSession, credit, step, keepable, summary as histSummary, groupOf, angSpans } from "./history.js?v=t46";
-import { screenKeptOn, screenLockError, showFloat, hideFloat, floatTexts, STACK_MAX, stackDrop } from "./ui.js?v=t46";
+import { getItem, angKey, baniKey, buildFav, nextKey } from "./data.js?v=t47";
+import { FollowCore, FM } from "./followcore.js?v=t47";
+import { favRange } from "./engine.js?v=t47";
+import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t47";
+import { flushPlace, favById, REVIEW, renameFolder, removeFolder, cleanFolder, entryWords, folderOrder } from "./store.js?v=t47";
+import { switchLayers } from "./nav.js?v=t47";
+import { stream } from "./stream.js?v=t47";
+import { nextTap, TAP_GAP, islandShown } from "./util.js?v=t47";
+import { FONT_SIZES, BUILD, BANIS, MEANING_BASE, baniById } from "./config.js?v=t47";
+import { SOURCES, sourceOf } from "./sources.js?v=t47";
+import { HIST, openSession, credit, step, keepable, summary as histSummary, groupOf, angSpans } from "./history.js?v=t47";
+import { screenKeptOn, screenLockError, showFloat, hideFloat, floatTexts, STACK_MAX, stackDrop } from "./ui.js?v=t47";
 
 export async function runSelfTest() {
   const out = [];
@@ -257,8 +257,32 @@ export async function runSelfTest() {
     assert(!keepable(tiny), "a five-second glance was kept");
     return "audio fills 10 panktis across an Ang, a jump is not filled, Japji 100% and Jaap 30% in one Nitnem";
   });
+  await check("§7.14 Search by meaning: its index, tokenizer and pankti places", async () => {
+    const { makeTokenizer } = await import("./meaningmodel.js?v=t47");
+    const get = (f, how) => fetch(MEANING_BASE + f, { cache: "no-cache" }).then(r => { assert(r.ok, f + " HTTP " + r.status); return r[how](); });
+    const ix = await get("index.json", "json");
+    assert(ix.vectors.rows >= ix.docs.n && ix.vectors.dim > 0 && ix.model.bytes > 1e6, "index sizes");
+    const enc = makeTokenizer(await get(ix.model.vocab, "text"));
+    const ids = enc("Waheguru's Naam — the Guru's grace, naïvely!", 128).join();
+    assert(ids === "101,22894,13910,14129,1005,1055,6583,3286,1517,1996,11972,1005,1055,4519,1010,15743,2135,999,102", "tokens " + ids);
+    const last = Math.floor((ix.docs.n - 1) / ix.docs.perShard);
+    const rows = [...await get("docs/0.json", "json"), ...await get("docs/" + last + ".json", "json")];
+    for (const [locs] of [rows[0], rows[rows.length - 1]]) for (const [k, li] of locs) {
+      assert(/^a:\d+$/.test(k) || baniById(k.slice(2)), "unknown place " + k);
+      const it = await getItem(k); assert(li >= 0 && li < it.lines.length, k + " has no line " + li);
+    }
+    let q = "";
+    const m = await import("./meaning.js?v=t47");
+    if (m.meaningAgreed()) {     // downloaded on this device: one real query (no new download)
+      await m.loadMeaning();
+      const res = await m.searchMeaning("air is the guru, water the father and the earth the great mother");
+      assert(res && res.slice(0, 3).some(r => r.locs[0][0] === "a:8"), "Pavan guru… not in the top 3: " + (res || []).slice(0, 3).map(r => r.locs[0][0]));
+      q = " · a test query finds Ang 8";
+    }
+    return ix.docs.n + " panktis, " + Math.round((ix.model.bytes + ix.vectors.bytes) / 1e6) + " MB" + q;
+  });
   await check("§12.7 a download is the clip cut from its mp3", async () => {
-    const { buildAudio } = await import("./download.js?v=t46");
+    const { buildAudio } = await import("./download.js?v=t47");
     const it = await getItem(angKey(225));
     const a = it.lines[3].start, b = it.lines[4].start;
     const s = it.segs[0], clip = { urls: s.urls, start: 0, dur: b - a, from: (s.from || 0) + a - s.start };

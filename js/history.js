@@ -13,12 +13,12 @@
 
    Kept on this device only (14.5, 8.1): never synced. */
 
-import { bus, ls, rlog, previewText } from "./util.js?v=t46";
-import { player } from "./audio.js?v=t46";
-import { peekItem, lineAt, nextKey } from "./data.js?v=t46";
-import { lineAtY, stream } from "./stream.js?v=t46";
-import { zone } from "./camera.js?v=t46";
-import { activeCtx, ctxForItem, paathById, favById, isReview } from "./store.js?v=t46";
+import { bus, ls, rlog, previewText } from "./util.js?v=t47";
+import { player } from "./audio.js?v=t47";
+import { peekItem, lineAt, nextKey } from "./data.js?v=t47";
+import { lineAtY, stream } from "./stream.js?v=t47";
+import { zone } from "./camera.js?v=t47";
+import { activeCtx, ctxForItem, paathById, favById, isReview } from "./store.js?v=t47";
 
 /* ---------- the rules (§14.2, §14.3, §14.4) ---------- */
 export const HIST = {

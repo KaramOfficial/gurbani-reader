@@ -482,7 +482,8 @@ same way as Follow me's (13.9). It turns off when a recited line finds a
 real match (top score 0.6 or more, not just best guesses; so the results
 stay still to tap), when it is tapped again, when
 Search closes, after 60 s with nothing heard, or after 5 failed reopens in
-a row; a recited line with only guesses leaves it listening.
+a row; a recited line with only guesses leaves it listening. Search has two
+kinds, chosen at its top: **Words** (this rule) and **Meaning** (7.14).
 
 7.7 **Appearance:** Day / Auto / Night. Night is true black, the ink
 washed down to the least light that still reads. Text and icons standing on
@@ -558,6 +559,40 @@ browser history holds one entry of the app's own, only while there is
 somewhere to go back to. The way back lasts the session (a reload keeps it),
 on this device only, never synced. The self-check (11.4) walks the stack.
 
+7.14 **Search by meaning** (from t47). Search's top switch is Words |
+Meaning (the choice is kept on the device). In Meaning you describe a pankti
+in English, in your own words ("I came to dwell with the saints only because
+it was the Lord's doing"), and the panktis closest in meaning come back,
+best first, up to 10: the pankti, its English meaning, and where it lives
+(an SGGS line that is also in a Bani says "also in" it). A tap opens it
+like a search hit (7.6). The other half of a tuk already shown is folded
+into it. The mic is hidden (it listens in Punjabi). Typing searches after a
+0.7 s pause, or on Enter. The foot of the list names the translations.
+*How:* the sentence model BAAI bge-small-en-v1.5 (MIT) runs on the device in
+plain JavaScript (`js/meaningmodel.js`, int8 weights) inside a worker
+(`js/meaningworker.js`), so the page never stalls (0.2). It turns the query
+(with bge's query instruction in front) into a meaning vector; every pankti
+has one precomputed from its English translations (Sant Singh Khalsa's and
+Manmohan Singh's averaged for Sri Guru Granth Sahib Ji, Kohli's for the
+Dasam Banis), projected to 192 numbers and stored as int8; the score is
+their dot product. Files: `meaning/` (`index.json` first; the model and the
+vectors, ~45 MB, hashed names; `docs/<n>.json`, 500 panktis each, fetched
+only for the results shown). *Download:* the first time Meaning is chosen on
+a device it says what it needs and waits for a tap ("Download meaning
+search (45 MB, once)"); the model and vectors are then kept in IndexedDB
+(`gurbani-meaning`), not re-downloaded until the index is rebuilt (a new
+file name); older files are deleted. *Sources:* the translations come from
+the Shabad OS database, matched to the app's own text (2.4, the Gurmukhi
+shown is always Gursevak's). The English shown is one translation per text
+(Sant Singh Khalsa, or Kohli for Dasam); Manmohan Singh's only helps the
+search find matches and is never shown. *Rebuild:* `tools/meaning/`
+(its README); the index covers whatever the reader files hold, so a new Bani
+needs a rebuild. *Quality* (80 test queries in `tools/meaning/queries.py`,
+own paraphrases and well-known teachings): the target pankti is first for
+62% of them, in the top 5 for 84%, in the top 20 for 92%. The self-check
+(11.4) checks the index, the tokenizer and the places results point to,
+and runs one query where the model is already on the device.
+
 
 ## 8. Sync (optional, Google sign-in)
 
@@ -594,8 +629,9 @@ when Sign in is tapped.
 ## 9. Performance budget
 
 9.1 Startup downloads only the app, the fonts and the one item on screen.
-Firebase (8.6), search (loaded on first open), the Cracker aligner (loaded
-when Follow me is first tapped, 13.8) and audio (fetched once the page is
+Firebase (8.6), search (loaded on first open), Search by meaning (loaded
+when Meaning is chosen, downloaded once after a tap, 7.14), the Cracker
+aligner (loaded when Follow me is first tapped, 13.8) and audio (fetched once the page is
 idle, or on play) stay out of the first paint.
 
 9.2 While playing, per-frame work happens only when the spoken word
@@ -660,7 +696,7 @@ Screen. The row is gone once installed and inside the installed app.
 
 11.4 Self-check: open the app with `?selftest` to run the built-in checks.
 Each is named by the rule it guards: 1.3, 1.5, 2.1, 2.4, 3.3, 3.4, 4.1 (audio
-path), 4.7, 5.7, 7.2, 7.4, 7.5c, 7.13, 12.1, 12.7, 12.9, 12.11, 13, 14.
+path), 4.7, 5.7, 7.2, 7.4, 7.5c, 7.13, 7.14, 12.1, 12.7, 12.9, 12.11, 13, 14.
 A self-check run is never recorded in History (14.5). A rule that can break silently gets
 a check when it is written. A button then measures on the device itself: it seeks to
 three word starts the way the player does and compares the audio heard

@@ -242,6 +242,14 @@
   .search-hit:active{background:var(--accent-soft)}
   .search-hit .sh-text{font-family:"Noto Serif Gurmukhi",serif;font-size:16.5px;line-height:1.55;display:block}
   .search-hit .sh-meta{font-size:13px;color:var(--muted);display:block;margin-top:3px}
+  /* §7.14 Search by meaning: Words | Meaning, the meaning under each pankti, the one-time download */
+  .search-modes{align-self:flex-start;margin:0 0 9px}
+  .search-modes button{padding:7px 14px;font-size:13px}
+  .search-hit .sh-en{font-size:14px;line-height:1.45;color:var(--ink-soft);display:block;margin-top:4px}
+  .search-download{align-self:flex-start;border:0;border-radius:999px;background:var(--accent);color:var(--on-accent);font:700 14px/1.2 "Inter",sans-serif;padding:11px 18px;min-height:44px;cursor:pointer}
+  :root.night .search-download{background:var(--accent-soft);color:var(--accent-strong)}
+  .search-foot{font-size:12px;color:var(--muted);margin:12px 2px 2px}
+  .search-foot:empty{display:none}
   .sheet-head h2{font-size:17px;margin:0;font-weight:700}
   .sheet h3{
     font-size:12px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;

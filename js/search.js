@@ -3,13 +3,17 @@
    What was heard is never displayed. A hit opens the pankti as a free
    reading detour — no Sehaj Paath is ever disturbed. */
 
-import { SEARCH_BASE, BUILD, baniById } from "./config.js?v=t46";
-import { esc, paNum, cleanText, rlog, debounce, bus } from "./util.js?v=t46";
-import { angKey, baniKey } from "./data.js?v=t46";
-import * as E from "./engine.js?v=t46";
+import { SEARCH_BASE, BUILD, baniById } from "./config.js?v=t47";
+import { esc, paNum, cleanText, rlog, debounce, bus, ls } from "./util.js?v=t47";
+import { angKey, baniKey } from "./data.js?v=t47";
+import * as E from "./engine.js?v=t47";
 
 let matcher = null, panktis = [], shardRanges = [], shardLoaded = {}, shardPromises = {}, initPromise = null;
-let ui = null;   // { input, mic, status, results }
+let ui = null;   // { input, mic, status, results, modes, foot }
+/* §7.14 the panel's two kinds of search: "words" (Pankti Search, this file) or "meaning" (meaning.js) */
+let mode = ls.get("search-mode-v1", "words") === "meaning" ? "meaning" : "words";
+let meaningMod = null;
+const loadMeaningMod = () => meaningMod ? Promise.resolve(meaningMod) : import("./meaning.js?v=t47").then(m => (meaningMod = m));
 let seq = 0;
 
 function setStatus(m) { if (ui) ui.status.textContent = m || ""; }
@@ -86,7 +90,7 @@ function render(groups, folded) {
     b.innerHTML = `<span class="sh-text">${esc(cleanText(p.t))}</span><span class="sh-meta">${esc(locLabel(r) + (others.length ? " · also in " + others.join(", ") : ""))}</span>`;
     b.onclick = () => {
       rlog("info", "search.open", { ang: r.ang, bani: r.bani, line: r.line });
-      import("./sheets.js?v=t46").then(m => m.closeSheet());
+      import("./sheets.js?v=t47").then(m => m.closeSheet());
       if (r.bani) E.openTarget(baniKey(r.bani), r.line);
       else E.openTarget(angKey(r.ang), r.line);
     };
@@ -95,6 +99,7 @@ function render(groups, folded) {
 }
 
 async function runSearch(text) {
+  if (mode === "meaning") return runMeaning(text);
   text = (text || "").trim();
   const my = ++seq;
   if (!text) { ui && (ui.results.innerHTML = ""); setStatus(matcher ? "Type a few words, or tap the mic and recite." : ""); return; }
@@ -122,6 +127,63 @@ async function runSearch(text) {
   return groups.length ? groups[0].best.score : 0;
 }
 const debounced = debounce(runSearch, 260);
+const debouncedMeaning = debounce(runSearch, 700);   // each meaning query is a model run: wait for a pause
+
+/* §7.14 Search by meaning */
+const MEANING_HINT = "Describe the pankti in English, in your own words.";
+function mb(n) { return Math.round(n / 1e6) + " MB"; }
+function meaningOffer() {
+  // the first time on this device: say what it downloads, and wait for a tap
+  ui.results.innerHTML = "";
+  const b = document.createElement("button");
+  b.className = "search-download"; b.textContent = "Download meaning search";
+  loadMeaningMod().then(m => m.meaningSize()).then(n => { if (n) b.textContent = "Download meaning search (" + mb(n) + ", once)"; });
+  b.onclick = () => { b.remove(); startMeaning().then(() => ui && ui.input.value.trim() && runSearch(ui.input.value)); };
+  setStatus("Search by meaning finds a pankti from what it says, in English. It needs a one-time download, kept on this device.");
+  ui.results.appendChild(b);
+}
+async function startMeaning() {
+  const m = await loadMeaningMod();
+  if (!m.meaningReady()) setStatus("Getting meaning search ready…");
+  try {
+    await m.loadMeaning((got, total) => { if (ui && mode === "meaning" && total) setStatus("Downloading meaning search… " + mb(got) + " of " + mb(total)); });
+  } catch (e) { if (ui && mode === "meaning") setStatus("Meaning search couldn't load — check your connection and try again."); return false; }
+  if (ui && mode === "meaning") { setStatus(ui.input.value.trim() ? "" : MEANING_HINT); ui.foot.textContent = m.meaningCredit(); }
+  return true;
+}
+async function runMeaning(text) {
+  text = (text || "").trim();
+  const my = ++seq;
+  if (!ui) return;
+  const m = await loadMeaningMod();
+  if (!m.meaningReady() && !m.meaningAgreed()) { if (my === seq) meaningOffer(); return; }
+  if (!text) { ui.results.innerHTML = ""; if (m.meaningReady()) setStatus(MEANING_HINT); else startMeaning(); return; }
+  if (!m.meaningReady() && !(await startMeaning())) return;
+  if (my !== seq || !ui) return;
+  setStatus("Searching by meaning…");
+  let res;
+  try { res = await m.searchMeaning(text); } catch (e) { rlog("error", "meaning.run", String(e && e.message)); if (my === seq && ui) setStatus("Search failed — try again."); return; }
+  if (!res || my !== seq || !ui || mode !== "meaning") return;
+  setStatus(res.length ? "Closest in meaning:" : "Nothing found — try saying it another way.");
+  m.renderMeaning(res, ui, () => import("./sheets.js?v=t47").then(s => s.closeSheet()));
+}
+function setMode(next) {
+  if (!ui || next === mode) return;
+  mode = next; ls.set("search-mode-v1", mode);
+  stopMic(); seq++;
+  applyMode();
+  if (mode === "words") ensureIndex();
+  runSearch(ui.input.value);
+}
+function applyMode() {
+  ui.modes.querySelectorAll("button").forEach(b => b.classList.toggle("active", b.dataset.mode === mode));
+  ui.input.placeholder = mode === "meaning" ? "What does the pankti say? In English…" : "Type a line — English or ਪੰਜਾਬੀ";
+  ui.input.setAttribute("aria-label", mode === "meaning" ? "Describe the pankti's meaning" : "Type a line to search");
+  ui.input.setAttribute("autocapitalize", mode === "meaning" ? "sentences" : "off");
+  ui.mic.hidden = !SR || mode === "meaning";
+  ui.results.innerHTML = ""; ui.foot.textContent = "";
+  if (mode === "meaning" && meaningMod && meaningMod.meaningReady()) ui.foot.textContent = meaningMod.meaningCredit();
+}
 
 /* §13.2 Follow me's quick search: the same matcher over the same index,
    nothing displayed. Each hit is the pankti's place in the reader:
@@ -197,16 +259,20 @@ function micOpen() {
 
 export function openSearchPanel(container) {
   container.innerHTML = `
+    <div class="seg search-modes" role="group" aria-label="Search by"><button data-mode="words">Words</button><button data-mode="meaning">Meaning</button></div>
     <div class="search-row">
       <input type="text" id="searchInput" placeholder="Type a line — English or ਪੰਜਾਬੀ" autocomplete="off" autocapitalize="off" spellcheck="false" autofocus aria-label="Type a line to search" />
       <button class="search-mic" id="searchMic" aria-label="Recite a pankti"><svg width="20" height="20"><use href="#i-mic"/></svg></button>
     </div>
     <p class="search-status" id="searchStatus" role="status"></p>
-    <div class="search-results" id="searchResults"></div>`;
-  ui = { input: container.querySelector("#searchInput"), mic: container.querySelector("#searchMic"), status: container.querySelector("#searchStatus"), results: container.querySelector("#searchResults") };
-  ui.input.addEventListener("input", () => debounced(ui.input.value));
+    <div class="search-results" id="searchResults"></div>
+    <p class="search-foot" id="searchFoot"></p>`;
+  ui = { input: container.querySelector("#searchInput"), mic: container.querySelector("#searchMic"), status: container.querySelector("#searchStatus"), results: container.querySelector("#searchResults"),
+    modes: container.querySelector(".search-modes"), foot: container.querySelector("#searchFoot") };
+  ui.modes.querySelectorAll("button").forEach(b => { b.onclick = () => setMode(b.dataset.mode); });
+  ui.input.addEventListener("input", () => (mode === "meaning" ? debouncedMeaning : debounced)(ui.input.value));
   ui.input.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); runSearch(ui.input.value); ui.input.blur(); } });
-  ui.mic.hidden = !SR;
+  applyMode();
   if (SR) ui.mic.onclick = async () => {
     if (listening) { micOff(""); return; }
     if (!(await ensureIndex()) || !ui) return;
@@ -215,6 +281,7 @@ export function openSearchPanel(container) {
     ui.mic.classList.add("listening"); setStatus("Listening… recite the line.");
     micOpen();
   };
-  ensureIndex();
+  if (mode === "meaning") runMeaning("");
+  else ensureIndex();
 }
 export function closeSearchPanel() { stopMic(); seq++; ui = null; }

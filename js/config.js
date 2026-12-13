@@ -1,10 +1,12 @@
 /* Static facts: data locations, Bani names (source-exact), ladders. */
 
-export const BUILD = "t46";
+export const BUILD = "t47";
 
 /* local development serves a checkout of the Checker repo at /_gc */
 export const DATA_BASE = location.hostname === "localhost" ? "/_gc" : "https://karamofficial.github.io/gurbani-checker";
 export const SEARCH_BASE = "https://karamofficial.github.io/gurbani-voice-search/data/";
+/* §7.14 Search by meaning: built by tools/meaning/, served with the app */
+export const MEANING_BASE = "meaning/";
 
 export const ANG_MIN = 1;
 export const ANG_MAX = 1430;
