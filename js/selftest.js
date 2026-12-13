@@ -3,17 +3,18 @@
    plays sound after a gesture) and measure what really comes out of the
    speaker path on this device. */
 
-import { getItem, angKey, baniKey, buildFav, nextKey } from "./data.js?v=t45";
-import { FollowCore, FM } from "./followcore.js?v=t45";
-import { favRange } from "./engine.js?v=t45";
-import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t45";
-import { flushPlace, favById, REVIEW, renameFolder, removeFolder, cleanFolder, entryWords, folderOrder } from "./store.js?v=t45";
-import { switchLayers } from "./nav.js?v=t45";
-import { stream } from "./stream.js?v=t45";
-import { nextTap, TAP_GAP, islandShown } from "./util.js?v=t45";
-import { FONT_SIZES, BUILD } from "./config.js?v=t45";
-import { HIST, openSession, credit, step, keepable, summary as histSummary, groupOf, angSpans } from "./history.js?v=t45";
-import { screenKeptOn, screenLockError, showFloat, hideFloat, floatTexts, STACK_MAX, stackDrop } from "./ui.js?v=t45";
+import { getItem, angKey, baniKey, buildFav, nextKey } from "./data.js?v=t46";
+import { FollowCore, FM } from "./followcore.js?v=t46";
+import { favRange } from "./engine.js?v=t46";
+import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t46";
+import { flushPlace, favById, REVIEW, renameFolder, removeFolder, cleanFolder, entryWords, folderOrder } from "./store.js?v=t46";
+import { switchLayers } from "./nav.js?v=t46";
+import { stream } from "./stream.js?v=t46";
+import { nextTap, TAP_GAP, islandShown } from "./util.js?v=t46";
+import { FONT_SIZES, BUILD, BANIS } from "./config.js?v=t46";
+import { SOURCES, sourceOf } from "./sources.js?v=t46";
+import { HIST, openSession, credit, step, keepable, summary as histSummary, groupOf, angSpans } from "./history.js?v=t46";
+import { screenKeptOn, screenLockError, showFloat, hideFloat, floatTexts, STACK_MAX, stackDrop } from "./ui.js?v=t46";
 
 export async function runSelfTest() {
   const out = [];
@@ -32,6 +33,11 @@ export async function runSelfTest() {
     const a = await getItem(angKey(1)), b = await getItem(angKey(1430));
     assert(a.lines.length > 10 && b.lines.length > 5, "too few lines");
     return a.lines.length + " + " + b.lines.length + " lines";
+  });
+  await check("§2.4 every text has exactly one known source", () => {
+    const keys = [angKey(1), angKey(1430), ...BANIS.map(b => baniKey(b.id))];
+    for (const k of keys) { const s = sourceOf(k); assert(s && SOURCES[s.text] && SOURCES[s.audio] && SOURCES[s.timings], k + " has no known source"); }
+    return keys.length + " texts · " + [...new Set(keys.map(k => sourceOf(k).text))].join(", ");
   });
   await check("§1.5 headers recognised from their words", async () => {
     const at = async (ang, i) => (await getItem(angKey(ang))).lines[i];
@@ -252,7 +258,7 @@ export async function runSelfTest() {
     return "audio fills 10 panktis across an Ang, a jump is not filled, Japji 100% and Jaap 30% in one Nitnem";
   });
   await check("§12.7 a download is the clip cut from its mp3", async () => {
-    const { buildAudio } = await import("./download.js?v=t45");
+    const { buildAudio } = await import("./download.js?v=t46");
     const it = await getItem(angKey(225));
     const a = it.lines[3].start, b = it.lines[4].start;
     const s = it.segs[0], clip = { urls: s.urls, start: 0, dur: b - a, from: (s.from || 0) + a - s.start };

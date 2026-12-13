@@ -64,7 +64,7 @@ engine instead of growing a parallel one.
 ਰਹਰਾਸਿ ਸਾਹਿਬ · ਕੀਰਤਨ ਸੋਹਿਲਾ · ਸੁਖਮਨੀ ਸਾਹਿਬ · ਆਸਾ ਦੀ ਵਾਰ. Collections:
 ਸ੍ਰੀ ਗੁਰੂ ਗ੍ਰੰਥ ਸਾਹਿਬ ਜੀ (Angs), ਨਿਤਨੇਮ (Banis).
 
-1.2 **Text is the Gursevak vishraam text** (readgurbani.com). Lines render
+1.2 **Text is the Gursevak vishraam text** (readgurbani.com; sources, 2.4). Lines render
 from `text` tokens, so the dandi (॥ ।) always renders, glued to the word
 before it. Tokens that match the timed words (compared without vishraam
 marks) are tappable.
@@ -144,6 +144,31 @@ for the long Banis, one joined file for the short ones.
 2.3 Streams: Angs 1→1430 form one stream. The Bani chain ਜਪੁਜੀ → ਜਾਪੁ →
 ਤ੍ਵਪ੍ਰਸਾਦਿ ਸ੍ਵਯੇ → ਚੌਪਈ → ਅਨੰਦੁ → ਸੁਖਮਨੀ forms another. ਰਹਰਾਸਿ, ਕੀਰਤਨ ਸੋਹਿਲਾ
 and ਆਸਾ ਦੀ ਵਾਰ stand alone.
+
+2.4 **Sources: one per text, never two.** Every text comes from exactly one
+source, and so does its audio; a second copy of a text from another source
+is never added (the ਜਪੁਜੀ ਸਾਹਿਬ the app has is Gursevak's, so a collection
+that also holds it opens that one instead). Gursevak comes first; another
+source is used only for a text Gursevak doesn't publish, after its licence
+is checked. `js/sources.js` is the record (`SOURCES`, `sourceOf(key)`); each
+Bani names its source in `config.js` (`src`, `audioBy`), and the search
+index is built from the same catalog. Today (13 Dec 2026):
+
+| Text | Text | Audio | Word timings |
+|---|---|---|---|
+| ਸ੍ਰੀ ਗੁਰੂ ਗ੍ਰੰਥ ਸਾਹਿਬ ਜੀ, Angs 1–1430 | Gursevak (GursevakDB, readgurbani.com) | Gursevak: Sehaj Paath, Bhagat Jaswant Singh Ji | Gurbani Checker V4 |
+| ਜਪੁਜੀ, ਅਨੰਦੁ, ਸੁਖਮਨੀ, ਆਸਾ ਦੀ ਵਾਰ | Gursevak (Learn Shudh Gurbani app) | Gursevak: Sehaj Paath Angs, joined | Gurbani Checker V4 |
+| ਜਾਪੁ, ਤ੍ਵਪ੍ਰਸਾਦਿ ਸ੍ਵਯੇ, ਚੌਪਈ, ਰਹਰਾਸਿ, ਕੀਰਤਨ ਸੋਹਿਲਾ | Gursevak (Learn Shudh Gurbani app) | Gursevak: Sundar Gutka, Bhagat Jaswant Singh Ji | Gurbani Checker V4 |
+
+Gursevak publishes no licence for its text; it is used exactly as it
+stands (0.1). Angs 1 and 917 were checked word for word against
+readgurbani.com on 13 Dec 2026. **Shown in the app:** the default source
+is named once, at the foot of the Library (with a link). A text from any
+other source carries the source's name on its Library button. The Menu's
+**Source** row (above Version) names the text, audio and timing sources of
+what is being read, with a link to the text source; in a favourites folder
+it names the sources of its lines' own Angs and Banis. The self-check
+(11.4) confirms every text has one known source.
 
 ## 3. The stream
 
@@ -413,7 +438,8 @@ class, paragraph header style, appearance + night falloff), Reading
 (Google sign-in for sync). **Library:** three buttons on top —
 **Favourites** (opens the folder list, §12.2), **History** (14.6) and
 **Review** (12.9) — then Go to Ang, Nitnem Banis, Sehaj
-Paaths (switch, rename, add, Default free reading). Review opens the Review
+Paaths (switch, rename, add, Default free reading), and at its foot the
+default text source (2.4). Review opens the Review
 folder (12.9); its note counts what is in it. History's note is today's
 reading time once it reaches a minute, else how many sessions are kept, else
 "Empty".
@@ -633,7 +659,7 @@ offer) the row is "Add to Home Screen" and explains Share → Add to Home
 Screen. The row is gone once installed and inside the installed app.
 
 11.4 Self-check: open the app with `?selftest` to run the built-in checks.
-Each is named by the rule it guards: 1.3, 1.5, 2.1, 3.3, 3.4, 4.1 (audio
+Each is named by the rule it guards: 1.3, 1.5, 2.1, 2.4, 3.3, 3.4, 4.1 (audio
 path), 4.7, 5.7, 7.2, 7.4, 7.5c, 7.13, 12.1, 12.7, 12.9, 12.11, 13, 14.
 A self-check run is never recorded in History (14.5). A rule that can break silently gets
 a check when it is written. A button then measures on the device itself: it seeks to

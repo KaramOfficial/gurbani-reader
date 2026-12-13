@@ -1,19 +1,20 @@
 /* Surfaces (§7.3–7.6): Menu / Library / Search sheet, Go-to-Ang + Paath popups. */
 
-import { $, bus, esc, paNum, latinNum, rlog, cleanText } from "./util.js?v=t45";
-import { BANIS, ANG_MAX, ANG_MIN, BUILD } from "./config.js?v=t45";
-import { angKey, baniKey, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t45";
-import { player, usesMse } from "./audio.js?v=t45";
+import { $, bus, esc, paNum, latinNum, rlog, cleanText } from "./util.js?v=t46";
+import { BANIS, ANG_MAX, ANG_MIN, BUILD } from "./config.js?v=t46";
+import { angKey, baniKey, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t46";
+import { player, usesMse } from "./audio.js?v=t46";
 import {
   settings, setSetting, getPaaths, addPaath, renamePaath, activeCtx, getHead, headKey, lastFreeCtx, paathById,
-  getFavs, favById, addFolder, renameFolder, removeFolder, restoreFolder, removeFav, restoreFav, isReview, REVIEW, GUR_FONTS, entryWords } from "./store.js?v=t45";
-import * as E from "./engine.js?v=t45";
-import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t45";
-import { openSearchPanel, closeSearchPanel } from "./search.js?v=t45";
-import { installKind, promptInstall } from "./install.js?v=t45";
-import { openSurface, closeSurface } from "./nav.js?v=t45";
-import { renderHistory, fmtDur } from "./historyview.js?v=t45";
-import { sessions as histSessions, todayMs } from "./history.js?v=t45";
+  getFavs, favById, addFolder, renameFolder, removeFolder, restoreFolder, removeFav, restoreFav, isReview, REVIEW, GUR_FONTS, entryWords } from "./store.js?v=t46";
+import * as E from "./engine.js?v=t46";
+import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t46";
+import { openSearchPanel, closeSearchPanel } from "./search.js?v=t46";
+import { installKind, promptInstall } from "./install.js?v=t46";
+import { SOURCES, DEFAULT_SOURCE, sourceOf, sourceName, sourceLine, sourceBadge } from "./sources.js?v=t46";
+import { openSurface, closeSurface } from "./nav.js?v=t46";
+import { renderHistory, fmtDur } from "./historyview.js?v=t46";
+import { sessions as histSessions, todayMs } from "./history.js?v=t46";
 
 const body = document.body;
 
@@ -151,8 +152,27 @@ function renderMenu(b) {
 
   b.appendChild(navrow(LIB_ICO, "Library", "Sri Guru Granth Sahib Ji · Nitnem Banis", () => { panel = "library"; renderSheet(); }));
 
+  const src = sourceRow(); if (src) b.appendChild(src);
+
   // §11.1 which build is running, and the audio path this device uses (§4.1, §4.4)
   b.appendChild(row("Version", h("span", { class: "menu-version" }, esc(BUILD)), "Audio: " + (usesMse() ? "Media Source (mp3)" : "decoded PCM")));
+}
+
+/* §2.4 the Menu's Source row: where the text being read comes from. A
+   folder's lines come from their own Angs and Banis, so it names those. */
+function sourceRow() {
+  const k = E.viewedItemKey(); if (!k) return null;
+  let note = sourceLine(k), id = (sourceOf(k) || {}).text;
+  if (!note && k.startsWith("f:")) {
+    const f = favById(k.slice(2));
+    const ids = [...new Set((f ? f.items : []).flatMap(e => e.parts.map(p => (sourceOf(p.key) || {}).text)).filter(Boolean))];
+    if (!ids.length) return null;
+    id = ids[0];
+    note = "Text: " + ids.map(sourceName).join(", ") + " · each line from its own Ang or Bani";
+  }
+  const s = SOURCES[id]; if (!s) return null;
+  const link = h("a", { class: "menu-version menu-source", href: s.url, target: "_blank", rel: "noopener" }, esc(s.name) + " ↗");
+  return row("Source", link, note);
 }
 
 /* ---------- Library ---------- */
@@ -177,7 +197,9 @@ function renderLibrary(b) {
   b.appendChild(gotoBlock(() => closeSheet(), false));
   b.appendChild(nitnemBlock(() => closeSheet()));
   b.appendChild(paathBlock(() => closeSheet()));
-  b.appendChild(h("p", { class: "ang-hint", style: "margin-top:12px" }, "Sehaj Paath audio by Bhagat Jaswant Singh Ji."));
+  // §2.4 the default source is named once, here
+  const d = SOURCES[DEFAULT_SOURCE];
+  b.appendChild(h("p", { class: "ang-hint lib-source", style: "margin-top:12px" }, `Text and audio from <a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.name)}</a>, as in the Learn Shudh Gurbani app. Sehaj Paath by Bhagat Jaswant Singh Ji.`));
 }
 
 function viewedAng() {
@@ -221,11 +243,13 @@ function expander(title, note, open, onToggle, fill) {
   sec.appendChild(head); sec.appendChild(bodyEl);
   return sec;
 }
+/* §2.4 a text from a non-default source names it on its button */
+function srcTag(key) { const n = sourceBadge(key); return n ? `<span class="src-tag">${esc(n)}</span>` : ""; }
 function nitnemBlock(done) {
   return expander("ਨਿਤਨੇਮ", "Nitnem Banis · " + BANIS.length, settings.nitnemOpen, v => setSetting("nitnemOpen", v), el => {
     const g = h("div", { class: "bani-grid" });
     const act = activeCtx();
-    BANIS.forEach(b => g.appendChild(h("button", { class: "bani-btn" + (act === "bani:" + b.id ? " active" : ""), on: { click: () => { done(); E.openBani(b.id); } } }, `<span class="pa">${esc(b.pa)}</span><span class="en">${esc(b.en)}</span>`)));
+    BANIS.forEach(b => g.appendChild(h("button", { class: "bani-btn" + (act === "bani:" + b.id ? " active" : ""), on: { click: () => { done(); E.openBani(b.id); } } }, `<span class="pa">${esc(b.pa)}</span><span class="en">${esc(b.en)}</span>${srcTag(baniKey(b.id))}`)));
     el.appendChild(g);
   });
 }
