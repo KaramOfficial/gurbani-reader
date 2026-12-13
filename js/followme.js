@@ -8,15 +8,15 @@
    The follower itself (search to find the place, the Cracker window to
    follow it) is followcore.js, which knows nothing of the page. */
 
-import { $, bus, rlog } from "./util.js?v=t44.1";
-import { BUILD } from "./config.js?v=t44.1";
-import { player } from "./audio.js?v=t44.1";
-import { getItem, nextKey } from "./data.js?v=t44.1";
-import { hasItem, lineEl, ensureItem } from "./stream.js?v=t44.1";
-import { follow as camFollow, trackerReset, stopGlide } from "./camera.js?v=t44.1";
-import * as E from "./engine.js?v=t44.1";
-import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t44.1";
-import { FollowCore } from "./followcore.js?v=t44.1";
+import { $, bus, rlog } from "./util.js?v=t44.2";
+import { BUILD } from "./config.js?v=t44.2";
+import { player } from "./audio.js?v=t44.2";
+import { getItem, nextKey } from "./data.js?v=t44.2";
+import { hasItem, lineEl, ensureItem } from "./stream.js?v=t44.2";
+import { follow as camFollow, trackerReset, stopGlide } from "./camera.js?v=t44.2";
+import * as E from "./engine.js?v=t44.2";
+import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t44.2";
+import { FollowCore } from "./followcore.js?v=t44.2";
 
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 export const fmAvailable = !!SR;
@@ -62,7 +62,7 @@ export async function start() {
   warmSearch();
   trackerReset();
   startRecog();
-  tickT = setInterval(() => core && core.tick(), 1000);
+  tickT = setInterval(() => { core && core.tick(); watchMic(); }, 1000);
   rlog("info", "fm.start", { near: near() });
 }
 export function stop(reason) {
@@ -109,7 +109,17 @@ const FATAL = { "not-allowed": "The microphone is blocked for this site — allo
   "service-not-allowed": "The microphone is blocked for this site — allow it, then tap Follow me again.",
   "audio-capture": "No microphone found — check the device's mic, then tap Follow me again.",
   "language-not-supported": "This browser can't listen in Punjabi — try Chrome." };
-let fails = 0, retryT = 0, live = false, downMs = 0, downSince = 0;
+let fails = 0, retryT = 0, live = false, downMs = 0, downSince = 0, heardAt = 0;
+const MUTE_MS = 40000;                     // a live mic with no result this long may have gone deaf: restart it
+/* §13.9 now and then the speech service keeps the session open but stops
+   sending anything: restart a mic that has been live and silent this long */
+function watchMic() {
+  if (on && live && recog && Date.now() - heardAt > MUTE_MS) {
+    rlog("info", "fm.mic.mute", {});
+    const r = recog; heardAt = Date.now();
+    try { r.abort ? r.abort() : r.stop(); } catch {}          // its onend reopens it, no failure counted
+  }
+}
 /* the follower's clock: wall time minus the time the mic was down */
 function listenNow() { const n = Date.now(); return n - downMs - (downSince ? n - downSince : 0); }
 function micDown() { if (!downSince) downSince = Date.now(); live = false; }
@@ -124,9 +134,10 @@ function openRecog() {
   recogState = {}; lastFinal = {};
   const r = recog = new SR();
   r.lang = "pa-IN"; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
-  r.onstart = () => { if (recog === r) micUp(); };
+  r.onstart = () => { if (recog === r) { heardAt = Date.now(); micUp(); } };
   r.onresult = ev => {
     if (recog !== r) return;
+    heardAt = Date.now();
     for (let i = ev.resultIndex; i < ev.results.length; i++) {
       const tr = ev.results[i][0].transcript.trim();
       if (tr) { fails = 0; feedStable(i, tr, ev.results[i].isFinal); }
@@ -174,6 +185,7 @@ function feedStable(i, tr, isFinal) {
 function hear(w) {
   if (!core) return;
   const now = Date.now(), pause = lastFeedAt && now - lastFeedAt > 1000;
+  if (lastFeedAt && now - lastFeedAt > 1500) core.gap();      // Cracker's grace for words arriving late (13.3)
   lastFeedAt = now;
   core.heard(w, pause);
 }

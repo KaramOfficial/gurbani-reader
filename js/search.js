@@ -3,10 +3,10 @@
    What was heard is never displayed. A hit opens the pankti as a free
    reading detour — no Sehaj Paath is ever disturbed. */
 
-import { SEARCH_BASE, BUILD, baniById } from "./config.js?v=t44.1";
-import { esc, paNum, cleanText, rlog, debounce, bus } from "./util.js?v=t44.1";
-import { angKey, baniKey } from "./data.js?v=t44.1";
-import * as E from "./engine.js?v=t44.1";
+import { SEARCH_BASE, BUILD, baniById } from "./config.js?v=t44.2";
+import { esc, paNum, cleanText, rlog, debounce, bus } from "./util.js?v=t44.2";
+import { angKey, baniKey } from "./data.js?v=t44.2";
+import * as E from "./engine.js?v=t44.2";
 
 let matcher = null, panktis = [], shardRanges = [], shardLoaded = {}, shardPromises = {}, initPromise = null;
 let ui = null;   // { input, mic, status, results }
@@ -86,7 +86,7 @@ function render(groups, folded) {
     b.innerHTML = `<span class="sh-text">${esc(cleanText(p.t))}</span><span class="sh-meta">${esc(locLabel(r) + (others.length ? " · also in " + others.join(", ") : ""))}</span>`;
     b.onclick = () => {
       rlog("info", "search.open", { ang: r.ang, bani: r.bani, line: r.line });
-      import("./sheets.js?v=t44.1").then(m => m.closeSheet());
+      import("./sheets.js?v=t44.2").then(m => m.closeSheet());
       if (r.bani) E.openTarget(baniKey(r.bani), r.line);
       else E.openTarget(angKey(r.ang), r.line);
     };
@@ -117,7 +117,9 @@ async function runSearch(text) {
   let raw = [];
   try { raw = matcher.search(text, 30).filter(r => panktis[r.id]); } catch (e) { rlog("error", "search.run", String(e && e.message)); }
   if (my !== seq || !ui) return;
-  render(groupResults(raw), heard.join("").length);
+  const groups = groupResults(raw);
+  render(groups, heard.join("").length);
+  return groups.length ? groups[0].best.score : 0;
 }
 const debounced = debounce(runSearch, 260);
 
@@ -146,10 +148,52 @@ export async function searchPlaces(text, n = 30) {
 export function searchMicStop() { stopMic(); }
 export function warmSearch() { return ensureIndex(); }
 
-/* voice: finals only, never displayed */
+/* voice: finals only, never displayed.
+   §7.6 One tap keeps the mic on: the speech service ends a session after a
+   second or two of silence, so while it is on each end reopens it (as Follow
+   me does, 13.9), until a recited line finds a match, the mic is tapped
+   again, Search closes, or MIC_MAX passes with nothing heard. */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-let recog = null, listening = false;
-function stopMic() { if (listening && recog) { try { recog.stop(); } catch {} } }
+const MIC_MAX = 60000, MIC_FAILS = 5, MIC_DONE = 0.6;   // 0.6: the matcher's medium band, a real match rather than a guess
+let recog = null, listening = false, micFails = 0, micHeardAt = 0, micT = 0;
+function micOff(msg) {
+  listening = false; clearTimeout(micT); micT = 0;
+  const r = recog; recog = null;
+  if (r) { r.onend = r.onerror = r.onresult = null; try { r.abort ? r.abort() : r.stop(); } catch {} }
+  ui && ui.mic.classList.remove("listening");
+  if (msg != null) setStatus(msg);
+}
+function stopMic() { if (listening) micOff(); }
+const MIC_FATAL = { "not-allowed": "Microphone permission was denied — allow the mic, or type the line.",
+  "service-not-allowed": "Microphone permission was denied — allow the mic, or type the line.",
+  "audio-capture": "No microphone found — type the line instead.",
+  "language-not-supported": "This browser can't listen in Punjabi — type the line instead." };
+function micOpen() {
+  clearTimeout(micT); micT = 0;
+  if (!listening || !ui) return;
+  if (Date.now() - micHeardAt > MIC_MAX) { micOff("Nothing heard — tap the mic and recite again, a little closer."); return; }
+  const r = recog = new SR(); r.lang = "pa-IN"; r.interimResults = false; r.continuous = true; r.maxAlternatives = 1;
+  r.onresult = async ev => {
+    if (recog !== r) return;
+    micFails = 0; micHeardAt = Date.now();
+    let t = "";
+    for (let i = ev.resultIndex; i < ev.results.length; i++) if (ev.results[i].isFinal) t += " " + ev.results[i][0].transcript.trim();
+    t = t.trim(); if (!t) return;
+    const top = await runSearch(t);
+    if (top >= MIC_DONE && recog === r) micOff(null);    // a real match: the mic's job is done, the results stay still
+  };
+  r.onerror = ev => {
+    if (recog !== r) return;
+    if (MIC_FATAL[ev.error]) { micOff(MIC_FATAL[ev.error]); return; }
+    if (ev.error !== "no-speech" && ev.error !== "aborted") micFails++;   // silence is not a failure
+  };
+  r.onend = () => {
+    if (recog !== r || !listening) return;
+    if (micFails >= MIC_FAILS) { micOff(navigator.onLine === false ? "Voice needs a network connection — check it, or type the line." : "Voice didn't work that time — tap to retry, or type the line."); return; }
+    micT = setTimeout(micOpen, micFails ? 400 * micFails : 0);
+  };
+  try { r.start(); } catch { micFails++; micT = setTimeout(micOpen, 400 * micFails); }
+}
 
 export function openSearchPanel(container) {
   container.innerHTML = `
@@ -164,17 +208,12 @@ export function openSearchPanel(container) {
   ui.input.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); runSearch(ui.input.value); ui.input.blur(); } });
   ui.mic.hidden = !SR;
   if (SR) ui.mic.onclick = async () => {
-    if (listening) { stopMic(); return; }
-    if (!(await ensureIndex())) return;
+    if (listening) { micOff(""); return; }
+    if (!(await ensureIndex()) || !ui) return;
     bus.emit("fm:stop");                                  // §13.7 one microphone at a time
-    recog = new SR(); recog.lang = "pa-IN"; recog.interimResults = false; recog.continuous = false; recog.maxAlternatives = 1;
-    recog.onresult = ev => { const t = Array.from(ev.results).filter(r => r.isFinal).map(r => r[0].transcript.trim()).join(" "); if (t) runSearch(t); };
-    recog.onend = () => { listening = false; ui && ui.mic.classList.remove("listening"); };
-    recog.onerror = ev => {
-      listening = false; ui && ui.mic.classList.remove("listening");
-      setStatus({ "not-allowed": "Microphone permission was denied — allow the mic, or type the line.", "no-speech": "Nothing heard — tap the mic and recite again, a little closer.", "audio-capture": "No microphone found — type the line instead.", "network": "Voice needs a network connection — check it, or type the line." }[ev.error] || "Voice didn't work that time — tap to retry, or type the line.");
-    };
-    try { recog.start(); listening = true; ui.mic.classList.add("listening"); setStatus("Listening… recite the line."); } catch {}
+    listening = true; micFails = 0; micHeardAt = Date.now();
+    ui.mic.classList.add("listening"); setStatus("Listening… recite the line.");
+    micOpen();
   };
   ensureIndex();
 }

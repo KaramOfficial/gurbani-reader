@@ -447,7 +447,13 @@ than stacking copies. The self-check (11.4) drives the stack.
 
 7.6 **Search:** type English or ਪੰਜਾਬੀ, or recite into the mic; results show
 where each pankti lives; a hit opens it as free reading. The matcher files
-in `vendor/` are never edited.
+in `vendor/` are never edited. One tap keeps the mic on (it pulses) through
+silence: each time the speech service ends its session the mic reopens, the
+same way as Follow me's (13.9). It turns off when a recited line finds a
+real match (top score 0.6 or more, not just best guesses; so the results
+stay still to tap), when it is tapped again, when
+Search closes, after 60 s with nothing heard, or after 5 failed reopens in
+a row; a recited line with only guesses leaves it listening.
 
 7.7 **Appearance:** Day / Auto / Night. Night is true black, the ink
 washed down to the least light that still reads. Text and icons standing on
@@ -814,14 +820,23 @@ crossing into the next Ang or the next Bani of the chain. Each heard word
 moves it. Within 200 words of the window's end a new window is built from
 where the reader is. Words reach the follower the way Cracker feeds them: a
 word only once two interim transcripts agree on it, the rest when the
-result is final, a final delivered twice never; a gap over 1 s is a pause.
+result is final, a final delivered twice never; a gap over 1 s is a pause,
+and words arriving after a gap over 1.5 s get Cracker's grace for late words.
 
 13.4 **Losing and finding again.** If the place has not moved forward for
 20 s, the window is dropped and it is back to SEARCH, listening, the page
 left where it is. While following, 8 words in a row that move nothing also
 run the outside search; a hit there (≥ 0.6, repeated, 0.2 above any rival,
 and more than 2 panktis from the shown place) moves the window to it at once,
-so a jump or a repeated line is found without waiting for the quiet.
+so a jump or a repeated line is found without waiting for the quiet. And
+while the reader keeps reading, 24 heard words in a row that take the place
+no further than it has already been mean it is **lost** (the Cracker tracker
+freezes its display when the reader skips ahead or the mic loses a phrase,
+and waits): the window is dropped and the newest 8 words search again at
+once, so it finds the place within a line instead of sitting on the old one.
+Reading a pankti again does not count as lost until it has gone that long
+without getting past where the reader had reached. A search that takes over
+8 s is given up, so one stuck download never stops the searches after it.
 
 13.5 **The highlight.** The reader's pankti holds the highlight band
 (`--line-hl`, the sentence highlight's own); the words of it already said
@@ -859,5 +874,7 @@ only once two restarts in a row have failed, and "Offline" while the device
 has no connection, when it waits for the connection to come back instead of
 retrying. After 14 failed restarts in a row with no word heard in between
 (about a minute and a half of trying), Follow me stops with a notice. The time the mic is down does not count
-toward the 20 s quiet that drops the window (13.4). Some phones play their
+toward the 20 s quiet that drops the window (13.4). A mic that has been
+live for 40 s with nothing coming back is restarted the same way, since the
+service can keep a session open and stop sending. Some phones play their
 own short sound each time the mic starts; the app cannot silence it.

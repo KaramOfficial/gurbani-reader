@@ -14,7 +14,10 @@
      IDLE_MS, the window is dropped and it is back to SEARCH, listening,
      until the reader speaks again. While following, words that keep not
      fitting also run the outside search, so a jump to another place is
-     found without waiting for the idle drop. */
+     found without waiting for the idle drop; and LOST words in a row that
+     reach no new ground mean the place is lost (the Cracker tracker can
+     freeze its display when the reader skips ahead): the window goes and
+     the newest words search again at once (§13.4). */
 
 export const FM = {
   QUERY_MAX: 10,       // words sent to the search
@@ -30,6 +33,9 @@ export const FM = {
   REFILL: 200,         // refill when this close to the window's end
   IDLE_MS: 20000,      // no forward progress this long: back to SEARCH
   STRAY: 8,            // words without progress before the outside search runs
+  LOST: 24,            // words heard with no new ground: the place is lost, search again now
+  KEEP: 8,             // of those, the newest words kept to search with
+  SEARCH_MS: 8000,     // a search that takes longer than this is given up
   RELOCATE: 0.6,       // outside hit needed to move a following window (repeated,
   RELOCATE_BY: 0.2,    //   and this far above any rival)
 };
@@ -49,13 +55,23 @@ export class FollowCore {
     this.buf = []; this.newSince = 0; this.inflight = false; this.again = false;
     this.lastPick = null; this.streak = 0; this.gen = (this.gen || 0) + 1;
     this.tracker = null; this.win = null; this.maxIdx = -1; this.lastIdx = -1;
-    this.sinceProgress = 0; this.lastProgressAt = 0; this.refilling = false;
+    this.sinceProgress = 0; this.lastProgressAt = 0; this.refilling = false; this.fresh = 0;
   }
   setPhase(p) { if (this.phase !== p) { this.phase = p; this.d.onPhase && this.d.onPhase(p); } }
   start() { this.reset(); this.setPhase("search"); }
   stop() { this.reset(); this.setPhase("off"); this.d.onPos && this.d.onPos(null); }
   /* back to listening: forget the window, keep the screen where it is */
   drop() { this.reset(); this.setPhase("search"); this.d.onPos && this.d.onPos(null); }
+  /* lost while the reader keeps reading: like drop, but the newest words
+     stay and search at once, so the place is found again within a line */
+  relost() {
+    const keep = this.buf.slice(-FM.KEEP);
+    this.drop();
+    this.buf = keep; this.newSince = keep.length;
+    this.query(false);
+  }
+  /* results arrived late after a gap (>1.5 s): Cracker's own grace for late, batched words */
+  gap() { if (this.tracker && this.tracker.noteLongGap) this.tracker.noteLongGap(); }
 
   /* one stable heard word; pause = the reader paused before it (>1 s) */
   heard(word, pause = false) {
@@ -66,6 +82,7 @@ export class FollowCore {
     this.newSince++;
     if (this.phase === "follow") {
       this.feed(word, pause);
+      if (this.fresh >= FM.LOST) { this.relost(); return; }
       if (this.sinceProgress >= FM.STRAY && this.newSince >= FM.QUERY_EVERY) this.query(true);
     } else {
       if (pause) this.newSince = Math.max(this.newSince, FM.QUERY_EVERY);
@@ -84,7 +101,10 @@ export class FollowCore {
     this.inflight = true; this.newSince = 0;
     const gen = this.gen, words = this.buf.slice(-FM.QUERY_MAX);
     let res = [];
-    try { res = await this.d.search(words.join(" ")); } catch { res = []; }
+    // a search that hangs (a shard that never arrives) must not stop every later one
+    let slowT = 0;
+    try { res = await Promise.race([this.d.search(words.join(" ")), new Promise((_, rej) => { slowT = setTimeout(() => rej(new Error("slow")), FM.SEARCH_MS); })]); } catch { res = []; }
+    clearTimeout(slowT);
     this.inflight = false;
     if (gen !== this.gen || this.phase === "off") return;
     const pick = this.choose(res, outside);
@@ -150,7 +170,7 @@ export class FollowCore {
     qWords.forEach(w => { snap = tr.feed(w); });
     let idx = snap.state === "searching" ? win.lineFirst[pick.key + ":" + pick.li] : snap.wordIdx;
     this.win = win; this.tracker = tr;
-    this.maxIdx = idx; this.lastIdx = -1; this.sinceProgress = 0; this.newSince = 0;
+    this.maxIdx = idx; this.lastIdx = -1; this.sinceProgress = 0; this.newSince = 0; this.fresh = 0;
     this.lastProgressAt = this.d.now();
     this.lastPick = null; this.streak = 0;
     this.setPhase("follow");
@@ -161,8 +181,10 @@ export class FollowCore {
     if (pause) tr.notePause();
     const snap = tr.feed(word), idx = snap.wordIdx;
     // progress = the place moved forward (a line restart that then reads on counts too)
-    if (idx > this.lastIdx && this.lastIdx >= 0 || idx > this.maxIdx) { this.maxIdx = Math.max(this.maxIdx, idx); this.lastProgressAt = this.d.now(); this.sinceProgress = 0; }
+    if (idx > this.lastIdx && this.lastIdx >= 0 || idx > this.maxIdx) { this.lastProgressAt = this.d.now(); this.sinceProgress = 0; }
     else this.sinceProgress++;
+    // new ground: past the furthest place reached (a repeated line reaches it again before it counts)
+    if (idx > this.maxIdx) { this.maxIdx = idx; this.fresh = 0; } else this.fresh++;
     if (idx !== this.lastIdx) this.emit(idx, false);
     if (this.win.more && this.win.words.length - idx < FM.REFILL) this.refill(idx);
   }
@@ -181,7 +203,7 @@ export class FollowCore {
     tr.setEscapeMode("auto");
     tr.setPosition(at);
     this.win = win; this.tracker = tr;
-    this.maxIdx = at; this.lastIdx = at;
+    this.maxIdx = at; this.lastIdx = at; this.fresh = 0;
   }
   /* the place, as the screen needs it: the pankti of the next expected word
      and the words of that pankti already said */
