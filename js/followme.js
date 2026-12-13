@@ -8,15 +8,15 @@
    The follower itself (search to find the place, the Cracker window to
    follow it) is followcore.js, which knows nothing of the page. */
 
-import { $, bus, rlog } from "./util.js?v=t44";
-import { BUILD } from "./config.js?v=t44";
-import { player } from "./audio.js?v=t44";
-import { getItem, nextKey } from "./data.js?v=t44";
-import { hasItem, lineEl, ensureItem } from "./stream.js?v=t44";
-import { follow as camFollow, trackerReset, stopGlide } from "./camera.js?v=t44";
-import * as E from "./engine.js?v=t44";
-import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t44";
-import { FollowCore } from "./followcore.js?v=t44";
+import { $, bus, rlog } from "./util.js?v=t44.1";
+import { BUILD } from "./config.js?v=t44.1";
+import { player } from "./audio.js?v=t44.1";
+import { getItem, nextKey } from "./data.js?v=t44.1";
+import { hasItem, lineEl, ensureItem } from "./stream.js?v=t44.1";
+import { follow as camFollow, trackerReset, stopGlide } from "./camera.js?v=t44.1";
+import * as E from "./engine.js?v=t44.1";
+import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t44.1";
+import { FollowCore } from "./followcore.js?v=t44.1";
 
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 export const fmAvailable = !!SR;
@@ -55,7 +55,7 @@ export async function start() {
     Tracker: A.Tracker, foldWord: A.foldWord,
     search: t => searchPlaces(t),
     getItem: k => getItem(k).catch(() => null),
-    nextKey, near, now: () => Date.now(),
+    nextKey, near, now: listenNow,
     onPos: p => show(p), onPhase: p => { setPhase(p); },
   });
   core.start();
@@ -92,28 +92,71 @@ function setPhase(p) {
    Cracker's stable-word feeding: an interim transcript is a forecast that
    keeps changing, so a word goes to the follower only once two snapshots
    in a row agree on it; the rest lands when the result is final, and a
-   final delivered twice feeds nothing (§13.3). */
+   final delivered twice feeds nothing (§13.3).
+
+   §13.9 The browser's speech service ends a session on its own: after a
+   silence, after about a minute, and every few minutes with a "network"
+   error even on a good connection. None of that stops Follow me: the mic
+   restarts quietly, sooner the first time and backing off after repeated
+   failures, the window and the place kept. Only a mic that is blocked or
+   missing stops it at once; a service that keeps failing with no word heard
+   in between stops it after RETRY_MAX tries, with a notice. Offline, it
+   waits for the connection to come back. The time the mic is down does
+   not count toward the quiet that drops the window (13.4). */
+const RETRY_MAX = 14;                      // failed restarts in a row, no word heard (about 1½ minutes of trying), before giving up
+const BACKOFF = [250, 600, 1200, 2500, 4000, 6000, 8000, 10000];
+const FATAL = { "not-allowed": "The microphone is blocked for this site — allow it, then tap Follow me again.",
+  "service-not-allowed": "The microphone is blocked for this site — allow it, then tap Follow me again.",
+  "audio-capture": "No microphone found — check the device's mic, then tap Follow me again.",
+  "language-not-supported": "This browser can't listen in Punjabi — try Chrome." };
+let fails = 0, retryT = 0, live = false, downMs = 0, downSince = 0;
+/* the follower's clock: wall time minus the time the mic was down */
+function listenNow() { const n = Date.now(); return n - downMs - (downSince ? n - downSince : 0); }
+function micDown() { if (!downSince) downSince = Date.now(); live = false; }
+function micUp() { if (downSince) { downMs += Date.now() - downSince; downSince = 0; } live = true; paintBtn(); }
 function startRecog() {
+  fails = 0; downMs = 0; downSince = Date.now();
+  openRecog();
+}
+function openRecog() {
+  clearTimeout(retryT); retryT = 0;
+  if (!on) return;
   recogState = {}; lastFinal = {};
-  recog = new SR();
-  recog.lang = "pa-IN"; recog.continuous = true; recog.interimResults = true; recog.maxAlternatives = 1;
-  recog.onresult = ev => {
+  const r = recog = new SR();
+  r.lang = "pa-IN"; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
+  r.onstart = () => { if (recog === r) micUp(); };
+  r.onresult = ev => {
+    if (recog !== r) return;
     for (let i = ev.resultIndex; i < ev.results.length; i++) {
       const tr = ev.results[i][0].transcript.trim();
-      if (tr) feedStable(i, tr, ev.results[i].isFinal);
+      if (tr) { fails = 0; feedStable(i, tr, ev.results[i].isFinal); }
     }
   };
-  recog.onend = () => { if (on && recog) { recogState = {}; lastFinal = {}; try { recog.start(); } catch {} } };
-  recog.onerror = ev => {
-    const m = { "not-allowed": "The microphone is blocked for this site — allow it, then tap Follow me again.",
-      "service-not-allowed": "The microphone is blocked for this site — allow it, then tap Follow me again.",
-      "audio-capture": "No microphone found — check the device's mic, then tap Follow me again.",
-      "network": "Listening needs a network connection — check it, then tap Follow me again." }[ev.error];
-    if (m) { bus.emit("toast", m); stop("mic:" + ev.error); }
+  r.onerror = ev => {
+    if (recog !== r) return;
+    if (FATAL[ev.error]) { bus.emit("toast", FATAL[ev.error]); stop("mic:" + ev.error); return; }
+    if (ev.error !== "no-speech" && ev.error !== "aborted") fails++;   // silence is not a failure
+    rlog("info", "fm.mic.err", { err: ev.error, fails });
   };
-  try { recog.start(); } catch {}
+  r.onend = () => { if (recog === r) { micDown(); reopen(); } };
+  try { r.start(); } catch { micDown(); fails++; reopen(); }
 }
-function stopRecog() { if (recog) { const r = recog; recog = null; r.onend = null; try { r.stop(); } catch {} } }
+function reopen() {
+  if (!on || retryT) return;
+  if (fails >= RETRY_MAX) {
+    bus.emit("toast", "Follow me keeps losing the speech service — check the connection, then tap Follow me again.");
+    stop("mic:gave-up"); return;
+  }
+  paintBtn();
+  if (navigator.onLine === false) { window.addEventListener("online", onOnline); return; }
+  retryT = setTimeout(openRecog, fails ? BACKOFF[Math.min(fails - 1, BACKOFF.length - 1)] : 0);
+}
+function onOnline() { window.removeEventListener("online", onOnline); if (on && !live && !retryT) { fails = 0; openRecog(); } }
+function stopRecog() {
+  clearTimeout(retryT); retryT = 0; window.removeEventListener("online", onOnline);
+  live = false; downSince = 0;
+  if (recog) { const r = recog; recog = null; r.onend = null; r.onerror = null; r.onresult = null; try { r.abort ? r.abort() : r.stop(); } catch {} }
+}
 function feedStable(i, tr, isFinal) {
   const ws = tr.split(/\s+/);
   if (isFinal && lastFinal[i] === tr) { delete recogState[i]; return; }
@@ -216,7 +259,8 @@ function paintBtn() {
   b.setAttribute("aria-pressed", on ? "true" : "false");
   b.setAttribute("aria-label", on ? "Stop Follow me" : "Follow me — listen and follow along as you recite");
   b.title = on ? "Stop Follow me" : "Follow me — recite from your own gutka or screen, the page follows";
-  const l = b.querySelector(".fm-label"); if (l) l.textContent = phase === "follow" ? "Following" : "Listening";
+  // §13.9 a restart that is taking a while shows; a quick one (most of them) does not
+  const l = b.querySelector(".fm-label"); if (l) l.textContent = on && !live && navigator.onLine === false ? "Offline" : on && !live && fails >= 2 ? "Reconnecting" : phase === "follow" ? "Following" : "Listening";
 }
 const btn = $("followBtn");
 if (btn) btn.onclick = () => { on ? stop("close") : start(); };

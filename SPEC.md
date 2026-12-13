@@ -839,8 +839,8 @@ the head or any Sehaj Paath.
 
 13.7 **One sound at a time.** Starting Follow me pauses the app's audio;
 playing audio stops Follow me; so does the mic in Search, and leaving the
-app. A blocked or missing microphone, or no network, stops it with a
-notice saying which.
+app. A blocked or missing microphone stops it with a notice saying which;
+a dropped speech service does not (13.9).
 
 13.8 **Vendor rule.** `vendor/cracker-aligner.js` is the Cracker prototype's
 aligner (`gurbani-checker/cracker-prototype/aligner.js`) byte for byte; it
@@ -848,3 +848,16 @@ is never edited, like the search files (9.1). It loads the first time
 Follow me is tapped. The follower (`js/followcore.js`) has no page in it, so
 the same file runs in a Node test; `js/followme.js` is the microphone, the
 screen and the island.
+
+13.9 **The mic keeps going.** The browser's speech service ends a listening
+session on its own: after a silence, after about a minute, and every few
+minutes with a "network" error even on a good connection. While Follow me is
+on, each end restarts the mic quietly, the window and the place kept: at
+once after a normal end, then backing off (¼ s up to 10 s) while restarts
+keep failing. A silence is never a failure. The pill reads "Reconnecting"
+only once two restarts in a row have failed, and "Offline" while the device
+has no connection, when it waits for the connection to come back instead of
+retrying. After 14 failed restarts in a row with no word heard in between
+(about a minute and a half of trying), Follow me stops with a notice. The time the mic is down does not count
+toward the 20 s quiet that drops the window (13.4). Some phones play their
+own short sound each time the mic starts; the app cannot silence it.
