@@ -635,8 +635,11 @@
      of it is already said steps back (its vishraam colours kept, only
      quieter); the next word to say is softly lit. The audio's own
      highlight stands down while Follow me is on. */
-  body.fm-on .line.cur:not(.fm-line){background:transparent}
-  body.fm-on .w.cur{background:none;box-shadow:none;color:inherit}
+  body.fm-on:not(.fm-playing) .line.cur:not(.fm-line){background:transparent}
+  body.fm-on:not(.fm-playing) .w.cur{background:none;box-shadow:none;color:inherit}
+  /* §13.7 while the app's audio plays inside Follow me, the audio's highlight is the one shown */
+  body.fm-playing .line.fm-line:not(.cur){background:transparent}
+  body.fm-playing .w.fm-next{background:none;box-shadow:none}
   .line.fm-line{background:var(--line-hl)}
   .fm-said{opacity:.42;transition:opacity .3s}
   .w.fm-next{background:var(--accent-soft);box-shadow:0 0 0 3px var(--accent-soft)}
@@ -1339,6 +1342,12 @@ body.audio-loading #playBtn svg,body.audio-loading #cPlay svg{animation:gr-breat
 .hc-how{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--ink-soft);padding:4px 9px 4px 7px;border-radius:999px;background:var(--accent-soft)}
 .hc-how svg{width:13px;height:13px}
 .hc-when{font-size:12px;color:var(--muted);margin:0 0 10px;font-variant-numeric:tabular-nums}
+.hc-jline{font-size:12px;color:var(--muted);margin:4px 0 0}
+.hc-jumps{display:flex;flex-direction:column;gap:4px;margin:0 0 10px;padding:8px 10px;border-radius:10px;background:var(--accent-soft)}
+.hc-jump{display:grid;grid-template-columns:auto 1fr;column-gap:8px;font-size:12px;line-height:1.35}
+.hc-jt{color:var(--muted);font-variant-numeric:tabular-nums;grid-row:span 2}
+.hc-jw{color:var(--ink-soft);font-weight:600}
+.hc-jb{color:var(--muted)}
 .hc-acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .hc-go{border:0;border-radius:999px;background:var(--accent);color:var(--on-accent);font:700 13px/1 "Inter",sans-serif;padding:9px 16px;min-height:34px;cursor:pointer}
 .hc-del{border:1px solid var(--hairline);border-radius:999px;background:transparent;color:var(--muted);font:600 13px/1 "Inter",sans-serif;padding:8px 14px;min-height:34px;margin-left:auto;cursor:pointer}

@@ -13,13 +13,13 @@
 
    Kept on this device only (14.5, 8.1): never synced. */
 
-import { bus, ls, rlog, previewText } from "./util.js?v=t48.1";
-import { player } from "./audio.js?v=t48.1";
-import { peekItem, lineAt, nextKey } from "./data.js?v=t48.1";
-import { lineAtY, stream } from "./stream.js?v=t48.1";
-import { zone } from "./camera.js?v=t48.1";
-import { activeCtx, ctxForItem, paathById, favById, isReview } from "./store.js?v=t48.1";
-import { flog } from "./fmlog.js?v=t48.1";
+import { bus, ls, rlog, previewText } from "./util.js?v=t48.2";
+import { player } from "./audio.js?v=t48.2";
+import { peekItem, lineAt, nextKey } from "./data.js?v=t48.2";
+import { lineAtY, stream } from "./stream.js?v=t48.2";
+import { zone } from "./camera.js?v=t48.2";
+import { activeCtx, ctxForItem, paathById, favById, isReview } from "./store.js?v=t48.2";
+import { flog } from "./fmlog.js?v=t48.2";
 
 /* ---------- the rules (§14.2, §14.3, §14.4) ---------- */
 export const HIST = {
@@ -35,6 +35,14 @@ export const HIST = {
   // move within this budget is read through; beyond it, it is a jump
   PACE: { audio: 0.25, follow: 1, hand: 1.2 },   // seconds per pankti
   BUDGET_MAX: 60,          // panktis the budget can save up
+  // §14.7 a jump away is a PEEK until it settles: back within PEEK_MS to where
+  // it left (from BACK panktis before it to AHEAD after) and it was a look, a
+  // misheard place or a stop and restart: one session, the jump noted, what the
+  // peek "read" not counted. Away longer, it was a real move.
+  PEEK_MS: 3 * 60e3,
+  BACK: 3,
+  AHEAD: 40,
+  JUMPS_KEEP: 30,          // jumps noted per session
 };
 
 /* §14.1 the kind of reading a context belongs to: all the Banis are one Nitnem */
@@ -65,7 +73,7 @@ export const rangeCount = r => r.reduce((s, [a, b]) => s + b - a + 1, 0);
 let seq = 0;
 export function openSession(group, ctx, now, name) {
   return { id: "h" + now.toString(36) + (seq++).toString(36), g: group, ctx, name: name || "", start: now, end: now, act: 0,
-    how: { audio: 0, follow: 0, hand: 0 }, items: {}, order: [], from: null, to: null, jumps: 0, bud: 0, pos: null };
+    how: { audio: 0, follow: 0, hand: 0 }, items: {}, order: [], from: null, to: null, jumps: 0, jl: [], bud: 0, pos: null, exc: null };
 }
 function touchItem(s, key, n) {
   let it = s.items[key];
@@ -104,6 +112,73 @@ export function step(s, at, { size = () => 0, next = () => null } = {}) {
   s.pos = { key: at.key, idx: at.idx };
   s.to = { key: at.key, idx: at.idx, pv: at.pv || (s.to && s.to.key === at.key && s.to.idx === at.idx ? s.to.pv : "") };
 }
+/* ---------- §14.7 peeks: one reading, however it wandered ---------- */
+/* how many panktis on from p to at (Infinity when not in reach, negative back) */
+function ahead(p, at, { size = () => 0, next = () => null }, nOf) {
+  if (!p) return Infinity;
+  if (p.key === at.key) return at.idx - p.idx;
+  const pn = nOf(p.key) || size(p.key) || 0;
+  return next(p.key) === at.key && pn ? (pn - 1 - p.idx) + at.idx + 1 : Infinity;
+}
+const nOfS = s => k => (s.items[k] && s.items[k].n) || 0;
+/* a move far enough to be a jump: not a small step back, not within the budget */
+export function isFar(s, at, deps) {
+  if (!s.pos) return false;
+  const d = ahead(s.pos, at, deps, nOfS(s));
+  return !(d >= -HIST.BACK && d <= Math.max(s.bud, 1));
+}
+const clone = o => JSON.parse(JSON.stringify(o));
+const placeRef = p => p ? { key: p.key, idx: p.idx, pv: p.pv || "" } : null;
+/* a jump starts a peek: the session as it was is kept to go back to */
+export function peekStart(s, at, g, now) {
+  s.exc = { t0: now, g, ctx: at.ctx || g, from: { ...s.pos, pv: (s.to && s.to.pv) || "" }, land: placeRef(at),
+    items: clone(s.items), order: s.order.slice(), to: s.to && { ...s.to }, bud: s.bud, act: s.act, how: { ...s.how }, end: s.end,
+    path: g !== s.g ? [placeRef(at)] : [] };
+}
+function note(s, j) { s.jl.push(j); if (s.jl.length > HIST.JUMPS_KEEP) s.jl.shift(); s.jumps = s.jl.length; }
+/* one sample during a peek. Returns null (carry on), "back" (merged), or
+   { split } (it was a real move to another kind of reading: the caller ends
+   this session as it was and starts the next from the peek's start) */
+export function peekStep(s, at, g, now, deps) {
+  const e = s.exc;
+  const d = g === s.g ? ahead(e.from, at, deps, k => (e.items[k] && e.items[k].n) || 0) : Infinity;
+  if (d >= -HIST.BACK && d <= HIST.AHEAD) {
+    // back where it left (or a little on): the peek was not reading
+    s.items = e.items; s.order = e.order; s.to = e.to; s.bud = e.bud; s.pos = { key: e.from.key, idx: e.from.idx };
+    note(s, { t: e.t0, from: placeRef(e.from), to: e.land, back: 1, ms: now - e.t0 });
+    s.exc = null;
+    if (d > 0) s.bud = Math.max(s.bud, d);         // what was read on from where it left counts
+    step(s, at, deps);
+    return "back";
+  }
+  if (now - e.t0 > HIST.PEEK_MS) return peekSettle(s, now);
+  if (g === s.g) step(s, at, deps);
+  else { const l = e.path[e.path.length - 1]; if (!l || l.key !== at.key || l.idx !== at.idx) { e.path.push(placeRef(at)); if (e.path.length > 300) e.path.shift(); } }
+  return null;
+}
+/* the peek stayed away: a real jump (same kind), or a real move (another kind) */
+export function peekSettle(s, now) {
+  const e = s.exc; if (!e) return null;
+  s.exc = null;
+  note(s, { t: e.t0, from: placeRef(e.from), to: e.land, back: 0, ms: now - e.t0 });
+  if (e.g === s.g) return null;
+  // another kind: this session ends where the peek began; the time since goes to the next
+  const moved = { act: s.act - e.act, how: {} };
+  for (const m in s.how) moved.how[m] = (s.how[m] || 0) - (e.how[m] || 0);
+  s.items = e.items; s.order = e.order; s.to = e.to; s.bud = e.bud; s.act = e.act; s.how = e.how; s.end = e.end;
+  s.jl.pop(); s.jumps = s.jl.length;                // the move is the next session's start, not a jump in this one
+  return { split: { g: e.g, ctx: e.ctx, t0: e.t0, path: e.path, moved } };
+}
+/* the next session, from a peek that turned out to be a move */
+export function fromSplit(sp, ctx, name, deps) {
+  const n = openSession(sp.g, ctx, sp.t0, name);
+  n.act = Math.max(0, sp.moved.act);
+  for (const m in sp.moved.how) n.how[m] = Math.max(0, sp.moved.how[m]);
+  n.bud = HIST.BUDGET_MAX;
+  sp.path.forEach(at => step(n, { ...at, n: deps.size(at.key) }, deps));
+  return n;
+}
+
 /* §14.2 a session worth keeping */
 export function keepable(s) {
   if (!s) return false;
@@ -111,7 +186,7 @@ export function keepable(s) {
   return s.act >= HIST.MIN_MS || lines >= HIST.MIN_LINES && s.act > 0;
 }
 /* what is stored: the working fields dropped */
-function sealed(s) { const { bud, pos, ...rest } = s; return rest; }
+function sealed(s) { const { bud, pos, exc, ...rest } = s; return rest; }
 
 /* ---------- summaries for the screen ---------- */
 export const angOf = key => key && key.startsWith("a:") ? parseInt(key.slice(2), 10) : null;
@@ -138,7 +213,7 @@ let rec = ls.get(KEY, null);
 if (!rec || !Array.isArray(rec.list)) rec = { list: [], cur: null };
 rec.list = rec.list.filter(s => s && s.id && s.start);
 let cur = rec.cur && rec.cur.id ? rec.cur : null;
-if (cur) { cur.bud = cur.bud || 0; cur.how = cur.how || { audio: 0, follow: 0, hand: 0 }; }
+if (cur) { cur.bud = cur.bud || 0; cur.how = cur.how || { audio: 0, follow: 0, hand: 0 }; cur.jl = cur.jl || []; }
 let saveT = 0;
 function persist() { clearTimeout(saveT); saveT = 0; rec.cur = cur; ls.set(KEY, rec); }
 function saveSoon() { if (!saveT) saveT = setTimeout(persist, 10e3); }
@@ -146,12 +221,18 @@ function saveSoon() { if (!saveT) saveT = setTimeout(persist, 10e3); }
 export function closeCurrent() {
   if (!cur) return;
   commitHand(true);
-  const s = cur; cur = null;
+  let s = cur; cur = null;
+  // §14.7 a peek still open when the reading ends: settled now
+  const r = s.exc && peekSettle(s, Date.now());
+  if (r && r.split) { seal(s); s = fromSplit(r.split, r.split.ctx, nameOf(r.split.g), deps); s.end = Math.max(s.end, s.start + s.act); }
+  seal(s);
+  persist(); bus.emit("history");
+}
+function seal(s) {
   const kept = keepable(s);
   if (kept) { rec.list.unshift(sealed(s)); if (rec.list.length > HIST.KEEP) rec.list.length = HIST.KEEP; }
   // §13.10 History's decisions go in the Follow me log too, so a reading that went missing can be traced
-  flog("history.close", { kind: s.g, kept: kept ? 1 : 0, readS: Math.round(s.act / 1000), followS: Math.round((s.how.follow || 0) / 1000), lines: Object.values(s.items).reduce((a, it) => a + rangeCount(it.r), 0) });
-  persist(); bus.emit("history");
+  flog("history.close", { kind: s.g, kept: kept ? 1 : 0, readS: Math.round(s.act / 1000), followS: Math.round((s.how.follow || 0) / 1000), lines: Object.values(s.items).reduce((a, it) => a + rangeCount(it.r), 0), jumps: s.jl ? s.jl.length : 0 });
 }
 /* the sessions, newest first; the one under way (if any) first, marked live */
 export function sessions() {
@@ -232,6 +313,7 @@ function readingLine(mode) {
   return { ...lineInfo(at.key, at.idx), ctx };
 }
 const size = key => { const it = peekItem(key); return it ? it.lines.length : 0; };
+const deps = { size, next: k => nextKey(k) };
 function tick() {
   if (OFF) return;
   const now = Date.now();
@@ -249,13 +331,31 @@ function tick() {
   if (!active) { if (cur && now - cur.end > HIST.GAP_MS) closeCurrent(); return; }
   const at = readingLine(mode); if (!at) { if (mode === "follow") noteSkip("no reading line"); return; }
   const g = groupOf(at.ctx); if (!g) { if (mode === "follow") noteSkip("no kind for " + at.ctx); return; }
-  // §14.2 a new kind of reading, or a long pause, starts a new session
-  if (cur && (cur.g !== g || now - cur.end > HIST.GAP_MS)) closeCurrent();
+  // §14.2 a long pause starts a new session; §14.7 another kind of reading
+  // starts as a peek, and becomes the next session only if it stays
+  if (cur && now - cur.end > HIST.GAP_MS) closeCurrent();
+  if (cur && !cur.exc && (cur.g !== g || isFar(cur, at, deps))) {
+    peekStart(cur, at, g, now);
+    flog("history.peek", { from: cur.exc.from.key + ":" + cur.exc.from.idx, to: at.key + ":" + at.idx, kind: g !== cur.g ? g : undefined });
+    if (g === cur.g) { touchCredit(cur, dt, mode, now); step(cur, at, deps); saveSoon(); return; }
+  }
   if (!cur) { cur = openSession(g, at.ctx, now, nameOf(g)); bus.emit("history"); flog("history.open", { kind: g, how: mode, at: at.key + ":" + at.idx }); }
-  if (mode === "hand") { pend += dt; cur.bud = Math.min(HIST.BUDGET_MAX, cur.bud + dt / 1000 / HIST.PACE.hand); }
-  else credit(cur, dt, mode, now);
-  step(cur, at, { size, next: nextKey });
+  touchCredit(cur, dt, mode, now);
+  if (cur.exc) {
+    const r = peekStep(cur, at, g, now, deps);
+    if (r === "back") { const j = cur.jl[cur.jl.length - 1]; flog("history.back", { after: Math.round(j.ms / 1000) + " s", from: j.from.key + ":" + j.from.idx, to: j.to.key + ":" + j.to.idx }); }
+    else if (r && r.split) {
+      flog("history.moved", { to: r.split.g, after: Math.round((now - r.split.t0) / 1000) + " s" });
+      const old = cur; commitHand(false); seal(old);
+      cur = fromSplit(r.split, r.split.ctx, nameOf(r.split.g), deps); cur.end = now;
+      bus.emit("history");
+    }
+  } else step(cur, at, deps);
   saveSoon();
+}
+function touchCredit(s, dt, mode, now) {
+  if (mode === "hand") { pend += dt; s.bud = Math.min(HIST.BUDGET_MAX, s.bud + dt / 1000 / HIST.PACE.hand); }
+  else credit(s, dt, mode, now);
 }
 let skipNoted = "";
 function noteSkip(why) { if (why !== skipNoted) { skipNoted = why; flog("history.skip", { why }); } }

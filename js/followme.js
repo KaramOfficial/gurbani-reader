@@ -8,16 +8,16 @@
    The follower itself (search to find the place, the Cracker window to
    follow it) is followcore.js, which knows nothing of the page. */
 
-import { $, bus, rlog } from "./util.js?v=t48.1";
-import { BUILD } from "./config.js?v=t48.1";
-import { player } from "./audio.js?v=t48.1";
-import { getItem, peekItem, nextKey } from "./data.js?v=t48.1";
-import { hasItem, lineEl, ensureItem } from "./stream.js?v=t48.1";
-import { follow as camFollow, trackerReset, stopGlide } from "./camera.js?v=t48.1";
-import * as E from "./engine.js?v=t48.1";
-import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t48.1";
-import { FollowCore } from "./followcore.js?v=t48.1";
-import { flog } from "./fmlog.js?v=t48.1";
+import { $, bus, rlog } from "./util.js?v=t48.2";
+import { BUILD } from "./config.js?v=t48.2";
+import { player } from "./audio.js?v=t48.2";
+import { getItem, peekItem, nextKey } from "./data.js?v=t48.2";
+import { hasItem, lineEl, ensureItem } from "./stream.js?v=t48.2";
+import { follow as camFollow, trackerReset, stopGlide } from "./camera.js?v=t48.2";
+import * as E from "./engine.js?v=t48.2";
+import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t48.2";
+import { FollowCore } from "./followcore.js?v=t48.2";
+import { flog } from "./fmlog.js?v=t48.2";
 
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 export const fmAvailable = !!SR;
@@ -75,6 +75,7 @@ export function stop(reason) {
   if (core) { core.stop(); core = null; }
   clearPaint(); pos = null; heldPos = null; lastAt = null;
   bus.emit("fm:at", null);
+  if (playSince) { playSince = 0; body.classList.remove("fm-playing"); }
   setPhase("off"); paintBtn();
   E.scheduleViewSave();
   bus.emit("fm", { on: false, phase });
@@ -112,7 +113,7 @@ const FATAL = { "not-allowed": "The microphone is blocked for this site — allo
   "service-not-allowed": "The microphone is blocked for this site — allow it, then tap Follow me again.",
   "audio-capture": "No microphone found — check the device's mic, then tap Follow me again.",
   "language-not-supported": "This browser can't listen in Punjabi — try Chrome." };
-let fails = 0, retryT = 0, live = false, downMs = 0, downSince = 0, heardAt = 0;
+let fails = 0, retryT = 0, live = false, downMs = 0, downSince = 0, heardAt = 0, playMs = 0, playSince = 0;
 const MUTE_MS = 40000;                     // a live mic with no result this long may have gone deaf: restart it
 /* §13.9 now and then the speech service keeps the session open but stops
    sending anything: restart a mic that has been live and silent this long */
@@ -123,12 +124,13 @@ function watchMic() {
     try { r.abort ? r.abort() : r.stop(); } catch {}          // its onend reopens it, no failure counted
   }
 }
-/* the follower's clock: wall time minus the time the mic was down */
-function listenNow() { const n = Date.now(); return n - downMs - (downSince ? n - downSince : 0); }
+/* the follower's clock: wall time minus the time the mic was down and the
+   time the app's own audio played (13.7) */
+function listenNow() { const n = Date.now(); return n - downMs - (downSince ? n - downSince : 0) - playMs - (playSince ? n - playSince : 0); }
 function micDown() { if (!downSince) downSince = Date.now(); live = false; }
 function micUp() { if (downSince) { downMs += Date.now() - downSince; downSince = 0; } live = true; paintBtn(); }
 function startRecog() {
-  fails = 0; downMs = 0; downSince = Date.now();
+  fails = 0; downMs = 0; downSince = Date.now(); playMs = 0; playSince = 0;
   openRecog();
 }
 function openRecog() {
@@ -192,21 +194,28 @@ function feedStable(i, tr, isFinal) {
 function hear(w) {
   if (!core) return;
   const now = Date.now(), pause = lastFeedAt && now - lastFeedAt > 1000;
-  // §13.11 the app's own voice saying a tapped word is not the reader
-  if (now < hushUntil) { flog("word.hushed", { w }); return; }
+  // §13.7, §13.11 the app's own voice (the audio playing, a tapped word) is not the reader
+  if (playSince || now < hushUntil) { flog("word.hushed", { w }); return; }
   if (lastFeedAt && now - lastFeedAt > 1500) core.gap(now - lastFeedAt);      // Cracker's grace for words arriving late (13.3)
   lastFeedAt = now;
   core.heard(w, pause);
 }
 
 /* ---------- the screen ---------- */
-let lastAt = null;
+let lastAt = null, lockAt = null, headOk = false;
 async function show(p) {
   if (!on) return;
   bus.emit("fm:at", p ? { key: p.key, idx: p.li } : null);   // §14.3 History counts the pankti being read
   if (!p) { pos = null; clearPaint(); return; }      // dropped: the screen stays where it is (§13.4)
   const at = p.key + ":" + p.li;
-  if (at !== lastAt || p.arrive) { flog("place", { at, tok: p.tok, said: p.said.length, mode: p.mode, arrive: p.arrive || undefined, hand: handHeld() ? 1 : undefined }); lastAt = at; }
+  if (at !== lastAt || p.arrive) {
+    // §13.6 the head follows once the reader has been followed through a line from where it locked
+    if (p.arrive) { lockAt = at; headOk = false; }
+    else if (at !== lockAt && p.mode !== "diverged") headOk = true;
+    const moved = headOk && p.mode !== "diverged" && E.fmHead(p.key, p.li);
+    flog("place", { at, tok: p.tok, said: p.said.length, mode: p.mode, arrive: p.arrive || undefined, hand: handHeld() ? 1 : undefined, head: moved ? 1 : undefined });
+    lastAt = at;
+  }
   pos = p;
   if (handHeld()) { heldPos = p; return; }
   await place(p);
@@ -287,13 +296,29 @@ function paintBtn() {
   b.setAttribute("aria-label", on ? "Stop Follow me" : "Follow me — listen and follow along as you recite");
   b.title = on ? "Stop Follow me" : "Follow me — recite from your own gutka or screen, the page follows";
   // §13.9 a restart that is taking a while shows; a quick one (most of them) does not
-  const l = b.querySelector(".fm-label"); if (l) l.textContent = on && !live && navigator.onLine === false ? "Offline" : on && !live && fails >= 2 ? "Reconnecting" : phase === "follow" ? "Following" : "Listening";
+  const l = b.querySelector(".fm-label"); if (l) l.textContent = on && playSince ? "Paused" : on && !live && navigator.onLine === false ? "Offline" : on && !live && fails >= 2 ? "Reconnecting" : phase === "follow" ? "Following" : "Listening";
 }
 const btn = $("followBtn");
 if (btn) btn.onclick = () => { on ? stop("close") : start(); };
 
-/* §13.7 audio and the mic never run together: playing the app's audio closes Follow me */
-bus.on("audio:play", () => { if (on) stop("audio"); });
+/* §13.7 the app's audio inside Follow me: every ordinary way to play (Play,
+   a double tap, a triple tap's preview) works as always and Follow me stays
+   on. While the audio plays, what the mic hears is the app's voice, not the
+   reader's, so nothing is followed and the quiet clock stands still; when it
+   pauses, Follow me listens again from the reader's own place. */
+bus.on("audio:play", () => {
+  if (!on || playSince) return;
+  endClip();
+  playSince = Date.now(); body.classList.add("fm-playing"); paintBtn();
+  flog("audio.play", { at: lastAt, audio: player.key });
+});
+bus.on("audio:pause", () => {
+  if (!playSince) return;
+  playMs += Date.now() - playSince; playSince = 0; body.classList.remove("fm-playing");
+  hushUntil = Date.now() + HUSH_AFTER;           // words the service is still sending are the audio's
+  paintBtn();
+  if (on) flog("audio.pause", { at: lastAt, playedMs: playMs });
+});
 bus.on("fm:stop", () => stop("search-mic"));
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && on) stop("hidden"); });
 window.addEventListener("online", () => { if (on) flog("net.online", {}); });
@@ -307,7 +332,7 @@ window.addEventListener("offline", () => { if (on) flog("net.offline", {}); });
    is untouched. While it plays (and a moment after), words the mic hears
    are the app's own voice, not the reader's, so they are not followed. */
 let actx = null, clip = null, tapEl = null, hushUntil = 0;
-const PRE = 0.03, POST = 0.08, HUSH_AFTER = 900;
+const PRE = 0.05, POST = 0.22, HUSH_AFTER = 900;      // a word's timing can end early: a fuller tail
 const decoded = new Map();                 // url → Promise<AudioBuffer | null>; the newest two
 function bufferOf(url) {
   if (decoded.has(url)) { const p = decoded.get(url); decoded.delete(url); decoded.set(url, p); return p; }
@@ -318,6 +343,7 @@ function bufferOf(url) {
   while (decoded.size > 2) decoded.delete(decoded.keys().next().value);
   return p;
 }
+export function stopWord() { endClip(); }
 function endClip() {
   if (clip) { const c = clip; clip = null; try { c.onended = null; c.stop(); } catch {} }
   if (tapEl) { tapEl.classList.remove("fm-tap"); tapEl = null; }
@@ -340,7 +366,7 @@ export async function sayWord(key, li, wi, el) {
   flog("tap", { at: key + ":" + li + "." + wi, word: (line.text || "").split(/\s+/)[wi] || "", t: Math.round(w.start * 100) / 100, dur: Math.round(dur * 100) / 100 });
   let buf = null;
   for (const url of seg.urls || []) { buf = await bufferOf(url); if (buf) break; }
-  if (!on || tapEl !== mine) return;                    // stopped, or another word tapped meanwhile
+  if (!on || tapEl !== mine || !player.paused) { if (tapEl === mine) endClip(); return; }   // stopped, another word tapped, or the audio started meanwhile
   if (!buf) { endClip(); bus.emit("toast", "Couldn't load that word's audio — check your connection."); return; }
   const src = actx.createBufferSource();
   src.buffer = buf; src.connect(actx.destination);

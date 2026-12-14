@@ -3,19 +3,19 @@
    plays sound after a gesture) and measure what really comes out of the
    speaker path on this device. */
 
-import { getItem, angKey, baniKey, textKey, buildFav, nextKey, prevKey, parseKey } from "./data.js?v=t48.1";
-import { WORKS } from "./texts.js?v=t48.1";
-import { FollowCore, FM } from "./followcore.js?v=t48.1";
-import { favRange } from "./engine.js?v=t48.1";
-import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t48.1";
-import { flushPlace, favById, REVIEW, renameFolder, removeFolder, cleanFolder, entryWords, folderOrder } from "./store.js?v=t48.1";
-import { switchLayers } from "./nav.js?v=t48.1";
-import { stream } from "./stream.js?v=t48.1";
-import { nextTap, TAP_GAP, islandShown } from "./util.js?v=t48.1";
-import { FONT_SIZES, BUILD, BANIS, MEANING_BASE, baniById } from "./config.js?v=t48.1";
-import { SOURCES, sourceOf } from "./sources.js?v=t48.1";
-import { HIST, openSession, credit, step, keepable, summary as histSummary, groupOf, angSpans } from "./history.js?v=t48.1";
-import { screenKeptOn, screenLockError, showFloat, hideFloat, floatTexts, STACK_MAX, stackDrop } from "./ui.js?v=t48.1";
+import { getItem, angKey, baniKey, textKey, buildFav, nextKey, prevKey, parseKey } from "./data.js?v=t48.2";
+import { WORKS } from "./texts.js?v=t48.2";
+import { FollowCore, FM } from "./followcore.js?v=t48.2";
+import { favRange } from "./engine.js?v=t48.2";
+import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t48.2";
+import { flushPlace, favById, REVIEW, renameFolder, removeFolder, cleanFolder, entryWords, folderOrder } from "./store.js?v=t48.2";
+import { switchLayers } from "./nav.js?v=t48.2";
+import { stream } from "./stream.js?v=t48.2";
+import { nextTap, TAP_GAP, islandShown } from "./util.js?v=t48.2";
+import { FONT_SIZES, BUILD, BANIS, MEANING_BASE, baniById } from "./config.js?v=t48.2";
+import { SOURCES, sourceOf } from "./sources.js?v=t48.2";
+import { HIST, openSession, credit, step, keepable, summary as histSummary, groupOf, angSpans, isFar, peekStart, peekStep, fromSplit } from "./history.js?v=t48.2";
+import { screenKeptOn, screenLockError, showFloat, hideFloat, floatTexts, STACK_MAX, stackDrop } from "./ui.js?v=t48.2";
 
 export async function runSelfTest() {
   const out = [];
@@ -273,8 +273,41 @@ export async function runSelfTest() {
     assert(!keepable(tiny), "a five-second glance was kept");
     return "audio fills 10 panktis across an Ang, a jump is not filled, Japji 100% and Jaap 30% in one Nitnem";
   });
+  await check("§14.7 one reading stays one session: a misheard place or a look elsewhere is a jump, not a new session", () => {
+    const sizes = { "a:10": 20, "a:11": 18, "a:300": 25, "b:japji": 100 };
+    const size = k => sizes[k] || 0, next = k => k.startsWith("a:") ? "a:" + (parseInt(k.slice(2), 10) + 1) : null, deps = { size, next };
+    const at = (key, idx, ctx = "paath:p") => ({ key, idx, n: size(key), pv: "", ctx });
+    // drive samples the way the page does: a far move or another kind starts a peek
+    const drive = (s, a, g, t) => {
+      if (!s.exc && (g !== s.g || isFar(s, a, deps))) { peekStart(s, a, g, t); credit(s, 2000, "follow", t); if (g === s.g) step(s, a, deps); return null; }
+      credit(s, 2000, "follow", t);
+      if (s.exc) return peekStep(s, a, g, t, deps);
+      step(s, a, deps); return null;
+    };
+    let t = 0; const s = openSession("paath:p", "paath:p", 0, "ਪਾਠ");
+    for (let i = 0; i <= 10; i++) drive(s, at("a:10", i), "paath:p", t += 2000);
+    // misheard: Ang 300 for 20 s, then a Bani for 10 s, then back two panktis on
+    for (let i = 0; i < 10; i++) drive(s, at("a:300", 5 + i), "paath:p", t += 2000);
+    for (let i = 0; i < 5; i++) drive(s, at("b:japji", 40 + i, "bani:japji"), "nitnem", t += 2000);
+    const r = drive(s, at("a:10", 12), "paath:p", t += 2000);
+    for (let i = 13; i < 20; i++) drive(s, at("a:10", i), "paath:p", t += 2000);
+    const sm = histSummary(s);
+    assert(r === "back" && !s.exc, "the return was not seen (" + r + ")");
+    assert(sm.angs.join() === "10" && s.items["a:10"].r.length === 1 && s.items["a:10"].r[0][0] === 0 && s.items["a:10"].r[0][1] === 19, "Ang 300 counted or a gap left: " + JSON.stringify(s.items));
+    assert(s.jl.length === 1 && s.jl[0].back === 1 && s.jl[0].to.key === "a:300" && s.jl[0].from.idx === 10, "the jump was not noted: " + JSON.stringify(s.jl));
+    assert(s.act === 2000 * 34, "time during the jump was not kept (" + s.act + ")");
+    // a real move: another kind for longer than a peek
+    const m = openSession("paath:p", "paath:p", 0, "ਪਾਠ"); t = 0;
+    for (let i = 0; i <= 10; i++) drive(m, at("a:10", i), "paath:p", t += 2000);
+    let sp = null;
+    for (let i = 0; !sp && i < 200; i++) { const x = drive(m, at("b:japji", i, "bani:japji"), "nitnem", t += 2000); if (x && x.split) sp = x.split; }
+    assert(sp && sp.g === "nitnem" && m.act === 2000 * 11 && m.jl.length === 0, "the move to Japji did not end the Paath session where it began");
+    const n = fromSplit(sp, sp.ctx, "", deps);
+    assert(n.start === sp.t0 && n.act > HIST.PEEK_MS && histSummary(n).banis[0].read > 50, "the Japji session did not start at the move");
+    return "Ang 300 and Japji were peeks: one session, Ang 10 read 0–19, one jump noted; a 3-minute stay became its own session";
+  });
   await check("§7.14 Search by meaning: its index, tokenizer and pankti places", async () => {
-    const { makeTokenizer } = await import("./meaningmodel.js?v=t48.1");
+    const { makeTokenizer } = await import("./meaningmodel.js?v=t48.2");
     const get = (f, how) => fetch(MEANING_BASE + f, { cache: "no-cache" }).then(r => { assert(r.ok, f + " HTTP " + r.status); return r[how](); });
     const ix = await get("index.json", "json");
     assert(ix.vectors.rows >= ix.docs.n && ix.vectors.dim > 0 && ix.model.bytes > 1e6, "index sizes");
@@ -288,7 +321,7 @@ export async function runSelfTest() {
       const it = await getItem(k); assert(li >= 0 && li < it.lines.length, k + " has no line " + li);
     }
     let q = "";
-    const m = await import("./meaning.js?v=t48.1");
+    const m = await import("./meaning.js?v=t48.2");
     if (m.meaningAgreed()) {     // downloaded on this device: one real query (no new download)
       await m.loadMeaning();
       const res = await m.searchMeaning("air is the guru, water the father and the earth the great mother");
@@ -298,7 +331,7 @@ export async function runSelfTest() {
     return ix.docs.n + " panktis, " + Math.round((ix.model.bytes + ix.vectors.bytes) / 1e6) + " MB" + q;
   });
   await check("§12.7 a download is the clip cut from its mp3", async () => {
-    const { buildAudio } = await import("./download.js?v=t48.1");
+    const { buildAudio } = await import("./download.js?v=t48.2");
     const it = await getItem(angKey(225));
     const a = it.lines[3].start, b = it.lines[4].start;
     const s = it.segs[0], clip = { urls: s.urls, start: 0, dur: b - a, from: (s.from || 0) + a - s.start };

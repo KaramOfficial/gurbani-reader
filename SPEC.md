@@ -320,7 +320,8 @@ its own place), `paath:<id>` (each Sehaj Paath, Angs only). Exactly one is
 active.
 
 5.2 **The head** is a context's last focus pankti `{mode, item, idx, start,
-t, ts, pv}`. Only these move it: playback following the audio, a seek, a
+t, ts, pv}`. Only these move it: playback following the audio, Follow me
+following the reader (13.6), a seek, a
 double-tap, a deliberate landing, assign-to-Paath, Undo/Redo, sync. **Hand
 scrolling never moves it.** Play resumes at the head.
 
@@ -430,7 +431,7 @@ button on it is listed here, with when it is present:
 | Back (‹ and the place's name) | there is a place to go back to (7.13) |
 | Undo jump | there is a jump to undo, and Recenter is or the reader is walking the jumps (5.5); never while Follow me is on |
 | Sehaj Paath (book) | always; opens the Paath switcher |
-| **Recenter** | the head is out of the band (6.4); never while Follow me is on |
+| **Recenter** | the head is out of the band (6.4); while Follow me is on, the head is the line it last heard (13.6) |
 | Save (bookmark) | outside a folder |
 | Loop | inside a folder (Review too), once its audio has started (12.6) |
 | Follow me (mic) | the browser can listen (13.1); while on it is the Listening pill with ✕ |
@@ -908,8 +909,11 @@ present wherever the browser can listen (Speech Recognition); elsewhere it
 stays folded. A tap starts Follow me: the button opens into a pill, a dot
 and "Listening" while it looks for the place, "Following" (the dot steady)
 once it has it, and a ✕. One tap anywhere on the pill stops it. While Follow
-me is on the island stays on screen (behind sheets only), and Recenter,
-Undo and Redo fold, because Follow me places the page itself.
+me is on the island stays on screen (behind sheets only), and Undo and
+Redo fold, because Follow me places the page itself. Recenter stays as
+always: it shows once the reader's hand has taken the page away from the
+line Follow me last heard, and brings it back there (13.6). While the app's
+audio plays inside Follow me (13.7) the pill reads "Paused".
 
 13.2 **Finding the place (SEARCH).** Every heard word goes into a short
 rolling buffer. Every 2 new words (sooner after a pause), the last 10 (at
@@ -957,12 +961,27 @@ the row up. A place in the next item grows the stream (3.1); a place
 anywhere else arrives like a search hit (7.6), as a jump Undo can walk back
 after Follow me stops. The reader's hand holds the camera while a finger is
 on the page or it is moving; once still for 1.2 s it follows the voice
-again. The screen's place is saved as a view (5.4); Follow me never moves
-the head or any Sehaj Paath.
+again (when there is a newer place to go to). The screen's place is saved
+as a view (5.4). **The active line follows the voice** (from t48.2): once
+Follow me has followed the reader through one pankti past where it locked,
+the head (5.2) moves to each pankti it hears next, as it does when playback
+follows the audio, in the context being read (a Sehaj Paath's place moves
+too). Not at the lock itself, and not while the tracker has lost the thread
+(diverged), so one misheard search does not move a Paath's place. So
+Recenter, Play and the place after Follow me stops are all the line last
+heard, never where the Follow me reading began.
 
-13.7 **One sound at a time.** Starting Follow me pauses the app's audio;
-playing audio stops Follow me (a tapped word, 13.11, is not playing the
-audio); so does the mic in Search, and leaving the app. A blocked or missing microphone stops it with a notice saying which;
+13.7 **One sound at a time, every gesture as always** (from t48.2).
+Starting Follow me pauses the app's audio. While it is on, every ordinary
+way to play works exactly as outside it (Play and Pause, the double tap that
+sets the active line and plays from there, the triple tap's preview, the
+marking tap, 12.9) and **Follow me stays on**: while the audio plays the mic
+keeps running, but what it hears is the app's voice, so nothing is followed,
+the 20 s quiet (13.4) does not count down, the audio's own highlight shows
+and the pill reads "Paused". When the audio pauses (and 0.9 s after, for
+words still arriving), Follow me listens again from the reader's place, its
+window kept, so reading on from where the audio stopped is followed within a
+few words. The mic in Search stops Follow me, and so does leaving the app. A blocked or missing microphone stops it with a notice saying which;
 a dropped speech service does not (13.9).
 
 13.8 **Vendor rule.** `vendor/cracker-aligner.js` is the Cracker prototype's
@@ -999,8 +1018,10 @@ window, refill, mode change, **behind** (8 words without progress, and every
 8 words without new ground), **lost** (13.4, with the words searched again),
 drop (idle or lost), late-word grace, far arrival, the hand holding and
 freeing the camera, each place shown; the mic's starts, ends, errors,
-retries, mute restarts, offline and online; tapped words (13.11) and words
-not followed while one played; and History's sessions opening and closing
+retries, mute restarts, offline and online; tapped words (13.11), the app's
+audio playing and pausing inside Follow me (13.7) and words not followed
+meanwhile; each move of the head (13.6); and History's peeks, returns
+and moves (14.7) and its sessions opening and closing
 (kept or not, with reading time, Follow me time and panktis) or a sample it
 could not place (14.3). It is kept on this device only (`fm-log-v1`, the
 newest 4000 entries), never synced or sent; each entry also goes to the
@@ -1010,16 +1031,18 @@ line per entry with its time, to paste or share) and **Clear** (with Undo).
 This is not the general log viewer removed in 10.
 
 13.11 **Hear one word while following** (from t48.1). While Follow me is on,
-a tap on a word plays that word alone from the app's recitation: its own
-timing, from 30 ms before to 80 ms after, at normal speed, the word lit while
-it plays. It plays through a separate Web Audio voice, not the app's player,
-so Follow me stays on and the place, the highlight, the screen and the
-audio's head do not move; a quick second tap plays it again, and tapping
-another word cuts the first short. Words the mic hears while it plays and
-for 0.9 s after are the app's voice, not the reader's, and are not followed.
-Other taps while Follow me is on only show or hide the bars: no tap starts
-the audio, so a double or triple tap can't close Follow me by accident. A
-text with no audio says so. The first tap in an Ang loads and decodes that
+a single tap on a word plays that word alone from the app's recitation: its
+own timing, from 50 ms before to 220 ms after (a word's timing can end a
+little early), at normal speed, the word lit while it plays; the app's audio
+pauses if it was playing. It plays through a separate Web Audio voice, not
+the app's player, so the place, the highlight, the screen and the head do
+not move; tapping another word cuts the first short. A second tap within the
+double-tap window (7.2) cuts the word and is the ordinary double tap (13.7):
+play from here, the active line set, Follow me still on; a third is the
+ordinary preview. A single tap that is not on a word shows or hides the bars,
+as always. Words the mic hears while a word plays and for 0.9 s after are
+the app's voice, not the reader's, and are not followed. A text with no
+audio says so. The first tap in an Ang loads and decodes that
 Ang's mp3 (the newest two are kept), so it can take a moment.
 
 ---
@@ -1040,8 +1063,8 @@ Sahib is one session with a share of each Bani. Moving to another kind ends
 the session and starts the next.
 
 14.2 **Start, end, kept.** A session starts at the first moment of reading
-(14.4) in its kind and ends when another kind starts, or when nothing has
-been read for 10 minutes; a pause shorter than that continues the same
+(14.4) in its kind and ends when another kind of reading has gone on for
+longer than a peek (14.7), or when nothing has been read for 10 minutes; a pause shorter than that continues the same
 session (a phone call in the middle of Sukhmani Sahib stays one session). It
 records its start, its end (the last moment read), the **reading time**
 (idle time left out, so it can be shorter than end − start), the time spent
@@ -1091,13 +1114,34 @@ under way first, marked Now and kept current while the screen is open. A
 card shows the kind and name (the Paath's name, ਨਿਤਨੇਮ, Default reading, the
 folder), the start time, icons for the ways it was read (a session with at
 least 15 s of Follow me also says **Read with Follow me**), and the reading
-time. A Sehaj Paath or free reading card shows the Angs (ਅੰਗ ੧੦ – ੧੨), how many
+time; a session with jumps (14.7) adds a line under it ("↷ 2 jumps, came
+back each time"). A Sehaj Paath or free reading card shows the Angs (ਅੰਗ ੧੦ – ੧੨), how many
 Angs and panktis, and a thin bar placing them in the whole Granth (1–1430); a
 Nitnem card shows each Bani read with its share, or ✓ when complete; a folder
 card shows its panktis. Tapping a card opens it: the pankti it started at and
-the one it stopped at (place and text), the time each way, start – end, and
+the one it stopped at (place and text), the time each way, its jumps (14.7:
+each with its time, from → to, and "came back after 40 s" or "read on from
+there"), start – end, and
 **Open where you stopped**, which opens that pankti like a search hit (7.6,
 never moving a Paath's head; a folder opens the folder), and **Remove**
 (with Undo, 7.5b). At the bottom, **Clear history** (with Undo) and a line
 saying it is kept on this device only. Empty, the screen says what will
 gather there.
+
+14.7 **One reading, however it wandered** (from t48.2). A move further than a
+reading pace allows (14.3: not a step of up to 3 panktis back, not within the
+budget), or to another kind of reading, starts a **peek**, not a new session.
+The session as it was is kept aside. If within **3 minutes** the reading comes
+back to where it left, from 3 panktis before it to 40 after (reading on a
+little meanwhile is fine, across into the next Ang or Bani too), the peek was
+a look elsewhere, a misheard place that Follow me corrected, or a stop and a
+restart: the session is restored to how it was, what the peek went through is
+not counted as read, the panktis from where it left to where it came back are
+(if the time allows, 14.3), the time all along stays reading time, and the
+jump is noted (when, from, to, "came back"). If it stays away longer it was a
+real move: within the same kind it is a jump that read on from there (noted
+"read on from there", and what it read counts); to another kind, the session
+ends where the peek began and the next starts there, with the time and the
+panktis read since. A reading that ends while a peek is open settles it the
+same way. A session notes up to 30 jumps. Every peek, return and move goes in
+the Follow me log (13.10).

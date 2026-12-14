@@ -13,18 +13,18 @@
       (spoken line still on screen) glides back, a real departure waits
       for Recenter (§6.3). */
 
-import { player } from "./audio.js?v=t48.1";
-import { getItem, peekItem, lineAt, wordAt, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t48.1";
-import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t48.1";
-import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t48.1";
+import { player } from "./audio.js?v=t48.2";
+import { getItem, peekItem, lineAt, wordAt, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t48.2";
+import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t48.2";
+import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t48.2";
 import {
   settings, activeCtx, setActiveCtx, getHead, setHead, headKey, ctxForItem, lastAngCtx,
   getView, setView, clearView, validCtxId, paathById, favById, addFav,
   folderLoops, REVIEW, reviewEntryOf, entryWords, markWord,
-} from "./store.js?v=t48.1";
-import { bus, rlog, cleanText, previewText } from "./util.js?v=t48.1";
-import { baniById, BANI_CHAIN } from "./config.js?v=t48.1";
-import { noteCtxSwitch, setCtxBack } from "./nav.js?v=t48.1";
+} from "./store.js?v=t48.2";
+import { bus, rlog, cleanText, previewText } from "./util.js?v=t48.2";
+import { baniById, BANI_CHAIN } from "./config.js?v=t48.2";
+import { noteCtxSwitch, setCtxBack } from "./nav.js?v=t48.2";
 
 export const app = {
   manualHold: false,
@@ -491,6 +491,20 @@ export function evaluate() {
   bus.emit("recenter", { show, dir: rendered ? dir : 0, hasHead: !!ref });
 }
 
+/* §13.6 Follow me's place is the reader's place: once it has followed the
+   reader through a line, the head moves to the line it last heard, as it
+   does when playback follows the audio, so Recenter and Play go there */
+export function fmHead(key, idx) {
+  const item = peekItem(key); if (!item || !item.lines[idx]) return false;
+  const ctx = ctxOfKey(key);
+  if (ctx !== activeCtx()) return false;
+  const h = getHead(ctx);
+  if (h && headKey(h) === key && h.idx === idx) return false;
+  setHead(ctx, headFromLine(key, idx, item));
+  evaluateSoon();
+  return true;
+}
+
 export async function recenter() {
   const h = getHead(); if (!h) return;
   const key = headKey(h);
@@ -500,10 +514,11 @@ export async function recenter() {
   clearView(activeCtx());
   if (lineEl(key, h.idx)) {
     trackerReset();
-    placeLine(key, h.idx, { smooth: true, done: () => { if (player.paused) setMark(key, h.idx); evaluate(); } });
+    const fm = document.body.classList.contains("fm-on");            // Follow me paints its own line (§13.5)
+    placeLine(key, h.idx, { smooth: true, done: () => { if (player.paused && !fm) setMark(key, h.idx); evaluate(); } });
     if (player.paused) { const it = peekItem(key); it && parkAudio(key, h.idx, it); }
   } else {
-    await land(key, h.idx, { mark: player.paused });
+    await land(key, h.idx, { mark: player.paused && !document.body.classList.contains("fm-on") });
     trackerReset();
   }
   evaluate();

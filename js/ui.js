@@ -1,17 +1,17 @@
 /* Chrome: bars, taps, quick cluster, Ang unit, player controls, island,
    appearance, font size, media session, wake lock, resize settle. */
 
-import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t48.1";
-import { player } from "./audio.js?v=t48.1";
-import { workById } from "./texts.js?v=t48.1";
-import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey, textTitle } from "./data.js?v=t48.1";
-import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact, textMode } from "./stream.js?v=t48.1";
-import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t48.1";
-import { settings, setSetting, GUR_FONTS, GUR_ASCII, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW, markWord } from "./store.js?v=t48.1";
-import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t48.1";
-import * as E from "./engine.js?v=t48.1";
-import { backTarget, back } from "./nav.js?v=t48.1";
-import { fmAvailable, fmOn, sayWord } from "./followme.js?v=t48.1";
+import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t48.2";
+import { player } from "./audio.js?v=t48.2";
+import { workById } from "./texts.js?v=t48.2";
+import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey, textTitle } from "./data.js?v=t48.2";
+import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact, textMode } from "./stream.js?v=t48.2";
+import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t48.2";
+import { settings, setSetting, GUR_FONTS, GUR_ASCII, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW, markWord } from "./store.js?v=t48.2";
+import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t48.2";
+import * as E from "./engine.js?v=t48.2";
+import { backTarget, back } from "./nav.js?v=t48.2";
+import { fmAvailable, fmOn, sayWord, stopWord } from "./followme.js?v=t48.2";
 
 const body = document.body;
 const UI_SEL = ".bar, #island, #cluster, #sheet, #popup, #angUnit, #float, #toast, #scrim, .stream-status, #selftest, .fav-tools, .fav-acts, .fav-fold, .fav-pv, .rv-sort";
@@ -212,7 +212,7 @@ const outs = () => {
   return [
     ["backBtn", !backTarget()],                            // §7.13 somewhere to go back to
     ["undoBtn", fm.on || !((rec.show || walking()) && E.canUndo())],
-    ["recenterBtn", !rec.show || fm.on],                    // §13.6 Follow me places the page itself
+    ["recenterBtn", !rec.show],                             // §13.6 in Follow me too: back to the line it last heard
     ["assignBtn", !!fid],                                   // a folder needs no saving…
     ["loopBtn", !(fid && loopFor === fid && player.key === "f:" + fid)],   // …its audio loops instead (§12.6)
     ["followBtn", !fmAvailable],                            // §13.1 only where the browser can listen
@@ -306,13 +306,13 @@ document.addEventListener("click", e => {
     tap = nextTap(tap, { key, idx, wi, x: e.clientX, y: e.clientY }, now);
     E.clearMark();
     if (tap.n >= 2) { try { getSelection().removeAllRanges(); } catch {} }
-    /* §13.11 while Follow me is on, a tap on a word plays that word alone
-       (every tap, so a quick second tap replays it); other taps only show
-       or hide the bars, so nothing starts the audio and closes Follow me */
+    /* §13.11 while Follow me is on, a single tap on a word plays that word
+       alone; a second tap within the double-tap window cuts it and is the
+       ordinary double tap (play from here, the active line set), and every
+       other gesture is the ordinary one: none of them stops Follow me */
     if (fmOn()) {
-      if (wEl && wEl.dataset.w != null) { lite(wEl); sayWord(key, idx, wi, wEl); return; }
-      if (tap.n === 1) toggleChrome();
-      return;
+      if (tap.n === 1 && wEl && wEl.dataset.w != null) { byHand = player.paused || !settings.autoScroll; lite(wEl); if (!player.paused) player.pause(); sayWord(key, idx, wi, wEl); return; }
+      stopWord();
     }
     if (tap.n === 1) { byHand = player.paused || !settings.autoScroll; lite(wEl || lineE); toggleChrome(); return; }
     if (tap.n === 2) { lite(null); paintTap(tap.key, tap.idx, tap.wi); E.playFrom(tap.key, tap.idx, tap.wi); immerse(); if (byHand) toReview(tap.key, tap.idx, tap.wi); return; }
@@ -331,7 +331,7 @@ async function toReview(key, idx, wi) {
   const r = await E.addReview(key, idx, wi).catch(() => null);
   if (!r) return;
   const card = lineEl(key, idx); if (card) { card.classList.remove("marked"); void card.offsetWidth; card.classList.add("marked"); setTimeout(() => card.classList.remove("marked"), 1200); }
-  const peek = () => import("./sheets.js?v=t48.1").then(m => m.openFolderPeek(REVIEW, r.e.id));
+  const peek = () => import("./sheets.js?v=t48.2").then(m => m.openFolderPeek(REVIEW, r.e.id));
   /* §12.9 marking it again is the way back once Undo has gone: the notice
      offers Remove (itself undoable); its text opens the peek */
   if (r.word != null) {
@@ -696,7 +696,7 @@ document.addEventListener("click", e => {
   const fid = cardFolder(b); if (!fid) return;
   const card = b.closest(".fav-card");
   const ui = { progress: t => showFloat(t, [], 0, "download"), done: t => showFloat(t, [], 3500, "download"), fail: t => { hideFloat("download"); toast(t, 4500); } };
-  import("./download.js?v=t48.1").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
+  import("./download.js?v=t48.2").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
 });
 /* the grip lifts its card; the others slide aside as it passes their middle;
    cards are measured once at the lift, so every move is transforms only */
