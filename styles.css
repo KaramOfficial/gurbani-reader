@@ -640,6 +640,8 @@
   .line.fm-line{background:var(--line-hl)}
   .fm-said{opacity:.42;transition:opacity .3s}
   .w.fm-next{background:var(--accent-soft);box-shadow:0 0 0 3px var(--accent-soft)}
+  /* §13.11 the word tapped to hear, while it plays (the said-word fade lifts for it) */
+  .w.fm-tap{opacity:1;background:var(--accent-soft);color:var(--accent-strong);box-shadow:0 0 0 3px var(--accent-soft)}
 
 
   .end-nav{
@@ -1313,6 +1315,7 @@ body.audio-loading #playBtn svg,body.audio-loading #cPlay svg{animation:gr-breat
 .hc-now::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--accent);animation:gr-breathe 1.6s ease-in-out infinite}
 .hc-mis{display:inline-flex;gap:3px}
 .hc-mi svg{width:13px;height:13px;display:block}
+.hc-mtag{color:var(--accent-strong);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hc-dur{flex:none;font-size:17px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
 .hc-body{margin:9px 0 0 44px}
 .hc-span{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px}

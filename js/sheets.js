@@ -1,21 +1,22 @@
 /* Surfaces (§7.3–7.6): Menu / Library / Search sheet, Go-to-Ang + Paath popups. */
 
-import { $, bus, esc, paNum, latinNum, rlog, cleanText } from "./util.js?v=t48";
-import { BANIS, ANG_MAX, ANG_MIN, BUILD } from "./config.js?v=t48";
-import { angKey, baniKey, textKey, textTitle, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t48";
-import { WORKS, SGGS_BANIS, workById } from "./texts.js?v=t48";
-import { player, usesMse } from "./audio.js?v=t48";
+import { $, bus, esc, paNum, latinNum, rlog, cleanText } from "./util.js?v=t48.1";
+import { BANIS, ANG_MAX, ANG_MIN, BUILD } from "./config.js?v=t48.1";
+import { angKey, baniKey, textKey, textTitle, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t48.1";
+import { WORKS, SGGS_BANIS, workById } from "./texts.js?v=t48.1";
+import { player, usesMse } from "./audio.js?v=t48.1";
 import {
   settings, setSetting, getPaaths, addPaath, renamePaath, activeCtx, getHead, headKey, lastFreeCtx, paathById,
-  getFavs, favById, addFolder, renameFolder, removeFolder, restoreFolder, removeFav, restoreFav, isReview, REVIEW, GUR_FONTS, entryWords } from "./store.js?v=t48";
-import * as E from "./engine.js?v=t48";
-import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t48";
-import { openSearchPanel, closeSearchPanel } from "./search.js?v=t48";
-import { installKind, promptInstall } from "./install.js?v=t48";
-import { SOURCES, DEFAULT_SOURCE, sourceOf, sourceName, sourceLine, sourceBadge } from "./sources.js?v=t48";
-import { openSurface, closeSurface } from "./nav.js?v=t48";
-import { renderHistory, fmtDur } from "./historyview.js?v=t48";
-import { sessions as histSessions, todayMs } from "./history.js?v=t48";
+  getFavs, favById, addFolder, renameFolder, removeFolder, restoreFolder, removeFav, restoreFav, isReview, REVIEW, GUR_FONTS, entryWords } from "./store.js?v=t48.1";
+import * as E from "./engine.js?v=t48.1";
+import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t48.1";
+import { openSearchPanel, closeSearchPanel } from "./search.js?v=t48.1";
+import { installKind, promptInstall } from "./install.js?v=t48.1";
+import { SOURCES, DEFAULT_SOURCE, sourceOf, sourceName, sourceLine, sourceBadge } from "./sources.js?v=t48.1";
+import { openSurface, closeSurface } from "./nav.js?v=t48.1";
+import { renderHistory, fmtDur } from "./historyview.js?v=t48.1";
+import { sessions as histSessions, todayMs } from "./history.js?v=t48.1";
+import { fmLogText, fmLogSize, clearFmLog, restoreFmLog } from "./fmlog.js?v=t48.1";
 
 const body = document.body;
 
@@ -154,6 +155,23 @@ function renderMenu(b) {
   b.appendChild(navrow(LIB_ICO, "Library", "Sri Guru Granth Sahib Ji · Nitnem · Dasam Granth and more", () => { panel = "library"; renderSheet(); }));
 
   const src = sourceRow(); if (src) b.appendChild(src);
+
+  // §13.10 the Follow me log: copy it as text to share, or clear it
+  if (fmLogSize()) {
+    const lg = h("span", { style: "display:flex;gap:4px" });
+    lg.appendChild(h("button", { class: "fbtn", on: { click: async () => {
+      const txt = fmLogText();
+      let ok = false;
+      try { await navigator.clipboard.writeText(txt); ok = true; } catch {}
+      if (!ok && navigator.share) { try { await navigator.share({ title: "Follow me log", text: txt }); ok = true; } catch {} }
+      toast(ok ? "Follow me log copied — " + fmLogSize() + " entries." : "Couldn't copy the log on this device.");
+    } } }, "Copy"));
+    lg.appendChild(h("button", { class: "fbtn", on: { click: () => {
+      const old = clearFmLog(); renderSheet();
+      showFloat("Follow me log cleared", [["Undo", () => { restoreFmLog(old); if (panel === "menu") renderSheet(); }]], 7000);
+    } } }, "Clear"));
+    b.appendChild(row("Follow me log", lg, fmLogSize() + " entries · kept on this device only"));
+  }
 
   // §11.1 which build is running, and the audio path this device uses (§4.1, §4.4)
   b.appendChild(row("Version", h("span", { class: "menu-version" }, esc(BUILD)), "Audio: " + (usesMse() ? "Media Source (mp3)" : "decoded PCM")));

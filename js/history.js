@@ -13,12 +13,13 @@
 
    Kept on this device only (14.5, 8.1): never synced. */
 
-import { bus, ls, rlog, previewText } from "./util.js?v=t48";
-import { player } from "./audio.js?v=t48";
-import { peekItem, lineAt, nextKey } from "./data.js?v=t48";
-import { lineAtY, stream } from "./stream.js?v=t48";
-import { zone } from "./camera.js?v=t48";
-import { activeCtx, ctxForItem, paathById, favById, isReview } from "./store.js?v=t48";
+import { bus, ls, rlog, previewText } from "./util.js?v=t48.1";
+import { player } from "./audio.js?v=t48.1";
+import { peekItem, lineAt, nextKey } from "./data.js?v=t48.1";
+import { lineAtY, stream } from "./stream.js?v=t48.1";
+import { zone } from "./camera.js?v=t48.1";
+import { activeCtx, ctxForItem, paathById, favById, isReview } from "./store.js?v=t48.1";
+import { flog } from "./fmlog.js?v=t48.1";
 
 /* ---------- the rules (§14.2, §14.3, §14.4) ---------- */
 export const HIST = {
@@ -146,7 +147,10 @@ export function closeCurrent() {
   if (!cur) return;
   commitHand(true);
   const s = cur; cur = null;
-  if (keepable(s)) { rec.list.unshift(sealed(s)); if (rec.list.length > HIST.KEEP) rec.list.length = HIST.KEEP; rlog("info", "history.close", { g: s.g, act: Math.round(s.act / 1000) }); }
+  const kept = keepable(s);
+  if (kept) { rec.list.unshift(sealed(s)); if (rec.list.length > HIST.KEEP) rec.list.length = HIST.KEEP; }
+  // §13.10 History's decisions go in the Follow me log too, so a reading that went missing can be traced
+  flog("history.close", { kind: s.g, kept: kept ? 1 : 0, readS: Math.round(s.act / 1000), followS: Math.round((s.how.follow || 0) / 1000), lines: Object.values(s.items).reduce((a, it) => a + rangeCount(it.r), 0) });
   persist(); bus.emit("history");
 }
 /* the sessions, newest first; the one under way (if any) first, marked live */
@@ -181,13 +185,14 @@ export function restoreHistory(u) {
 
 /* ---------- the page side: what is being read now ---------- */
 const OFF = new URLSearchParams(location.search).has("selftest");   // the self-check's readings are not history
-let lastInput = 0, lastTick = 0, fmIsOn = false, pend = 0;
+let lastInput = 0, lastTick = 0, fmIsOn = false, pend = 0, fmAt = null;
 const input = () => { if (OFF) return; commitHand(false); lastInput = Date.now(); };
 ["pointerdown", "keydown", "wheel", "touchstart"].forEach(ev => window.addEventListener(ev, input, { passive: true, capture: true }));
 // the page's own glides (following the audio or the voice) are not the reader's hand
 window.addEventListener("scroll", () => { if (player.paused && !fmIsOn && Date.now() - lastInput > 500) input(); }, { passive: true });
 ["landed", "ctx:entered", "arrive"].forEach(ev => bus.on(ev, input));     // a deliberate arrival is a start of reading
-bus.on("fm", f => { fmIsOn = !!(f && f.on); tick(); });
+bus.on("fm", f => { fmIsOn = !!(f && f.on); if (!fmIsOn) fmAt = null; tick(); });
+bus.on("fm:at", a => { fmAt = a || null; });      // §14.3 the pankti Follow me has the reader on
 ["audio:play", "audio:pause", "ctx"].forEach(ev => bus.on(ev, () => tick()));
 
 /* §14.4 reading by hand counts between touches: the time since the last
@@ -220,8 +225,9 @@ function readingLine(mode) {
     const key = player.key, it = key && peekItem(key); if (!it) return null;
     return { ...lineInfo(key, Math.max(0, lineAt(it, player.currentTime))), ctx: ctxForItem(key, activeCtx()) };
   }
-  if (!stream.sections.length) return null;
-  const at = lineAtY(zone().top + 2); if (!at) return null;
+  // §14.3 while Follow me has the reader's place, that pankti is what is being read, wherever the screen is
+  const at = mode === "follow" && fmAt ? fmAt : stream.sections.length ? lineAtY(zone().top + 2) : null;
+  if (!at) return null;
   const ctx = at.key.startsWith("b:") ? "bani:" + at.key.slice(2) : at.key.startsWith("f:") ? "fav:" + at.key.slice(2) : ctxForItem(at.key, activeCtx());
   return { ...lineInfo(at.key, at.idx), ctx };
 }
@@ -241,16 +247,18 @@ function tick() {
   else active = !hidden && !covered && now - lastInput <= HIST.IDLE_MS;
   if (mode !== "hand" || !active) commitHand(!active);
   if (!active) { if (cur && now - cur.end > HIST.GAP_MS) closeCurrent(); return; }
-  const at = readingLine(mode); if (!at) return;
-  const g = groupOf(at.ctx); if (!g) return;
+  const at = readingLine(mode); if (!at) { if (mode === "follow") noteSkip("no reading line"); return; }
+  const g = groupOf(at.ctx); if (!g) { if (mode === "follow") noteSkip("no kind for " + at.ctx); return; }
   // §14.2 a new kind of reading, or a long pause, starts a new session
   if (cur && (cur.g !== g || now - cur.end > HIST.GAP_MS)) closeCurrent();
-  if (!cur) { cur = openSession(g, at.ctx, now, nameOf(g)); bus.emit("history"); }
+  if (!cur) { cur = openSession(g, at.ctx, now, nameOf(g)); bus.emit("history"); flog("history.open", { kind: g, how: mode, at: at.key + ":" + at.idx }); }
   if (mode === "hand") { pend += dt; cur.bud = Math.min(HIST.BUDGET_MAX, cur.bud + dt / 1000 / HIST.PACE.hand); }
   else credit(cur, dt, mode, now);
   step(cur, at, { size, next: nextKey });
   saveSoon();
 }
+let skipNoted = "";
+function noteSkip(why) { if (why !== skipNoted) { skipNoted = why; flog("history.skip", { why }); } }
 if (!OFF) setInterval(tick, HIST.TICK_MS);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") { tick(); commitHand(false); persist(); } else lastTick = Date.now(); });
 window.addEventListener("pagehide", () => { commitHand(false); persist(); });

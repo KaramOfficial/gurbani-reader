@@ -3,14 +3,14 @@
    long and how; tapped, it opens to where it started and stopped, with the
    way back there and Remove. */
 
-import { esc, paNum, cleanText } from "./util.js?v=t48";
-import { BANIS, ANG_MAX, baniById } from "./config.js?v=t48";
-import { peekItem, getItem, itemPlace } from "./data.js?v=t48";
-import { paathById, favById, isReview } from "./store.js?v=t48";
-import { workById } from "./texts.js?v=t48";
-import * as E from "./engine.js?v=t48";
-import { showFloat } from "./ui.js?v=t48";
-import { sessions, summary, angSpans, kindOf, removeSession, restoreSession, clearHistory, restoreHistory } from "./history.js?v=t48";
+import { esc, paNum, cleanText } from "./util.js?v=t48.1";
+import { BANIS, ANG_MAX, baniById } from "./config.js?v=t48.1";
+import { peekItem, getItem, itemPlace } from "./data.js?v=t48.1";
+import { paathById, favById, isReview } from "./store.js?v=t48.1";
+import { workById } from "./texts.js?v=t48.1";
+import * as E from "./engine.js?v=t48.1";
+import { showFloat } from "./ui.js?v=t48.1";
+import { sessions, summary, angSpans, kindOf, removeSession, restoreSession, clearHistory, restoreHistory } from "./history.js?v=t48.1";
 
 let openId = null;          // the card that is open, kept across re-renders
 
@@ -165,7 +165,7 @@ function card(s, done, rerender) {
   const ic = hows(s).map(x => `<span class="hc-mi" title="${esc(HOW[x])}">${ICO[x]}</span>`).join("");
   c.appendChild(h("div", { class: "hc-top" },
     `<span class="hc-ico">${t.ico}</span><span class="hc-title"><span class="hc-name${t.latin ? " latin" : ""}">${esc(t.name)}</span>` +
-    `<span class="hc-sub">${s.live ? '<b class="hc-now">Now</b>' : ""}${esc(clock(s.start))}<span class="hc-mis">${ic}</span></span></span>` +
+    `<span class="hc-sub">${s.live ? '<b class="hc-now">Now</b>' : ""}${esc(clock(s.start))}<span class="hc-mis">${ic}</span>${s.how && s.how.follow >= 15e3 ? '<span class="hc-mtag">Read with Follow me</span>' : ""}</span></span>` +
     `<span class="hc-dur">${durHTML(s.act)}</span>`));
   c.appendChild(bodyOf(s, sm));
   if (open) c.appendChild(moreOf(s, sm, done, rerender));

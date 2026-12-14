@@ -48,6 +48,7 @@ export class FollowCore {
              now(), onPos(pos|null), onPhase(phase) } */
   constructor(deps) {
     this.d = deps;
+    this.log = deps.log || (() => {});       // §13.10 the detailed log (the page passes flog)
     this.phase = "off";
     this.reset();
   }
@@ -57,21 +58,27 @@ export class FollowCore {
     this.tracker = null; this.win = null; this.maxIdx = -1; this.lastIdx = -1;
     this.sinceProgress = 0; this.lastProgressAt = 0; this.refilling = false; this.fresh = 0;
   }
-  setPhase(p) { if (this.phase !== p) { this.phase = p; this.d.onPhase && this.d.onPhase(p); } }
+  setPhase(p) { if (this.phase !== p) { this.log("phase", { from: this.phase, to: p }); this.phase = p; this.d.onPhase && this.d.onPhase(p); } }
+  /* where the window's word i is, for the log: "a:12:4.2" = Ang 12, pankti 4, word 2 */
+  at(i) { const W = this.win && this.win.words; if (!W || !W.length) return null; const w = W[Math.max(0, Math.min(i, W.length - 1))]; return w.key + ":" + w.li + "." + w.tok; }
   start() { this.reset(); this.setPhase("search"); }
   stop() { this.reset(); this.setPhase("off"); this.d.onPos && this.d.onPos(null); }
   /* back to listening: forget the window, keep the screen where it is */
-  drop() { this.reset(); this.setPhase("search"); this.d.onPos && this.d.onPos(null); }
+  drop(why = "drop") {
+    if (this.phase === "follow") this.log("drop", { why, at: this.at(this.lastIdx), furthest: this.at(this.maxIdx), quietMs: this.d.now() - this.lastProgressAt });
+    this.reset(); this.setPhase("search"); this.d.onPos && this.d.onPos(null);
+  }
   /* lost while the reader keeps reading: like drop, but the newest words
      stay and search at once, so the place is found again within a line */
   relost() {
     const keep = this.buf.slice(-FM.KEEP);
-    this.drop();
+    this.log("lost", { words: this.fresh, at: this.at(this.lastIdx), furthest: this.at(this.maxIdx), mode: this.tracker && this.tracker.snapshot().mode, searchWith: keep.join(" ") });
+    this.drop("lost");
     this.buf = keep; this.newSince = keep.length;
     this.query(false);
   }
   /* results arrived late after a gap (>1.5 s): Cracker's own grace for late, batched words */
-  gap() { if (this.tracker && this.tracker.noteLongGap) this.tracker.noteLongGap(); }
+  gap(ms) { if (this.tracker && this.tracker.noteLongGap) { this.tracker.noteLongGap(); this.log("gap", { ms }); } }
 
   /* one stable heard word; pause = the reader paused before it (>1 s) */
   heard(word, pause = false) {
@@ -82,16 +89,18 @@ export class FollowCore {
     this.newSince++;
     if (this.phase === "follow") {
       this.feed(word, pause);
+      if (this.sinceProgress === FM.STRAY) this.log("behind", { words: this.sinceProgress, at: this.at(this.lastIdx), heard: this.buf.slice(-FM.STRAY).join(" ") });
       if (this.fresh >= FM.LOST) { this.relost(); return; }
       if (this.sinceProgress >= FM.STRAY && this.newSince >= FM.QUERY_EVERY) this.query(true);
     } else {
+      this.log("word", { w: word, p: pause ? 1 : 0, buf: this.buf.length });
       if (pause) this.newSince = Math.max(this.newSince, FM.QUERY_EVERY);
       if (this.newSince >= FM.QUERY_EVERY) this.query(false);
     }
   }
   /* call about once a second: the idle drop */
   tick() {
-    if (this.phase === "follow" && this.d.now() - this.lastProgressAt > FM.IDLE_MS) this.drop();
+    if (this.phase === "follow" && this.d.now() - this.lastProgressAt > FM.IDLE_MS) this.drop("idle");
   }
 
   /* ---------- SEARCH ---------- */
@@ -102,18 +111,23 @@ export class FollowCore {
     const gen = this.gen, words = this.buf.slice(-FM.QUERY_MAX);
     let res = [];
     // a search that hangs (a shard that never arrives) must not stop every later one
-    let slowT = 0;
-    try { res = await Promise.race([this.d.search(words.join(" ")), new Promise((_, rej) => { slowT = setTimeout(() => rej(new Error("slow")), FM.SEARCH_MS); })]); } catch { res = []; }
+    let slowT = 0, err = null;
+    const t0 = Date.now();
+    try { res = await Promise.race([this.d.search(words.join(" ")), new Promise((_, rej) => { slowT = setTimeout(() => rej(new Error("slow")), FM.SEARCH_MS); })]); } catch (e) { res = []; err = String(e && e.message || e); }
     clearTimeout(slowT);
     this.inflight = false;
-    if (gen !== this.gen || this.phase === "off") return;
+    if (gen !== this.gen || this.phase === "off") { this.log("search.stale", { q: words.join(" ") }); return; }
     const pick = this.choose(res, outside);
+    this.log(outside ? "search.outside" : "search", { q: words.join(" "), ms: Date.now() - t0, err: err || undefined,
+      top: (res || []).slice(0, 3).map(r => r.key + ":" + r.li + " " + (Math.round(r.score * 1000) / 1000)),
+      streak: this.streak, pick: pick ? pick.key + ":" + pick.li : null, why: this.why });
     if (pick) await this.lock(pick, words);
     if (this.again && gen === this.gen) { this.again = false; if (this.newSince >= FM.QUERY_EVERY) this.query(this.phase === "follow"); }
   }
   /* the best hit, its twins resolved toward the reader, and whether it locks */
   choose(res, outside) {
-    if (!res || !res.length) { this.lastPick = null; this.streak = 0; return null; }
+    this.why = "";
+    if (!res || !res.length) { this.lastPick = null; this.streak = 0; this.why = "no hits"; return null; }
     const top = res[0];
     const band = res.filter(r => r.score >= top.score - FM.NEAR_PREF && textKey(r.text) === textKey(top.text));
     const near = this.d.near ? this.d.near() : null;
@@ -127,15 +141,18 @@ export class FollowCore {
     const same = this.lastPick && this.lastPick.key === pick.key && Math.abs(this.lastPick.li - pick.li) <= 2;
     this.streak = same ? this.streak + 1 : 1;
     this.lastPick = { key: pick.key, li: pick.li };
+    this.why = "margin " + Math.round(margin * 1000) / 1000;
     if (outside) {
-      if (top.score < FM.RELOCATE || this.streak < 2 || margin < FM.RELOCATE_BY) return null;
+      if (top.score < FM.RELOCATE || this.streak < 2 || margin < FM.RELOCATE_BY) { this.why += " · not enough to move"; return null; }
       // where the screen already is: the tracker's job, not a move
       const here = this.win && this.win.words[Math.max(0, Math.min(this.lastIdx, this.win.words.length - 1))];
-      if (here && here.key === pick.key && Math.abs(here.li - pick.li) <= 2) return null;
+      if (here && here.key === pick.key && Math.abs(here.li - pick.li) <= 2) { this.why += " · already here"; return null; }
+      this.why += " · relocate";
       return pick;
     }
-    if (top.score >= FM.LOCK_HIGH && (clear || this.streak >= 2)) return pick;
-    if (top.score >= FM.LOCK_MED && margin >= FM.STANDS_OUT && this.streak >= 2) return pick;
+    if (top.score >= FM.LOCK_HIGH && (clear || this.streak >= 2)) { this.why += " · lock high"; return pick; }
+    if (top.score >= FM.LOCK_MED && margin >= FM.STANDS_OUT && this.streak >= 2) { this.why += " · lock medium"; return pick; }
+    this.why += " · not sure yet";
     return null;
   }
 
@@ -173,6 +190,8 @@ export class FollowCore {
     this.maxIdx = idx; this.lastIdx = -1; this.sinceProgress = 0; this.newSince = 0; this.fresh = 0;
     this.lastProgressAt = this.d.now();
     this.lastPick = null; this.streak = 0;
+    this.lastMode = snap.mode;
+    this.log("lock", { at: this.at(idx), window: win.words.length + " words " + this.at(0) + " → " + this.at(win.words.length - 1), more: win.more, state: snap.state });
     this.setPhase("follow");
     this.emit(idx, true);
   }
@@ -185,6 +204,10 @@ export class FollowCore {
     else this.sinceProgress++;
     // new ground: past the furthest place reached (a repeated line reaches it again before it counts)
     if (idx > this.maxIdx) { this.maxIdx = idx; this.fresh = 0; } else this.fresh++;
+    // §13.10 every word: what it was, where the place went, how far behind
+    this.log("word", { w: word, p: pause ? 1 : 0, at: this.at(idx), m: snap.mode, st: snap.state, quiet: this.sinceProgress, noNew: this.fresh });
+    if (snap.mode !== this.lastMode) { this.log("mode", { from: this.lastMode, to: snap.mode, at: this.at(idx), jumped: snap.jumped || undefined, suggest: snap.suggest ? this.at(snap.suggest.wordIdx) : undefined }); this.lastMode = snap.mode; }
+    if (this.fresh && this.fresh % 8 === 0) this.log("behind", { noNewFor: this.fresh, at: this.at(idx), furthest: this.at(this.maxIdx), lostAt: FM.LOST });
     if (idx !== this.lastIdx) this.emit(idx, false);
     if (this.win.more && this.win.words.length - idx < FM.REFILL) this.refill(idx);
   }
@@ -202,6 +225,7 @@ export class FollowCore {
     const tr = new this.d.Tracker(win.words);
     tr.setEscapeMode("auto");
     tr.setPosition(at);
+    this.log("refill", { from: this.at(atIdx), window: win.words.length + " words", at: cur.key + ":" + cur.li + "." + cur.tok });
     this.win = win; this.tracker = tr;
     this.maxIdx = at; this.lastIdx = at; this.fresh = 0;
   }

@@ -708,7 +708,8 @@ the WebAudio buffer engine and pitch stretcher, the offline service worker.
 import (`?v=<token>`) so phones never mix old and new files. Run it before
 every push. An open app checks the token on focus (at most every 10 min) and
 offers "A new version is ready · Refresh" (one top card: its text wraps, its buttons never shrink). The Menu ends with a
-Version row: the build token and the audio path this device uses.
+Version row: the build token and the audio path this device uses (after the
+Follow me log row, 13.10, when there is a log).
 
 11.2 After changing Checker data, run `pipeline/build_reader_data.py` in
 the Checker repo and commit `reader/` with it.
@@ -960,8 +961,8 @@ again. The screen's place is saved as a view (5.4); Follow me never moves
 the head or any Sehaj Paath.
 
 13.7 **One sound at a time.** Starting Follow me pauses the app's audio;
-playing audio stops Follow me; so does the mic in Search, and leaving the
-app. A blocked or missing microphone stops it with a notice saying which;
+playing audio stops Follow me (a tapped word, 13.11, is not playing the
+audio); so does the mic in Search, and leaving the app. A blocked or missing microphone stops it with a notice saying which;
 a dropped speech service does not (13.9).
 
 13.8 **Vendor rule.** `vendor/cracker-aligner.js` is the Cracker prototype's
@@ -985,6 +986,41 @@ toward the 20 s quiet that drops the window (13.4). A mic that has been
 live for 40 s with nothing coming back is restarted the same way, since the
 service can keep a session open and stop sending. Some phones play their
 own short sound each time the mic starts; the app cannot silence it.
+
+13.10 **The Follow me log** (from t48.1). Follow me keeps a detailed record
+of what it heard and did, so a stretch where it fell behind or lost the
+place can be looked at afterwards: its start and stop (and why), every
+final transcript the speech service sent, every word fed to the follower
+with where it put the place (Ang or Bani : pankti . word), the tracker's
+mode (following, locked, diverged) and how many words have gone by with no
+progress and with no new ground; each search with its words, time, top three
+hits and scores, and whether and why it locked or relocated; each lock and
+window, refill, mode change, **behind** (8 words without progress, and every
+8 words without new ground), **lost** (13.4, with the words searched again),
+drop (idle or lost), late-word grace, far arrival, the hand holding and
+freeing the camera, each place shown; the mic's starts, ends, errors,
+retries, mute restarts, offline and online; tapped words (13.11) and words
+not followed while one played; and History's sessions opening and closing
+(kept or not, with reading time, Follow me time and panktis) or a sample it
+could not place (14.3). It is kept on this device only (`fm-log-v1`, the
+newest 4000 entries), never synced or sent; each entry also goes to the
+browser console (10). The Menu's **Follow me log** row (before Version,
+shown once there is a log) has **Copy** (the whole log as plain text, one
+line per entry with its time, to paste or share) and **Clear** (with Undo).
+This is not the general log viewer removed in 10.
+
+13.11 **Hear one word while following** (from t48.1). While Follow me is on,
+a tap on a word plays that word alone from the app's recitation: its own
+timing, from 30 ms before to 80 ms after, at normal speed, the word lit while
+it plays. It plays through a separate Web Audio voice, not the app's player,
+so Follow me stays on and the place, the highlight, the screen and the
+audio's head do not move; a quick second tap plays it again, and tapping
+another word cuts the first short. Words the mic hears while it plays and
+for 0.9 s after are the app's voice, not the reader's, and are not followed.
+Other taps while Follow me is on only show or hide the bars: no tap starts
+the audio, so a double or triple tap can't close Follow me by accident. A
+text with no audio says so. The first tap in an Ang loads and decodes that
+Ang's mp3 (the newest two are kept), so it can take a moment.
 
 ---
 
@@ -1016,8 +1052,10 @@ not history. The newest 400 sessions are kept.
 
 14.3 **What was read.** The reading line is sampled every 2 s: the pankti the
 audio is on while playing, else the line at the top of the reading
-area (the same line view memory uses, 5.4) — which Follow me keeps on the
-pankti being read (13.6). Moving forward from one sample to the next counts
+area (the same line view memory uses, 5.4). While Follow me has the
+reader's place (13.3) it is that pankti, wherever the screen is (the hand
+may hold it elsewhere, 13.6), so a reading followed in any context, Default
+reading included, counts the panktis actually recited. Moving forward from one sample to the next counts
 every pankti in between as read, across an Ang's or a Bani's edge into the
 next one in the stream (2.3), **if the time spent could have read them**:
 each second of reading earns panktis at a pace for its way of reading (audio
@@ -1051,7 +1089,8 @@ total, its sessions, the distinct Angs read and the Banis completed. Below,
 the sessions by day (Today, Yesterday, then dates), newest first; the one
 under way first, marked Now and kept current while the screen is open. A
 card shows the kind and name (the Paath's name, ਨਿਤਨੇਮ, Default reading, the
-folder), the start time, icons for the ways it was read, and the reading
+folder), the start time, icons for the ways it was read (a session with at
+least 15 s of Follow me also says **Read with Follow me**), and the reading
 time. A Sehaj Paath or free reading card shows the Angs (ਅੰਗ ੧੦ – ੧੨), how many
 Angs and panktis, and a thin bar placing them in the whole Granth (1–1430); a
 Nitnem card shows each Bani read with its share, or ✓ when complete; a folder
