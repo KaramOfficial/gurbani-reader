@@ -13,18 +13,18 @@
       (spoken line still on screen) glides back, a real departure waits
       for Recenter (§6.3). */
 
-import { player } from "./audio.js?v=t48.2";
-import { getItem, peekItem, lineAt, wordAt, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t48.2";
-import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t48.2";
-import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t48.2";
+import { player } from "./audio.js?v=t48.3";
+import { getItem, peekItem, lineAt, wordAt, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t48.3";
+import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t48.3";
+import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t48.3";
 import {
   settings, activeCtx, setActiveCtx, getHead, setHead, headKey, ctxForItem, lastAngCtx,
   getView, setView, clearView, validCtxId, paathById, favById, addFav,
   folderLoops, REVIEW, reviewEntryOf, entryWords, markWord,
-} from "./store.js?v=t48.2";
-import { bus, rlog, cleanText, previewText } from "./util.js?v=t48.2";
-import { baniById, BANI_CHAIN } from "./config.js?v=t48.2";
-import { noteCtxSwitch, setCtxBack } from "./nav.js?v=t48.2";
+} from "./store.js?v=t48.3";
+import { bus, rlog, cleanText, previewText } from "./util.js?v=t48.3";
+import { baniById, BANI_CHAIN } from "./config.js?v=t48.3";
+import { noteCtxSwitch, setCtxBack } from "./nav.js?v=t48.3";
 
 export const app = {
   manualHold: false,
@@ -242,6 +242,19 @@ export async function openFavAt(id, eid) {
 /* a targeted arrival (search result / deep link): free world, that exact pankti */
 export async function openTarget(key, idx) {
   const ctx = key.startsWith("b:") ? "bani:" + key.slice(2) : key.startsWith("t:") ? textCtx(key) : "free";
+  if (!player.paused) player.pause();
+  noteJump({ key, idx }, ctx);
+  await enterCtx(ctx, { target: { key, idx } });
+}
+
+/* §13.6 Follow me heard the reader somewhere off the screen: arrive there
+   inside the reading it was started in. An Ang stays in the Sehaj Paath (or
+   Default) being read; from a Bani, folder or text, an Ang is Default, never
+   a Paath, whose place a misheard line must not move. */
+export async function fmArrive(key, idx) {
+  const a = activeCtx();
+  const ctx = key.startsWith("b:") ? "bani:" + key.slice(2) : key.startsWith("t:") ? textCtx(key)
+    : (a === "free" || a.startsWith("paath:")) ? a : "free";
   if (!player.paused) player.pause();
   noteJump({ key, idx }, ctx);
   await enterCtx(ctx, { target: { key, idx } });

@@ -1,17 +1,16 @@
 /* Chrome: bars, taps, quick cluster, Ang unit, player controls, island,
    appearance, font size, media session, wake lock, resize settle. */
 
-import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t48.2";
-import { player } from "./audio.js?v=t48.2";
-import { workById } from "./texts.js?v=t48.2";
-import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey, textTitle } from "./data.js?v=t48.2";
-import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact, textMode } from "./stream.js?v=t48.2";
-import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t48.2";
-import { settings, setSetting, GUR_FONTS, GUR_ASCII, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW, markWord } from "./store.js?v=t48.2";
-import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t48.2";
-import * as E from "./engine.js?v=t48.2";
-import { backTarget, back } from "./nav.js?v=t48.2";
-import { fmAvailable, fmOn, sayWord, stopWord } from "./followme.js?v=t48.2";
+import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t48.3";
+import { player } from "./audio.js?v=t48.3";
+import { workById } from "./texts.js?v=t48.3";
+import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey, textTitle } from "./data.js?v=t48.3";
+import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact, textMode } from "./stream.js?v=t48.3";
+import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t48.3";
+import { settings, setSetting, GUR_FONTS, GUR_ASCII, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW, markWord } from "./store.js?v=t48.3";
+import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t48.3";
+import * as E from "./engine.js?v=t48.3";
+import { fmAvailable, fmOn, sayWord, stopWord } from "./followme.js?v=t48.3";
 
 const body = document.body;
 const UI_SEL = ".bar, #island, #cluster, #sheet, #popup, #angUnit, #float, #toast, #scrim, .stream-status, #selftest, .fav-tools, .fav-acts, .fav-fold, .fav-pv, .rv-sort";
@@ -210,7 +209,6 @@ bus.on("fm", f => { fm = f; paintIsland(); });
 const outs = () => {
   const fid = folderOfCtx();
   return [
-    ["backBtn", !backTarget()],                            // §7.13 somewhere to go back to
     ["undoBtn", fm.on || !((rec.show || walking()) && E.canUndo())],
     ["recenterBtn", !rec.show],                             // §13.6 in Follow me too: back to the line it last heard
     ["assignBtn", !!fid],                                   // a folder needs no saving…
@@ -331,7 +329,7 @@ async function toReview(key, idx, wi) {
   const r = await E.addReview(key, idx, wi).catch(() => null);
   if (!r) return;
   const card = lineEl(key, idx); if (card) { card.classList.remove("marked"); void card.offsetWidth; card.classList.add("marked"); setTimeout(() => card.classList.remove("marked"), 1200); }
-  const peek = () => import("./sheets.js?v=t48.2").then(m => m.openFolderPeek(REVIEW, r.e.id));
+  const peek = () => import("./sheets.js?v=t48.3").then(m => m.openFolderPeek(REVIEW, r.e.id));
   /* §12.9 marking it again is the way back once Undo has gone: the notice
      offers Remove (itself undoable); its text opens the peek */
   if (r.word != null) {
@@ -642,30 +640,13 @@ export function paintBrand() {
   else if (ctx.startsWith("text:")) { const w = workById(ctx.slice(5)); s = w ? w.pa : ""; }
   $("brandSub").textContent = s;
   $("npTitle").textContent = s;
-  paintBack();
   paintIsland();
 }
 bus.on("ctx", paintBrand);
 bus.on("favs", () => { paintBrand(); if (unitKey && unitKey.startsWith("f:")) paintUnit(unitKey); });
 bus.on("paaths", paintBrand);
 
-/* ---------- §7.13 Back (the island's pill; the phone's own Back is nav.js) ---------- */
-function ctxShortName(ctx) {
-  if (ctx === "free") return "Default";
-  if (ctx.startsWith("bani:")) { const b = baniById(ctx.slice(5)); return b ? b.pa : ""; }
-  if (ctx.startsWith("paath:")) { const p = paathById(ctx.slice(6)); return p ? p.name : "ਸਹਜ ਪਾਠ"; }
-  if (ctx.startsWith("fav:")) { const f = favById(ctx.slice(4)); return isReview(ctx.slice(4)) ? "Review" : f ? f.name : ""; }
-  if (ctx.startsWith("text:")) { const w = workById(ctx.slice(5)); return w ? w.pa : ""; }
-  return "";
-}
-function paintBack() {
-  const t = backTarget(), b = $("backBtn");
-  if (!t) return;                                       // folded; keeps its last label through the fold
-  const name = ctxShortName(t);
-  if ($("backLabel").textContent !== name) { $("backLabel").textContent = name; b.setAttribute("aria-label", "Back to " + name); b.title = "Back to " + name; }
-}
-bus.on("back", () => { paintBack(); paintIsland(); });
-$("backBtn").onclick = () => back();
+/* §7.13 Back is the phone's own (nav.js): the island has no Back pill (t48.3) */
 
 /* ---------- favourites cards: remove, drag to reorder (§12) ---------- */
 const cardFolder = el => { const sec = el.closest("section.item"); return sec && sec.dataset.k.startsWith("f:") ? sec.dataset.k.slice(2) : null; };
@@ -696,7 +677,7 @@ document.addEventListener("click", e => {
   const fid = cardFolder(b); if (!fid) return;
   const card = b.closest(".fav-card");
   const ui = { progress: t => showFloat(t, [], 0, "download"), done: t => showFloat(t, [], 3500, "download"), fail: t => { hideFloat("download"); toast(t, 4500); } };
-  import("./download.js?v=t48.2").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
+  import("./download.js?v=t48.3").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
 });
 /* the grip lifts its card; the others slide aside as it passes their middle;
    cards are measured once at the lift, so every move is transforms only */

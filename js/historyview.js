@@ -3,14 +3,14 @@
    long and how; tapped, it opens to where it started and stopped, with the
    way back there and Remove. */
 
-import { esc, paNum, cleanText } from "./util.js?v=t48.2";
-import { BANIS, ANG_MAX, baniById } from "./config.js?v=t48.2";
-import { peekItem, getItem, itemPlace } from "./data.js?v=t48.2";
-import { paathById, favById, isReview } from "./store.js?v=t48.2";
-import { workById } from "./texts.js?v=t48.2";
-import * as E from "./engine.js?v=t48.2";
-import { showFloat } from "./ui.js?v=t48.2";
-import { sessions, summary, angSpans, kindOf, removeSession, restoreSession, clearHistory, restoreHistory } from "./history.js?v=t48.2";
+import { esc, paNum, cleanText } from "./util.js?v=t48.3";
+import { BANIS, ANG_MAX, baniById } from "./config.js?v=t48.3";
+import { peekItem, getItem, itemPlace } from "./data.js?v=t48.3";
+import { paathById, favById, isReview } from "./store.js?v=t48.3";
+import { workById } from "./texts.js?v=t48.3";
+import * as E from "./engine.js?v=t48.3";
+import { showFloat } from "./ui.js?v=t48.3";
+import { sessions, summary, angSpans, kindOf, removeSession, restoreSession, clearHistory, restoreHistory } from "./history.js?v=t48.3";
 
 let openId = null;          // the card that is open, kept across re-renders
 
@@ -148,7 +148,7 @@ function moreOf(s, sm, done, rerender) {
     const jb = h("div", { class: "hc-jumps" });
     s.jl.forEach(j => jb.appendChild(h("div", { class: "hc-jump" },
       `<span class="hc-jt">${esc(clock(j.t))}</span><span class="hc-jw">${esc(placeOf(j.from))} → ${esc(placeOf(j.to))}</span>` +
-      `<span class="hc-jb">${j.back ? "came back after " + esc(fmtDur(Math.max(j.ms, 1000))) : "read on from there"}</span>`)));
+      `<span class="hc-jb">${j.start ? "Follow me's first match, corrected" : j.back ? "came back after " + esc(fmtDur(Math.max(j.ms, 1000))) : "read on from there"}</span>`)));
     m.appendChild(jb);
   }
   const wall = s.end - s.start;
@@ -167,6 +167,14 @@ function moreOf(s, sm, done, rerender) {
   m.appendChild(acts);
   return m;
 }
+/* §14.6 "↷ 2 jumps, came back each time · first match corrected" */
+export function jumpLine(jl) {
+  const starts = jl.filter(j => j.start).length, rest = jl.filter(j => !j.start), back = rest.filter(j => j.back).length, n = rest.length;
+  const parts = [];
+  if (n) parts.push(`${n} ${n === 1 ? "jump" : "jumps"}` + (back === n ? (n === 1 ? ", came back" : ", came back each time") : back ? `, came back from ${back}` : ""));
+  if (starts) parts.push(n ? "first match corrected" : "Follow me's first match corrected");
+  return "↷ " + parts.join(" · ");
+}
 function card(s, done, rerender) {
   const t = titleOf(s), sm = summary(s), open = openId === s.id;
   const c = h("div", { class: "hist-card" + (s.live ? " live" : "") + (open ? " open" : ""), role: "button", tabindex: "0", "aria-expanded": open ? "true" : "false" });
@@ -176,8 +184,7 @@ function card(s, done, rerender) {
     `<span class="hc-sub">${s.live ? '<b class="hc-now">Now</b>' : ""}${esc(clock(s.start))}<span class="hc-mis">${ic}</span>${s.how && s.how.follow >= 15e3 ? '<span class="hc-mtag">Read with Follow me</span>' : ""}</span></span>` +
     `<span class="hc-dur">${durHTML(s.act)}</span>`));
   c.appendChild(bodyOf(s, sm));
-  if (s.jl && s.jl.length) { const back = s.jl.filter(j => j.back).length, n = s.jl.length;
-    c.appendChild(h("p", { class: "hc-jline" }, `↷ ${n} ${n === 1 ? "jump" : "jumps"}` + (back === n ? (n === 1 ? ", came back" : ", came back each time") : back ? `, came back from ${back}` : ""))); }
+  if (s.jl && s.jl.length) c.appendChild(h("p", { class: "hc-jline" }, jumpLine(s.jl)));
   if (open) c.appendChild(moreOf(s, sm, done, rerender));
   const toggle = () => { openId = open ? null : s.id; rerender(); };
   c.addEventListener("click", toggle);

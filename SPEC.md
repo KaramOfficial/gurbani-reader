@@ -428,7 +428,6 @@ button on it is listed here, with when it is present:
 
 | Button | Present when |
 |---|---|
-| Back (‹ and the place's name) | there is a place to go back to (7.13) |
 | Undo jump | there is a jump to undo, and Recenter is or the reader is walking the jumps (5.5); never while Follow me is on |
 | Sehaj Paath (book) | always; opens the Paath switcher |
 | **Recenter** | the head is out of the band (6.4); while Follow me is on, the head is the line it last heard (13.6) |
@@ -582,9 +581,9 @@ jumps, ±5 s, play, auto-scroll) still fits on one line at its control size
 7.13 **Back.** Leaving a reading context for another — a Sehaj Paath left for
 Review or a folder, a pankti opened from the folder peek or a search (free
 reading), a Bani, another Paath — leaves a way back. The phone's own Back
-(Android, a browser's back) takes it, and so does the island's **Back** pill
-(‹ and the name of where it goes: ‹ ਸਹਜ ਪਾਠ ੧, ‹ Review, ‹ Default), for an
-iPhone, which has no Back. Back re-enters that context at the screen it was
+(Android, a browser's back) takes it. (The island's Back pill, ‹ and the
+name of where it goes, was removed in t48.3: it asked for a tap for nothing;
+Undo walks jumps within a context, and the Library opens any other.) Back re-enters that context at the screen it was
 left on (its view memory, 5.4); its head is untouched. The way back is a
 stack, newest first: Paath → Review → a pankti, then Back, Back, is the
 Paath again. It never loops: coming to a context that is already on the
@@ -923,7 +922,11 @@ nothing displayed). A hit **locks** when it scores in the matcher's high band
 next search; or in the medium band (≥ 0.62) when it repeats and stands
 0.15 above any rival. The next line of the same shabad scoring second is the
 same place, not a rival. When the same text is in an Ang and a Bani, the one
-nearer what is on screen wins.
+nearer what is on screen wins; and whatever wins, when the item being read
+(the Bani on screen, the item Follow me was last on) has the same pankti,
+Follow me locks there instead (from t48.3), nearest its last place: a Nitnem
+Bani's line is also on its Ang, and Sohila's close Rehras, but reading a Bani
+stays in that Bani.
 
 13.3 **Following (FOLLOW).** After a lock, a Cracker tracker
 (`vendor/cracker-aligner.js`, 13.8) runs over a **window** only: 2 panktis
@@ -959,7 +962,11 @@ softly lit. The audio's own highlight stands down while Follow me is on.
 audio (6): a new pankti glides into the band, a word on the next row glides
 the row up. A place in the next item grows the stream (3.1); a place
 anywhere else arrives like a search hit (7.6), as a jump Undo can walk back
-after Follow me stops. The reader's hand holds the camera while a finger is
+after Follow me stops, but **inside the reading it was started in** (from
+t48.3): an Ang stays in the Sehaj Paath (or Default) being read; a Bani
+opens as that Bani; from a Bani, a folder or a text, an Ang opens in Default,
+never in a Paath, whose place a misheard line must not move. So History
+(14) records the Paath or the Nitnem, not Default. The reader's hand holds the camera while a finger is
 on the page or it is moving; once still for 1.2 s it follows the voice
 again (when there is a newer place to go to). The screen's place is saved
 as a view (5.4). **The active line follows the voice** (from t48.2): once
@@ -1115,13 +1122,13 @@ card shows the kind and name (the Paath's name, ਨਿਤਨੇਮ, Default read
 folder), the start time, icons for the ways it was read (a session with at
 least 15 s of Follow me also says **Read with Follow me**), and the reading
 time; a session with jumps (14.7) adds a line under it ("↷ 2 jumps, came
-back each time"). A Sehaj Paath or free reading card shows the Angs (ਅੰਗ ੧੦ – ੧੨), how many
+back each time", and "· first match corrected" after a false start). A Sehaj Paath or free reading card shows the Angs (ਅੰਗ ੧੦ – ੧੨), how many
 Angs and panktis, and a thin bar placing them in the whole Granth (1–1430); a
 Nitnem card shows each Bani read with its share, or ✓ when complete; a folder
 card shows its panktis. Tapping a card opens it: the pankti it started at and
 the one it stopped at (place and text), the time each way, its jumps (14.7:
-each with its time, from → to, and "came back after 40 s" or "read on from
-there"), start – end, and
+each with its time, from → to, and "came back after 40 s", "read on from
+there", or "Follow me's first match, corrected"), start – end, and
 **Open where you stopped**, which opens that pankti like a search hit (7.6,
 never moving a Paath's head; a folder opens the folder), and **Remove**
 (with Undo, 7.5b). At the bottom, **Clear history** (with Undo) and a line
@@ -1130,9 +1137,11 @@ gather there.
 
 14.7 **One reading, however it wandered** (from t48.2). A move further than a
 reading pace allows (14.3: not a step of up to 3 panktis back, not within the
-budget), or to another kind of reading, starts a **peek**, not a new session.
+budget; from t48.3 not up to 8 panktis back, also across the start of an
+Ang or Bani into the end of the one before), or to another kind of reading,
+starts a **peek**, not a new session.
 The session as it was is kept aside. If within **3 minutes** the reading comes
-back to where it left, from 3 panktis before it to 40 after (reading on a
+back to where it left, from 8 panktis before it to 40 after (reading on a
 little meanwhile is fine, across into the next Ang or Bani too), the peek was
 a look elsewhere, a misheard place that Follow me corrected, or a stop and a
 restart: the session is restored to how it was, what the peek went through is
@@ -1143,5 +1152,16 @@ real move: within the same kind it is a jump that read on from there (noted
 "read on from there", and what it read counts); to another kind, the session
 ends where the peek began and the next starts there, with the time and the
 panktis read since. A reading that ends while a peek is open settles it the
-same way. A session notes up to 30 jumps. Every peek, return and move goes in
+same way. A look at another kind of reading on the very same pankti (the
+Paath opened on the line being read) is not noted. A session notes up to 30
+jumps.
+
+A **false start** (from t48.3): a session that has gone through no more than
+4 panktis in its first minute and then jumps far, or to another kind, did not
+start there: Follow me's first match was wrong, or the app opened on an old
+place. It starts again where it went, at once: the time stays, the false
+place is not counted (not its Ang, not its panktis, not the Started pankti),
+and the session takes the new kind. When the false place came from Follow me
+it is noted as the first jump, "Follow me's first match, corrected"; any
+other false start is dropped without a note. Every peek, return and move goes in
 the Follow me log (13.10).

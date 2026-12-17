@@ -8,16 +8,17 @@
    The follower itself (search to find the place, the Cracker window to
    follow it) is followcore.js, which knows nothing of the page. */
 
-import { $, bus, rlog } from "./util.js?v=t48.2";
-import { BUILD } from "./config.js?v=t48.2";
-import { player } from "./audio.js?v=t48.2";
-import { getItem, peekItem, nextKey } from "./data.js?v=t48.2";
-import { hasItem, lineEl, ensureItem } from "./stream.js?v=t48.2";
-import { follow as camFollow, trackerReset, stopGlide } from "./camera.js?v=t48.2";
-import * as E from "./engine.js?v=t48.2";
-import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t48.2";
-import { FollowCore } from "./followcore.js?v=t48.2";
-import { flog } from "./fmlog.js?v=t48.2";
+import { $, bus, rlog } from "./util.js?v=t48.3";
+import { BUILD } from "./config.js?v=t48.3";
+import { player } from "./audio.js?v=t48.3";
+import { getItem, peekItem, nextKey } from "./data.js?v=t48.3";
+import { hasItem, lineEl, ensureItem } from "./stream.js?v=t48.3";
+import { follow as camFollow, trackerReset, stopGlide } from "./camera.js?v=t48.3";
+import * as E from "./engine.js?v=t48.3";
+import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t48.3";
+import { FollowCore, textKey } from "./followcore.js?v=t48.3";
+import { activeCtx } from "./store.js?v=t48.3";
+import { flog } from "./fmlog.js?v=t48.3";
 
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 export const fmAvailable = !!SR;
@@ -40,6 +41,26 @@ function loadAligner() {
 }
 
 function near() { return E.viewedItemKey() || (pos && pos.key) || null; }
+/* §13.2 the pankti heard, in the item the reader is already in: a Bani's line
+   is also on its Ang, and Sohila closes Rehras, so a hit elsewhere is moved
+   to the same text here (nearest the last place) when here has it */
+async function twin(pick) {
+  const ctx = activeCtx(), homes = [];
+  const add = k => { if (k && !homes.includes(k)) homes.push(k); };
+  add(pos && pos.key); add(E.viewedItemKey());
+  if (ctx.startsWith("bani:")) add("b:" + ctx.slice(5));
+  if (homes.includes(pick.key)) return null;
+  const want = textKey(pick.text); if (!want) return null;
+  for (const k of homes) {
+    const it = peekItem(k) || await getItem(k).catch(() => null);
+    if (!it) continue;
+    let best = -1;
+    const from = pos && pos.key === k ? pos.li : 0;
+    it.lines.forEach((l, i) => { if (textKey(l.text) === want && (best < 0 || Math.abs(i - from) < Math.abs(best - from))) best = i; });
+    if (best >= 0) return { key: k, li: best };
+  }
+  return null;
+}
 
 /* ---------- start / stop ---------- */
 export async function start() {
@@ -56,7 +77,7 @@ export async function start() {
     Tracker: A.Tracker, foldWord: A.foldWord,
     search: t => searchPlaces(t),
     getItem: k => getItem(k).catch(() => null),
-    nextKey, near, now: listenNow,
+    nextKey, near, twin, now: listenNow,
     onPos: p => show(p), onPhase: p => { setPhase(p); },
     log: flog,
   });
@@ -229,7 +250,7 @@ async function place(p) {
       // somewhere else entirely: arrive there like a search hit (§7.6)
       opening = true;
       flog("arrive.far", { at: p.key + ":" + p.li, from: E.viewedItemKey() });
-      try { await E.openTarget(p.key, p.li); } finally { opening = false; }
+      try { await E.fmArrive(p.key, p.li); } finally { opening = false; }
       trackerReset();
       if (on && pos && pos !== p) { place(pos); return; }
     }

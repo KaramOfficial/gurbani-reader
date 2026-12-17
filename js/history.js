@@ -13,13 +13,13 @@
 
    Kept on this device only (14.5, 8.1): never synced. */
 
-import { bus, ls, rlog, previewText } from "./util.js?v=t48.2";
-import { player } from "./audio.js?v=t48.2";
-import { peekItem, lineAt, nextKey } from "./data.js?v=t48.2";
-import { lineAtY, stream } from "./stream.js?v=t48.2";
-import { zone } from "./camera.js?v=t48.2";
-import { activeCtx, ctxForItem, paathById, favById, isReview } from "./store.js?v=t48.2";
-import { flog } from "./fmlog.js?v=t48.2";
+import { bus, ls, rlog, previewText } from "./util.js?v=t48.3";
+import { player } from "./audio.js?v=t48.3";
+import { peekItem, lineAt, nextKey } from "./data.js?v=t48.3";
+import { lineAtY, stream } from "./stream.js?v=t48.3";
+import { zone } from "./camera.js?v=t48.3";
+import { activeCtx, ctxForItem, paathById, favById, isReview } from "./store.js?v=t48.3";
+import { flog } from "./fmlog.js?v=t48.3";
 
 /* ---------- the rules (§14.2, §14.3, §14.4) ---------- */
 export const HIST = {
@@ -40,9 +40,14 @@ export const HIST = {
   // misheard place or a stop and restart: one session, the jump noted, what the
   // peek "read" not counted. Away longer, it was a real move.
   PEEK_MS: 3 * 60e3,
-  BACK: 3,
+  BACK: 8,
   AHEAD: 40,
   JUMPS_KEEP: 30,          // jumps noted per session
+  // §14.7 a FALSE START: a reading that went through no more than this, then
+  // jumped, did not start there (Follow me's first guess, an app that opened
+  // on an old place): it starts where it went
+  FALSE_LINES: 4,
+  FALSE_MS: 60e3,
 };
 
 /* §14.1 the kind of reading a context belongs to: all the Banis are one Nitnem */
@@ -118,7 +123,10 @@ function ahead(p, at, { size = () => 0, next = () => null }, nOf) {
   if (!p) return Infinity;
   if (p.key === at.key) return at.idx - p.idx;
   const pn = nOf(p.key) || size(p.key) || 0;
-  return next(p.key) === at.key && pn ? (pn - 1 - p.idx) + at.idx + 1 : Infinity;
+  if (next(p.key) === at.key && pn) return (pn - 1 - p.idx) + at.idx + 1;
+  // back over the start of an Ang (or Bani) into the end of the one before
+  const an = next(at.key) === p.key ? nOf(at.key) || size(at.key) || 0 : 0;
+  return an ? -((an - at.idx) + p.idx) : Infinity;
 }
 const nOfS = s => k => (s.items[k] && s.items[k].n) || 0;
 /* a move far enough to be a jump: not a small step back, not within the budget */
@@ -145,7 +153,9 @@ export function peekStep(s, at, g, now, deps) {
   if (d >= -HIST.BACK && d <= HIST.AHEAD) {
     // back where it left (or a little on): the peek was not reading
     s.items = e.items; s.order = e.order; s.to = e.to; s.bud = e.bud; s.pos = { key: e.from.key, idx: e.from.idx };
-    note(s, { t: e.t0, from: placeRef(e.from), to: e.land, back: 1, ms: now - e.t0 });
+    // a look at another kind of reading on the very same pankti is no jump
+    const away = e.g !== s.g ? ahead(e.from, e.land, deps, k => (e.items[k] && e.items[k].n) || 0) : Infinity;
+    if (!(away >= -HIST.BACK && away <= HIST.BACK)) note(s, { t: e.t0, from: placeRef(e.from), to: e.land, back: 1, ms: now - e.t0 });
     s.exc = null;
     if (d > 0) s.bud = Math.max(s.bud, d);         // what was read on from where it left counts
     step(s, at, deps);
@@ -168,6 +178,24 @@ export function peekSettle(s, now) {
   s.items = e.items; s.order = e.order; s.to = e.to; s.bud = e.bud; s.act = e.act; s.how = e.how; s.end = e.end;
   s.jl.pop(); s.jumps = s.jl.length;                // the move is the next session's start, not a jump in this one
   return { split: { g: e.g, ctx: e.ctx, t0: e.t0, path: e.path, moved } };
+}
+/* §14.7 the reading so far is a false start: hardly anything read, then a jump */
+const linesOf = s => Object.values(s.items).reduce((a, it) => a + rangeCount(it.r), 0);
+export function falseStart(s, at, g, deps) {
+  if (s.exc || s.jl && s.jl.length || s.act > HIST.FALSE_MS || linesOf(s) > HIST.FALSE_LINES) return false;
+  const d = g === s.g ? ahead(s.pos, at, deps, nOfS(s)) : Infinity;
+  return !(d >= -HIST.BACK && d <= HIST.AHEAD);      // reading on from it is no false start
+}
+/* start it again where it went: the time stays, the false place goes. A wrong
+   first match of Follow me is noted as a jump, so it can be seen; any other
+   false start (the app opened on an old place) is simply dropped */
+export function restartAt(s, at, g, name, deps) {
+  const was = s.pos && { key: s.pos.key, idx: s.pos.idx, pv: (s.to && s.to.pv) || "" };
+  const byVoice = (s.how.follow || 0) >= Math.max(s.how.audio || 0, s.how.hand || 0) && s.how.follow > 0;
+  s.items = {}; s.order = []; s.from = null; s.to = null; s.pos = null; s.bud = 0;
+  if (g !== s.g) { s.g = g; s.ctx = at.ctx || g; s.name = name || ""; }
+  if (was && byVoice) note(s, { t: s.start, from: placeRef(was), to: placeRef(at), back: 0, ms: 0, start: 1 });
+  step(s, at, deps);
 }
 /* the next session, from a peek that turned out to be a move */
 export function fromSplit(sp, ctx, name, deps) {
@@ -334,6 +362,11 @@ function tick() {
   // §14.2 a long pause starts a new session; §14.7 another kind of reading
   // starts as a peek, and becomes the next session only if it stays
   if (cur && now - cur.end > HIST.GAP_MS) closeCurrent();
+  if (cur && !cur.exc && (cur.g !== g || isFar(cur, at, deps)) && falseStart(cur, at, g, deps)) {
+    flog("history.restart", { from: cur.pos ? cur.pos.key + ":" + cur.pos.idx : null, to: at.key + ":" + at.idx, kind: g !== cur.g ? g : undefined });
+    restartAt(cur, at, g, nameOf(g), deps);
+    touchCredit(cur, dt, mode, now); saveSoon(); bus.emit("history"); return;
+  }
   if (cur && !cur.exc && (cur.g !== g || isFar(cur, at, deps))) {
     peekStart(cur, at, g, now);
     flog("history.peek", { from: cur.exc.from.key + ":" + cur.exc.from.idx, to: at.key + ":" + at.idx, kind: g !== cur.g ? g : undefined });

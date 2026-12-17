@@ -449,9 +449,6 @@
   .recenter.rc-pill{align-self:center;max-width:120px;overflow:hidden;height:var(--isl);padding:0 13px;font-family:inherit;font-size:12.5px;font-weight:600;letter-spacing:.01em;color:var(--ink-soft)}
   /* §7.13 Back: the island's first button, a pill like Recenter that names
      where it goes (‹ ਸਹਜ ਪਾਠ ੧); a long name ends in an ellipsis */
-  .recenter.back-pill{max-width:170px;gap:3px;padding:0 13px 0 8px;font-family:"Noto Sans Gurmukhi","Inter",sans-serif}
-  .recenter.back-pill svg{width:15px;height:15px;flex:none;color:var(--accent)}
-  .recenter.back-pill span{min-width:0;overflow:hidden;text-overflow:ellipsis}
   /* §13.1 Follow me: a mic circle like the island's other icons; while on
      it opens into a pill (● Listening ✕) in Recenter's small type, the
      dot breathing in the accent while it listens and steady once it

@@ -40,7 +40,7 @@ export const FM = {
   RELOCATE_BY: 0.2,    //   and this far above any rival)
 };
 
-const textKey = t => String(t || "").replace(/[\s;,.॥।੦-੯]+/g, "");
+export const textKey = t => String(t || "").replace(/[\s;,.॥।੦-੯]+/g, "");
 
 export class FollowCore {
   /* deps: { Tracker, foldWord, search(text) -> Promise<[{key, li, score, text}]>,
@@ -178,6 +178,12 @@ export class FollowCore {
   }
   async lock(pick, qWords) {
     const gen = this.gen;
+    // §13.2 the same pankti where the reader already is (a Nitnem Bani, its Ang twin) wins over a far copy
+    if (this.d.twin) {
+      const t = await this.d.twin(pick).catch(() => null);
+      if (gen !== this.gen || this.phase === "off") return;
+      if (t && (t.key !== pick.key || t.li !== pick.li)) { this.log("twin", { from: pick.key + ":" + pick.li, to: t.key + ":" + t.li }); pick = { ...pick, key: t.key, li: t.li }; }
+    }
     const win = await this.buildWindow(pick.key, pick.li);
     if (!win || gen !== this.gen || this.phase === "off") return;
     const tr = new this.d.Tracker(win.words);
