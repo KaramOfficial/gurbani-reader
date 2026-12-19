@@ -585,6 +585,14 @@
     100%{box-shadow:0 0 0 6px transparent;background:transparent}}
   .line.lite{background:color-mix(in srgb, var(--accent) 10%, transparent);box-shadow:0 0 0 5px color-mix(in srgb, var(--accent) 10%, transparent);border-radius:8px}
   .line.cur{background:var(--line-hl)}
+  /* §5.8 reading by hand: a fixed, faint band at the reading spot (the text moves through it; no JS while scrolling),
+     and the head's line highlight in place of the audio's sentence highlight */
+  #readBand{position:fixed;left:0;right:0;top:calc(var(--read-y,26vh) - var(--read-h,40px) / 2);height:var(--read-h,40px);
+    background:var(--line-hl);opacity:0;visibility:hidden;pointer-events:none;z-index:3;contain:strict;transition:opacity .3s,visibility 0s .3s}
+  body.hand #readBand{opacity:.6;visibility:visible;transition:opacity .3s}
+  body.hand .line.cur:not(.read){background:transparent}
+  body.hand .w.cur{background:none;box-shadow:none;color:inherit}
+  body.hand .line.read{background:var(--line-hl)}
   /* Mool Mantar — its own ceremonial line (owner-corrected Nov 24: NO
      frame, NO special background; the special place comes from standing
      alone, centred, with air around it — never inline with the flow,

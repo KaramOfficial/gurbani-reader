@@ -334,10 +334,14 @@ resumes at the head.
 **Reading by hand** is when no audio is playing and Follow me is off. Then
 the head follows the reading: once a scroll by the hand has come to rest
 (the same rest that saves view memory, 5.4), the line at the top of the
-reading zone becomes the head, quietly (nothing glides, flashes or is
-marked). It is taken at once, before it is needed, when the app is hidden,
-when Search opens, before a jump is recorded (5.5) and on Play. It costs one
-lookup per rest, reusing view memory's, and nothing per scroll frame. While
+reading zone (the reading band, 5.8) becomes the head and its line lights
+up; nothing glides or flashes. A fling does nothing until it has come to
+rest. So that a short pause is never left behind, the line is also taken at
+once, with the same one lookup, on Recenter, on Play, when the player is
+shown (not while the page is still moving), when Search opens, before a jump
+is recorded (5.5) and when the app is hidden. A place that arrives by sync
+is not overwritten by a scroll made before it. It costs one lookup per rest,
+reusing view memory's, and nothing per scroll frame. While
 audio plays or Follow me listens, scrolling never moves the head: they keep
 their own tracking (6.3, 13.6). Pausing or stopping Follow me leaves the
 head where they put it until the hand next moves the page. A Sehaj Paath's
@@ -370,6 +374,17 @@ only a fast mirror: Chromium commits it to disk lazily, so closing the
 browser from the app switcher can lose the last minute of it. Each write
 carries a revision number; at boot the newer record wins and repairs the
 other.
+
+5.8 **Reading by hand, seen.** While reading by hand (5.2) a fixed, faint
+band marks the reading spot: one line tall, centred on the point the lookup
+reads, placed only when the focus band is re-derived (6.1). It is pure CSS,
+so the text moves through it and nothing runs while the page scrolls or
+flings. The head's line wears a line highlight, whatever the follow-along
+highlight setting (7.5, which is about following audio). It replaces the
+audio's sentence and word highlight while reading by hand; those return
+with audio and Follow me (13.5). Both are
+repainted only when the head, the mode or the stream changes; no
+IntersectionObserver, nothing per frame.
 
 ## 6. The camera
 
@@ -758,7 +773,7 @@ Screen. The row is gone once installed and inside the installed app.
 
 11.4 Self-check: open the app with `?selftest` to run the built-in checks.
 Each is named by the rule it guards: 1.3, 1.5, 2.1, 2.4, 2.5, 3.3, 3.4, 4.1 (audio
-path), 4.7, 5.2, 5.7, 7.2, 7.4, 7.5c, 7.13, 7.14, 12.1, 12.7, 12.9, 12.11, 13, 14.
+path), 4.7, 5.2, 5.7, 5.8, 7.2, 7.4, 7.5c, 7.13, 7.14, 12.1, 12.7, 12.9, 12.11, 13, 14.
 A self-check run is never recorded in History (14.5). A rule that can break silently gets
 a check when it is written. A button then measures on the device itself: it seeks to
 three word starts the way the player does and compares the audio heard

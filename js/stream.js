@@ -15,11 +15,11 @@
      scrollTo during a fling fights the fling and the text jumps. Append
      only adds below and runs at once. */
 
-import { getItem, peekItem, nextKey, prevKey, parseKey, itemPlace } from "./data.js?v=t48.4";
-import { esc, paNum, rlog, bus, cleanText } from "./util.js?v=t48.4";
-import { toAscii } from "./ascii.js?v=t48.4";
-import { settings, isReview, GUR_ASCII } from "./store.js?v=t48.4";
-import { sourceBadge } from "./sources.js?v=t48.4";
+import { getItem, peekItem, nextKey, prevKey, parseKey, itemPlace } from "./data.js?v=t48.5";
+import { esc, paNum, rlog, bus, cleanText } from "./util.js?v=t48.5";
+import { toAscii } from "./ascii.js?v=t48.5";
+import { settings, isReview, GUR_ASCII } from "./store.js?v=t48.5";
+import { sourceBadge } from "./sources.js?v=t48.5";
 
 const MAX_ITEMS = 7;             // §3.3
 const LOAD_AHEAD_SCREENS = 2;    // append/prepend when this close to an edge
@@ -50,6 +50,8 @@ export function initStream(root) {
 const SETTLE_MS = 160;
 let lastScroll = -Infinity, idleT = 0;
 const moving = () => performance.now() - lastScroll < SETTLE_MS;
+/* the page is scrolling (a hand, a fling, a glide): read from the timestamp the scroll listener already keeps */
+export const scrolling = moving;
 export function vh() { return window.innerHeight || document.documentElement.clientHeight; }
 export function scrollToY(y) {
   stream.programmatic = performance.now();

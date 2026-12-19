@@ -15,18 +15,18 @@
       (spoken line still on screen) glides back, a real departure waits
       for Recenter (§6.3). */
 
-import { player } from "./audio.js?v=t48.4";
-import { getItem, peekItem, lineAt, wordAt, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t48.4";
-import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t48.4";
-import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t48.4";
+import { player } from "./audio.js?v=t48.5";
+import { getItem, peekItem, lineAt, wordAt, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t48.5";
+import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t48.5";
+import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t48.5";
 import {
   settings, activeCtx, setActiveCtx, getHead, setHead, headKey, ctxForItem, lastAngCtx,
   getView, setView, clearView, validCtxId, paathById, favById, addFav,
   folderLoops, REVIEW, reviewEntryOf, entryWords, markWord,
-} from "./store.js?v=t48.4";
-import { bus, rlog, cleanText, previewText } from "./util.js?v=t48.4";
-import { baniById, BANI_CHAIN } from "./config.js?v=t48.4";
-import { noteCtxSwitch, setCtxBack } from "./nav.js?v=t48.4";
+} from "./store.js?v=t48.5";
+import { bus, rlog, cleanText, previewText } from "./util.js?v=t48.5";
+import { baniById, BANI_CHAIN } from "./config.js?v=t48.5";
+import { noteCtxSwitch, setCtxBack } from "./nav.js?v=t48.5";
 
 export const app = {
   manualHold: false,
@@ -525,6 +525,7 @@ export function fmHead(key, idx) {
 }
 
 export async function recenter() {
+  takeReadingNow();                                               // §5.2 a short pause is never left behind
   const h = getHead(); if (!h) return;
   const key = headKey(h);
   rlog("info", "recenter.click", { key, idx: h.idx });
@@ -612,6 +613,28 @@ export function takeReadingNow() { if (readMoved && handReading()) saveViewNow()
 export function parkIfDue() { if (parkDue) { parkDue = false; parkHead(); } }
 bus.on("audio:play", () => { readMoved = false; parkDue = false; });
 bus.on("fm", f => { if (f.on) { readMoved = false; parkDue = false; } });
+/* a place that arrived by sync is newer than a scroll made before it: that scroll is not taken over it */
+bus.on("head", (id, h, opts) => { if (opts && opts.remote && id === activeCtx()) readMoved = false; });
+
+/* §5.8 reading by hand, seen: body.hand shows the fixed reading band (pure
+   CSS: nothing runs while the page scrolls or flings) and lets the line
+   highlight of the head (.read) stand in for the audio's sentence
+   highlight. Repainted only when the head, the mode or the stream changes. */
+let readEl = null;
+function placeBand(z) {
+  const s = document.documentElement.style;
+  s.setProperty("--read-y", (z.top + 2) + "px");               // the reading spot lineAtY looks at
+  s.setProperty("--read-h", Math.round(z.lh) + "px");
+}
+bus.on("zone", placeBand);
+export function paintReading() {
+  const on = handReading(), b = document.body;
+  if (b.classList.contains("hand") !== on) { b.classList.toggle("hand", on); if (on) placeBand(zone()); }
+  let el = null;
+  if (on) { const h = getHead(); el = h ? lineEl(headKey(h), h.idx) : null; }
+  if (el !== readEl) { readEl && readEl.classList.remove("read"); el && el.classList.add("read"); readEl = el; }
+}
+["head", "ctx", "fm", "audio:play", "audio:pause", "audio:stopped", "stream:mounted", "stream:changed"].forEach(ev => bus.on(ev, paintReading));
 function ctxOfKeyFor(key, ctx) {
   if (key.startsWith("b:")) return ctx.startsWith("bani:") ? ctx : "bani:" + key.slice(2);
   if (key.startsWith("f:")) return "fav:" + key.slice(2);
