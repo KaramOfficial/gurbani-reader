@@ -1,16 +1,16 @@
 /* Chrome: bars, taps, quick cluster, Ang unit, player controls, island,
    appearance, font size, media session, wake lock, resize settle. */
 
-import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t48.3";
-import { player } from "./audio.js?v=t48.3";
-import { workById } from "./texts.js?v=t48.3";
-import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey, textTitle } from "./data.js?v=t48.3";
-import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact, textMode } from "./stream.js?v=t48.3";
-import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t48.3";
-import { settings, setSetting, GUR_FONTS, GUR_ASCII, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW, markWord } from "./store.js?v=t48.3";
-import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t48.3";
-import * as E from "./engine.js?v=t48.3";
-import { fmAvailable, fmOn, sayWord, stopWord } from "./followme.js?v=t48.3";
+import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t48.4";
+import { player } from "./audio.js?v=t48.4";
+import { workById } from "./texts.js?v=t48.4";
+import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey, textTitle } from "./data.js?v=t48.4";
+import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact, textMode } from "./stream.js?v=t48.4";
+import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t48.4";
+import { settings, setSetting, GUR_FONTS, GUR_ASCII, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW, markWord } from "./store.js?v=t48.4";
+import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t48.4";
+import * as E from "./engine.js?v=t48.4";
+import { fmAvailable, fmOn, sayWord, stopWord } from "./followme.js?v=t48.4";
 
 const body = document.body;
 const UI_SEL = ".bar, #island, #cluster, #sheet, #popup, #angUnit, #float, #toast, #scrim, .stream-status, #selftest, .fav-tools, .fav-acts, .fav-fold, .fav-pv, .rv-sort";
@@ -109,7 +109,7 @@ export function setBars(show, { auto = false } = {}) {
   clearTimeout(barsT);
   barsHidden = !show;
   body.classList.toggle("bars-hidden", barsHidden);
-  if (show) { hideCluster(); showUnit(0); callIsland(); }
+  if (show) { hideCluster(); showUnit(0); callIsland(); E.parkIfDue(); }   // §4.8 the seek bar catches up with the head
   else if (!clusterOn) hideUnit();
   if (show && !player.paused && auto) barsT = setTimeout(() => { if (!anySurface()) setBars(false); }, BARS_MS);
   E.evaluateSoon(); paintIsland();
@@ -209,7 +209,7 @@ bus.on("fm", f => { fm = f; paintIsland(); });
 const outs = () => {
   const fid = folderOfCtx();
   return [
-    ["undoBtn", fm.on || !((rec.show || walking()) && E.canUndo())],
+    ["undoBtn", fm.on || !((rec.show || walking() || E.handReading()) && E.canUndo())],   // §5.5 reading by hand there is no Recenter to ride with
     ["recenterBtn", !rec.show],                             // §13.6 in Follow me too: back to the line it last heard
     ["assignBtn", !!fid],                                   // a folder needs no saving…
     ["loopBtn", !(fid && loopFor === fid && player.key === "f:" + fid)],   // …its audio loops instead (§12.6)
@@ -329,7 +329,7 @@ async function toReview(key, idx, wi) {
   const r = await E.addReview(key, idx, wi).catch(() => null);
   if (!r) return;
   const card = lineEl(key, idx); if (card) { card.classList.remove("marked"); void card.offsetWidth; card.classList.add("marked"); setTimeout(() => card.classList.remove("marked"), 1200); }
-  const peek = () => import("./sheets.js?v=t48.3").then(m => m.openFolderPeek(REVIEW, r.e.id));
+  const peek = () => import("./sheets.js?v=t48.4").then(m => m.openFolderPeek(REVIEW, r.e.id));
   /* §12.9 marking it again is the way back once Undo has gone: the notice
      offers Remove (itself undoable); its text opens the peek */
   if (r.word != null) {
@@ -677,7 +677,7 @@ document.addEventListener("click", e => {
   const fid = cardFolder(b); if (!fid) return;
   const card = b.closest(".fav-card");
   const ui = { progress: t => showFloat(t, [], 0, "download"), done: t => showFloat(t, [], 3500, "download"), fail: t => { hideFloat("download"); toast(t, 4500); } };
-  import("./download.js?v=t48.3").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
+  import("./download.js?v=t48.4").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
 });
 /* the grip lifts its card; the others slide aside as it passes their middle;
    cards are measured once at the lift, so every move is transforms only */

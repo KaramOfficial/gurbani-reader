@@ -51,7 +51,8 @@ no control appears, leaves or jumps on its own. A control that isn't wanted
 right now folds in place among its neighbours (7.4), it doesn't pop.
 
 0.5 **Your place is never lost**: durable on the device (5.7), synced where
-it should be (8), and moved only by a deliberate act (5.2).
+it should be (8), and moved only by what the reader does: listening,
+reading (by hand or aloud) or a deliberate act (5.2).
 
 0.6 **One thing, one way.** A folder is an item (12.1), Review is a folder
 (12.9), a download is the player's own clip (12.7): new features reuse the
@@ -313,6 +314,12 @@ or paused, following or reading by hand, in any section. The browser drops
 it while the page is hidden; it is taken again on return (and on the next
 touch, where a browser only grants it inside a gesture).
 
+4.8 **Paused, the player waits at the head.** The seek bar and the paused
+highlight show where Play will start. When reading by hand moves the head
+(5.2) the audio is re-parked there only when the player is on screen,
+then or the next time the bars come up; until then nothing is sought or
+fetched. Play starts at the head either way.
+
 ## 5. Your place
 
 5.1 **Contexts.** `free` (free Ang reading), `bani:<id>` (each Bani keeps
@@ -321,9 +328,20 @@ active.
 
 5.2 **The head** is a context's last focus pankti `{mode, item, idx, start,
 t, ts, pv}`. Only these move it: playback following the audio, Follow me
-following the reader (13.6), a seek, a
-double-tap, a deliberate landing, assign-to-Paath, Undo/Redo, sync. **Hand
-scrolling never moves it.** Play resumes at the head.
+following the reader (13.6), reading by hand (below), a seek, a
+double-tap, a deliberate landing, assign-to-Paath, Undo/Redo, sync. Play
+resumes at the head.
+**Reading by hand** is when no audio is playing and Follow me is off. Then
+the head follows the reading: once a scroll by the hand has come to rest
+(the same rest that saves view memory, 5.4), the line at the top of the
+reading zone becomes the head, quietly (nothing glides, flashes or is
+marked). It is taken at once, before it is needed, when the app is hidden,
+when Search opens, before a jump is recorded (5.5) and on Play. It costs one
+lookup per rest, reusing view memory's, and nothing per scroll frame. While
+audio plays or Follow me listens, scrolling never moves the head: they keep
+their own tracking (6.3, 13.6). Pausing or stopping Follow me leaves the
+head where they put it until the hand next moves the page. A Sehaj Paath's
+place therefore advances as it is read by hand.
 
 5.3 **Landing:** stepping to an Ang (chevrons, Go to Ang, steppers) puts the
 head on that Ang's first line and places it in the focus band; returning to
@@ -378,7 +396,9 @@ the screen**, the hold stays (no timeout) and Recenter brings it back. Play,
 a double-tap and an item change also end the hold.
 
 6.4 **Recenter** is needed when the head is out of the band, and lands it
-in one tap, gliding when near. Its button is on the island (7.4).
+in one tap, gliding when near. Its button is on the island (7.4). **Reading
+by hand it is never shown**: the head is the line being read (5.2). It is
+for listening (6.3) and Follow me (13.6).
 
 6.5 **Layout changes are non-events:** rotation, font size, layout switch
 and webfont arrival re-place the active line (or the reader's own line
@@ -428,9 +448,9 @@ button on it is listed here, with when it is present:
 
 | Button | Present when |
 |---|---|
-| Undo jump | there is a jump to undo, and Recenter is or the reader is walking the jumps (5.5); never while Follow me is on |
+| Undo jump | there is a jump to undo, and Recenter is, the reader is walking the jumps (5.5), or the reader is reading by hand (5.2, where there is no Recenter); never while Follow me is on |
 | Sehaj Paath (book) | always; opens the Paath switcher |
-| **Recenter** | the head is out of the band (6.4); while Follow me is on, the head is the line it last heard (13.6) |
+| **Recenter** | the head is out of the band while listening or with Follow me on (6.4), never reading by hand; while Follow me is on, the head is the line it last heard (13.6) |
 | Save (bookmark) | outside a folder |
 | Loop | inside a folder (Review too), once its audio has started (12.6) |
 | Follow me (mic) | the browser can listen (13.1); while on it is the Listening pill with ✕ |
@@ -656,8 +676,8 @@ playing that context keeps its own place.
 one notice says so ("Your latest place · ਅੰਗ N") with "Go there" (Recenter).
 
 8.5 **Write cadence:** a change is pushed ~1.5 s after a deliberate move
-(jump, assign, rename, add); while playing, at most once a minute; always on
-pause and when the app is hidden. One write in flight; failures retry.
+(jump, assign, rename, add); while playing or reading by hand (5.2), at
+most once a minute; always on pause and when the app is hidden. One write in flight; failures retry.
 
 8.6 The Firebase SDK loads only for a device that has signed in before, or
 when Sign in is tapped.
@@ -738,7 +758,7 @@ Screen. The row is gone once installed and inside the installed app.
 
 11.4 Self-check: open the app with `?selftest` to run the built-in checks.
 Each is named by the rule it guards: 1.3, 1.5, 2.1, 2.4, 2.5, 3.3, 3.4, 4.1 (audio
-path), 4.7, 5.7, 7.2, 7.4, 7.5c, 7.13, 7.14, 12.1, 12.7, 12.9, 12.11, 13, 14.
+path), 4.7, 5.2, 5.7, 7.2, 7.4, 7.5c, 7.13, 7.14, 12.1, 12.7, 12.9, 12.11, 13, 14.
 A self-check run is never recorded in History (14.5). A rule that can break silently gets
 a check when it is written. A button then measures on the device itself: it seeks to
 three word starts the way the player does and compares the audio heard

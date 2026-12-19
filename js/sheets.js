@@ -1,22 +1,22 @@
 /* Surfaces (§7.3–7.6): Menu / Library / Search sheet, Go-to-Ang + Paath popups. */
 
-import { $, bus, esc, paNum, latinNum, rlog, cleanText } from "./util.js?v=t48.3";
-import { BANIS, ANG_MAX, ANG_MIN, BUILD } from "./config.js?v=t48.3";
-import { angKey, baniKey, textKey, textTitle, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t48.3";
-import { WORKS, SGGS_BANIS, workById } from "./texts.js?v=t48.3";
-import { player, usesMse } from "./audio.js?v=t48.3";
+import { $, bus, esc, paNum, latinNum, rlog, cleanText } from "./util.js?v=t48.4";
+import { BANIS, ANG_MAX, ANG_MIN, BUILD } from "./config.js?v=t48.4";
+import { angKey, baniKey, textKey, textTitle, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t48.4";
+import { WORKS, SGGS_BANIS, workById } from "./texts.js?v=t48.4";
+import { player, usesMse } from "./audio.js?v=t48.4";
 import {
   settings, setSetting, getPaaths, addPaath, renamePaath, activeCtx, getHead, headKey, lastFreeCtx, paathById,
-  getFavs, favById, addFolder, renameFolder, removeFolder, restoreFolder, removeFav, restoreFav, isReview, REVIEW, GUR_FONTS, entryWords } from "./store.js?v=t48.3";
-import * as E from "./engine.js?v=t48.3";
-import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t48.3";
-import { openSearchPanel, closeSearchPanel } from "./search.js?v=t48.3";
-import { installKind, promptInstall } from "./install.js?v=t48.3";
-import { SOURCES, DEFAULT_SOURCE, sourceOf, sourceName, sourceLine, sourceBadge } from "./sources.js?v=t48.3";
-import { openSurface, closeSurface } from "./nav.js?v=t48.3";
-import { renderHistory, fmtDur } from "./historyview.js?v=t48.3";
-import { sessions as histSessions, todayMs } from "./history.js?v=t48.3";
-import { fmLogText, fmLogSize, clearFmLog, restoreFmLog } from "./fmlog.js?v=t48.3";
+  getFavs, favById, addFolder, renameFolder, removeFolder, restoreFolder, removeFav, restoreFav, isReview, REVIEW, GUR_FONTS, entryWords } from "./store.js?v=t48.4";
+import * as E from "./engine.js?v=t48.4";
+import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t48.4";
+import { openSearchPanel, closeSearchPanel } from "./search.js?v=t48.4";
+import { installKind, promptInstall } from "./install.js?v=t48.4";
+import { SOURCES, DEFAULT_SOURCE, sourceOf, sourceName, sourceLine, sourceBadge } from "./sources.js?v=t48.4";
+import { openSurface, closeSurface } from "./nav.js?v=t48.4";
+import { renderHistory, fmtDur } from "./historyview.js?v=t48.4";
+import { sessions as histSessions, todayMs } from "./history.js?v=t48.4";
+import { fmLogText, fmLogSize, clearFmLog, restoreFmLog } from "./fmlog.js?v=t48.4";
 
 const body = document.body;
 
@@ -24,6 +24,7 @@ const body = document.body;
 let panel = null;
 let lastFocus = null;
 export function openSheet(p) {
+  if (p === "search") E.takeReadingNow();              // §5.2 the line being read is the place a result jumps from
   hideCluster();
   if (body.classList.contains("popup-open")) closePopup();
   lastFocus = document.activeElement;
