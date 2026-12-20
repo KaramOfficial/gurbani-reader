@@ -15,18 +15,18 @@
       (spoken line still on screen) glides back, a real departure waits
       for Recenter (§6.3). */
 
-import { player } from "./audio.js?v=t48.5";
-import { getItem, peekItem, lineAt, wordAt, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t48.5";
-import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t48.5";
-import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t48.5";
+import { player } from "./audio.js?v=t48.6";
+import { getItem, peekItem, lineAt, wordAt, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t48.6";
+import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t48.6";
+import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t48.6";
 import {
   settings, activeCtx, setActiveCtx, getHead, setHead, headKey, ctxForItem, lastAngCtx,
   getView, setView, clearView, validCtxId, paathById, favById, addFav,
   folderLoops, REVIEW, reviewEntryOf, entryWords, markWord,
-} from "./store.js?v=t48.5";
-import { bus, rlog, cleanText, previewText } from "./util.js?v=t48.5";
-import { baniById, BANI_CHAIN } from "./config.js?v=t48.5";
-import { noteCtxSwitch, setCtxBack } from "./nav.js?v=t48.5";
+} from "./store.js?v=t48.6";
+import { bus, rlog, cleanText, previewText } from "./util.js?v=t48.6";
+import { baniById, BANI_CHAIN } from "./config.js?v=t48.6";
+import { noteCtxSwitch, setCtxBack } from "./nav.js?v=t48.6";
 
 export const app = {
   manualHold: false,
@@ -601,11 +601,19 @@ function takeReadingLine(ctx, at) {
   readMoved = false;
   const h = getHead(ctx);
   if (h && headKey(h) === at.key && h.idx === at.idx) return;
+  // §5.5 a rest far from the head (a hard fling) is a jump: the line left behind goes on Undo, and the island shows it
+  if (h && ctx === activeCtx() && farFromReading(h)) { noteJump({ key: at.key, idx: at.idx }, ctx); bus.emit("hand:jump"); }
   setHead(ctx, headFromLine(at.key, at.idx, item), { follow: true });   // syncs like playback: at most once a minute (§8.5)
   if (getHead(ctx) !== h && ctx === activeCtx()) {
     if (document.body.classList.contains("bars-hidden")) parkDue = true; else parkHead();
     evaluateSoon();
   }
+}
+/* more than FAR_SCREENS from the reading spot, or no longer in the stream: one measure, at rest only */
+const FAR_SCREENS = 2;
+function farFromReading(h) {
+  const el = lineEl(headKey(h), h.idx);
+  return !el || Math.abs(lineTop(el) - zone().top) > FAR_SCREENS * vh();
 }
 /* the line being read is taken now, before it is needed (a jump, Play, Search) */
 export function takeReadingNow() { if (readMoved && handReading()) saveViewNow(); }

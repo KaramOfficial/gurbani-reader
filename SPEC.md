@@ -363,6 +363,12 @@ jumped from or to, where Recenter is no longer needed, so **walking the
 jumps** is a reason for the island on its own: after an Undo or Redo the
 island is called and both buttons stay (each while it has a jump to take),
 back and forth, until the next deliberate jump, which also clears Redo. Keys: Ctrl/⌘+Z, Ctrl/⌘+Shift+Z, Ctrl+Y.
+**A far move by hand is a jump.** Reading by hand (5.2), when a scroll comes
+to rest more than two screens from the head (a hard fling), or the head's
+line is no longer in the stream, the line left behind goes on Undo like any
+deliberate jump, and the island is called so Undo shows (7.4). The active line
+still follows the reading; Undo brings back the old one and Redo returns.
+It is one measure, made at rest only.
 
 5.6 Settings (text size, speed, layout, appearance, highlight, auto-scroll,
 advanced, Review's order) persist per device and never sync.
@@ -488,8 +494,8 @@ favourites folders (12.3).
 
 **When it shows.** It is chrome like the bars (7.1): on screen while the bars
 are, or while **called**. It is called when Recenter first becomes needed
-(the spoken line leaves the band), when the chrome is raised, and when the
-reader touches it; the call lapses 4.5 s later (1.5 s after the bars' own
+(the spoken line leaves the band), when reading by hand moves far (5.5),
+when the chrome is raised, and when the reader touches it; the call lapses 4.5 s later (1.5 s after the bars' own
 auto-hide). So reading by hand away from the spoken line shows Recenter once,
 then lets the page be; a tap brings it back, and a tap that puts the chrome
 away takes it too. Hidden behind any sheet and the quick cluster; always on
