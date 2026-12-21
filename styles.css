@@ -1053,6 +1053,10 @@ svg{display:block}
 .w{white-space:nowrap}
 .p{white-space:nowrap}
 .w.num,.p.num{white-space:normal}
+/* §2.1b a verse marker that holds sung but unwritten words (the ਵਾਹੁ ਵਾਹੁ
+   refrain, SGGS's last line sung again) in the theme's heading gold; being
+   read or tapped it shows as any word */
+.w.sung:not(.cur):not(.tap){color:var(--accent-strong)}
 .stream-status{text-align:center;padding:70px 16px;color:var(--muted);font-size:14.5px;line-height:1.7}
 .stream-status .btn,.stream-status button{margin-top:16px;padding:10px 22px;border-radius:999px;background:var(--accent);color:var(--on-accent);font-weight:700;min-height:44px}
 

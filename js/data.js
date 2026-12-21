@@ -9,10 +9,10 @@
    text-only work, §2.5: no recording, so segs is empty; a line that is a
    Gursevak Bani is a link line, { link: "b:<id>" }). */
 
-import { ANG_MIN, ANG_MAX, angDataUrl, angAudioUrl, angAudioFallback, baniById, baniDataUrl, baniSegUrl, chainNext, chainPrev } from "./config.js?v=t62";
-import { paNum, rlog } from "./util.js?v=t62";
-import { favById, entryWords, folderOrder } from "./store.js?v=t62";
-import { parseTextId, workById, textDataUrl, unitName } from "./texts.js?v=t62";
+import { ANG_MIN, ANG_MAX, angDataUrl, angAudioUrl, angAudioFallback, baniById, baniDataUrl, baniSegUrl, chainNext, chainPrev } from "./config.js?v=t63";
+import { paNum, rlog } from "./util.js?v=t63";
+import { favById, entryWords, folderOrder } from "./store.js?v=t63";
+import { parseTextId, workById, textDataUrl, unitName } from "./texts.js?v=t63";
 
 const KEEP = 40;
 const cache = new Map();        // key -> Promise<Item>
@@ -80,7 +80,8 @@ const isMool = t => t.indexOf("ੴ") === 0 && t.indexOf("ਕਰਤਾਪੁਰ�
 
 function line(r) {
   const [start, end, text, ws] = r;
-  return { text, start, end, words: ws.map(w => ({ word: w[0], start: w[1], end: w[2] })), mool: isMool(text), hdr: isHeader(text) };
+  // a 4th element is the word's sung form where it differs (§13.12)
+  return { text, start, end, words: ws.map(w => w[3] ? { word: w[0], start: w[1], end: w[2], sung: w[3] } : { word: w[0], start: w[1], end: w[2] }), mool: isMool(text), hdr: isHeader(text) };
 }
 function finish(item) {
   const ss = [];
@@ -252,6 +253,9 @@ export function lineAt(item, t) { return lastAtOrBefore(item.lines, t); }
    its own is never lit: the last sung word stays lit through the pause */
 const MARK = /^[॥।੦-੯]+$/;
 export const emptyMark = w => !!w && MARK.test(w.word) && !(w.end > w.start);
+/* §2.1b a verse marker that holds sung but unwritten words (the ਵਾਹੁ ਵਾਹੁ refrain,
+   SGGS's last line sung again): it has its own time */
+export const sungMark = w => !!w && MARK.test(w.word) && w.end > w.start;
 export function wordAt(line, t) {
   const W = line.words;
   let i = lastAtOrBefore(W, t);

@@ -166,7 +166,7 @@ out of a refrain; over the saved model output; full files in the Checker's
 those of the V4 files in `reader/` (from `pipeline/build_reader_data.py`),
 unchanged; an item v6 fast has no file for keeps its V4 timings, listed in
 `reader-v6fast/index.json` (`"v4"`).
-Line shape: `[start, end, text, [[word, start, end], …]]`, seconds into that
+Line shape: `[start, end, text, [[word, start, end(, sung)], …]]`, seconds into that
 item's audio. The Reader never loads the 100-Ang chunks.
 
 2.1a A verse marker (॥N॥) is one of a line's words but has time only when
@@ -174,6 +174,12 @@ spoken but unwritten words are folded into it (a Vaar's refrain such as ਵਾ�
 ਵਾਹੁ ਸਚੇ ਪਾਤਿਸਾਹ, a repeated last line); then it is lit while they are sung.
 A marker with no time of its own is never lit: in the pause after a line the
 last sung word stays lit until the next word starts.
+
+2.1b Such a marker (one with time of its own, 2.1a) is drawn in the theme's
+heading gold (the Mool Mantar's, 1.5), so the refrain after every pauri of
+the Vaar on Angs 947–956 and SGGS's last line sung again on Ang 1430 show
+where unwritten words are sung. While it is being read or tapped it shows
+as any word. A marker with no time keeps the text colour.
 
 2.2 Ang audio: `gurbani-audio-<1|2|3>/ang<N>.mp3` (Angs 1–500, 501–1000,
 1001–1430), CORS-open mirrors. Fallback: the gursevak origin stream.
@@ -853,8 +859,8 @@ offer) the row is "Add to Home Screen" and explains Share → Add to Home
 Screen. The row is gone once installed and inside the installed app.
 
 11.4 Self-check: open the app with `?selftest` to run the built-in checks.
-Each is named by the rule it guards: 1.3, 1.5, 2.1, 2.1a, 2.4, 2.5, 3.3, 3.4, 4.1 (audio
-path), 4.7, 5.2, 5.7, 5.8, 7.2, 7.4, 7.5c, 7.13, 7.14, 12.1, 12.7, 12.9, 12.11, 13, 14, 8.4, 14.5.
+Each is named by the rule it guards: 1.3, 1.5, 2.1, 2.1a, 2.1b, 2.4, 2.5, 3.3, 3.4, 4.1 (audio
+path), 4.7, 5.2, 5.7, 5.8, 7.2, 7.4, 7.5c, 7.13, 7.14, 12.1, 12.7, 12.9, 12.11, 13, 13.12, 14, 8.4, 14.5.
 A self-check run is never recorded in History (14.5). A rule that can break silently gets
 a check when it is written. A button then measures on the device itself: it seeks to
 three word starts the way the player does and compares the audio heard
@@ -1167,6 +1173,21 @@ as always. Words the mic hears while a word plays and for 0.9 s after are
 the app's voice, not the reader's, and are not followed. A text with no
 audio says so. The first tap in an Ang loads and decodes that
 Ang's mp3 (the newest two are kept), so it can take a moment.
+
+13.12 **What is sung where it is not written** (from t63). The reader's
+data carries a word's sung form where it differs from what is written (2.1:
+a 4th element on the word): a digit's ordinal (ਮਹਲਾ ੫ is sung ਮਹਲਾ ਪੰਜਵਾ),
+ਮਃ as ਮਹਲਾ, ੴ as ਇਕ ਓਅੰਕਾਰ, and a verse marker's unwritten words (2.1a, 2.1b:
+the ਵਾਹੁ ਵਾਹੁ ਸਚੇ ਪਾਤਿਸਾਹ refrain after each pauri on Angs 947–956, SGGS's
+last line sung again on Ang 1430). The screen shows only what is written;
+Follow me follows the sung form underneath. A written word that is said
+(ਮਃ, ੴ) is followed as its sung form. A token that is not itself said (a
+verse marker, a digit) has its sung words beside the window, which may be
+said or not: heard where the place stands just after that token, they hold
+the place on it and count as progress, however many times they are sung, and
+the next written word goes on as usual. So singing the refrain, even twice,
+never sends the place to Ang 947 where the refrain is written, and reading
+on without it never stalls.
 
 ---
 

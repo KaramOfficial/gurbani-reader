@@ -42,8 +42,22 @@ export const FM = {
 
 export const textKey = t => String(t || "").replace(/[\s;,.॥।੦-੯]+/g, "");
 
+/* §13.12 what is sung where it differs from what is written: each text token's
+   sung form, or null. The timed words carry it (ਮਃ → ਮਹਲਾ, ੫ → ਪੰਜਵਾ, a verse
+   marker's refrain or repeated line); tokens and timed words pair as the
+   screen pairs them (vishraam marks aside). */
+const bareTok = s => s.replace(/[;,.]$/, "");
+export function sungTokens(line) {
+  const W = line.words || [], toks = String(line.text || "").split(/\s+/).filter(Boolean);
+  let wp = 0;
+  return toks.map(t => {
+    if (wp < W.length && bareTok(t) === bareTok(W[wp].word)) return W[wp++].sung || null;
+    return null;
+  });
+}
+
 export class FollowCore {
-  /* deps: { Tracker, foldWord, search(text) -> Promise<[{key, li, score, text}]>,
+  /* deps: { Tracker, foldWord, sim(a, b) (optional), search(text) -> Promise<[{key, li, score, text}]>,
              getItem(key) -> Promise<{lines:[{text}]}>, nextKey(key), near() -> key|null,
              now(), onPos(pos|null), onPhase(phase) } */
   constructor(deps) {
@@ -57,6 +71,7 @@ export class FollowCore {
     this.lastPick = null; this.streak = 0; this.gen = (this.gen || 0) + 1;
     this.tracker = null; this.win = null; this.maxIdx = -1; this.lastIdx = -1;
     this.sinceProgress = 0; this.lastProgressAt = 0; this.refilling = false; this.fresh = 0;
+    this.inSung = null;
   }
   setPhase(p) { if (this.phase !== p) { this.log("phase", { from: this.phase, to: p }); this.phase = p; this.d.onPhase && this.d.onPhase(p); } }
   /* where the window's word i is, for the log: "a:12:4.2" = Ang 12, pankti 4, word 2 */
@@ -88,6 +103,7 @@ export class FollowCore {
     if (this.buf.length > FM.QUERY_MAX * 2) this.buf.shift();
     this.newSince++;
     if (this.phase === "follow") {
+      if (this.sungWord(word)) return;
       this.feed(word, pause);
       if (this.sinceProgress === FM.STRAY) this.log("behind", { words: this.sinceProgress, at: this.at(this.lastIdx), heard: this.buf.slice(-FM.STRAY).join(" ") });
       if (this.fresh >= FM.LOST) { this.relost(); return; }
@@ -158,15 +174,27 @@ export class FollowCore {
 
   /* ---------- FOLLOW ---------- */
   async buildWindow(key, li) {
-    const D = this.d, words = [], lineFirst = {};
+    const D = this.d, words = [], lineFirst = {}, opts = {};
     let k = key, it = await D.getItem(k), l = Math.max(0, li - FM.BEHIND_LINES), lineNo = 0, ahead = -1, more = false;
     if (!it) return null;
     outer: for (;;) {
       for (; l < it.lines.length; l++) {
         if (k === key && l === li) ahead = 0;
         lineFirst[k + ":" + l] = words.length;
-        const toks = String(it.lines[l].text || "").split(/\s+/).filter(Boolean);
-        toks.forEach((t, ti) => { if (D.foldWord(t)) { words.push({ w: t, line: lineNo, key: k, li: l, tok: ti }); if (ahead >= 0) ahead++; } });
+        const toks = String(it.lines[l].text || "").split(/\s+/).filter(Boolean), sung = sungTokens(it.lines[l]);
+        toks.forEach((t, ti) => {
+          // §13.12 the sung form of a token that is not itself said (a verse
+          // marker's refrain or repeated last line, a digit's ordinal: ੩ → ਤੀਜਾ)
+          // may be sung or not: it sits beside the window, keyed by the place
+          // just after it. A said token's sung form (ਮਃ → ਮਹਲਾ, ੴ) is what is said there
+          if (sung[ti] && !D.foldWord(t)) {
+            const ws = sung[ti].split(/\s+/).map(D.foldWord).filter(Boolean);
+            if (ws.length) (opts[words.length] = opts[words.length] || []).push({ ws, key: k, li: l, tok: ti });
+            return;
+          }
+          const say = sung[ti] ? sung[ti].split(/\s+/) : [t];
+          say.forEach(x => { if (D.foldWord(x)) { words.push({ w: x, line: lineNo, key: k, li: l, tok: ti }); if (ahead >= 0) ahead++; } });
+        });
         lineNo++;
         if (ahead >= FM.AHEAD) { more = l + 1 < it.lines.length || !!D.nextKey(k); break outer; }
       }
@@ -174,7 +202,7 @@ export class FollowCore {
       const ni = await D.getItem(nk).catch(() => null); if (!ni) { more = true; break; }
       k = nk; it = ni; l = 0;
     }
-    return words.length ? { words, lineFirst, more } : null;
+    return words.length ? { words, lineFirst, opts, more } : null;
   }
   async lock(pick, qWords) {
     const gen = this.gen;
@@ -192,7 +220,7 @@ export class FollowCore {
     let snap = tr.snapshot();
     qWords.forEach(w => { snap = tr.feed(w); });
     let idx = snap.state === "searching" ? win.lineFirst[pick.key + ":" + pick.li] : snap.wordIdx;
-    this.win = win; this.tracker = tr;
+    this.win = win; this.tracker = tr; this.inSung = null;
     this.maxIdx = idx; this.lastIdx = -1; this.sinceProgress = 0; this.newSince = 0; this.fresh = 0;
     this.lastProgressAt = this.d.now();
     this.lastPick = null; this.streak = 0;
@@ -217,6 +245,28 @@ export class FollowCore {
     if (idx !== this.lastIdx) this.emit(idx, false);
     if (this.win.more && this.win.words.length - idx < FM.REFILL) this.refill(idx);
   }
+  /* §13.12 a word of a verse marker's sung words (the refrain, a repeated last
+     line), heard where the place stands just after them: it holds the place on
+     that marker and counts as progress, without moving the tracker; any other
+     word ends the run and goes to the tracker as usual */
+  sungWord(word) {
+    if (!this.win || !this.tracker || !this.win.opts) return false;
+    const f = this.d.foldWord(word), sim = this.d.sim || ((a, b) => a === b ? 1 : 0), ok = (a, b) => sim(a, b) >= 0.7;
+    let g = this.inSung;
+    if (g && !(g.p < g.ws.length && ok(f, g.ws[g.p]))) g = this.inSung = null;
+    if (!g) {
+      const at = this.tracker.snapshot().wordIdx, o = (this.win.opts[at] || []).find(x => ok(f, x.ws[0]));
+      if (!o) return false;
+      g = this.inSung = { ...o, at, p: 0 };
+    }
+    g.p++;
+    this.lastProgressAt = this.d.now(); this.sinceProgress = 0;
+    this.log("sung", { w: word, at: g.key + ":" + g.li + "." + g.tok, n: g.p + "/" + g.ws.length });
+    const W = this.win.words, said = [];
+    for (let j = this.win.lineFirst[g.key + ":" + g.li]; j < g.at && j < W.length && W[j].li === g.li && W[j].key === g.key; j++) said.push(W[j].tok);
+    this.d.onPos && this.d.onPos({ key: g.key, li: g.li, tok: g.tok, said, arrive: false, mode: this.tracker.snapshot().mode });
+    return true;
+  }
   /* a fresh window from where the reader is now; the old one keeps following meanwhile */
   async refill(atIdx) {
     if (this.refilling) return;
@@ -232,7 +282,7 @@ export class FollowCore {
     tr.setEscapeMode("auto");
     tr.setPosition(at);
     this.log("refill", { from: this.at(atIdx), window: win.words.length + " words", at: cur.key + ":" + cur.li + "." + cur.tok });
-    this.win = win; this.tracker = tr;
+    this.win = win; this.tracker = tr; this.inSung = null;
     this.maxIdx = at; this.lastIdx = at; this.fresh = 0;
   }
   /* the place, as the screen needs it: the pankti of the next expected word

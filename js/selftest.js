@@ -3,24 +3,24 @@
    plays sound after a gesture) and measure what really comes out of the
    speaker path on this device. */
 
-import { getItem, angKey, baniKey, textKey, buildFav, nextKey, prevKey, parseKey, wordAt, nextLitWord } from "./data.js?v=t62";
-import { WORKS } from "./texts.js?v=t62";
-import { FollowCore, FM } from "./followcore.js?v=t62";
-import { favRange, app, handReading, userGesture, saveViewNow, evaluate, readingY } from "./engine.js?v=t62";
-import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t62";
-import { getHead, setHead, headKey, activeCtx, flushPlace, favById, REVIEW, renameFolder, removeFolder, cleanFolder, entryWords, folderOrder } from "./store.js?v=t62";
-import { switchLayers } from "./nav.js?v=t62";
-import { stream, lineAtY, scrollToY, lineEl } from "./stream.js?v=t62";
-import { zone } from "./camera.js?v=t62";
-import { bus, nextTap, TAP_GAP, islandShown } from "./util.js?v=t62";
-import { FONT_SIZES, BUILD, BANIS, MEANING_BASE, baniById } from "./config.js?v=t62";
-import { SOURCES, sourceOf } from "./sources.js?v=t62";
-import { offerPlace } from "./sync.js?v=t62";
-import { app as engApp, noteJumpFrom, keepWayBack, walking, canUndo } from "./engine.js?v=t62";
-import { activeCtx as actCtx } from "./store.js?v=t62";
-import { mergeHist, HSYNC, openSession as openS2 } from "./history.js?v=t62";
-import { HIST, openSession, credit, step, keepable, summary as histSummary, groupOf, angSpans, isFar, peekStart, peekStep, fromSplit, falseStart, restartAt } from "./history.js?v=t62";
-import { screenKeptOn, screenLockError, showFloat, hideFloat, floatTexts, STACK_MAX, stackDrop } from "./ui.js?v=t62";
+import { getItem, angKey, baniKey, textKey, buildFav, nextKey, prevKey, parseKey, wordAt, nextLitWord, sungMark } from "./data.js?v=t63";
+import { WORKS } from "./texts.js?v=t63";
+import { FollowCore, FM } from "./followcore.js?v=t63";
+import { favRange, app, handReading, userGesture, saveViewNow, evaluate, readingY } from "./engine.js?v=t63";
+import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t63";
+import { getHead, setHead, headKey, activeCtx, flushPlace, favById, REVIEW, renameFolder, removeFolder, cleanFolder, entryWords, folderOrder } from "./store.js?v=t63";
+import { switchLayers } from "./nav.js?v=t63";
+import { stream, lineAtY, scrollToY, lineEl } from "./stream.js?v=t63";
+import { zone } from "./camera.js?v=t63";
+import { bus, nextTap, TAP_GAP, islandShown } from "./util.js?v=t63";
+import { FONT_SIZES, BUILD, BANIS, MEANING_BASE, baniById } from "./config.js?v=t63";
+import { SOURCES, sourceOf } from "./sources.js?v=t63";
+import { offerPlace } from "./sync.js?v=t63";
+import { app as engApp, noteJumpFrom, keepWayBack, walking, canUndo } from "./engine.js?v=t63";
+import { activeCtx as actCtx } from "./store.js?v=t63";
+import { mergeHist, HSYNC, openSession as openS2 } from "./history.js?v=t63";
+import { HIST, openSession, credit, step, keepable, summary as histSummary, groupOf, angSpans, isFar, peekStart, peekStep, fromSplit, falseStart, restartAt } from "./history.js?v=t63";
+import { screenKeptOn, screenLockError, showFloat, hideFloat, floatTexts, STACK_MAX, stackDrop } from "./ui.js?v=t63";
 
 export async function runSelfTest() {
   const out = [];
@@ -47,6 +47,17 @@ export async function runSelfTest() {
     const R = { words: [{ word: "ਪਿਆਈ", start: 1, end: 2 }, { word: "॥੯॥", start: 2, end: 8 }] };
     assert(wordAt(R, 5) === 1, "a ॥N॥ holding the refrain was not lit");
     return "empty markers skipped, folded refrain kept";
+  });
+  await check("§2.1b a verse marker holding sung words is in the theme's gold", () => {
+    assert(sungMark({ word: "॥੯॥", start: 2, end: 8 }) && !sungMark({ word: "॥੧॥", start: 3, end: 3 }) && !sungMark({ word: "ਪਿਆਈ", start: 1, end: 2 }), "sung marker test is wrong");
+    const box = document.createElement("div"); box.style.cssText = "position:absolute;left:-9999px";
+    box.innerHTML = '<span class="w num sung">॥੯॥</span><span class="w num">॥੧॥</span><span style="color:var(--accent-strong)">x</span>';
+    document.body.appendChild(box);
+    const [g, n, ref] = [...box.children].map(e => getComputedStyle(e).color);
+    box.remove();
+    assert(g === ref, "a sung marker is not in the theme's gold");
+    assert(n !== ref, "a plain marker turned gold");
+    return "sung ॥N॥ gold, plain ॥N॥ not";
   });
   await check("§2.4 every text has exactly one known source", () => {
     const keys = [angKey(1), angKey(1430), ...BANIS.map(b => baniKey(b.id))];
@@ -310,6 +321,28 @@ export async function runSelfTest() {
     ["search", "lock", "word", "drop"].forEach(ev => assert(logged.includes(ev), "the Follow me log has no " + ev));
     return "locked on Ang 2 line " + li + ", followed on, dropped after quiet; logged " + logged.length + " entries";
   });
+  await check("§13.12 Follow me follows what is sung where it is not written", async () => {
+    if (!window.CrackerAligner) await new Promise((res, rej) => { const s = document.createElement("script"); s.src = "vendor/cracker-aligner.js?v=" + BUILD; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+    const A = window.CrackerAligner, REF = "ਵਾਹੁ ਵਾਹੁ ਸਚੇ ਪਾਤਿਸਾਹ ਤੂ ਸਚੀ ਨਾਈ";
+    const mk = (text, sung) => { const t = text.split(" "); return { text, words: t.map((w, i) => ({ word: w, start: i, end: i + 1, ...(sung && sung[i] ? { sung: sung[i] } : {}) })) }; };
+    const lines = [mk("ਸਲੋਕ ਮਃ ੩", [0, "ਮਹਲਾ", "ਤੀਜਾ"]), mk("ਘਟ ਅੰਤਰਿ ਅੰਮ੍ਰਿਤੁ ਰਖਿਓਨੁ; ਗੁਰਮੁਖਿ ਕਿਸੈ ਪਿਆਈ ॥੯॥", [0, 0, 0, 0, 0, 0, 0, REF]),
+      mk("ਸਲੋਕ ਮਃ ੩", [0, "ਮਹਲਾ", "ਤੀਜਾ"]), mk("ਬਾਬਾਣੀਆ ਕਹਾਣੀਆ; ਪੁਤ ਸਪੁਤ ਕਰੇਨਿ"), mk("ਜਿ ਸਤਿਗੁਰ ਭਾਵੈ ਸੁ ਮੰਨਿ ਲੈਨਿ; ਸੇਈ ਕਰਮ ਕਰੇਨਿ ॥੧॥")];
+    const item = { lines }, far = { key: "a:947", li: 29, score: 0.95, text: REF + " ॥੧॥ ਰਹਾਉ" };
+    let last = null, t = 0; const logged = [];
+    const core = new FollowCore({ Tracker: A.Tracker, foldWord: A.foldWord, sim: A.sim, getItem: async k => k === "a:951" ? item : null, nextKey: () => null, near: () => "a:951", now: () => t,
+      search: async q => /ਪਾਤਿਸਾਹ/.test(q) ? [far] : [{ key: "a:951", li: 1, score: 0.9, text: lines[1].text }], onPos: p => { last = p; }, onPhase: () => {}, log: ev => logged.push(ev) });
+    core.start();
+    const say = async ws => { for (const w of ws) { t += 400; core.heard(w); await new Promise(r => setTimeout(r, 0)); } };
+    await say("ਘਟ ਅੰਤਰਿ ਅੰਮ੍ਰਿਤੁ ਰਖਿਓਨੁ ਗੁਰਮੁਖਿ ਕਿਸੈ ਪਿਆਈ".split(" ")); await new Promise(r => setTimeout(r, 30));
+    assert(core.phase === "follow", "no lock (" + core.phase + ")");
+    await say((REF + " " + REF).split(" "));
+    assert(last.key === "a:951" && last.li === 1 && last.tok === 7, "the sung refrain moved the place to " + last.key + ":" + last.li + "." + last.tok);
+    await say("ਸਲੋਕ ਮਹਲਾ ਤੀਜਾ ਬਾਬਾਣੀਆ ਕਹਾਣੀਆ ਪੁਤ ਸਪੁਤ ਕਰੇਨਿ ਜਿ ਸਤਿਗੁਰ".split(" "));
+    assert(last.key === "a:951" && last.li === 4, "after the refrain the next lines were not followed (at " + last.key + ":" + last.li + ")");
+    assert(logged.includes("sung") && !logged.includes("search.outside"), "the refrain was not taken as sung, or ran an outside search");
+    core.stop();
+    return "refrain sung twice held on ॥੯॥, ਮਹਲਾ ਤੀਜਾ followed, no jump to Ang 947";
+  });
   await check("§14 History: a session counts what was read, not what was skipped", () => {
     const sizes = { "a:10": 20, "a:11": 18, "a:40": 22, "b:japji": 100, "b:jaap": 200 };
     const size = k => sizes[k] || 0, next = k => k.startsWith("a:") ? "a:" + (parseInt(k.slice(2), 10) + 1) : k === "b:japji" ? "b:jaap" : null;
@@ -390,7 +423,7 @@ export async function runSelfTest() {
     return "Ang 300 and Japji were peeks: one session, Ang 10 read 0–19, one jump noted; a 3-minute stay became its own session; a wrong first match was dropped and noted; a step back over an Ang's start is no jump";
   });
   await check("§7.14 Search by meaning: its index, tokenizer and pankti places", async () => {
-    const { makeTokenizer } = await import("./meaningmodel.js?v=t62");
+    const { makeTokenizer } = await import("./meaningmodel.js?v=t63");
     const get = (f, how) => fetch(MEANING_BASE + f, { cache: "no-cache" }).then(r => { assert(r.ok, f + " HTTP " + r.status); return r[how](); });
     const ix = await get("index.json", "json");
     assert(ix.vectors.rows >= ix.docs.n && ix.vectors.dim > 0 && ix.model.bytes > 1e6, "index sizes");
@@ -404,7 +437,7 @@ export async function runSelfTest() {
       const it = await getItem(k); assert(li >= 0 && li < it.lines.length, k + " has no line " + li);
     }
     let q = "";
-    const m = await import("./meaning.js?v=t62");
+    const m = await import("./meaning.js?v=t63");
     if (m.meaningAgreed()) {     // downloaded on this device: one real query (no new download)
       await m.loadMeaning();
       const res = await m.searchMeaning("air is the guru, water the father and the earth the great mother");
@@ -414,7 +447,7 @@ export async function runSelfTest() {
     return ix.docs.n + " panktis, " + Math.round((ix.model.bytes + ix.vectors.bytes) / 1e6) + " MB" + q;
   });
   await check("§12.7 a download is the clip cut from its mp3", async () => {
-    const { buildAudio } = await import("./download.js?v=t62");
+    const { buildAudio } = await import("./download.js?v=t63");
     const it = await getItem(angKey(225));
     const a = it.lines[3].start, b = it.lines[4].start;
     const s = it.segs[0], clip = { urls: s.urls, start: 0, dur: b - a, from: (s.from || 0) + a - s.start };

@@ -15,11 +15,11 @@
      scrollTo during a fling fights the fling and the text jumps. Append
      only adds below and runs at once. */
 
-import { getItem, peekItem, nextKey, prevKey, parseKey, itemPlace } from "./data.js?v=t62";
-import { esc, paNum, rlog, bus, cleanText } from "./util.js?v=t62";
-import { toAscii } from "./ascii.js?v=t62";
-import { settings, isReview, GUR_ASCII } from "./store.js?v=t62";
-import { sourceBadge } from "./sources.js?v=t62";
+import { getItem, peekItem, nextKey, prevKey, parseKey, itemPlace, sungMark } from "./data.js?v=t63";
+import { esc, paNum, rlog, bus, cleanText } from "./util.js?v=t63";
+import { toAscii } from "./ascii.js?v=t63";
+import { settings, isReview, GUR_ASCII } from "./store.js?v=t63";
+import { sourceBadge } from "./sources.js?v=t63";
 
 const MAX_ITEMS = 7;             // §3.3
 const LOAD_AHEAD_SCREENS = 2;    // append/prepend when this close to an edge
@@ -88,6 +88,7 @@ function wordHTML(item, li, line) {
       disp = tok.slice(0, -1);
     }
     if (line.mw && line.mw.includes(wi)) cls += " mw"; // §12.9 the words marked when it went into Review
+    if (sungMark(W[wi])) cls += " sung"; // §2.1b a verse marker holding sung words, in the theme's gold
     return `<span class="${cls}${numTok(disp) ? " num" : ""}" data-w="${wi}">${tokHTML(disp)}</span>`;
   };
   if (W.length) {
