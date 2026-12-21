@@ -344,7 +344,7 @@ resumes at the head.
 **Reading by hand** is when no audio is playing and Follow me is off. Then
 the head follows the reading: once a scroll by the hand has come to rest
 (the same rest that saves view memory, 5.4), the line at the top of the
-reading zone (the reading band, 5.8) becomes the head and its line lights
+reading zone becomes the head and its line lights (5.8)
 up; nothing glides or flashes. A fling does nothing until it has come to
 rest. So that a short pause is never left behind, the line is also taken at
 once, with the same one lookup, on Recenter, on Play, when the player is
@@ -392,16 +392,13 @@ browser from the app switcher can lose the last minute of it. Each write
 carries a revision number; at boot the newer record wins and repairs the
 other.
 
-5.8 **Reading by hand, seen.** While reading by hand (5.2) a fixed, faint
-band marks the reading spot: one line tall, centred on the point the lookup
-reads, placed only when the focus band is re-derived (6.1). It is pure CSS,
-so the text moves through it and nothing runs while the page scrolls or
-flings. The head's line wears a line highlight, whatever the follow-along
+5.8 **Reading by hand, seen.** No band or marker is drawn at the reading
+spot (one was, in t51, and was removed in t52: the lit line is enough). The
+head's line wears a line highlight, whatever the follow-along
 highlight setting (7.5, which is about following audio). It replaces the
 audio's sentence and word highlight while reading by hand; those return
-with audio and Follow me (13.5). Both are
-repainted only when the head, the mode or the stream changes; no
-IntersectionObserver, nothing per frame.
+with audio and Follow me (13.5). It is repainted only when the head, the
+mode or the stream changes; no IntersectionObserver, nothing per frame.
 
 ## 6. The camera
 

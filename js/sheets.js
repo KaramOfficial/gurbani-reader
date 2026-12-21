@@ -1,22 +1,22 @@
 /* Surfaces (§7.3–7.6): Menu / Library / Search sheet, Go-to-Ang + Paath popups. */
 
-import { $, bus, esc, paNum, latinNum, rlog, cleanText } from "./util.js?v=t51";
-import { BANIS, ANG_MAX, ANG_MIN, BUILD } from "./config.js?v=t51";
-import { angKey, baniKey, textKey, textTitle, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t51";
-import { WORKS, SGGS_BANIS, workById } from "./texts.js?v=t51";
-import { player, usesMse } from "./audio.js?v=t51";
+import { $, bus, esc, paNum, latinNum, rlog, cleanText } from "./util.js?v=t52";
+import { BANIS, ANG_MAX, ANG_MIN, BUILD } from "./config.js?v=t52";
+import { angKey, baniKey, textKey, textTitle, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t52";
+import { WORKS, SGGS_BANIS, workById } from "./texts.js?v=t52";
+import { player, usesMse } from "./audio.js?v=t52";
 import {
   settings, setSetting, getPaaths, addPaath, renamePaath, activeCtx, getHead, headKey, lastFreeCtx, paathById,
-  getFavs, favById, addFolder, renameFolder, removeFolder, restoreFolder, removeFav, restoreFav, isReview, REVIEW, GUR_FONTS, entryWords } from "./store.js?v=t51";
-import * as E from "./engine.js?v=t51";
-import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t51";
-import { openSearchPanel, closeSearchPanel } from "./search.js?v=t51";
-import { installKind, promptInstall } from "./install.js?v=t51";
-import { SOURCES, DEFAULT_SOURCE, sourceOf, sourceName, sourceLine, sourceBadge } from "./sources.js?v=t51";
-import { openSurface, closeSurface } from "./nav.js?v=t51";
-import { renderHistory, fmtDur } from "./historyview.js?v=t51";
-import { sessions as histSessions, todayMs } from "./history.js?v=t51";
-import { fmLogText, fmLogSize, clearFmLog, restoreFmLog } from "./fmlog.js?v=t51";
+  getFavs, favById, addFolder, renameFolder, removeFolder, restoreFolder, removeFav, restoreFav, isReview, REVIEW, GUR_FONTS, entryWords } from "./store.js?v=t52";
+import * as E from "./engine.js?v=t52";
+import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t52";
+import { openSearchPanel, closeSearchPanel } from "./search.js?v=t52";
+import { installKind, promptInstall } from "./install.js?v=t52";
+import { SOURCES, DEFAULT_SOURCE, sourceOf, sourceName, sourceLine, sourceBadge } from "./sources.js?v=t52";
+import { openSurface, closeSurface } from "./nav.js?v=t52";
+import { renderHistory, fmtDur } from "./historyview.js?v=t52";
+import { sessions as histSessions, todayMs } from "./history.js?v=t52";
+import { fmLogText, fmLogSize, clearFmLog, restoreFmLog } from "./fmlog.js?v=t52";
 
 const body = document.body;
 
