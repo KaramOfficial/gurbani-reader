@@ -3,14 +3,14 @@
    long and how; tapped, it opens to where it started and stopped, with the
    way back there and Remove. */
 
-import { esc, paNum, cleanText } from "./util.js?v=t53";
-import { BANIS, ANG_MAX, baniById } from "./config.js?v=t53";
-import { peekItem, getItem, itemPlace } from "./data.js?v=t53";
-import { paathById, favById, isReview } from "./store.js?v=t53";
-import { workById } from "./texts.js?v=t53";
-import * as E from "./engine.js?v=t53";
-import { showFloat } from "./ui.js?v=t53";
-import { sessions, summary, angSpans, kindOf, removeSession, restoreSession, clearHistory, restoreHistory } from "./history.js?v=t53";
+import { esc, paNum, cleanText } from "./util.js?v=t54";
+import { BANIS, ANG_MAX, baniById } from "./config.js?v=t54";
+import { peekItem, getItem, itemPlace } from "./data.js?v=t54";
+import { paathById, favById, isReview } from "./store.js?v=t54";
+import { workById } from "./texts.js?v=t54";
+import * as E from "./engine.js?v=t54";
+import { showFloat } from "./ui.js?v=t54";
+import { sessions, summary, angSpans, kindOf, removeSession, restoreSession, clearHistory, restoreHistory } from "./history.js?v=t54";
 
 let openId = null;          // the card that is open, kept across re-renders
 
@@ -157,7 +157,7 @@ function moreOf(s, sm, done, rerender) {
   const to = s.to;
   if (to && (kindOf(s.g) !== "fav" ? true : favById(s.g.slice(4)))) {
     const label = kindOf(s.g) === "fav" ? "Open folder" : "Open where you stopped";
-    acts.appendChild(h("button", { class: "hc-go", on: { click: e => { e.stopPropagation(); done(); kindOf(s.g) === "fav" ? E.openFav(s.g.slice(4)) : E.openTarget(to.key, to.idx); } } }, esc(label)));
+    acts.appendChild(h("button", { class: "hc-go", on: { click: e => { e.stopPropagation(); done(); kindOf(s.g) === "fav" ? E.openFav(s.g.slice(4)) : E.openTarget(to.key, to.idx, s.g); } } }, esc(label)));
   }
   if (!s.live) acts.appendChild(h("button", { class: "hc-del", "aria-label": "Remove this session", on: { click: e => {
     e.stopPropagation();

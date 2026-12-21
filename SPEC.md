@@ -497,7 +497,8 @@ instead of folded.
 **Save this pankti** (the bookmark): the pankti (the spoken one, else the one
 at the top of the reading zone), the Sehaj Paaths (make it a Paath's resume
 point; Ang panktis only; the notice "<Paath> set to ਅੰਗ N" offers Go there
-(opens that Paath at the pankti) and Undo,
+(opens that Paath at the pankti: setting a Paath's place clears the screen
+it remembers, 5.4, so it opens at the new pankti, not where it was left) and Undo,
 which puts back the place it replaced — Ang 1 for a Paath never begun —
 stamped as the newest place so it syncs like any other), and below them the
 favourites folders (12.3).
@@ -1205,8 +1206,12 @@ card shows its panktis. Tapping a card opens it: the pankti it started at and
 the one it stopped at (place and text), the time each way, its jumps (14.7:
 each with its time, from → to, and "came back after 40 s", "read on from
 there", or "Follow me's first match, corrected"), start – end, and
-**Open where you stopped**, which opens that pankti like a search hit (7.6,
-never moving a Paath's head; a folder opens the folder), and **Remove**
+**Open where you stopped**, which opens that pankti in the reading the card
+belongs to (from t54): a Sehaj Paath's card opens it inside that Paath, where
+the pankti becomes the Paath's place, as a jump Undo walks back (5.5); a
+Nitnem Bani's card opens that Bani; a text its work; Default's card, or a
+Paath since removed, opens it in Default like a search hit (7.6); a folder
+opens the folder. And **Remove**
 (with Undo, 7.5b). At the bottom, **Clear history** (with Undo) and a line
 saying it is kept on this device and synced to the account when signed in. Empty, the screen says what will
 gather there.

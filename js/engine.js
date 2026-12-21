@@ -15,18 +15,18 @@
       (spoken line still on screen) glides back, a real departure waits
       for Recenter (§6.3). */
 
-import { player } from "./audio.js?v=t53";
-import { getItem, peekItem, lineAt, wordAt, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t53";
-import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t53";
-import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t53";
+import { player } from "./audio.js?v=t54";
+import { getItem, peekItem, lineAt, wordAt, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t54";
+import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t54";
+import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t54";
 import {
   settings, activeCtx, setActiveCtx, getHead, setHead, headKey, ctxForItem, lastAngCtx,
   getView, setView, clearView, validCtxId, paathById, favById, addFav,
   folderLoops, REVIEW, reviewEntryOf, entryWords, markWord,
-} from "./store.js?v=t53";
-import { bus, rlog, cleanText, previewText } from "./util.js?v=t53";
-import { baniById, BANI_CHAIN } from "./config.js?v=t53";
-import { noteCtxSwitch, setCtxBack } from "./nav.js?v=t53";
+} from "./store.js?v=t54";
+import { bus, rlog, cleanText, previewText } from "./util.js?v=t54";
+import { baniById, BANI_CHAIN } from "./config.js?v=t54";
+import { noteCtxSwitch, setCtxBack } from "./nav.js?v=t54";
 
 export const app = {
   manualHold: false,
@@ -243,9 +243,12 @@ export async function openFavAt(id, eid) {
   await enterCtx("fav:" + id, { target: { key, idx } });
 }
 
-/* a targeted arrival (search result / deep link): free world, that exact pankti */
-export async function openTarget(key, idx) {
-  const ctx = key.startsWith("b:") ? "bani:" + key.slice(2) : key.startsWith("t:") ? textCtx(key) : "free";
+/* a targeted arrival (search result / deep link): free world, that exact pankti.
+   §14.6 from History, an Ang opens inside the Sehaj Paath it was read in (in): when that
+   Paath still exists, the pankti becomes its place, as a jump Undo can walk back */
+export async function openTarget(key, idx, inCtx) {
+  const paath = key.startsWith("a:") && inCtx && inCtx.startsWith("paath:") && paathById(inCtx.slice(6)) ? inCtx : null;
+  const ctx = key.startsWith("b:") ? "bani:" + key.slice(2) : key.startsWith("t:") ? textCtx(key) : paath || "free";
   if (!player.paused) player.pause();
   noteJump({ key, idx }, ctx);
   await enterCtx(ctx, { target: { key, idx } });
@@ -844,6 +847,7 @@ export async function assignTo(paathId, line) {
   const item = await getItem(line.key).catch(() => null); if (!item) return null;
   const ctx = "paath:" + paathId, prev = getHead(ctx);
   setHead(ctx, headFromLine(line.key, line.idx, item));
+  clearView(ctx);                                     // §5.4 the Paath now opens at this pankti, not at the screen it was left on
   rlog("info", "assign", { paath: paathId, key: line.key, idx: line.idx });
   return { prev: prev ? { ...prev } : null };
 }
@@ -857,6 +861,7 @@ export async function unassign(paathId, prev) {
   if (!h) { const d = defaultHead(ctx), k = headKey(d); const it = await getItem(k).catch(() => null); h = it ? headFromLine(k, 0, it) : d; }
   const { ts, ...rest } = h;
   setHead(ctx, { ...rest, ts: Date.now() });
+  clearView(ctx);
   if (activeCtx() === ctx) evaluate();
   rlog("info", "assign.undo", { paath: paathId, item: h.item, idx: h.idx });
 }
