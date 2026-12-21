@@ -15,18 +15,18 @@
       (spoken line still on screen) glides back, a real departure waits
       for Recenter (§6.3). */
 
-import { player } from "./audio.js?v=t52";
-import { getItem, peekItem, lineAt, wordAt, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t52";
-import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t52";
-import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t52";
+import { player } from "./audio.js?v=t53";
+import { getItem, peekItem, lineAt, wordAt, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t53";
+import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t53";
+import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t53";
 import {
   settings, activeCtx, setActiveCtx, getHead, setHead, headKey, ctxForItem, lastAngCtx,
   getView, setView, clearView, validCtxId, paathById, favById, addFav,
   folderLoops, REVIEW, reviewEntryOf, entryWords, markWord,
-} from "./store.js?v=t52";
-import { bus, rlog, cleanText, previewText } from "./util.js?v=t52";
-import { baniById, BANI_CHAIN } from "./config.js?v=t52";
-import { noteCtxSwitch, setCtxBack } from "./nav.js?v=t52";
+} from "./store.js?v=t53";
+import { bus, rlog, cleanText, previewText } from "./util.js?v=t53";
+import { baniById, BANI_CHAIN } from "./config.js?v=t53";
+import { noteCtxSwitch, setCtxBack } from "./nav.js?v=t53";
 
 export const app = {
   manualHold: false,
@@ -586,16 +586,20 @@ export function saveViewNow() {
   if (ctxOfKeyFor(at.key, ctx) !== ctx) return;
   const el = lineEl(at.key, at.idx); if (!el) return;
   setView(ctx, { key: at.key, idx: at.idx, off: Math.round(z.top - lineTop(el)) * -1 });
-  takeReadingLine(ctx, at);
+  takeReadingLine(ctx);
 }
 /* §5.2 reading by hand: once the page is at rest after the hand moved it,
-   the line at the top of the reading zone becomes the head, using the
-   lookup saveViewNow has just made. Nothing else is measured or painted;
+   the line at the reading spot (a third of the way down the screen) becomes
+   the head: one lookup, made only when there is something to take. View
+   memory, History and rotation keep the top of the reading zone. Nothing
+   else is measured or painted;
    the parked audio (seek bar, paused highlight) catches up only when the
    player is on screen (§4.8). Audio or Follow me running: never. */
 let readMoved = false, parkDue = false;
-function takeReadingLine(ctx, at) {
+export const readingY = () => Math.round(vh() / 3);
+function takeReadingLine(ctx) {
   if (!readMoved || !handReading() || Date.now() - remoteAt < SYNC_HOLD_MS) return;
+  const at = lineAtY(readingY()); if (!at || ctxOfKeyFor(at.key, ctx) !== ctx) return;
   const item = peekItem(at.key); if (!item || !item.lines[at.idx]) return;
   readMoved = false;
   const h = getHead(ctx);
@@ -612,7 +616,7 @@ function takeReadingLine(ctx, at) {
 const FAR_SCREENS = 2;
 function farFromReading(h) {
   const el = lineEl(headKey(h), h.idx);
-  return !el || Math.abs(lineTop(el) - zone().top) > FAR_SCREENS * vh();
+  return !el || Math.abs(lineTop(el) - readingY()) > FAR_SCREENS * vh();
 }
 /* the line being read is taken now, before it is needed (a jump, Play, Search) */
 export function takeReadingNow() { if (readMoved && handReading()) saveViewNow(); }

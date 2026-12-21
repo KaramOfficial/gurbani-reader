@@ -343,9 +343,11 @@ double-tap, a deliberate landing, assign-to-Paath, Undo/Redo, sync. Play
 resumes at the head.
 **Reading by hand** is when no audio is playing and Follow me is off. Then
 the head follows the reading: once a scroll by the hand has come to rest
-(the same rest that saves view memory, 5.4), the line at the top of the
-reading zone becomes the head and its line lights (5.8)
-up; nothing glides or flashes. A fling does nothing until it has come to
+(the same rest that saves view memory, 5.4), the line at the **reading
+spot**, a third of the way down the screen (from t53; the top of the reading
+zone before), becomes the head and its line lights up (5.8); nothing glides
+or flashes. The reading spot is only for this: view memory (5.4), History
+(14.3) and rotation (9.5) keep the top of the reading zone. A fling does nothing until it has come to
 rest. So that a short pause is never left behind, the line is also taken at
 once, with the same one lookup, on Recenter, on Play, when the player is
 shown (not while the page is still moving), when Search opens, before a jump
@@ -375,7 +377,7 @@ jumps** is a reason for the island on its own: after an Undo or Redo the
 island is called and both buttons stay (each while it has a jump to take),
 back and forth, until the next deliberate jump, which also clears Redo. Keys: Ctrl/⌘+Z, Ctrl/⌘+Shift+Z, Ctrl+Y.
 **A far move by hand is a jump.** Reading by hand (5.2), when a scroll comes
-to rest more than two screens from the head (a hard fling), or the head's
+to rest more than two screens from the head, measured from the reading spot (a hard fling), or the head's
 line is no longer in the stream, the line left behind goes on Undo like any
 deliberate jump, and the island is called so Undo shows (7.4). The active line
 still follows the reading; Undo brings back the old one and Redo returns.
