@@ -3,19 +3,19 @@
    plays sound after a gesture) and measure what really comes out of the
    speaker path on this device. */
 
-import { getItem, angKey, baniKey, textKey, buildFav, nextKey, prevKey, parseKey } from "./data.js?v=t48.3";
-import { WORKS } from "./texts.js?v=t48.3";
-import { FollowCore, FM } from "./followcore.js?v=t48.3";
-import { favRange } from "./engine.js?v=t48.3";
-import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t48.3";
-import { flushPlace, favById, REVIEW, renameFolder, removeFolder, cleanFolder, entryWords, folderOrder } from "./store.js?v=t48.3";
-import { switchLayers } from "./nav.js?v=t48.3";
-import { stream } from "./stream.js?v=t48.3";
-import { nextTap, TAP_GAP, islandShown } from "./util.js?v=t48.3";
-import { FONT_SIZES, BUILD, BANIS, MEANING_BASE, baniById } from "./config.js?v=t48.3";
-import { SOURCES, sourceOf } from "./sources.js?v=t48.3";
-import { HIST, openSession, credit, step, keepable, summary as histSummary, groupOf, angSpans, isFar, peekStart, peekStep, fromSplit, falseStart, restartAt } from "./history.js?v=t48.3";
-import { screenKeptOn, screenLockError, showFloat, hideFloat, floatTexts, STACK_MAX, stackDrop } from "./ui.js?v=t48.3";
+import { getItem, angKey, baniKey, textKey, buildFav, nextKey, prevKey, parseKey } from "./data.js?v=t48.4";
+import { WORKS } from "./texts.js?v=t48.4";
+import { FollowCore, FM } from "./followcore.js?v=t48.4";
+import { favRange } from "./engine.js?v=t48.4";
+import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t48.4";
+import { flushPlace, favById, REVIEW, renameFolder, removeFolder, cleanFolder, entryWords, folderOrder } from "./store.js?v=t48.4";
+import { switchLayers } from "./nav.js?v=t48.4";
+import { stream } from "./stream.js?v=t48.4";
+import { nextTap, TAP_GAP, islandShown } from "./util.js?v=t48.4";
+import { FONT_SIZES, BUILD, BANIS, MEANING_BASE, baniById } from "./config.js?v=t48.4";
+import { SOURCES, sourceOf } from "./sources.js?v=t48.4";
+import { HIST, openSession, credit, step, keepable, summary as histSummary, groupOf, angSpans, isFar, peekStart, peekStep, fromSplit, falseStart, restartAt } from "./history.js?v=t48.4";
+import { screenKeptOn, screenLockError, showFloat, hideFloat, floatTexts, STACK_MAX, stackDrop } from "./ui.js?v=t48.4";
 
 export async function runSelfTest() {
   const out = [];
@@ -163,7 +163,8 @@ export async function runSelfTest() {
     f.segs.forEach((sg, i) => { assert(Math.abs(sg.start - t) < 0.002, "gap before clip " + i); t += sg.dur; });
     assert(Math.abs(t - f.duration) < 0.002, "clips don't add up to the folder");
     for (const l of f.lines) {                       // every line and word lands on its source time
-      const sg = f.segs.find(x => l.start >= x.start - 0.002 && l.start < x.start + x.dur);
+      // the clip the player picks (audio.js segAt): the last one starting at or before the line
+      const sg = f.segs.filter(x => x.start <= l.start + 0.002).pop();
       const src = items[l.src.key].lines[l.src.idx];
       const ss = items[l.src.key].segs.find(x => sg.urls[0] === x.urls[0]);
       assert(sg && ss, "a line has no clip");
@@ -321,7 +322,7 @@ export async function runSelfTest() {
     return "Ang 300 and Japji were peeks: one session, Ang 10 read 0–19, one jump noted; a 3-minute stay became its own session; a wrong first match was dropped and noted; a step back over an Ang's start is no jump";
   });
   await check("§7.14 Search by meaning: its index, tokenizer and pankti places", async () => {
-    const { makeTokenizer } = await import("./meaningmodel.js?v=t48.3");
+    const { makeTokenizer } = await import("./meaningmodel.js?v=t48.4");
     const get = (f, how) => fetch(MEANING_BASE + f, { cache: "no-cache" }).then(r => { assert(r.ok, f + " HTTP " + r.status); return r[how](); });
     const ix = await get("index.json", "json");
     assert(ix.vectors.rows >= ix.docs.n && ix.vectors.dim > 0 && ix.model.bytes > 1e6, "index sizes");
@@ -335,7 +336,7 @@ export async function runSelfTest() {
       const it = await getItem(k); assert(li >= 0 && li < it.lines.length, k + " has no line " + li);
     }
     let q = "";
-    const m = await import("./meaning.js?v=t48.3");
+    const m = await import("./meaning.js?v=t48.4");
     if (m.meaningAgreed()) {     // downloaded on this device: one real query (no new download)
       await m.loadMeaning();
       const res = await m.searchMeaning("air is the guru, water the father and the earth the great mother");
@@ -345,7 +346,7 @@ export async function runSelfTest() {
     return ix.docs.n + " panktis, " + Math.round((ix.model.bytes + ix.vectors.bytes) / 1e6) + " MB" + q;
   });
   await check("§12.7 a download is the clip cut from its mp3", async () => {
-    const { buildAudio } = await import("./download.js?v=t48.3");
+    const { buildAudio } = await import("./download.js?v=t48.4");
     const it = await getItem(angKey(225));
     const a = it.lines[3].start, b = it.lines[4].start;
     const s = it.segs[0], clip = { urls: s.urls, start: 0, dur: b - a, from: (s.from || 0) + a - s.start };

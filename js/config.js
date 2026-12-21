@@ -1,6 +1,6 @@
 /* Static facts: data locations, Bani names (source-exact), ladders. */
 
-export const BUILD = "t48.3";
+export const BUILD = "t48.4";
 
 /* local development serves a checkout of the Checker repo at /_gc */
 export const DATA_BASE = location.hostname === "localhost" ? "/_gc" : "https://karamofficial.github.io/gurbani-checker";
@@ -52,8 +52,8 @@ export function chainNext(id) { const i = BANI_CHAIN.indexOf(id); return i >= 0 
 export function chainPrev(id) { const i = BANI_CHAIN.indexOf(id); return i > 0 ? BANI_CHAIN[i - 1] : null; }
 
 /* §2.1 slim reader files, §2.2 audio */
-export function angDataUrl(ang) { return `${DATA_BASE}/reader/ang/${ang}.json`; }
-export function baniDataUrl(b) { return `${DATA_BASE}/reader/bani/${b.id}.json`; }
+export function angDataUrl(ang) { return `${DATA_BASE}/reader-v6fast/ang/${ang}.json`; }
+export function baniDataUrl(b) { return `${DATA_BASE}/reader-v6fast/bani/${b.id}.json`; }
 export function angAudioUrl(ang) {
   const shard = ang <= 500 ? 1 : ang <= 1000 ? 2 : 3;
   return `https://karamofficial.github.io/gurbani-audio-${shard}/ang${ang}.mp3`;
