@@ -13,18 +13,18 @@
       (spoken line still on screen) glides back, a real departure waits
       for Recenter (§6.3). */
 
-import { player } from "./audio.js?v=t48.4";
-import { getItem, peekItem, lineAt, wordAt, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t48.4";
-import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t48.4";
-import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t48.4";
+import { player } from "./audio.js?v=t48.5";
+import { getItem, peekItem, lineAt, wordAt, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t48.5";
+import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t48.5";
+import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t48.5";
 import {
   settings, activeCtx, setActiveCtx, getHead, setHead, headKey, ctxForItem, lastAngCtx,
   getView, setView, clearView, validCtxId, paathById, favById, addFav,
   folderLoops, REVIEW, reviewEntryOf, entryWords, markWord,
-} from "./store.js?v=t48.4";
-import { bus, rlog, cleanText, previewText } from "./util.js?v=t48.4";
-import { baniById, BANI_CHAIN } from "./config.js?v=t48.4";
-import { noteCtxSwitch, setCtxBack } from "./nav.js?v=t48.4";
+} from "./store.js?v=t48.5";
+import { bus, rlog, cleanText, previewText } from "./util.js?v=t48.5";
+import { baniById, BANI_CHAIN } from "./config.js?v=t48.5";
+import { noteCtxSwitch, setCtxBack } from "./nav.js?v=t48.5";
 
 export const app = {
   manualHold: false,
@@ -596,6 +596,23 @@ export function noteJump(dest, ctx = activeCtx()) {
   if (dest && cur.key === dest.key && cur.idx === dest.idx) return;
   const st = H(ctx);
   st.undo.push({ ...cur, playing: !player.paused });
+  if (st.undo.length > 3) st.undo.shift();
+  st.redo.length = 0;
+  walked = false;
+  bus.emit("hist");
+}
+/* §8.4 the place the reader is looking at now (the line at the top of the
+   reading zone), else the head: what "Go there" leaves and Undo returns to */
+export function hereRef() {
+  const at = stream.sections.length ? lineAtY(zone().top + 2) : null;
+  return at ? { key: at.key, idx: at.idx } : headRef();
+}
+/* a jump whose start is already gone from the head (a synced place applied
+   while the reader stayed put): note the start given, so Undo goes back */
+export function noteJumpFrom(from, ctx = activeCtx()) {
+  if (!from) return;
+  const st = H(ctx);
+  st.undo.push({ key: from.key, idx: from.idx, playing: !player.paused });
   if (st.undo.length > 3) st.undo.shift();
   st.redo.length = 0;
   walked = false;

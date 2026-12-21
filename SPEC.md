@@ -640,8 +640,9 @@ and runs one query where the model is already on the device.
 
 8.1 One Firestore doc per user, `progress/{uid}`, shared with the Nitnem
 Tracker (merge writes only). Synced: the Paath list and each Paath's head,
-free reading's head, the favourites folders and each folder's head. Not synced: Bani places, settings, view memory,
-undo history, reading history (14.5).
+free reading's head, the favourites folders and each folder's head, and
+(from t48.5) the History's finished sessions (8.7). Not synced: Bani places,
+settings, view memory, undo history, the History session under way.
 
 8.2 Fields (compatible with earlier Reader builds): `rec_paaths`
 `{"list":[{id,name}]}`, `rec_ctx_<id>` `{"glf":head}`, `rec_free`
@@ -660,6 +661,12 @@ playing that context keeps its own place.
 
 8.4 **Applying never moves the screen:** if the active context's place moved,
 one notice says so ("Your latest place · ਅੰਗ N") with "Go there" (Recenter).
+From t48.5 Go there always offers the way back, on any screen: the pankti the
+reader was looking at (the top of the reading zone) is noted as a jump
+(5.5), and the move is followed by a notice "Moved to your latest place" with
+**Undo**, which returns there. Already on that pankti, nothing is noted and no
+Undo is offered. (Before, the way back was only the island's Undo, which a
+wide screen with the bars down did not show.)
 
 8.5 **Write cadence:** a change is pushed ~1.5 s after a deliberate move
 (jump, assign, rename, add); while playing, at most once a minute; always on
@@ -667,6 +674,21 @@ pause and when the app is hidden. One write in flight; failures retry.
 
 8.6 The Firebase SDK loads only for a device that has signed in before, or
 when Sign in is tapped.
+
+8.7 **History** (from t48.5). Each finished History session is one field,
+`hist_<sessionId>`, holding the session as JSON with `w` (when it was last
+written: sealed or restored), or `{"del":t}` once removed (Remove, Clear
+history). Session ids carry 3 letters of the device, so two devices never
+make the same id. **Merge:** per id, the newer record (`w`, or the removal
+time) wins; nothing is summed, so a record applied twice changes nothing and
+the readings of several devices come together without duplicates or losses.
+A removal reaches the other devices; an Undo of it (newer) brings the session
+back everywhere. Each device offers its newest 200 sessions; a session no
+device keeps any more, and a removal older than 120 days, leaves the doc.
+These fields carry no `_at`/`_by`. A change is pushed ~3 s after a session is
+sealed, removed or restored, and with every other push. Signed out, History
+works on the device as before, and what was read offline goes up at the next
+sign-in or reconnect.
 
 ## 9. Performance budget
 
@@ -745,7 +767,7 @@ Screen. The row is gone once installed and inside the installed app.
 
 11.4 Self-check: open the app with `?selftest` to run the built-in checks.
 Each is named by the rule it guards: 1.3, 1.5, 2.1, 2.4, 2.5, 3.3, 3.4, 4.1 (audio
-path), 4.7, 5.7, 7.2, 7.4, 7.5c, 7.13, 7.14, 12.1, 12.7, 12.9, 12.11, 13, 14.
+path), 4.7, 5.7, 7.2, 7.4, 7.5c, 7.13, 7.14, 12.1, 12.7, 12.9, 12.11, 13, 14, 8.4, 14.5.
 A self-check run is never recorded in History (14.5). A rule that can break silently gets
 a check when it is written. A button then measures on the device itself: it seeks to
 three word starts the way the player does and compares the audio heard
@@ -1114,8 +1136,9 @@ only the first 30 s after the last touch are kept. The page's own movement
 touch. One sample never credits more than 75 s, so a sleeping device or a
 throttled tab adds nothing.
 
-14.5 **Device only.** History lives in this browser's storage
-(`history-v1`) and is never synced (8.1). A `?selftest` run records nothing.
+14.5 **On the device, and the account.** History lives in this browser's
+storage (`history-v1`), and while signed in its finished sessions sync to the
+account (8.7), so the History screen shows the readings of every device. A `?selftest` run records nothing.
 The session under way is written every 10 s while reading and at once when
 the app is hidden or closed, so a session survives the app being killed;
 reopening within 10 minutes continues it.
@@ -1139,7 +1162,7 @@ there", or "Follow me's first match, corrected"), start – end, and
 **Open where you stopped**, which opens that pankti like a search hit (7.6,
 never moving a Paath's head; a folder opens the folder), and **Remove**
 (with Undo, 7.5b). At the bottom, **Clear history** (with Undo) and a line
-saying it is kept on this device only. Empty, the screen says what will
+saying it is kept on this device and synced to the account when signed in. Empty, the screen says what will
 gather there.
 
 14.7 **One reading, however it wandered** (from t48.2). A move further than a

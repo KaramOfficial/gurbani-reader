@@ -11,15 +11,17 @@
    the reading line and each item's size, so the self-check drives it with
    made-up readings. The page side samples the reading line every 2 s.
 
-   Kept on this device only (14.5, 8.1): never synced. */
+   Kept on this device, and when signed in synced to the account (14.5,
+   8.7): each finished session once, merged by its id, so readings from
+   several devices come together without duplicates or losses. */
 
-import { bus, ls, rlog, previewText } from "./util.js?v=t48.4";
-import { player } from "./audio.js?v=t48.4";
-import { peekItem, lineAt, nextKey } from "./data.js?v=t48.4";
-import { lineAtY, stream } from "./stream.js?v=t48.4";
-import { zone } from "./camera.js?v=t48.4";
-import { activeCtx, ctxForItem, paathById, favById, isReview } from "./store.js?v=t48.4";
-import { flog } from "./fmlog.js?v=t48.4";
+import { bus, ls, rlog, previewText } from "./util.js?v=t48.5";
+import { player } from "./audio.js?v=t48.5";
+import { peekItem, lineAt, nextKey } from "./data.js?v=t48.5";
+import { lineAtY, stream } from "./stream.js?v=t48.5";
+import { zone } from "./camera.js?v=t48.5";
+import { activeCtx, ctxForItem, paathById, favById, isReview } from "./store.js?v=t48.5";
+import { flog } from "./fmlog.js?v=t48.5";
 
 /* ---------- the rules (§14.2, §14.3, §14.4) ---------- */
 export const HIST = {
@@ -76,8 +78,10 @@ export const rangeCount = r => r.reduce((s, [a, b]) => s + b - a + 1, 0);
 
 /* ---------- the session core ---------- */
 let seq = 0;
+// a few letters of this device, so two devices never make the same session id
+const DEV = (() => { let d = ls.get("history-dev", null); if (!d) { d = Math.random().toString(36).slice(2, 5); ls.set("history-dev", d); } return d; })();
 export function openSession(group, ctx, now, name) {
-  return { id: "h" + now.toString(36) + (seq++).toString(36), g: group, ctx, name: name || "", start: now, end: now, act: 0,
+  return { id: "h" + now.toString(36) + (seq++).toString(36) + DEV, g: group, ctx, name: name || "", start: now, end: now, act: 0,
     how: { audio: 0, follow: 0, hand: 0 }, items: {}, order: [], from: null, to: null, jumps: 0, jl: [], bud: 0, pos: null, exc: null };
 }
 function touchItem(s, key, n) {
@@ -235,11 +239,58 @@ export function angSpans(angs) {
   return out;
 }
 
-/* ---------- the store (device only) ---------- */
+/* ---------- §14.5 account sync: one record per finished session ----------
+   A session's record is the session itself with `w`, when it was last
+   written (sealed or restored), or a tombstone { del: when } once removed.
+   Merging takes, per id, whichever record is newer; nothing is ever summed,
+   so a record seen twice changes nothing. */
+export const HSYNC = { KEEP: 200, DEL_DAYS: 120 };
+/* merge remote records { id: record } into a store { list, del } (pure) */
+export function mergeHist(st, remote, now = Date.now()) {
+  const list = st.list.slice(), del = { ...st.del };
+  const at = new Map(list.map((s, i) => [s.id, i]));
+  let changed = false;
+  for (const [id, r] of Object.entries(remote || {})) {
+    if (!r || typeof r !== "object") continue;
+    const i = at.has(id) ? at.get(id) : -1;
+    const mine = i >= 0 ? (list[i].w || list[i].end || 0) : (del[id] || -1);
+    if (r.del) {
+      if (r.del <= mine) continue;
+      if (i >= 0) { list[i] = null; at.delete(id); }
+      del[id] = r.del; changed = true;
+    } else if (r.id === id && r.start) {
+      const w = r.w || r.end || 0;
+      if (w <= mine) continue;
+      if (i >= 0) list[i] = r; else { list.push(r); at.set(id, list.length - 1); }
+      delete del[id]; changed = true;
+    }
+  }
+  const out = list.filter(Boolean).sort((a, b) => b.start - a.start);
+  if (out.length > HIST.KEEP) out.length = HIST.KEEP;
+  for (const id in del) if (now - del[id] > HSYNC.DEL_DAYS * 864e5) delete del[id];
+  return { list: out, del, changed };
+}
+/* what this device offers the account: the newest sessions and the tombstones */
+export function histRecords() {
+  const out = {};
+  rec.list.slice(0, HSYNC.KEEP).forEach(s => { out[s.id] = s; });
+  for (const id in rec.del) out[id] = { del: rec.del[id] };
+  return out;
+}
+export function applyHistRecords(remote) {
+  const m = mergeHist({ list: rec.list, del: rec.del }, remote);
+  if (!m.changed) return false;
+  rec.list = m.list; rec.del = m.del;
+  persist(); bus.emit("history");
+  return true;
+}
+
+/* ---------- the store ---------- */
 const KEY = "history-v1";
 let rec = ls.get(KEY, null);
 if (!rec || !Array.isArray(rec.list)) rec = { list: [], cur: null };
 rec.list = rec.list.filter(s => s && s.id && s.start);
+rec.del = rec.del && typeof rec.del === "object" ? rec.del : {};
 let cur = rec.cur && rec.cur.id ? rec.cur : null;
 if (cur) { cur.bud = cur.bud || 0; cur.how = cur.how || { audio: 0, follow: 0, hand: 0 }; cur.jl = cur.jl || []; }
 let saveT = 0;
@@ -258,7 +309,7 @@ export function closeCurrent() {
 }
 function seal(s) {
   const kept = keepable(s);
-  if (kept) { rec.list.unshift(sealed(s)); if (rec.list.length > HIST.KEEP) rec.list.length = HIST.KEEP; }
+  if (kept) { delete rec.del[s.id]; rec.list.unshift({ ...sealed(s), w: Date.now() }); if (rec.list.length > HIST.KEEP) rec.list.length = HIST.KEEP; }
   // §13.10 History's decisions go in the Follow me log too, so a reading that went missing can be traced
   flog("history.close", { kind: s.g, kept: kept ? 1 : 0, readS: Math.round(s.act / 1000), followS: Math.round((s.how.follow || 0) / 1000), lines: Object.values(s.items).reduce((a, it) => a + rangeCount(it.r), 0), jumps: s.jl ? s.jl.length : 0 });
 }
@@ -272,22 +323,25 @@ export function sessions() {
 export function removeSession(id) {
   if (cur && cur.id === id) { const s = cur; cur = null; persist(); bus.emit("history"); return { s: sealed(s), i: 0 }; }
   const i = rec.list.findIndex(s => s.id === id); if (i < 0) return null;
-  const [s] = rec.list.splice(i, 1); persist(); bus.emit("history"); return { s, i };
+  const [s] = rec.list.splice(i, 1); rec.del[id] = Date.now(); persist(); bus.emit("history"); return { s, i };
 }
 export function restoreSession(u) {
   if (!u || rec.list.some(s => s.id === u.s.id)) return;
-  rec.list.splice(Math.min(u.i, rec.list.length), 0, u.s);
+  delete rec.del[u.s.id];
+  rec.list.splice(Math.min(u.i, rec.list.length), 0, { ...u.s, w: Date.now() });
   rec.list.sort((a, b) => b.start - a.start);
   persist(); bus.emit("history");
 }
 export function clearHistory() {
   const u = { list: rec.list, cur };
+  const t = Date.now(); rec.list.forEach(s => { rec.del[s.id] = t; });
   rec.list = []; cur = null; persist(); bus.emit("history"); return u;
 }
 export function restoreHistory(u) {
   if (!u) return;
   const have = new Set(rec.list.map(s => s.id));
-  rec.list = rec.list.concat(u.list.filter(s => !have.has(s.id))).sort((a, b) => b.start - a.start);
+  const t = Date.now();
+  rec.list = rec.list.concat(u.list.filter(s => !have.has(s.id)).map(s => { delete rec.del[s.id]; return { ...s, w: t }; })).sort((a, b) => b.start - a.start);
   if (!cur && u.cur) cur = u.cur;
   persist(); bus.emit("history");
 }
