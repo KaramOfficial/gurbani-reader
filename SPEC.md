@@ -94,10 +94,14 @@ served from `vendor/fonts` as woff2 with the ttf as fallback; the files' interna
 Dec 21, downloaded from ektype.in, SIL OFL, served from `vendor/fonts`
 with their licences): **Anek Gurmukhi** in its five widths (Condensed,
 SemiCondensed, regular, SemiExpanded, Expanded — one variable file, the
-width axis carried into the reading text) and **Baloo Paaji 2** (one
-variable file). Mukta Mahee is Ek Type's too and stays a standard choice.
-Ek Type's Sama Gurmukhi is licensed/paid and Naatak Gurmukhi is upcoming
-and licensed, so neither is included. With Advanced mode off the Ek Type
+width axis carried into the reading text), **Baloo Paaji** (the original,
+one weight, from EkType/Baloo) and **Baloo Paaji 2** (one variable
+file). Mukta Mahee is Ek Type's too and stays a standard choice.
+Ek Type's other Gurmukhi faces are licensed, so none is included:
+**Sama Gurmukhi**, **Naatak Gurmukhi** and **Kodai Gurmukhi** (rent/buy
+via Fontstand or Ek Type), and **Role Sans Gurmukhi** (Morisawa
+subscription). Adding any of them needs a licence that allows the files
+to be served from this public reader. With Advanced mode off the Ek Type
 faces are not offered anywhere (picker or the ੳ cycle), and turning it
 off while one is in use returns the text to Noto.
 Utara is a Unicode font, so it needs no conversion; its file carries

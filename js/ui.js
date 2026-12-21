@@ -1,16 +1,16 @@
 /* Chrome: bars, taps, quick cluster, Ang unit, player controls, island,
    appearance, font size, media session, wake lock, resize settle. */
 
-import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t57";
-import { player } from "./audio.js?v=t57";
-import { workById } from "./texts.js?v=t57";
-import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey, textTitle } from "./data.js?v=t57";
-import { stream, scrolling, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact, textMode } from "./stream.js?v=t57";
-import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t57";
-import { settings, setSetting, GUR_FONTS, GUR_FONTS_ALL, GUR_FONTS_ADV, gurFonts, GUR_ASCII, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW, markWord } from "./store.js?v=t57";
-import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t57";
-import * as E from "./engine.js?v=t57";
-import { fmAvailable, fmOn, sayWord, stopWord } from "./followme.js?v=t57";
+import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t58";
+import { player } from "./audio.js?v=t58";
+import { workById } from "./texts.js?v=t58";
+import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey, textTitle } from "./data.js?v=t58";
+import { stream, scrolling, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact, textMode } from "./stream.js?v=t58";
+import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t58";
+import { settings, setSetting, GUR_FONTS, GUR_FONTS_ALL, GUR_FONTS_ADV, gurFonts, GUR_ASCII, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW, markWord } from "./store.js?v=t58";
+import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t58";
+import * as E from "./engine.js?v=t58";
+import { fmAvailable, fmOn, sayWord, stopWord } from "./followme.js?v=t58";
 
 const body = document.body;
 const UI_SEL = ".bar, #island, #cluster, #sheet, #popup, #angUnit, #float, #toast, #scrim, .stream-status, #selftest, .fav-tools, .fav-acts, .fav-fold, .fav-pv, .rv-sort";
@@ -331,7 +331,7 @@ async function toReview(key, idx, wi) {
   const r = await E.addReview(key, idx, wi).catch(() => null);
   if (!r) return;
   const card = lineEl(key, idx); if (card) { card.classList.remove("marked"); void card.offsetWidth; card.classList.add("marked"); setTimeout(() => card.classList.remove("marked"), 1200); }
-  const peek = () => import("./sheets.js?v=t57").then(m => m.openFolderPeek(REVIEW, r.e.id));
+  const peek = () => import("./sheets.js?v=t58").then(m => m.openFolderPeek(REVIEW, r.e.id));
   /* §12.9 marking it again is the way back once Undo has gone: the notice
      offers Remove (itself undoable); its text opens the peek */
   if (r.word != null) {
@@ -469,7 +469,7 @@ export function stepFont(d) {
 }
 /* §1.7 a new Gurbani font is loaded first, then the text re-flows once
    around the line being read, like a text-size step: it never jumps twice */
-const GUR_FACE = { santlipi: '"Sant Lipi"', mukta: '"Mukta Mahee"', riyasti: '"Riyasti Hastlikhat"', puratan: '"Puratan Hastlikhat"', utara: '"Utara"', "anek-condensed": '"Anek Gurmukhi"', "anek-semicondensed": '"Anek Gurmukhi"', anek: '"Anek Gurmukhi"', "anek-semiexpanded": '"Anek Gurmukhi"', "anek-expanded": '"Anek Gurmukhi"', baloo: '"Baloo Paaji 2"' };
+const GUR_FACE = { santlipi: '"Sant Lipi"', mukta: '"Mukta Mahee"', riyasti: '"Riyasti Hastlikhat"', puratan: '"Puratan Hastlikhat"', utara: '"Utara"', "anek-condensed": '"Anek Gurmukhi"', "anek-semicondensed": '"Anek Gurmukhi"', anek: '"Anek Gurmukhi"', "anek-semiexpanded": '"Anek Gurmukhi"', "anek-expanded": '"Anek Gurmukhi"', baloo1: '"Baloo Paaji"', baloo: '"Baloo Paaji 2"' };
 let gfSeq = 0;
 /* §1.5 fit ੴ to the font: its ink height against the font's own letter
    height picks the Mool Mantar size; whatever then rises above the line's
@@ -681,7 +681,7 @@ document.addEventListener("click", e => {
   const fid = cardFolder(b); if (!fid) return;
   const card = b.closest(".fav-card");
   const ui = { progress: t => showFloat(t, [], 0, "download"), done: t => showFloat(t, [], 3500, "download"), fail: t => { hideFloat("download"); toast(t, 4500); } };
-  import("./download.js?v=t57").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
+  import("./download.js?v=t58").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
 });
 /* the grip lifts its card; the others slide aside as it passes their middle;
    cards are measured once at the lift, so every move is transforms only */

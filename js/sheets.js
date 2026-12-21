@@ -1,23 +1,23 @@
 /* Surfaces (§7.3–7.6): Menu / Library / Search sheet, Go-to-Ang + Paath popups. */
 
-import { $, bus, esc, paNum, latinNum, rlog, cleanText } from "./util.js?v=t57";
-import { BANIS, ANG_MAX, ANG_MIN, BUILD } from "./config.js?v=t57";
-import { angKey, baniKey, textKey, textTitle, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t57";
-import { WORKS, SGGS_BANIS, workById } from "./texts.js?v=t57";
-import { player, usesMse } from "./audio.js?v=t57";
+import { $, bus, esc, paNum, latinNum, rlog, cleanText } from "./util.js?v=t58";
+import { BANIS, ANG_MAX, ANG_MIN, BUILD } from "./config.js?v=t58";
+import { angKey, baniKey, textKey, textTitle, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t58";
+import { WORKS, SGGS_BANIS, workById } from "./texts.js?v=t58";
+import { player, usesMse } from "./audio.js?v=t58";
 import {
   settings, setSetting, getPaaths, addPaath, renamePaath, activeCtx, getHead, headKey, lastFreeCtx, paathById,
-  getFavs, favById, addFolder, renameFolder, removeFolder, restoreFolder, removeFav, restoreFav, isReview, REVIEW, GUR_FONTS, GUR_FONTS_ADV, GUR_FONTS_ALL, GUR_ASCII, entryWords } from "./store.js?v=t57";
-import * as E from "./engine.js?v=t57";
-import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t57";
-import { openSearchPanel, closeSearchPanel } from "./search.js?v=t57";
-import { toAscii } from "./ascii.js?v=t57";
-import { installKind, promptInstall } from "./install.js?v=t57";
-import { SOURCES, DEFAULT_SOURCE, sourceOf, sourceName, sourceLine, sourceBadge } from "./sources.js?v=t57";
-import { openSurface, closeSurface } from "./nav.js?v=t57";
-import { renderHistory, fmtDur } from "./historyview.js?v=t57";
-import { sessions as histSessions, todayMs } from "./history.js?v=t57";
-import { fmLogText, fmLogSize, clearFmLog, restoreFmLog } from "./fmlog.js?v=t57";
+  getFavs, favById, addFolder, renameFolder, removeFolder, restoreFolder, removeFav, restoreFav, isReview, REVIEW, GUR_FONTS, GUR_FONTS_ADV, GUR_FONTS_ALL, GUR_ASCII, entryWords } from "./store.js?v=t58";
+import * as E from "./engine.js?v=t58";
+import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t58";
+import { openSearchPanel, closeSearchPanel } from "./search.js?v=t58";
+import { toAscii } from "./ascii.js?v=t58";
+import { installKind, promptInstall } from "./install.js?v=t58";
+import { SOURCES, DEFAULT_SOURCE, sourceOf, sourceName, sourceLine, sourceBadge } from "./sources.js?v=t58";
+import { openSurface, closeSurface } from "./nav.js?v=t58";
+import { renderHistory, fmtDur } from "./historyview.js?v=t58";
+import { sessions as histSessions, todayMs } from "./history.js?v=t58";
+import { fmLogText, fmLogSize, clearFmLog, restoreFmLog } from "./fmlog.js?v=t58";
 
 const body = document.body;
 
@@ -140,7 +140,7 @@ function fontPicker(b) {
   const cur = GUR_FONTS_ALL.find(f => f[0] === settings.gurFont) || GUR_FONTS[0];
   const field = h("button", { class: "font-field", "aria-expanded": fontPickerOpen ? "true" : "false", "aria-haspopup": "listbox",
     on: { click: () => { fontPickerOpen = !fontPickerOpen; renderSheet(true); } } },
-    `<span class="font-field-name">${esc(cur[1])}</span><span class="font-field-chev" aria-hidden="true">›</span>`);
+    `<span class="font-field-pill">${esc(cur[1])}<span class="font-field-chev" aria-hidden="true">▾</span></span>`);
   b.appendChild(row("Gurbani font", field));
   if (!fontPickerOpen) return;
   const list = h("div", { class: "font-list", role: "listbox", "aria-label": "Gurbani font" });

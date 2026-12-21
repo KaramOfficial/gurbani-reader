@@ -101,6 +101,7 @@
   :root.night .w.medium-pause{color:#403b31}
   :root.night .w.large-pause{color:#494136}
   :root.night .seg button.active,
+  :root.night .font-field-pill,
   :root.night .retry-btn,
   :root.night .play-btn{color:#0b0906}
   /* the solid accent slab out-glowed everything in night mode (jury);
@@ -1288,7 +1289,7 @@ body.audio-loading #playBtn svg,body.audio-loading #cPlay svg{animation:gr-breat
    font. Measured once per font (canvas, letters ਸਕਮਨ / skmn at 100 px):
    Noto 62 high, 685 wide (ਸਤਿਨਾਮੁ ਕਰਤਾਪੁਰਖੁ); Sant Lipi 59 / 662; Mukta 58 / 690;
    Riyasti 63 / 781; Puratan 98 / 1065; Utara 98 / 1038; Anek 61, and by
-   width 473 / 591 / 708 / 826 / 943; Baloo Paaji 2 59 / 682. */
+   width 473 / 591 / 708 / 826 / 943; Baloo Paaji 62 / 745; Baloo Paaji 2 59 / 682. */
 :root{--gur-font:"Noto Serif Gurmukhi","Noto Sans Gurmukhi",serif;--gs:1;--gw:1;--gwdth:100}
 :root.gf-santlipi{--gur-font:"Sant Lipi","Noto Sans Gurmukhi",sans-serif;--gs:1.05;--gw:.97}
 :root.gf-mukta{--gur-font:"Mukta Mahee","Noto Sans Gurmukhi",sans-serif;--gs:1.07;--gw:1.01}
@@ -1305,27 +1306,32 @@ body.audio-loading #playBtn svg,body.audio-loading #cPlay svg{animation:gr-breat
 /* the Ek Type faces (Advanced mode): variable, self-hosted; Anek's width
    axis is the five choices, carried as --gwdth into the reading text */
 @font-face{font-family:"Anek Gurmukhi";src:url("vendor/fonts/AnekGurmukhi-VF.woff2") format("woff2");font-weight:100 800;font-stretch:75% 125%;font-style:normal;font-display:swap}
+@font-face{font-family:"Baloo Paaji";src:url("vendor/fonts/BalooPaaji.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
 @font-face{font-family:"Baloo Paaji 2";src:url("vendor/fonts/BalooPaaji2-VF.woff2") format("woff2");font-weight:400 800;font-style:normal;font-display:swap}
 :root.gf-anek-condensed{--gur-font:"Anek Gurmukhi","Noto Sans Gurmukhi",sans-serif;--gs:1.02;--gw:.69;--gwdth:75}
 :root.gf-anek-semicondensed{--gur-font:"Anek Gurmukhi","Noto Sans Gurmukhi",sans-serif;--gs:1.02;--gw:.86;--gwdth:87.5}
 :root.gf-anek{--gur-font:"Anek Gurmukhi","Noto Sans Gurmukhi",sans-serif;--gs:1.02;--gw:1.03;--gwdth:100}
 :root.gf-anek-semiexpanded{--gur-font:"Anek Gurmukhi","Noto Sans Gurmukhi",sans-serif;--gs:1.02;--gw:1.21;--gwdth:112.5}
 :root.gf-anek-expanded{--gur-font:"Anek Gurmukhi","Noto Sans Gurmukhi",sans-serif;--gs:1.02;--gw:1.38;--gwdth:125}
+:root.gf-baloo1{--gur-font:"Baloo Paaji","Noto Sans Gurmukhi",sans-serif;--gs:1;--gw:1.09}
 :root.gf-baloo{--gur-font:"Baloo Paaji 2","Noto Sans Gurmukhi",sans-serif;--gs:1.05;--gw:1}
 .qc-gur{font-family:var(--gur-font);font-size:calc(17px * var(--gs));font-weight:500;font-variation-settings:"wdth" var(--gwdth)}
 /* §1.7 the picker: a closed field naming the current font, dropping down
    to the choices previewed in their own faces at the one visual size */
-.font-field{display:flex;align-items:center;gap:6px;min-height:38px;padding:7px 8px 7px 14px;border:1px solid var(--hairline);border-radius:999px;background:var(--bg);color:var(--ink);cursor:pointer;font:600 13.5px/1 "Inter",sans-serif}
-.font-field-chev{font-size:18px;line-height:1;color:var(--muted);transform:rotate(90deg);transition:transform .18s}
-.font-field[aria-expanded="true"] .font-field-chev{transform:rotate(-90deg)}
-.font-list{margin:6px 0 10px;padding:6px;border:1px solid var(--hairline);border-radius:18px;background:var(--bg);animation:font-list-in .18s ease-out}
+/* the field is the seg control with one segment: same container, the
+   current font as its active pill, ▾ for the drop-down */
+.font-field{display:flex;align-items:center;min-height:0;padding:3px;border:1px solid var(--hairline);border-radius:999px;background:var(--bg);cursor:pointer}
+.font-field-pill{display:flex;align-items:center;gap:7px;min-height:36px;padding:6px 10px 6px 12px;border-radius:999px;background:var(--accent);color:var(--on-accent);font:600 12px/1 "Inter",sans-serif;white-space:nowrap}
+.font-field-chev{font-size:11px;line-height:1;opacity:.85;transition:transform .18s}
+.font-field[aria-expanded="true"] .font-field-chev{transform:rotate(180deg)}
+.font-list{margin:6px 0 10px;padding:6px;border:1px solid var(--hairline);border-radius:18px;background:var(--paper);animation:font-list-in .18s ease-out}
 @keyframes font-list-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 .font-group{padding:8px 10px 4px;font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
 .font-opt{display:flex;align-items:center;gap:10px;width:100%;min-height:50px;padding:6px 10px;border:0;border-radius:13px;background:transparent;color:var(--ink);cursor:pointer;text-align:left}
 .font-opt:active{background:var(--accent-soft)}
-.font-opt.active{background:var(--accent-soft)}
-.font-sample{flex:0 0 116px;overflow:hidden;white-space:nowrap;font-weight:500;line-height:1.55;color:var(--ink)}
-.font-opt-name{flex:1;min-width:0;font:600 13.5px/1.25 "Inter",sans-serif;color:var(--muted)}
+.font-sample{flex:0 0 116px;overflow:hidden;white-space:nowrap;font-weight:500;line-height:1.55;color:var(--ink-soft)}
+.font-opt.active .font-sample{color:var(--ink)}
+.font-opt-name{flex:1;min-width:0;padding-top:2px;font:600 13.5px/1.25 "Inter",sans-serif;color:var(--muted)}
 .font-opt.active .font-opt-name{color:var(--ink)}
 .font-opt-check{flex:none;width:18px;text-align:center;font-size:15px;font-weight:700;color:var(--accent-strong)}
 .font-more{display:flex;align-items:center;gap:10px;width:100%;min-height:50px;margin-top:4px;padding:6px 10px;border:0;border-top:1px solid var(--hairline);border-radius:0 0 13px 13px;background:transparent;color:var(--ink);cursor:pointer;text-align:left;font:600 13.5px/1.25 "Inter",sans-serif}
@@ -1342,6 +1348,7 @@ body.audio-loading #playBtn svg,body.audio-loading #cPlay svg{animation:gr-breat
 .font-sample[data-font="anek-semicondensed"]{font-variation-settings:"wdth" 87.5}
 .font-sample[data-font="anek-semiexpanded"]{font-variation-settings:"wdth" 112.5}
 .font-sample[data-font="anek-expanded"]{font-variation-settings:"wdth" 125}
+.font-sample[data-font="baloo1"]{font-family:"Baloo Paaji","Noto Sans Gurmukhi",sans-serif;font-size:20px}
 .font-sample[data-font="baloo"]{font-family:"Baloo Paaji 2","Noto Sans Gurmukhi",sans-serif;font-size:21px}
 
 /* ======================================================================
