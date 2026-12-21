@@ -168,6 +168,12 @@ unchanged; an item v6 fast has no file for keeps its V4 timings, listed in
 Line shape: `[start, end, text, [[word, start, end], …]]`, seconds into that
 item's audio. The Reader never loads the 100-Ang chunks.
 
+2.1a A verse marker (॥N॥) is one of a line's words but has time only when
+spoken but unwritten words are folded into it (a Vaar's refrain such as ਵਾਹੁ
+ਵਾਹੁ ਸਚੇ ਪਾਤਿਸਾਹ, a repeated last line); then it is lit while they are sung.
+A marker with no time of its own is never lit: in the pause after a line the
+last sung word stays lit until the next word starts.
+
 2.2 Ang audio: `gurbani-audio-<1|2|3>/ang<N>.mp3` (Angs 1–500, 501–1000,
 1001–1430), CORS-open mirrors. Fallback: the gursevak origin stream.
 Bani audio: the segments listed in the Bani file (`seg`) under
@@ -846,7 +852,7 @@ offer) the row is "Add to Home Screen" and explains Share → Add to Home
 Screen. The row is gone once installed and inside the installed app.
 
 11.4 Self-check: open the app with `?selftest` to run the built-in checks.
-Each is named by the rule it guards: 1.3, 1.5, 2.1, 2.4, 2.5, 3.3, 3.4, 4.1 (audio
+Each is named by the rule it guards: 1.3, 1.5, 2.1, 2.1a, 2.4, 2.5, 3.3, 3.4, 4.1 (audio
 path), 4.7, 5.2, 5.7, 5.8, 7.2, 7.4, 7.5c, 7.13, 7.14, 12.1, 12.7, 12.9, 12.11, 13, 14, 8.4, 14.5.
 A self-check run is never recorded in History (14.5). A rule that can break silently gets
 a check when it is written. A button then measures on the device itself: it seeks to

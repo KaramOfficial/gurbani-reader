@@ -9,10 +9,10 @@
    text-only work, §2.5: no recording, so segs is empty; a line that is a
    Gursevak Bani is a link line, { link: "b:<id>" }). */
 
-import { ANG_MIN, ANG_MAX, angDataUrl, angAudioUrl, angAudioFallback, baniById, baniDataUrl, baniSegUrl, chainNext, chainPrev } from "./config.js?v=t60";
-import { paNum, rlog } from "./util.js?v=t60";
-import { favById, entryWords, folderOrder } from "./store.js?v=t60";
-import { parseTextId, workById, textDataUrl, unitName } from "./texts.js?v=t60";
+import { ANG_MIN, ANG_MAX, angDataUrl, angAudioUrl, angAudioFallback, baniById, baniDataUrl, baniSegUrl, chainNext, chainPrev } from "./config.js?v=t61";
+import { paNum, rlog } from "./util.js?v=t61";
+import { favById, entryWords, folderOrder } from "./store.js?v=t61";
+import { parseTextId, workById, textDataUrl, unitName } from "./texts.js?v=t61";
 
 const KEEP = 40;
 const cache = new Map();        // key -> Promise<Item>
@@ -247,4 +247,21 @@ function lastAtOrBefore(arr, t) {
   return lo;
 }
 export function lineAt(item, t) { return lastAtOrBefore(item.lines, t); }
-export function wordAt(line, t) { return lastAtOrBefore(line.words, t); }
+/* §2.1a a verse marker (॥N॥) has time only when spoken but unwritten words are
+   folded into it (a Vaar's refrain, a repeated last line); one with no time of
+   its own is never lit: the last sung word stays lit through the pause */
+const MARK = /^[॥।੦-੯]+$/;
+export const emptyMark = w => !!w && MARK.test(w.word) && !(w.end > w.start);
+export function wordAt(line, t) {
+  const W = line.words;
+  let i = lastAtOrBefore(W, t);
+  while (i > 0 && emptyMark(W[i])) i--;
+  return i;
+}
+/* the next word that can be lit after word i (skips empty markers), or -1 */
+export function nextLitWord(line, i) {
+  const W = line.words;
+  let k = i + 1;
+  while (k < W.length && emptyMark(W[k])) k++;
+  return k < W.length ? k : -1;
+}

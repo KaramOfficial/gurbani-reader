@@ -15,18 +15,18 @@
       (spoken line still on screen) glides back, a real departure waits
       for Recenter (§6.3). */
 
-import { player } from "./audio.js?v=t60";
-import { getItem, peekItem, lineAt, wordAt, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t60";
-import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t60";
-import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t60";
+import { player } from "./audio.js?v=t61";
+import { getItem, peekItem, lineAt, wordAt, nextLitWord, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t61";
+import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t61";
+import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t61";
 import {
   settings, activeCtx, setActiveCtx, getHead, setHead, headKey, ctxForItem, lastAngCtx,
   getView, setView, clearView, validCtxId, paathById, favById, addFav,
   folderLoops, REVIEW, reviewEntryOf, entryWords, markWord,
-} from "./store.js?v=t60";
-import { bus, rlog, cleanText, previewText } from "./util.js?v=t60";
-import { baniById, BANI_CHAIN } from "./config.js?v=t60";
-import { noteCtxSwitch, setCtxBack } from "./nav.js?v=t60";
+} from "./store.js?v=t61";
+import { bus, rlog, cleanText, previewText } from "./util.js?v=t61";
+import { baniById, BANI_CHAIN } from "./config.js?v=t61";
+import { noteCtxSwitch, setCtxBack } from "./nav.js?v=t61";
 
 export const app = {
   manualHold: false,
@@ -409,12 +409,12 @@ bus.on("audio:time", t => {
   if (key === gate.key && t >= gate.from && t < gate.to) return;
   const item = peekItem(key); if (!item) return;
   const li = lineAt(item, t); if (li < 0) return;
-  const L = item.lines[li], wi = wordAt(L, t);
+  const L = item.lines[li], wi = wordAt(L, t), nk = wi >= 0 ? nextLitWord(L, wi) : -1;
   const nextLine = item.lines[li + 1];
   gate = {
     key,
     from: wi >= 0 ? L.words[wi].start : L.start,
-    to: wi >= 0 && L.words[wi + 1] ? L.words[wi + 1].start : (nextLine ? nextLine.start : Infinity),
+    to: nk >= 0 ? L.words[nk].start : (nextLine ? nextLine.start : Infinity),   // §2.1a an empty marker never ends the gate
   };
   if (t < gate.from) gate.from = -Infinity;          // before the first word
   const ctx = ctxForItem(key, activeCtx());
