@@ -1262,7 +1262,7 @@ body.audio-loading #playBtn svg,body.audio-loading #cPlay svg{animation:gr-breat
    against Noto, so the longest-word cap (§3.4, 5.9 Noto em) holds in any
    font. Measured once per font (canvas, letters ਸਕਮਨ / skmn at 100 px):
    Noto 62 high, 685 wide (ਸਤਿਨਾਮੁ ਕਰਤਾਪੁਰਖੁ); Sant Lipi 59 / 662; Mukta 58 / 690;
-   Riyasti 63 / 781; Puratan 98 / 1065; Likhit 62 / 689. */
+   Riyasti 63 / 781; Puratan 98 / 1065; Likhit 98 / 1038. */
 :root{--gur-font:"Noto Serif Gurmukhi","Noto Sans Gurmukhi",serif;--gs:1;--gw:1}
 :root.gf-santlipi{--gur-font:"Sant Lipi","Noto Sans Gurmukhi",sans-serif;--gs:1.05;--gw:.97}
 :root.gf-mukta{--gur-font:"Mukta Mahee","Noto Sans Gurmukhi",sans-serif;--gs:1.07;--gw:1.01}
@@ -1275,7 +1275,7 @@ body.audio-loading #playBtn svg,body.audio-loading #cPlay svg{animation:gr-breat
 /* Likhit is Unicode (no ASCII conversion), one weight used as drawn; the
    Noto fallback carries the Latin/punctuation its file does not include */
 @font-face{font-family:"Likhit";src:url("vendor/fonts/Likhit.woff2") format("woff2"),url("vendor/fonts/Likhit.ttf") format("truetype");font-weight:100 900;font-style:normal;font-display:block}
-:root.gf-likhit{--gur-font:"Likhit","Noto Serif Gurmukhi","Noto Sans Gurmukhi",serif;--gs:1;--gw:1.01}
+:root.gf-likhit{--gur-font:"Likhit","Noto Serif Gurmukhi","Noto Sans Gurmukhi",serif;--gs:.63;--gw:1.51}
 .qc-gur{font-family:var(--gur-font);font-size:calc(17px * var(--gs));font-weight:500}
 /* six fonts: the choice wraps to two rows rather than squeezing a name */
 #gurFontSeg{flex-wrap:wrap;border-radius:18px;row-gap:2px;max-width:100%}
