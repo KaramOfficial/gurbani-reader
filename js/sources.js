@@ -3,7 +3,7 @@
    Library's foot); a text from any other source carries that source's name
    wherever it is offered (its Library button) and in the Menu's Source row. */
 
-import { baniById } from "./config.js?v=t48.6";
+import { baniById } from "./config.js?v=t51";
 
 export const SOURCES = {
   gursevak: {
@@ -16,7 +16,7 @@ export const SOURCES = {
   },
   checker: {
     id: "checker", name: "Gurbani Checker", url: "https://karamofficial.github.io/gurbani-checker/",
-    text: "word timings: forced alignment, V4 (1 Dec 2026)",
+    text: "word timings: v6 fast (Gurbani Timestamper fast aligner, Dec 2026)",
   },
 };
 export const DEFAULT_SOURCE = "gursevak";

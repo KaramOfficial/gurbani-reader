@@ -7,6 +7,7 @@
      rec_favs          {"folders":[{id,name,used,items:[{id,parts,ts,pv}]}]}   §12
      rec_fctx_<folder> {"glf":{mode:"fav",item,idx,start,ts,pv}}
      <field>_at / _by  server stamp / writer device id                  §8.2
+     hist_<sessionId>  one History session, or {"del":t} once removed   §8.7
 
    §8.3 the Paath list: last writer wins (server stamp). A head: the newest
         in reading time (ts) wins, whichever device wrote it — this one
@@ -17,12 +18,13 @@
         pause and hide push at once; one write in flight.
    §8.6 the SDK loads only for a device that signed in before, or on tap. */
 
-import { FIREBASE, BUILD } from "./config.js?v=t48.6";
-import { ls, bus, rlog, paNum, esc } from "./util.js?v=t48.6";
-import { player } from "./audio.js?v=t48.6";
-import { getPaaths, applyPaathList, getHead, setHead, activeCtx, paathById, getFavs, applyFavs, favById } from "./store.js?v=t48.6";
-import * as E from "./engine.js?v=t48.6";
-import { showFloat } from "./ui.js?v=t48.6";
+import { FIREBASE, BUILD } from "./config.js?v=t51";
+import { ls, bus, rlog, paNum, esc } from "./util.js?v=t51";
+import { player } from "./audio.js?v=t51";
+import { getPaaths, applyPaathList, getHead, setHead, activeCtx, paathById, getFavs, applyFavs, favById } from "./store.js?v=t51";
+import * as E from "./engine.js?v=t51";
+import { showFloat } from "./ui.js?v=t51";
+import { histRecords, applyHistRecords } from "./history.js?v=t51";
 
 const META_KEY = "sync-v2";
 const meta = Object.assign({ cid: null, ownerUid: null, sent: {}, seen: {} }, ls.get(META_KEY, {}) || {});
@@ -71,14 +73,20 @@ function localRecords() {
   const F = getFavs();
   out.rec_favs = { folders: F.folders.map(x => ({ id: x.id, name: x.name, used: x.used || 0, loop: x.loop !== false, items: x.items })) };
   F.folders.forEach(x => { const hh = getHead("fav:" + x.id); if (hh) out["rec_fctx_" + x.id] = { glf: canonHead(hh) }; });
+  for (const [id, r] of Object.entries(histRecords())) out["hist_" + id] = r;     // §8.7
   return out;
 }
 const stampMs = v => { try { return v && typeof v.toMillis === "function" ? v.toMillis() : (typeof v === "number" ? v : null); } catch { return null; } };
 const isRecord = f => (f === "rec_paaths" || f === "rec_free" || f === "rec_favs" || f.startsWith("rec_ctx_") || f.startsWith("rec_fctx_")) && !/_(at|by)$/.test(f);
 
+const isHist = f => f.startsWith("hist_");
 function applyDoc(data) {
   lastDoc = data || {};
   let moved = null;
+  // §8.7 History: per session, the newer record wins; our own echo changes nothing
+  const hist = {};
+  for (const f of Object.keys(lastDoc)) if (isHist(f)) { try { hist[f.slice(5)] = JSON.parse(lastDoc[f]); meta.sent[f] = lastDoc[f]; } catch {} }
+  if (Object.keys(hist).length && applyHistRecords(hist)) wanted = true;
   for (const f of Object.keys(lastDoc)) {
     if (!isRecord(f)) continue;
     const at = stampMs(lastDoc[f + "_at"]), by = lastDoc[f + "_by"];
@@ -116,8 +124,23 @@ function applyDoc(data) {
   if (moved) {                                                    // §8.4
     E.evaluate();
     const lbl = moved.mode === "ang" ? " · ਅੰਗ " + paNum(moved.item) : moved.mode === "fav" && favById(moved.item) ? " · " + favById(moved.item).name : "";
-    showFloat("Your latest place" + lbl, [["Go there", () => E.recenter()]], 9000, "place");
+    offerPlace(lbl);
   }
+}
+/* §8.4 "Go there" always offers the way back: the place the reader was
+   looking at is noted as a jump, and a notice with Undo follows the move
+   (the island's Undo may be away, on a wide screen or with the bars down) */
+export function offerPlace(lbl = "", eng = E) {
+  return showFloat("Your latest place" + lbl, [["Go there", () => goThere(eng)]], 9000, "place");
+}
+export async function goThere(E2 = E) {
+  const E = E2, was = E.hereRef(), ctx = E.ctx ? E.ctx() : activeCtx();
+  const to = E.headRef(ctx);
+  const away = was && to && (was.key !== to.key || was.idx !== to.idx);
+  if (away) E.noteJumpFrom(was, ctx);
+  await E.recenter();
+  if (away) E.keepWayBack();
+  if (away) showFloat("Moved to your latest place", [["Undo", () => { if ((E.ctx ? E.ctx() : activeCtx()) === ctx) E.undo(); }]], 8000, "place");
 }
 
 /* ---------- push (§8.5) ---------- */
@@ -135,8 +158,11 @@ function push() {
   for (const [f, rec] of Object.entries(localRecords())) {
     const json = JSON.stringify(rec);
     if (meta.sent[f] === json) continue;
-    upd[f] = json; upd[f + "_at"] = FV.serverTimestamp(); upd[f + "_by"] = CID; sentNow[f] = json;
+    upd[f] = json; sentNow[f] = json;
+    if (!isHist(f)) { upd[f + "_at"] = FV.serverTimestamp(); upd[f + "_by"] = CID; }
   }
+  const mine = localRecords();                                      // §8.7 sessions no device keeps any more leave the doc
+  Object.keys(lastDoc).forEach(f => { if (isHist(f) && !(f in mine)) { upd[f] = FV.delete(); delete meta.sent[f]; } });
   const ids = new Set(getPaaths().list.map(p => p.id));            // removed Paaths and folders lose their record
   const fids = new Set(getFavs().folders.map(x => x.id));
   const gone = f => (f.startsWith("rec_ctx_") && !ids.has(f.slice(8))) || (f.startsWith("rec_fctx_") && !fids.has(f.slice(9)));
@@ -164,6 +190,7 @@ bus.on("dirty", (id, opts = {}) => {
   else schedule(1500);
 });
 bus.on("audio:pause", () => schedule(300));
+bus.on("history", () => { if (user) schedule(3000); });          // §8.7 a session sealed, removed or restored
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") push();
   else if (user && db) pull();

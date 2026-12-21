@@ -1260,16 +1260,17 @@ body.audio-loading #playBtn svg,body.audio-loading #cPlay svg{animation:gr-breat
 :root.no-vis .w:is(.large-pause,.medium-pause,.small-pause):not(.cur,.tap,.mw){color:inherit}
 
 /* §1.7 the Gurbani text's font (Menu → Gurbani font, or the cluster's ੳ
-   button): Noto Serif Gurmukhi, Sant Lipi (Shabad OS, self-hosted) or Mukta
-   Mahee (Google Fonts). Only the reading text and the ੳ sample change;
-   the chrome keeps its own type. A face downloads only once chosen. */
+   button): Noto Serif Gurmukhi, Sant Lipi (Shabad OS, self-hosted), Mukta
+   Mahee (Google Fonts), the hand-written Hastlikhat pair, or Utara
+   (owner-supplied, self-hosted). Only the reading text and the ੳ sample
+   change; the chrome keeps its own type. A face downloads only once chosen. */
 @font-face{font-family:"Sant Lipi";src:url("vendor/fonts/SantLipi-VF.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
 /* one visual size for every font: --gs brings a font's letters (headline to
    baseline) to Noto's height at the same text size; --gw is its width per em
    against Noto, so the longest-word cap (§3.4, 5.9 Noto em) holds in any
    font. Measured once per font (canvas, letters ਸਕਮਨ / skmn at 100 px):
    Noto 62 high, 685 wide (ਸਤਿਨਾਮੁ ਕਰਤਾਪੁਰਖੁ); Sant Lipi 59 / 662; Mukta 58 / 690;
-   Riyasti 63 / 781; Puratan 98 / 1065. */
+   Riyasti 63 / 781; Puratan 98 / 1065; Utara 98 / 1038. */
 :root{--gur-font:"Noto Serif Gurmukhi","Noto Sans Gurmukhi",serif;--gs:1;--gw:1}
 :root.gf-santlipi{--gur-font:"Sant Lipi","Noto Sans Gurmukhi",sans-serif;--gs:1.05;--gw:.97}
 :root.gf-mukta{--gur-font:"Mukta Mahee","Noto Sans Gurmukhi",sans-serif;--gs:1.07;--gw:1.01}
@@ -1279,8 +1280,12 @@ body.audio-loading #playBtn svg,body.audio-loading #cPlay svg{animation:gr-breat
 @font-face{font-family:"Puratan Hastlikhat";src:url("vendor/fonts/PuratanHastlikhat.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:block}
 :root.gf-riyasti{--gur-font:"Riyasti Hastlikhat";--gs:.98;--gw:1.14}
 :root.gf-puratan{--gur-font:"Puratan Hastlikhat";--gs:.63;--gw:1.55}
+/* Utara is Unicode (no ASCII conversion), one weight used as drawn; the
+   Noto fallback carries the Latin/punctuation its file does not include */
+@font-face{font-family:"Utara";src:url("vendor/fonts/Utara.woff2") format("woff2"),url("vendor/fonts/Utara.ttf") format("truetype");font-weight:100 900;font-style:normal;font-display:block}
+:root.gf-utara{--gur-font:"Utara","Noto Serif Gurmukhi","Noto Sans Gurmukhi",serif;--gs:.63;--gw:1.51}
 .qc-gur{font-family:var(--gur-font);font-size:calc(17px * var(--gs));font-weight:500}
-/* five fonts: the choice wraps to two rows rather than squeezing a name */
+/* six fonts: the choice wraps to two rows rather than squeezing a name */
 #gurFontSeg{flex-wrap:wrap;border-radius:18px;row-gap:2px;max-width:100%}
 #gurFontSeg button{flex:1 0 30%;white-space:nowrap}
 

@@ -3,20 +3,24 @@
    plays sound after a gesture) and measure what really comes out of the
    speaker path on this device. */
 
-import { getItem, angKey, baniKey, textKey, buildFav, nextKey, prevKey, parseKey } from "./data.js?v=t48.6";
-import { WORKS } from "./texts.js?v=t48.6";
-import { FollowCore, FM } from "./followcore.js?v=t48.6";
-import { favRange, app, handReading, userGesture, saveViewNow, evaluate } from "./engine.js?v=t48.6";
-import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t48.6";
-import { getHead, setHead, headKey, activeCtx, flushPlace, favById, REVIEW, renameFolder, removeFolder, cleanFolder, entryWords, folderOrder } from "./store.js?v=t48.6";
-import { switchLayers } from "./nav.js?v=t48.6";
-import { stream, lineAtY, scrollToY, lineEl } from "./stream.js?v=t48.6";
-import { zone } from "./camera.js?v=t48.6";
-import { bus, nextTap, TAP_GAP, islandShown } from "./util.js?v=t48.6";
-import { FONT_SIZES, BUILD, BANIS, MEANING_BASE, baniById } from "./config.js?v=t48.6";
-import { SOURCES, sourceOf } from "./sources.js?v=t48.6";
-import { HIST, openSession, credit, step, keepable, summary as histSummary, groupOf, angSpans, isFar, peekStart, peekStep, fromSplit, falseStart, restartAt } from "./history.js?v=t48.6";
-import { screenKeptOn, screenLockError, showFloat, hideFloat, floatTexts, STACK_MAX, stackDrop } from "./ui.js?v=t48.6";
+import { getItem, angKey, baniKey, textKey, buildFav, nextKey, prevKey, parseKey } from "./data.js?v=t51";
+import { WORKS } from "./texts.js?v=t51";
+import { FollowCore, FM } from "./followcore.js?v=t51";
+import { favRange, app, handReading, userGesture, saveViewNow, evaluate } from "./engine.js?v=t51";
+import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t51";
+import { getHead, setHead, headKey, activeCtx, flushPlace, favById, REVIEW, renameFolder, removeFolder, cleanFolder, entryWords, folderOrder } from "./store.js?v=t51";
+import { switchLayers } from "./nav.js?v=t51";
+import { stream, lineAtY, scrollToY, lineEl } from "./stream.js?v=t51";
+import { zone } from "./camera.js?v=t51";
+import { bus, nextTap, TAP_GAP, islandShown } from "./util.js?v=t51";
+import { FONT_SIZES, BUILD, BANIS, MEANING_BASE, baniById } from "./config.js?v=t51";
+import { SOURCES, sourceOf } from "./sources.js?v=t51";
+import { offerPlace } from "./sync.js?v=t51";
+import { app as engApp, noteJumpFrom, keepWayBack, walking, canUndo } from "./engine.js?v=t51";
+import { activeCtx as actCtx } from "./store.js?v=t51";
+import { mergeHist, HSYNC, openSession as openS2 } from "./history.js?v=t51";
+import { HIST, openSession, credit, step, keepable, summary as histSummary, groupOf, angSpans, isFar, peekStart, peekStep, fromSplit, falseStart, restartAt } from "./history.js?v=t51";
+import { screenKeptOn, screenLockError, showFloat, hideFloat, floatTexts, STACK_MAX, stackDrop } from "./ui.js?v=t51";
 
 export async function runSelfTest() {
   const out = [];
@@ -135,6 +139,61 @@ export async function runSelfTest() {
     hideFloat(); await wait(320);
     return STACK_MAX + " at most, newest on top, Undo kept, own timers, keyed in place";
   });
+  await check("§8.4 Go there on a synced place always offers Undo back", async () => {
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    hideFloat(); await wait(320);
+    const calls = [];
+    const fake = { ctx: () => "st-ctx", hereRef: () => ({ key: "a:5", idx: 3 }), headRef: () => ({ key: "a:900", idx: 7 }),
+      recenter: async () => { calls.push("recenter"); }, noteJumpFrom: f => calls.push("from " + f.key + ":" + f.idx), undo: () => calls.push("undo"), keepWayBack: () => calls.push("island") };
+    const n = offerPlace(" · st", fake);
+    const go = [...n.el.querySelectorAll("button.btn")].find(b => b.textContent === "Go there");
+    assert(go, "the notice offers no Go there");
+    go.click(); await wait(50);
+    assert(calls.join() === "from a:5:3,recenter,island", "Go there did " + calls.join() + ": the place left must be noted before the move");
+    const on = floatTexts();
+    assert(on[0] === "Moved to your latest place", "after Go there the notice is " + on.join(" | "));
+    const box = document.getElementById("float");
+    const undo = [...box.querySelectorAll(".note:not(.out) button.btn")].find(b => b.textContent === "Undo");
+    assert(undo, "no Undo after Go there");
+    undo.click(); await wait(20);
+    assert(calls[calls.length - 1] === "undo", "Undo did not go back");
+    // already there: nothing to undo, no Undo offered
+    calls.length = 0; fake.hereRef = fake.headRef;
+    offerPlace("", fake).el.querySelector("button.btn").click(); await wait(50);
+    assert(calls.join() === "recenter" && !floatTexts().includes("Moved to your latest place"), "Undo offered with nowhere to go back to");
+    // the engine keeps the noted place as the first Undo of that context
+    noteJumpFrom({ key: "a:5", idx: 3 }, "st-ctx");
+    const top = engApp.hist["st-ctx"].undo.slice(-1)[0]; delete engApp.hist["st-ctx"];
+    assert(top && top.key === "a:5" && top.idx === 3, "the place left is not the Undo");
+    // the island keeps its Undo: walking() is what shows it with Recenter away (§7.4)
+    const ac = actCtx(), H0 = engApp.hist[ac] ? JSON.parse(JSON.stringify(engApp.hist[ac])) : null;
+    noteJumpFrom({ key: "a:5", idx: 3 }, ac); keepWayBack();
+    const shown = walking() && canUndo();
+    if (H0) engApp.hist[ac] = H0; else delete engApp.hist[ac]; keepWayBack(false);
+    assert(shown, "the island's Undo is not kept after Go there");
+    hideFloat(); await wait(320);
+    return "the place left noted, Undo offered and taken; none when already there";
+  });
+  await check("§14.5 History merges across devices: no duplicates, no losses, removals kept", () => {
+    const mk = (id, start, w) => ({ id, start, end: start + 1000, w, act: 1000 });
+    const A = { list: [mk("x1", 100, 110), mk("x2", 200, 210)], del: {} };
+    const remote = { x2: mk("x2", 200, 210), y1: mk("y1", 150, 160) };
+    let m = mergeHist(A, remote, 1e6);
+    assert(m.list.map(s => s.id).join() === "x2,y1,x1", "merged " + m.list.map(s => s.id).join() + ", want x2,y1,x1 (newest first, x2 once)");
+    const again = mergeHist(m, remote, 1e6);
+    assert(!again.changed && again.list.length === 3, "a record seen twice changed the list");
+    m = mergeHist(m, { y1: { del: 300 } }, 1e6);
+    assert(!m.list.some(s => s.id === "y1") && m.del.y1 === 300, "a removal on another device did not remove it here");
+    const back = mergeHist(m, { y1: mk("y1", 150, 160) }, 1e6);
+    assert(!back.changed, "an older copy brought back a removed session");
+    const restored = mergeHist(m, { y1: mk("y1", 150, 400) }, 1e6);
+    assert(restored.list.some(s => s.id === "y1"), "a restore (newer) on another device was lost");
+    const stale = mergeHist({ list: [], del: { z: 1 } }, {}, 1 + HSYNC.DEL_DAYS * 864e5 + 5);
+    assert(!("z" in stale.del), "old removals are never forgotten");
+    const a = openS2("free", "free", 5), b = openS2("free", "free", 5);
+    assert(a.id !== b.id, "two sessions at the same moment got one id");
+    return "union by id, newest record wins, removals and restores travel";
+  });
   await check("§3.4 no line is wider than the screen, even at the largest text", async () => {
     const root = document.documentElement, was = root.style.getPropertyValue("--reader-fs");
     const frame = () => new Promise(r => { requestAnimationFrame(() => requestAnimationFrame(r)); setTimeout(r, 120); }); // a background tab pauses frames
@@ -164,7 +223,8 @@ export async function runSelfTest() {
     f.segs.forEach((sg, i) => { assert(Math.abs(sg.start - t) < 0.002, "gap before clip " + i); t += sg.dur; });
     assert(Math.abs(t - f.duration) < 0.002, "clips don't add up to the folder");
     for (const l of f.lines) {                       // every line and word lands on its source time
-      const sg = f.segs.find(x => l.start >= x.start - 0.002 && l.start < x.start + x.dur);
+      // the clip the player picks (audio.js segAt): the last one starting at or before the line
+      const sg = f.segs.filter(x => x.start <= l.start + 0.002).pop();
       const src = items[l.src.key].lines[l.src.idx];
       const ss = items[l.src.key].segs.find(x => sg.urls[0] === x.urls[0]);
       assert(sg && ss, "a line has no clip");
@@ -322,7 +382,7 @@ export async function runSelfTest() {
     return "Ang 300 and Japji were peeks: one session, Ang 10 read 0–19, one jump noted; a 3-minute stay became its own session; a wrong first match was dropped and noted; a step back over an Ang's start is no jump";
   });
   await check("§7.14 Search by meaning: its index, tokenizer and pankti places", async () => {
-    const { makeTokenizer } = await import("./meaningmodel.js?v=t48.6");
+    const { makeTokenizer } = await import("./meaningmodel.js?v=t51");
     const get = (f, how) => fetch(MEANING_BASE + f, { cache: "no-cache" }).then(r => { assert(r.ok, f + " HTTP " + r.status); return r[how](); });
     const ix = await get("index.json", "json");
     assert(ix.vectors.rows >= ix.docs.n && ix.vectors.dim > 0 && ix.model.bytes > 1e6, "index sizes");
@@ -336,7 +396,7 @@ export async function runSelfTest() {
       const it = await getItem(k); assert(li >= 0 && li < it.lines.length, k + " has no line " + li);
     }
     let q = "";
-    const m = await import("./meaning.js?v=t48.6");
+    const m = await import("./meaning.js?v=t51");
     if (m.meaningAgreed()) {     // downloaded on this device: one real query (no new download)
       await m.loadMeaning();
       const res = await m.searchMeaning("air is the guru, water the father and the earth the great mother");
@@ -346,7 +406,7 @@ export async function runSelfTest() {
     return ix.docs.n + " panktis, " + Math.round((ix.model.bytes + ix.vectors.bytes) / 1e6) + " MB" + q;
   });
   await check("§12.7 a download is the clip cut from its mp3", async () => {
-    const { buildAudio } = await import("./download.js?v=t48.6");
+    const { buildAudio } = await import("./download.js?v=t51");
     const it = await getItem(angKey(225));
     const a = it.lines[3].start, b = it.lines[4].start;
     const s = it.segs[0], clip = { urls: s.urls, start: 0, dur: b - a, from: (s.from || 0) + a - s.start };

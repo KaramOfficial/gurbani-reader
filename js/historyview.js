@@ -3,14 +3,14 @@
    long and how; tapped, it opens to where it started and stopped, with the
    way back there and Remove. */
 
-import { esc, paNum, cleanText } from "./util.js?v=t48.6";
-import { BANIS, ANG_MAX, baniById } from "./config.js?v=t48.6";
-import { peekItem, getItem, itemPlace } from "./data.js?v=t48.6";
-import { paathById, favById, isReview } from "./store.js?v=t48.6";
-import { workById } from "./texts.js?v=t48.6";
-import * as E from "./engine.js?v=t48.6";
-import { showFloat } from "./ui.js?v=t48.6";
-import { sessions, summary, angSpans, kindOf, removeSession, restoreSession, clearHistory, restoreHistory } from "./history.js?v=t48.6";
+import { esc, paNum, cleanText } from "./util.js?v=t51";
+import { BANIS, ANG_MAX, baniById } from "./config.js?v=t51";
+import { peekItem, getItem, itemPlace } from "./data.js?v=t51";
+import { paathById, favById, isReview } from "./store.js?v=t51";
+import { workById } from "./texts.js?v=t51";
+import * as E from "./engine.js?v=t51";
+import { showFloat } from "./ui.js?v=t51";
+import { sessions, summary, angSpans, kindOf, removeSession, restoreSession, clearHistory, restoreHistory } from "./history.js?v=t51";
 
 let openId = null;          // the card that is open, kept across re-renders
 
@@ -213,6 +213,6 @@ export function renderHistory(b, { done, rerender, back }) {
     const u = clearHistory(); openId = null; rerender();
     showFloat("History cleared", [["Undo", () => restoreHistory(u)]], 8000);
   } } }, "Clear history"));
-  b.appendChild(h("p", { class: "ang-hint hist-foot" }, "Kept on this device only. Time counts only while you are reading, listening or following."));
+  b.appendChild(h("p", { class: "ang-hint hist-foot" }, "Kept on this device, and synced to your account when signed in. Time counts only while you are reading, listening or following."));
 }
 export function historyHasLive() { return sessions().some(s => s.live); }

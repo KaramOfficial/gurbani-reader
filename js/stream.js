@@ -15,11 +15,11 @@
      scrollTo during a fling fights the fling and the text jumps. Append
      only adds below and runs at once. */
 
-import { getItem, peekItem, nextKey, prevKey, parseKey, itemPlace } from "./data.js?v=t48.6";
-import { esc, paNum, rlog, bus, cleanText } from "./util.js?v=t48.6";
-import { toAscii } from "./ascii.js?v=t48.6";
-import { settings, isReview, GUR_ASCII } from "./store.js?v=t48.6";
-import { sourceBadge } from "./sources.js?v=t48.6";
+import { getItem, peekItem, nextKey, prevKey, parseKey, itemPlace } from "./data.js?v=t51";
+import { esc, paNum, rlog, bus, cleanText } from "./util.js?v=t51";
+import { toAscii } from "./ascii.js?v=t51";
+import { settings, isReview, GUR_ASCII } from "./store.js?v=t51";
+import { sourceBadge } from "./sources.js?v=t51";
 
 const MAX_ITEMS = 7;             // §3.3
 const LOAD_AHEAD_SCREENS = 2;    // append/prepend when this close to an edge
