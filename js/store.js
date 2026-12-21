@@ -20,15 +20,15 @@
    minute of writes. Every change is also written to IndexedDB (committed per
    transaction); at boot the newer of the two (by revision) wins. */
 
-import { ls, rlog, bus, latinNum, paNum } from "./util.js?v=t58";
-import { FONT_SIZES, SPEEDS, SPEEDS_ADV, BANIS, baniById } from "./config.js?v=t58";
-import { parseTextId, workById } from "./texts.js?v=t58";
+import { ls, rlog, bus, latinNum, paNum } from "./util.js?v=t59";
+import { FONT_SIZES, SPEEDS, SPEEDS_ADV, BANIS, baniById } from "./config.js?v=t59";
+import { parseTextId, workById } from "./texts.js?v=t59";
 
 /* ---------- settings ---------- */
 /* §1.7 the Gurbani text's fonts: [id, name]. The Ek Type faces beyond
    Mukta Mahee (already a standard choice) sit behind Advanced mode:
    Anek Gurmukhi in its five widths, and Baloo Paaji 2. */
-export const GUR_FONTS = [["noto", "Noto"], ["santlipi", "Sant Lipi"], ["mukta", "Mukta"], ["riyasti", "Riyasti"], ["puratan", "Puratan"], ["utara", "Utara"]];
+export const GUR_FONTS = [["noto", "Noto"], ["santlipi", "Sant Lipi"], ["mukta", "Mukta"], ["riyasti", "Riyasti"], ["puratan", "Puratan"], ["utara", "Likhti"]];
 export const GUR_FONTS_ADV = [["anek-condensed", "Anek Condensed"], ["anek-semicondensed", "Anek SemiCondensed"], ["anek", "Anek"], ["anek-semiexpanded", "Anek SemiExpanded"], ["anek-expanded", "Anek Expanded"], ["baloo1", "Baloo Paaji"], ["baloo", "Baloo Paaji 2"]];
 export const GUR_FONTS_ALL = GUR_FONTS.concat(GUR_FONTS_ADV);
 export const gurFonts = (adv = settings.advanced) => adv ? GUR_FONTS_ALL : GUR_FONTS;
