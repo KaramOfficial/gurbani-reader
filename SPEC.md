@@ -89,7 +89,7 @@ Fonts), the hand-written **Riyasti** and **Puratan Hastlikhat** (from
 readgurbani.com, served from `vendor/fonts`; owner's choice, Dec 8 — the
 files name their makers, Uday Singh Nihung Singh / Tat Khalsa and Kulbir
 Singh Thind, and carry no licence), and **Utara** (owner-supplied Dec 21,
-served from `vendor/fonts` as woff2 with the supplied ttf as fallback).
+served from `vendor/fonts` as woff2 with the ttf as fallback; the files' internal family name is GursevakLikhti, edited by the owner Dec 21).
 **Advanced mode** adds Ek Type's other Gurmukhi faces (owner's choice,
 Dec 21, downloaded from ektype.in, SIL OFL, served from `vendor/fonts`
 with their licences): **Anek Gurmukhi** in its five widths (Condensed,

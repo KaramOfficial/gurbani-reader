@@ -1300,7 +1300,7 @@ body.audio-loading #playBtn svg,body.audio-loading #cPlay svg{animation:gr-breat
 :root.gf-puratan{--gur-font:"Puratan Hastlikhat";--gs:.63;--gw:1.55}
 /* Utara is Unicode (no ASCII conversion), one weight used as drawn; the
    Noto fallback carries the Latin/punctuation its file does not include */
-@font-face{font-family:"Utara";src:url("vendor/fonts/Utara.woff2") format("woff2"),url("vendor/fonts/Utara.ttf") format("truetype");font-weight:100 900;font-style:normal;font-display:block}
+@font-face{font-family:"Utara";src:url("vendor/fonts/Utara.woff2?v=t57") format("woff2"),url("vendor/fonts/Utara.ttf?v=t57") format("truetype");font-weight:100 900;font-style:normal;font-display:block}
 :root.gf-utara{--gur-font:"Utara","Noto Serif Gurmukhi","Noto Sans Gurmukhi",serif;--gs:.63;--gw:1.51}
 /* the Ek Type faces (Advanced mode): variable, self-hosted; Anek's width
    axis is the five choices, carried as --gwdth into the reading text */
