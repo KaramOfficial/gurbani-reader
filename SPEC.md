@@ -814,8 +814,10 @@ the WebAudio buffer engine and pitch stretcher, the offline service worker.
 import (`?v=<token>`) so phones never mix old and new files. Run it before
 every push. An open app checks the token on focus (at most every 10 min) and
 offers "A new version is ready · Refresh" (one top card: its text wraps, its buttons never shrink). The Menu ends with a
-Version row: the build token and the audio path this device uses (after the
-Follow me log row, 13.10, when there is a log).
+Version row: the build token, a refresh button beside it that pulls the
+latest build (the same reload as the notice's Refresh), and the audio
+path this device uses (after the Follow me log row, 13.10, when there
+is a log).
 
 11.2 After changing Checker data, run `pipeline/build_reader_data.py` and
 then `pipeline/build_reader_v6fast.py` in the Checker repo and commit

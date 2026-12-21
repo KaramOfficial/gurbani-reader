@@ -1,23 +1,23 @@
 /* Surfaces (§7.3–7.6): Menu / Library / Search sheet, Go-to-Ang + Paath popups. */
 
-import { $, bus, esc, paNum, latinNum, rlog, cleanText } from "./util.js?v=t59";
-import { BANIS, ANG_MAX, ANG_MIN, BUILD } from "./config.js?v=t59";
-import { angKey, baniKey, textKey, textTitle, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t59";
-import { WORKS, SGGS_BANIS, workById } from "./texts.js?v=t59";
-import { player, usesMse } from "./audio.js?v=t59";
+import { $, bus, esc, paNum, latinNum, rlog, cleanText } from "./util.js?v=t60";
+import { BANIS, ANG_MAX, ANG_MIN, BUILD } from "./config.js?v=t60";
+import { angKey, baniKey, textKey, textTitle, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t60";
+import { WORKS, SGGS_BANIS, workById } from "./texts.js?v=t60";
+import { player, usesMse } from "./audio.js?v=t60";
 import {
   settings, setSetting, getPaaths, addPaath, renamePaath, activeCtx, getHead, headKey, lastFreeCtx, paathById,
-  getFavs, favById, addFolder, renameFolder, removeFolder, restoreFolder, removeFav, restoreFav, isReview, REVIEW, GUR_FONTS, GUR_FONTS_ADV, GUR_FONTS_ALL, GUR_ASCII, entryWords } from "./store.js?v=t59";
-import * as E from "./engine.js?v=t59";
-import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t59";
-import { openSearchPanel, closeSearchPanel } from "./search.js?v=t59";
-import { toAscii } from "./ascii.js?v=t59";
-import { installKind, promptInstall } from "./install.js?v=t59";
-import { SOURCES, DEFAULT_SOURCE, sourceOf, sourceName, sourceLine, sourceBadge } from "./sources.js?v=t59";
-import { openSurface, closeSurface } from "./nav.js?v=t59";
-import { renderHistory, fmtDur } from "./historyview.js?v=t59";
-import { sessions as histSessions, todayMs } from "./history.js?v=t59";
-import { fmLogText, fmLogSize, clearFmLog, restoreFmLog } from "./fmlog.js?v=t59";
+  getFavs, favById, addFolder, renameFolder, removeFolder, restoreFolder, removeFav, restoreFav, isReview, REVIEW, GUR_FONTS, GUR_FONTS_ADV, GUR_FONTS_ALL, GUR_ASCII, entryWords } from "./store.js?v=t60";
+import * as E from "./engine.js?v=t60";
+import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t60";
+import { openSearchPanel, closeSearchPanel } from "./search.js?v=t60";
+import { toAscii } from "./ascii.js?v=t60";
+import { installKind, promptInstall } from "./install.js?v=t60";
+import { SOURCES, DEFAULT_SOURCE, sourceOf, sourceName, sourceLine, sourceBadge } from "./sources.js?v=t60";
+import { openSurface, closeSurface } from "./nav.js?v=t60";
+import { renderHistory, fmtDur } from "./historyview.js?v=t60";
+import { sessions as histSessions, todayMs } from "./history.js?v=t60";
+import { fmLogText, fmLogSize, clearFmLog, restoreFmLog } from "./fmlog.js?v=t60";
 
 const body = document.body;
 
@@ -207,8 +207,15 @@ function renderMenu(b) {
     b.appendChild(row("Follow me log", lg, fmLogSize() + " entries · kept on this device only"));
   }
 
-  // §11.1 which build is running, and the audio path this device uses (§4.1, §4.4)
-  b.appendChild(row("Version", h("span", { class: "menu-version" }, esc(BUILD)), "Audio: " + (usesMse() ? "Media Source (mp3)" : "decoded PCM")));
+  // §11.1 which build is running, and the audio path this device uses (§4.1, §4.4);
+  // the refresh button beside it pulls the latest build, like the
+  // new-version notice's Refresh
+  const ver = h("span", { style: "display:flex;align-items:center;gap:4px" });
+  ver.appendChild(h("span", { class: "menu-version" }, esc(BUILD)));
+  ver.appendChild(h("button", { class: "fbtn version-refresh", "aria-label": "Refresh to the latest version", title: "Refresh to the latest version",
+    on: { click: () => location.reload() } },
+    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>`));
+  b.appendChild(row("Version", ver, "Audio: " + (usesMse() ? "Media Source (mp3)" : "decoded PCM")));
 }
 
 /* §2.4 the Menu's Source row: where the text being read comes from. A

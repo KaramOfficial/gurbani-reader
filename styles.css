@@ -1127,6 +1127,8 @@ body.audio-loading #playBtn svg,body.audio-loading #cPlay svg{animation:gr-breat
 #selftest b.ok{color:#2e7d32}#selftest b.bad{color:#c62828}
 #selftest button{margin-top:8px;font:inherit;padding:6px 10px;border-radius:10px;border:1px solid var(--hairline);background:transparent;color:var(--ink)}
 .menu-version{font:13px/1 ui-monospace,Menlo,monospace;color:var(--muted);padding:6px 10px;border:1px solid var(--hairline);border-radius:999px}
+.version-refresh svg{transition:transform .35s}
+.version-refresh:active svg{transform:rotate(180deg)}
 .menu-source{text-decoration:none;white-space:nowrap}
 .lib-source a{color:inherit}
 
