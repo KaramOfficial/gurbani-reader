@@ -26,7 +26,7 @@ import { parseTextId, workById } from "./texts.js?v=t50";
 
 /* ---------- settings ---------- */
 /* §1.7 the Gurbani text's fonts: [id, name] */
-export const GUR_FONTS = [["noto", "Noto"], ["santlipi", "Sant Lipi"], ["mukta", "Mukta"], ["riyasti", "Riyasti"], ["puratan", "Puratan"], ["likhit", "Likhit"]];
+export const GUR_FONTS = [["noto", "Noto"], ["santlipi", "Sant Lipi"], ["mukta", "Mukta"], ["riyasti", "Riyasti"], ["puratan", "Puratan"], ["utara", "Utara"]];
 /* the hand-written (Hastlikhat) fonts are drawn in the legacy ASCII encoding:
    the text is converted for them (js/ascii.js) */
 export const GUR_ASCII = new Set(["riyasti", "puratan"]);
@@ -44,6 +44,7 @@ function readSettings() {
   const ap = raw("appearance-v1");
   const ph = raw("parahead-v1");
   const fo = raw("falloff-v1");
+  const gfRaw = raw("gurfont-v1") === "likhit" ? "utara" : raw("gurfont-v1");
   const normLayout = v => (v === "para" || v === "paragraph" || v === "paragraphs") ? "para" : v === "print" ? "print" : v === "lines" ? "lines" : null;
   return {
     fontIdx: fs,
@@ -52,7 +53,7 @@ function readSettings() {
     hlMode: hl === "sentence" || hl === "word" ? hl : "off",
     autoScroll: raw("autoscroll-v1") !== "0",
     vishraam: raw("vishraam-v1") !== "0",                     // §1.3 colours on unless turned off
-    gurFont: GUR_FONTS.some(f => f[0] === raw("gurfont-v1")) ? raw("gurfont-v1") : "noto",   // §1.7
+    gurFont: GUR_FONTS.some(f => f[0] === gfRaw) ? gfRaw : "noto",   // §1.7
     appearance: ap === "day" || ap === "night" ? ap : "auto",
     layoutWide: normLayout(raw("layout-wide-v1")) || "para",
     layoutNarrow: normLayout(raw("layout-narrow-v1")) || "lines",

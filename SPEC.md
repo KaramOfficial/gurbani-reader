@@ -87,9 +87,9 @@ served from `vendor/fonts` with its licence), **Mukta Mahee** (SIL OFL, Google
 Fonts), the hand-written **Riyasti** and **Puratan Hastlikhat** (from
 readgurbani.com, served from `vendor/fonts`; owner's choice, Dec 8 — the
 files name their makers, Uday Singh Nihung Singh / Tat Khalsa and Kulbir
-Singh Thind, and carry no licence), and **Likhit** (owner-supplied Dec 21,
+Singh Thind, and carry no licence), and **Utara** (owner-supplied Dec 21,
 served from `vendor/fonts` as woff2 with the supplied ttf as fallback).
-Likhit is a Unicode font, so it needs no conversion; its file carries
+Utara is a Unicode font, so it needs no conversion; its file carries
 Gurmukhi and dandas but no Latin, so Noto remains its fallback for any
 Latin or punctuation. The hand-written fonts are drawn in the
 legacy ASCII encoding, so with one of them the text is converted

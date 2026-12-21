@@ -467,7 +467,7 @@ export function stepFont(d) {
 }
 /* §1.7 a new Gurbani font is loaded first, then the text re-flows once
    around the line being read, like a text-size step: it never jumps twice */
-const GUR_FACE = { santlipi: '"Sant Lipi"', mukta: '"Mukta Mahee"', riyasti: '"Riyasti Hastlikhat"', puratan: '"Puratan Hastlikhat"', likhit: '"Likhit"' };
+const GUR_FACE = { santlipi: '"Sant Lipi"', mukta: '"Mukta Mahee"', riyasti: '"Riyasti Hastlikhat"', puratan: '"Puratan Hastlikhat"', utara: '"Utara"' };
 let gfSeq = 0;
 /* §1.5 fit ੴ to the font: its ink height against the font's own letter
    height picks the Mool Mantar size; whatever then rises above the line's
