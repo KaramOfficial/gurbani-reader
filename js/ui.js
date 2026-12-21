@@ -1,16 +1,16 @@
 /* Chrome: bars, taps, quick cluster, Ang unit, player controls, island,
    appearance, font size, media session, wake lock, resize settle. */
 
-import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t50";
-import { player } from "./audio.js?v=t50";
-import { workById } from "./texts.js?v=t50";
-import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey, textTitle } from "./data.js?v=t50";
-import { stream, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact, textMode } from "./stream.js?v=t50";
-import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t50";
-import { settings, setSetting, GUR_FONTS, GUR_ASCII, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW, markWord } from "./store.js?v=t50";
-import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t50";
-import * as E from "./engine.js?v=t50";
-import { fmAvailable, fmOn, sayWord, stopWord } from "./followme.js?v=t50";
+import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t51";
+import { player } from "./audio.js?v=t51";
+import { workById } from "./texts.js?v=t51";
+import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey, textTitle } from "./data.js?v=t51";
+import { stream, scrolling, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact, textMode } from "./stream.js?v=t51";
+import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t51";
+import { settings, setSetting, GUR_FONTS, GUR_ASCII, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW, markWord } from "./store.js?v=t51";
+import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t51";
+import * as E from "./engine.js?v=t51";
+import { fmAvailable, fmOn, sayWord, stopWord } from "./followme.js?v=t51";
 
 const body = document.body;
 const UI_SEL = ".bar, #island, #cluster, #sheet, #popup, #angUnit, #float, #toast, #scrim, .stream-status, #selftest, .fav-tools, .fav-acts, .fav-fold, .fav-pv, .rv-sort";
@@ -109,7 +109,7 @@ export function setBars(show, { auto = false } = {}) {
   clearTimeout(barsT);
   barsHidden = !show;
   body.classList.toggle("bars-hidden", barsHidden);
-  if (show) { hideCluster(); showUnit(0); callIsland(); }
+  if (show) { hideCluster(); showUnit(0); callIsland(); if (!scrolling()) E.takeReadingNow(); E.parkIfDue(); }   // §5.2 a short pause is taken (never mid-fling), §4.8 the seek bar catches up
   else if (!clusterOn) hideUnit();
   if (show && !player.paused && auto) barsT = setTimeout(() => { if (!anySurface()) setBars(false); }, BARS_MS);
   E.evaluateSoon(); paintIsland();
@@ -190,7 +190,7 @@ let loopFor = null;                                  // the folder whose audio h
 let islandCalled = false, islandT = 0;
 function callIsland() {
   islandCalled = true; clearTimeout(islandT);
-  islandT = setTimeout(() => { islandCalled = false; paintIsland(); }, ISLAND_MS);
+  islandT = setTimeout(() => { islandCalled = false; handJump = false; paintIsland(); }, ISLAND_MS);
 }
 function dropIsland() { islandCalled = false; clearTimeout(islandT); }
 bus.on("recenter", r => { if (r.show && !rec.show) callIsland(); rec = r; paintIsland(); });
@@ -199,6 +199,8 @@ bus.on("recenter", r => { if (r.show && !rec.show) callIsland(); rec = r; paintI
    no longer needed, and the way back must not leave with it (§5.5, §7.4) */
 const walking = () => E.walking();
 bus.on("hist", () => { if (walking()) callIsland(); paintIsland(); });
+let handJump = false;                                            // §5.5 a far fling: a reason for the island while its call lasts
+bus.on("hand:jump", () => { handJump = true; callIsland(); paintIsland(); });
 $("island").addEventListener("pointerdown", () => { callIsland(); }, { passive: true });
 /* every island button's presence, in one table: a button that is not
    wanted folds (.out) rather than being hidden, so nothing on the island
@@ -209,7 +211,7 @@ bus.on("fm", f => { fm = f; paintIsland(); });
 const outs = () => {
   const fid = folderOfCtx();
   return [
-    ["undoBtn", fm.on || !((rec.show || walking()) && E.canUndo())],
+    ["undoBtn", fm.on || !((rec.show || walking() || E.handReading()) && E.canUndo())],   // §5.5 reading by hand there is no Recenter to ride with
     ["recenterBtn", !rec.show],                             // §13.6 in Follow me too: back to the line it last heard
     ["assignBtn", !!fid],                                   // a folder needs no saving…
     ["loopBtn", !(fid && loopFor === fid && player.key === "f:" + fid)],   // …its audio loops instead (§12.6)
@@ -222,7 +224,7 @@ function settleOuts() { outs().forEach(([id, o]) => { const el = $(id); if (el.c
 export function paintIsland() {
   paintLoop();
   // §13.1 while Follow me is on, the island stays: its ✕ is the way to stop
-  const on = fm.on && !anySurface() || (lean ? clusterOn && !anySurface() : islandShown({ calm: !anySurface() && !clusterOn, barsHidden, need: rec.show || walking(), hasHead: rec.hasHead, called: islandCalled }));
+  const on = fm.on && !anySurface() || (lean ? clusterOn && !anySurface() : islandShown({ calm: !anySurface() && !clusterOn, barsHidden, need: rec.show || walking() || handJump, hasHead: rec.hasHead, called: islandCalled }));
   // §9.3 runs on every scroll frame: write only what changed
   const was = body.classList.contains("island-on");
   if (was !== on) body.classList.toggle("island-on", on);
@@ -329,7 +331,7 @@ async function toReview(key, idx, wi) {
   const r = await E.addReview(key, idx, wi).catch(() => null);
   if (!r) return;
   const card = lineEl(key, idx); if (card) { card.classList.remove("marked"); void card.offsetWidth; card.classList.add("marked"); setTimeout(() => card.classList.remove("marked"), 1200); }
-  const peek = () => import("./sheets.js?v=t50").then(m => m.openFolderPeek(REVIEW, r.e.id));
+  const peek = () => import("./sheets.js?v=t51").then(m => m.openFolderPeek(REVIEW, r.e.id));
   /* §12.9 marking it again is the way back once Undo has gone: the notice
      offers Remove (itself undoable); its text opens the peek */
   if (r.word != null) {
@@ -677,7 +679,7 @@ document.addEventListener("click", e => {
   const fid = cardFolder(b); if (!fid) return;
   const card = b.closest(".fav-card");
   const ui = { progress: t => showFloat(t, [], 0, "download"), done: t => showFloat(t, [], 3500, "download"), fail: t => { hideFloat("download"); toast(t, 4500); } };
-  import("./download.js?v=t50").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
+  import("./download.js?v=t51").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
 });
 /* the grip lifts its card; the others slide aside as it passes their middle;
    cards are measured once at the lift, so every move is transforms only */
@@ -809,7 +811,7 @@ if ("mediaSession" in navigator) {
 }
 
 /* ---------- island buttons + unit ---------- */
-$("recenterBtn").onclick = () => E.recenter();
+$("recenterBtn").onclick = () => { E.takeReadingNow(); E.recenter(); };   // §5.2 a short pause is never left behind
 $("undoBtn").onclick = () => E.undo();
 $("redoBtn").onclick = () => E.redo();
 $("cBars").onclick = () => { leaveLean(); hideCluster(); setBars(true, { auto: true }); };

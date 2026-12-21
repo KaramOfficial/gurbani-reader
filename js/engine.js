@@ -2,9 +2,11 @@
 
    Laws (each one replaces a class of old bugs):
    1. The current pankti is DERIVED from the audio clock + timestamps.
-   2. A context's head moves only by: playback, a seek, a double-tap, a
-      deliberate navigation landing, assign-to-Paath, undo/redo, or sync.
-      Hand-scrolling never moves it.
+   2. A context's head moves only by: playback, Follow me, a seek, a
+      double-tap, a deliberate navigation landing, assign-to-Paath,
+      undo/redo, sync, or reading by hand (no audio playing, Follow me off):
+      once the page comes to rest, the line being read becomes the head
+      (§5.2). Scrolling while audio plays or Follow me listens never moves it.
    3. Every landing goes through land(): one function, one placement rule,
       a cancellable verify pass, and a landing token so stale async work
       (a slow fetch, a late verify) can never move the page afterwards.
@@ -13,18 +15,18 @@
       (spoken line still on screen) glides back, a real departure waits
       for Recenter (§6.3). */
 
-import { player } from "./audio.js?v=t50";
-import { getItem, peekItem, lineAt, wordAt, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t50";
-import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t50";
-import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t50";
+import { player } from "./audio.js?v=t51";
+import { getItem, peekItem, lineAt, wordAt, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t51";
+import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t51";
+import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t51";
 import {
   settings, activeCtx, setActiveCtx, getHead, setHead, headKey, ctxForItem, lastAngCtx,
   getView, setView, clearView, validCtxId, paathById, favById, addFav,
   folderLoops, REVIEW, reviewEntryOf, entryWords, markWord,
-} from "./store.js?v=t50";
-import { bus, rlog, cleanText, previewText } from "./util.js?v=t50";
-import { baniById, BANI_CHAIN } from "./config.js?v=t50";
-import { noteCtxSwitch, setCtxBack } from "./nav.js?v=t50";
+} from "./store.js?v=t51";
+import { bus, rlog, cleanText, previewText } from "./util.js?v=t51";
+import { baniById, BANI_CHAIN } from "./config.js?v=t51";
+import { noteCtxSwitch, setCtxBack } from "./nav.js?v=t51";
 
 export const app = {
   manualHold: false,
@@ -41,6 +43,8 @@ setAnchorFn(() => zone().top + 2);
 /* ---------- small derived facts ---------- */
 /* §12.6 the player asks whether what it plays loops: a folder, by its own choice */
 player.loopFn = key => key.startsWith("f:") && folderLoops(key.slice(2));
+/* §5.2 reading by hand: no audio playing (a preview plays too) and Follow me off */
+export function handReading() { return player.paused && !document.body.classList.contains("fm-on"); }
 export function following() { return !player.paused && settings.autoScroll && !app.manualHold && !!player.key && ctxForItem(player.key) === activeCtx(); }
 export function headRef(ctx = activeCtx()) { const h = getHead(ctx); return h ? { key: headKey(h), idx: h.idx } : null; }
 function headFromLine(key, idx, item, t) {
@@ -271,6 +275,7 @@ export async function togglePlay() {
   await playFromHead();
 }
 export async function playFromHead() {
+  takeReadingNow();                                               // §5.2 Play starts where the reader is reading
   const h = getHead() || (setHead(activeCtx(), defaultHead(activeCtx())), getHead());
   const key = headKey(h);
   const item = await getItem(key).catch(() => null);
@@ -498,6 +503,7 @@ export function evaluate() {
   if (ref) {
     rendered = !!lineEl(ref.key, ref.idx);
     if (following()) show = false;
+    else if (handReading()) show = false;                         // §6.4 reading by hand, the head is the line being read
     else if (!rendered) show = true;
     else { show = !lineInZone(ref.key, ref.idx); dir = lineDirection(ref.key, ref.idx); }
   }
@@ -562,6 +568,7 @@ function settle() {
   evaluate();
 }
 export function userGesture() {
+  if (handReading()) readMoved = true;                            // §5.2 the next rest takes the line being read
   cancelLanding();
   clearMark();
   if (!player.paused && settings.autoScroll) { app.manualHold = true; stopGlide(); armSettle(); }
@@ -579,7 +586,65 @@ export function saveViewNow() {
   if (ctxOfKeyFor(at.key, ctx) !== ctx) return;
   const el = lineEl(at.key, at.idx); if (!el) return;
   setView(ctx, { key: at.key, idx: at.idx, off: Math.round(z.top - lineTop(el)) * -1 });
+  takeReadingLine(ctx, at);
 }
+/* §5.2 reading by hand: once the page is at rest after the hand moved it,
+   the line at the top of the reading zone becomes the head, using the
+   lookup saveViewNow has just made. Nothing else is measured or painted;
+   the parked audio (seek bar, paused highlight) catches up only when the
+   player is on screen (§4.8). Audio or Follow me running: never. */
+let readMoved = false, parkDue = false;
+function takeReadingLine(ctx, at) {
+  if (!readMoved || !handReading() || Date.now() - remoteAt < SYNC_HOLD_MS) return;
+  const item = peekItem(at.key); if (!item || !item.lines[at.idx]) return;
+  readMoved = false;
+  const h = getHead(ctx);
+  if (h && headKey(h) === at.key && h.idx === at.idx) return;
+  // §5.5 a rest far from the head (a hard fling) is a jump: the line left behind goes on Undo, and the island shows it
+  if (h && ctx === activeCtx() && farFromReading(h)) { noteJump({ key: at.key, idx: at.idx }, ctx); bus.emit("hand:jump"); }
+  setHead(ctx, headFromLine(at.key, at.idx, item), { follow: true });   // syncs like playback: at most once a minute (§8.5)
+  if (getHead(ctx) !== h && ctx === activeCtx()) {
+    if (document.body.classList.contains("bars-hidden")) parkDue = true; else parkHead();
+    evaluateSoon();
+  }
+}
+/* more than FAR_SCREENS from the reading spot, or no longer in the stream: one measure, at rest only */
+const FAR_SCREENS = 2;
+function farFromReading(h) {
+  const el = lineEl(headKey(h), h.idx);
+  return !el || Math.abs(lineTop(el) - zone().top) > FAR_SCREENS * vh();
+}
+/* the line being read is taken now, before it is needed (a jump, Play, Search) */
+export function takeReadingNow() { if (readMoved && handReading()) saveViewNow(); }
+/* §4.8 the player came on screen: the parked audio moves to the head */
+export function parkIfDue() { if (parkDue) { parkDue = false; parkHead(); } }
+bus.on("audio:play", () => { readMoved = false; parkDue = false; });
+bus.on("fm", f => { if (f.on) { readMoved = false; parkDue = false; } });
+/* a place that arrived by sync is newer than a scroll made before it: that scroll is not taken over it */
+/* §8.4 while "Your latest place" is offered (9 s), reading by hand does not overwrite it, so Go there still goes there */
+const SYNC_HOLD_MS = 9000;
+let remoteAt = 0;
+bus.on("head", (id, h, opts) => { if (opts && opts.remote && id === activeCtx()) { readMoved = false; remoteAt = Date.now(); } });
+
+/* §5.8 reading by hand, seen: body.hand shows the fixed reading band (pure
+   CSS: nothing runs while the page scrolls or flings) and lets the line
+   highlight of the head (.read) stand in for the audio's sentence
+   highlight. Repainted only when the head, the mode or the stream changes. */
+let readEl = null;
+function placeBand(z) {
+  const s = document.documentElement.style;
+  s.setProperty("--read-y", (z.top + 2) + "px");               // the reading spot lineAtY looks at
+  s.setProperty("--read-h", Math.round(z.lh) + "px");
+}
+bus.on("zone", placeBand);
+export function paintReading() {
+  const on = handReading(), b = document.body;
+  if (b.classList.contains("hand") !== on) { b.classList.toggle("hand", on); if (on) placeBand(zone()); }
+  let el = null;
+  if (on) { const h = getHead(); el = h ? lineEl(headKey(h), h.idx) : null; }
+  if (el !== readEl) { readEl && readEl.classList.remove("read"); el && el.classList.add("read"); readEl = el; }
+}
+["head", "ctx", "fm", "audio:play", "audio:pause", "audio:stopped", "stream:mounted", "stream:changed"].forEach(ev => bus.on(ev, paintReading));
 function ctxOfKeyFor(key, ctx) {
   if (key.startsWith("b:")) return ctx.startsWith("bani:") ? ctx : "bani:" + key.slice(2);
   if (key.startsWith("f:")) return "fav:" + key.slice(2);
@@ -591,6 +656,7 @@ export function scheduleViewSave() { clearTimeout(viewTimer); viewTimer = setTim
 /* ---------- jump history: three per context, local, never synced ---------- */
 function H(ctx = activeCtx()) { return app.hist[ctx] || (app.hist[ctx] = { undo: [], redo: [] }); }
 export function noteJump(dest, ctx = activeCtx()) {
+  takeReadingNow();                                               // §5.5 the line left behind is the one being read
   const cur = headRef(ctx);
   if (!cur) return;
   if (dest && cur.key === dest.key && cur.idx === dest.idx) return;
