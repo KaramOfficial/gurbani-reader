@@ -13,18 +13,18 @@
       (spoken line still on screen) glides back, a real departure waits
       for Recenter (§6.3). */
 
-import { player } from "./audio.js?v=t48.5";
-import { getItem, peekItem, lineAt, wordAt, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t48.5";
-import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t48.5";
-import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t48.5";
+import { player } from "./audio.js?v=t48.6";
+import { getItem, peekItem, lineAt, wordAt, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t48.6";
+import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t48.6";
+import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t48.6";
 import {
   settings, activeCtx, setActiveCtx, getHead, setHead, headKey, ctxForItem, lastAngCtx,
   getView, setView, clearView, validCtxId, paathById, favById, addFav,
   folderLoops, REVIEW, reviewEntryOf, entryWords, markWord,
-} from "./store.js?v=t48.5";
-import { bus, rlog, cleanText, previewText } from "./util.js?v=t48.5";
-import { baniById, BANI_CHAIN } from "./config.js?v=t48.5";
-import { noteCtxSwitch, setCtxBack } from "./nav.js?v=t48.5";
+} from "./store.js?v=t48.6";
+import { bus, rlog, cleanText, previewText } from "./util.js?v=t48.6";
+import { baniById, BANI_CHAIN } from "./config.js?v=t48.6";
+import { noteCtxSwitch, setCtxBack } from "./nav.js?v=t48.6";
 
 export const app = {
   manualHold: false,
@@ -618,6 +618,9 @@ export function noteJumpFrom(from, ctx = activeCtx()) {
   walked = false;
   bus.emit("hist");
 }
+/* §8.4 after Go there the reader stands on the line they were sent to, where
+   Recenter is not needed: the island keeps Undo (and Redo) as after a walk */
+export function keepWayBack(on = true) { walked = on; bus.emit("hist"); }
 export function canUndo() { return H().undo.length > 0; }
 export function canRedo() { return H().redo.length > 0; }
 /* after an Undo or Redo the reader is walking the history: they stand on a

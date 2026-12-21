@@ -665,7 +665,8 @@ From t48.5 Go there always offers the way back, on any screen: the pankti the
 reader was looking at (the top of the reading zone) is noted as a jump
 (5.5), and the move is followed by a notice "Moved to your latest place" with
 **Undo**, which returns there. Already on that pankti, nothing is noted and no
-Undo is offered. (Before, the way back was only the island's Undo, which a
+Undo is offered. The island keeps its Undo too (from t48.6), as after an
+Undo or Redo walk (5.5, 7.4), until the next deliberate jump. (Before, the way back was only the island's Undo, which a
 wide screen with the bars down did not show.)
 
 8.5 **Write cadence:** a change is pushed ~1.5 s after a deliberate move

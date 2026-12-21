@@ -18,13 +18,13 @@
         pause and hide push at once; one write in flight.
    §8.6 the SDK loads only for a device that signed in before, or on tap. */
 
-import { FIREBASE, BUILD } from "./config.js?v=t48.5";
-import { ls, bus, rlog, paNum, esc } from "./util.js?v=t48.5";
-import { player } from "./audio.js?v=t48.5";
-import { getPaaths, applyPaathList, getHead, setHead, activeCtx, paathById, getFavs, applyFavs, favById } from "./store.js?v=t48.5";
-import * as E from "./engine.js?v=t48.5";
-import { showFloat } from "./ui.js?v=t48.5";
-import { histRecords, applyHistRecords } from "./history.js?v=t48.5";
+import { FIREBASE, BUILD } from "./config.js?v=t48.6";
+import { ls, bus, rlog, paNum, esc } from "./util.js?v=t48.6";
+import { player } from "./audio.js?v=t48.6";
+import { getPaaths, applyPaathList, getHead, setHead, activeCtx, paathById, getFavs, applyFavs, favById } from "./store.js?v=t48.6";
+import * as E from "./engine.js?v=t48.6";
+import { showFloat } from "./ui.js?v=t48.6";
+import { histRecords, applyHistRecords } from "./history.js?v=t48.6";
 
 const META_KEY = "sync-v2";
 const meta = Object.assign({ cid: null, ownerUid: null, sent: {}, seen: {} }, ls.get(META_KEY, {}) || {});
@@ -139,6 +139,7 @@ export async function goThere(E2 = E) {
   const away = was && to && (was.key !== to.key || was.idx !== to.idx);
   if (away) E.noteJumpFrom(was, ctx);
   await E.recenter();
+  if (away) E.keepWayBack();
   if (away) showFloat("Moved to your latest place", [["Undo", () => { if ((E.ctx ? E.ctx() : activeCtx()) === ctx) E.undo(); }]], 8000, "place");
 }
 
