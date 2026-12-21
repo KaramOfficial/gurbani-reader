@@ -18,13 +18,13 @@
         pause and hide push at once; one write in flight.
    §8.6 the SDK loads only for a device that signed in before, or on tap. */
 
-import { FIREBASE, BUILD } from "./config.js?v=t48.6";
-import { ls, bus, rlog, paNum, esc } from "./util.js?v=t48.6";
-import { player } from "./audio.js?v=t48.6";
-import { getPaaths, applyPaathList, getHead, setHead, activeCtx, paathById, getFavs, applyFavs, favById } from "./store.js?v=t48.6";
-import * as E from "./engine.js?v=t48.6";
-import { showFloat } from "./ui.js?v=t48.6";
-import { histRecords, applyHistRecords } from "./history.js?v=t48.6";
+import { FIREBASE, BUILD } from "./config.js?v=t49";
+import { ls, bus, rlog, paNum, esc } from "./util.js?v=t49";
+import { player } from "./audio.js?v=t49";
+import { getPaaths, applyPaathList, getHead, setHead, activeCtx, paathById, getFavs, applyFavs, favById } from "./store.js?v=t49";
+import * as E from "./engine.js?v=t49";
+import { showFloat } from "./ui.js?v=t49";
+import { histRecords, applyHistRecords } from "./history.js?v=t49";
 
 const META_KEY = "sync-v2";
 const meta = Object.assign({ cid: null, ownerUid: null, sent: {}, seen: {} }, ls.get(META_KEY, {}) || {});

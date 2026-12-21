@@ -81,13 +81,17 @@ colours off and on, in every mode; off, the word reads in the ink like its
 neighbours (the symbol stays hidden), and the button's dots are struck through. The choice is kept
 on the device and applied before the first paint.
 
-1.7 **Gurbani font:** the reading text is set in one of five fonts:
+1.7 **Gurbani font:** the reading text is set in one of six fonts:
 **Noto Serif Gurmukhi** (the default), **Sant Lipi** (Shabad OS, SIL OFL,
 served from `vendor/fonts` with its licence), **Mukta Mahee** (SIL OFL, Google
-Fonts), and the hand-written **Riyasti** and **Puratan Hastlikhat** (from
+Fonts), the hand-written **Riyasti** and **Puratan Hastlikhat** (from
 readgurbani.com, served from `vendor/fonts`; owner's choice, Dec 8 — the
 files name their makers, Uday Singh Nihung Singh / Tat Khalsa and Kulbir
-Singh Thind, and carry no licence). The hand-written fonts are drawn in the
+Singh Thind, and carry no licence), and **Likhit** (owner-supplied Dec 21,
+served from `vendor/fonts` as woff2 with the supplied ttf as fallback).
+Likhit is a Unicode font, so it needs no conversion; its file carries
+Gurmukhi and dandas but no Latin, so Noto remains its fallback for any
+Latin or punctuation. The hand-written fonts are drawn in the
 legacy ASCII encoding, so with one of them the text is converted
 (`js/ascii.js`, a port of Shabad OS gurmukhi-utils' to_ascii, MIT; it passes
 that library's own 84 conversion tests); the conversion is cached per word.
