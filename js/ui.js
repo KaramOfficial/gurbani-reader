@@ -1,16 +1,16 @@
 /* Chrome: bars, taps, quick cluster, Ang unit, player controls, island,
    appearance, font size, media session, wake lock, resize settle. */
 
-import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t55";
-import { player } from "./audio.js?v=t55";
-import { workById } from "./texts.js?v=t55";
-import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey, textTitle } from "./data.js?v=t55";
-import { stream, scrolling, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact, textMode } from "./stream.js?v=t55";
-import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t55";
-import { settings, setSetting, GUR_FONTS, GUR_ASCII, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW, markWord } from "./store.js?v=t55";
-import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t55";
-import * as E from "./engine.js?v=t55";
-import { fmAvailable, fmOn, sayWord, stopWord } from "./followme.js?v=t55";
+import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t56";
+import { player } from "./audio.js?v=t56";
+import { workById } from "./texts.js?v=t56";
+import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey, textTitle } from "./data.js?v=t56";
+import { stream, scrolling, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact, textMode } from "./stream.js?v=t56";
+import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t56";
+import { settings, setSetting, GUR_FONTS, GUR_FONTS_ALL, GUR_FONTS_ADV, gurFonts, GUR_ASCII, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW, markWord } from "./store.js?v=t56";
+import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t56";
+import * as E from "./engine.js?v=t56";
+import { fmAvailable, fmOn, sayWord, stopWord } from "./followme.js?v=t56";
 
 const body = document.body;
 const UI_SEL = ".bar, #island, #cluster, #sheet, #popup, #angUnit, #float, #toast, #scrim, .stream-status, #selftest, .fav-tools, .fav-acts, .fav-fold, .fav-pv, .rv-sort";
@@ -331,7 +331,7 @@ async function toReview(key, idx, wi) {
   const r = await E.addReview(key, idx, wi).catch(() => null);
   if (!r) return;
   const card = lineEl(key, idx); if (card) { card.classList.remove("marked"); void card.offsetWidth; card.classList.add("marked"); setTimeout(() => card.classList.remove("marked"), 1200); }
-  const peek = () => import("./sheets.js?v=t55").then(m => m.openFolderPeek(REVIEW, r.e.id));
+  const peek = () => import("./sheets.js?v=t56").then(m => m.openFolderPeek(REVIEW, r.e.id));
   /* §12.9 marking it again is the way back once Undo has gone: the notice
      offers Remove (itself undoable); its text opens the peek */
   if (r.word != null) {
@@ -469,7 +469,7 @@ export function stepFont(d) {
 }
 /* §1.7 a new Gurbani font is loaded first, then the text re-flows once
    around the line being read, like a text-size step: it never jumps twice */
-const GUR_FACE = { santlipi: '"Sant Lipi"', mukta: '"Mukta Mahee"', riyasti: '"Riyasti Hastlikhat"', puratan: '"Puratan Hastlikhat"', utara: '"Utara"' };
+const GUR_FACE = { santlipi: '"Sant Lipi"', mukta: '"Mukta Mahee"', riyasti: '"Riyasti Hastlikhat"', puratan: '"Puratan Hastlikhat"', utara: '"Utara"', "anek-condensed": '"Anek Gurmukhi"', "anek-semicondensed": '"Anek Gurmukhi"', anek: '"Anek Gurmukhi"', "anek-semiexpanded": '"Anek Gurmukhi"', "anek-expanded": '"Anek Gurmukhi"', baloo: '"Baloo Paaji 2"' };
 let gfSeq = 0;
 /* §1.5 fit ੴ to the font: its ink height against the font's own letter
    height picks the Mool Mantar size; whatever then rises above the line's
@@ -519,9 +519,9 @@ export function applyAppearance() {
   if (meta) meta.content = getComputedStyle(r).getPropertyValue("--bg").trim() || "#f7f2e9";
   body.classList.toggle("falloff-full", settings.falloff === "full");
   r.classList.toggle("no-vis", !settings.vishraam);               // §1.3 vishraam colours off, in every mode
-  GUR_FONTS.forEach(([id]) => r.classList.toggle("gf-" + id, id !== "noto" && settings.gurFont === id));   // §1.7
+  GUR_FONTS_ALL.forEach(([id]) => r.classList.toggle("gf-" + id, id !== "noto" && settings.gurFont === id));   // §1.7
   $("cGurFont").textContent = GUR_ASCII.has(settings.gurFont) ? "a" : "ੳ";   // ੳ, in the font's own encoding
-  $("cGurFont").setAttribute("aria-label", "Gurbani font: " + (GUR_FONTS.find(f => f[0] === settings.gurFont) || GUR_FONTS[0])[1]);
+  $("cGurFont").setAttribute("aria-label", "Gurbani font: " + (GUR_FONTS_ALL.find(f => f[0] === settings.gurFont) || GUR_FONTS[0])[1]);
   const v = $("cVis"); v.setAttribute("aria-pressed", settings.vishraam ? "true" : "false"); v.querySelector("use").setAttribute("href", settings.vishraam ? "#i-vis" : "#i-vis-off");
   body.classList.toggle("falloff-partial", settings.falloff === "partial");
   placeVeils();
@@ -529,7 +529,7 @@ export function applyAppearance() {
 function cycleAppearance() { const o = ["day", "auto", "night"]; setSetting("appearance", o[(o.indexOf(settings.appearance) + 1) % 3]); }
 ["appearanceBtn", "cAppearance"].forEach(id => $(id).onclick = () => { cycleAppearance(); armCluster(); });
 $("cVis").onclick = () => { setSetting("vishraam", !settings.vishraam); armCluster(); };
-$("cGurFont").onclick = () => { const i = GUR_FONTS.findIndex(f => f[0] === settings.gurFont); setSetting("gurFont", GUR_FONTS[(i + 1) % GUR_FONTS.length][0]); armCluster(); };
+$("cGurFont").onclick = () => { const L = gurFonts(); const i = L.findIndex(f => f[0] === settings.gurFont); setSetting("gurFont", L[(i + 1) % L.length][0]); armCluster(); };
 
 function placeVeils() {
   const z = zone();
@@ -549,7 +549,9 @@ export function setLayoutChoice(l) {
 
 bus.on("setting", (name) => {
   if (name === "speed") { player.setRate(settings.speed); fillSpeed(); }
-  if (name === "advanced") fillSpeed();   // §4.5 the speed stays; only the choices change
+  if (name === "advanced") { fillSpeed();   // §4.5 the speed stays; only the choices change
+    // §1.7 an advanced font goes with Advanced mode: back to Noto
+    if (!settings.advanced && GUR_FONTS_ADV.some(f => f[0] === settings.gurFont)) setSetting("gurFont", "noto"); }
   if (name === "autoScroll") { paintAuto(); if (settings.autoScroll) { E.app.manualHold = false; trackerReset(); } E.evaluate(); }
   if (name === "appearance" || name === "falloff" || name === "vishraam") applyAppearance();
   if (name === "gurFont") switchGurFont();
@@ -679,7 +681,7 @@ document.addEventListener("click", e => {
   const fid = cardFolder(b); if (!fid) return;
   const card = b.closest(".fav-card");
   const ui = { progress: t => showFloat(t, [], 0, "download"), done: t => showFloat(t, [], 3500, "download"), fail: t => { hideFloat("download"); toast(t, 4500); } };
-  import("./download.js?v=t55").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
+  import("./download.js?v=t56").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
 });
 /* the grip lifts its card; the others slide aside as it passes their middle;
    cards are measured once at the lift, so every move is transforms only */

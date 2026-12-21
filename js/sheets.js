@@ -1,22 +1,23 @@
 /* Surfaces (§7.3–7.6): Menu / Library / Search sheet, Go-to-Ang + Paath popups. */
 
-import { $, bus, esc, paNum, latinNum, rlog, cleanText } from "./util.js?v=t55";
-import { BANIS, ANG_MAX, ANG_MIN, BUILD } from "./config.js?v=t55";
-import { angKey, baniKey, textKey, textTitle, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t55";
-import { WORKS, SGGS_BANIS, workById } from "./texts.js?v=t55";
-import { player, usesMse } from "./audio.js?v=t55";
+import { $, bus, esc, paNum, latinNum, rlog, cleanText } from "./util.js?v=t56";
+import { BANIS, ANG_MAX, ANG_MIN, BUILD } from "./config.js?v=t56";
+import { angKey, baniKey, textKey, textTitle, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t56";
+import { WORKS, SGGS_BANIS, workById } from "./texts.js?v=t56";
+import { player, usesMse } from "./audio.js?v=t56";
 import {
   settings, setSetting, getPaaths, addPaath, renamePaath, activeCtx, getHead, headKey, lastFreeCtx, paathById,
-  getFavs, favById, addFolder, renameFolder, removeFolder, restoreFolder, removeFav, restoreFav, isReview, REVIEW, GUR_FONTS, entryWords } from "./store.js?v=t55";
-import * as E from "./engine.js?v=t55";
-import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t55";
-import { openSearchPanel, closeSearchPanel } from "./search.js?v=t55";
-import { installKind, promptInstall } from "./install.js?v=t55";
-import { SOURCES, DEFAULT_SOURCE, sourceOf, sourceName, sourceLine, sourceBadge } from "./sources.js?v=t55";
-import { openSurface, closeSurface } from "./nav.js?v=t55";
-import { renderHistory, fmtDur } from "./historyview.js?v=t55";
-import { sessions as histSessions, todayMs } from "./history.js?v=t55";
-import { fmLogText, fmLogSize, clearFmLog, restoreFmLog } from "./fmlog.js?v=t55";
+  getFavs, favById, addFolder, renameFolder, removeFolder, restoreFolder, removeFav, restoreFav, isReview, REVIEW, GUR_FONTS, GUR_FONTS_ADV, GUR_FONTS_ALL, GUR_ASCII, entryWords } from "./store.js?v=t56";
+import * as E from "./engine.js?v=t56";
+import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t56";
+import { openSearchPanel, closeSearchPanel } from "./search.js?v=t56";
+import { toAscii } from "./ascii.js?v=t56";
+import { installKind, promptInstall } from "./install.js?v=t56";
+import { SOURCES, DEFAULT_SOURCE, sourceOf, sourceName, sourceLine, sourceBadge } from "./sources.js?v=t56";
+import { openSurface, closeSurface } from "./nav.js?v=t56";
+import { renderHistory, fmtDur } from "./historyview.js?v=t56";
+import { sessions as histSessions, todayMs } from "./history.js?v=t56";
+import { fmLogText, fmLogSize, clearFmLog, restoreFmLog } from "./fmlog.js?v=t56";
 
 const body = document.body;
 
@@ -129,6 +130,36 @@ function installRow() {
   return null;
 }
 bus.on("install", () => { if (panel === "menu" && document.body.classList.contains("sheet-open")) renderSheet(); });
+/* §1.7 the Gurbani font picker: a closed field naming the current font;
+   tapping it drops down the choices, each previewed in its own face at
+   the one visual size, so the difference is what is on show. The Ek Type
+   faces are listed only in Advanced mode; with it off the foot of the
+   list offers to turn it on. */
+let fontPickerOpen = false;
+function fontPicker(b) {
+  const cur = GUR_FONTS_ALL.find(f => f[0] === settings.gurFont) || GUR_FONTS[0];
+  const field = h("button", { class: "font-field", "aria-expanded": fontPickerOpen ? "true" : "false", "aria-haspopup": "listbox",
+    on: { click: () => { fontPickerOpen = !fontPickerOpen; renderSheet(true); } } },
+    `<span class="font-field-name">${esc(cur[1])}</span><span class="font-field-chev" aria-hidden="true">›</span>`);
+  b.appendChild(row("Gurbani font", field));
+  if (!fontPickerOpen) return;
+  const list = h("div", { class: "font-list", role: "listbox", "aria-label": "Gurbani font" });
+  const group = (label, fonts) => {
+    list.appendChild(h("div", { class: "font-group" }, esc(label)));
+    fonts.forEach(([id, name]) => {
+      const sample = GUR_ASCII.has(id) ? toAscii("ਸਤਿਨਾਮੁ") : "ਸਤਿਨਾਮੁ";
+      list.appendChild(h("button", { class: "font-opt" + (id === settings.gurFont ? " active" : ""), role: "option",
+        "aria-selected": id === settings.gurFont ? "true" : "false",
+        on: { click: () => { fontPickerOpen = false; setSetting("gurFont", id); renderSheet(true); } } },
+        `<span class="font-sample" data-font="${id}" aria-hidden="true">${esc(sample)}</span><span class="font-opt-name">${esc(name)}</span><span class="font-opt-check" aria-hidden="true">${id === settings.gurFont ? "✓" : ""}</span>`));
+    });
+  };
+  group("Fonts", GUR_FONTS);
+  if (settings.advanced) group("Advanced · Ek Type", GUR_FONTS_ADV);
+  else list.appendChild(h("button", { class: "font-more", on: { click: () => { setSetting("advanced", true); renderSheet(true); } } },
+    `<span>More fonts from Ek Type</span><span class="font-more-note">Turn on Advanced mode</span>`));
+  b.appendChild(list);
+}
 function renderMenu(b) {
   const inst = installRow(); if (inst) { inst.classList.add("menu-install"); b.appendChild(inst); }
   b.appendChild(h("h3", {}, "Display"));
@@ -142,13 +173,13 @@ function renderMenu(b) {
   b.appendChild(row("Appearance", seg([["day", "Day"], ["auto", "Auto"], ["night", "Night"]], settings.appearance, v => setSetting("appearance", v), "Appearance")));
   if (settings.appearance === "night") b.appendChild(row("Dim outside focus", seg([["none", "Off"], ["partial", "Partial"], ["full", "Full"]], settings.falloff, v => setSetting("falloff", v), "Dim outside focus")));
 
-  b.appendChild(row("Gurbani font", seg(GUR_FONTS, settings.gurFont, v => setSetting("gurFont", v), "Gurbani font", "gurFontSeg")));
+  fontPicker(b);
   b.appendChild(row("Vishraam colours", seg([[true, "On"], [false, "Off"]], settings.vishraam, v => setSetting("vishraam", v), "Vishraam colours"), "Colour the word before each pause."));
 
   b.appendChild(h("h3", {}, "Reading"));
   b.appendChild(row("Follow-along highlight", seg([["off", "Off"], ["sentence", "Sentence"], ["word", "Word"]], settings.hlMode, v => setSetting("hlMode", v), "Follow-along highlight")));
   b.appendChild(row("Auto-scroll", seg([[false, "Off"], [true, "On"]], settings.autoScroll, v => setSetting("autoScroll", v), "Auto-scroll"), "Follow the audio."));
-  b.appendChild(row("Advanced mode", seg([[false, "Off"], [true, "On"]], settings.advanced, v => setSetting("advanced", v), "Advanced mode"), "Speeds 1× to 4×, in half steps past 2×."));
+  b.appendChild(row("Advanced mode", seg([[false, "Off"], [true, "On"]], settings.advanced, v => setSetting("advanced", v), "Advanced mode"), "Speeds 1× to 4×, and the Ek Type fonts."));
 
   b.appendChild(h("h3", {}, "Account"));
   const acct = h("div", { id: "acctBox" });

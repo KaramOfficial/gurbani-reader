@@ -20,13 +20,18 @@
    minute of writes. Every change is also written to IndexedDB (committed per
    transaction); at boot the newer of the two (by revision) wins. */
 
-import { ls, rlog, bus, latinNum, paNum } from "./util.js?v=t55";
-import { FONT_SIZES, SPEEDS, SPEEDS_ADV, BANIS, baniById } from "./config.js?v=t55";
-import { parseTextId, workById } from "./texts.js?v=t55";
+import { ls, rlog, bus, latinNum, paNum } from "./util.js?v=t56";
+import { FONT_SIZES, SPEEDS, SPEEDS_ADV, BANIS, baniById } from "./config.js?v=t56";
+import { parseTextId, workById } from "./texts.js?v=t56";
 
 /* ---------- settings ---------- */
-/* §1.7 the Gurbani text's fonts: [id, name] */
+/* §1.7 the Gurbani text's fonts: [id, name]. The Ek Type faces beyond
+   Mukta Mahee (already a standard choice) sit behind Advanced mode:
+   Anek Gurmukhi in its five widths, and Baloo Paaji 2. */
 export const GUR_FONTS = [["noto", "Noto"], ["santlipi", "Sant Lipi"], ["mukta", "Mukta"], ["riyasti", "Riyasti"], ["puratan", "Puratan"], ["utara", "Utara"]];
+export const GUR_FONTS_ADV = [["anek-condensed", "Anek Condensed"], ["anek-semicondensed", "Anek SemiCondensed"], ["anek", "Anek"], ["anek-semiexpanded", "Anek SemiExpanded"], ["anek-expanded", "Anek Expanded"], ["baloo", "Baloo Paaji 2"]];
+export const GUR_FONTS_ALL = GUR_FONTS.concat(GUR_FONTS_ADV);
+export const gurFonts = (adv = settings.advanced) => adv ? GUR_FONTS_ALL : GUR_FONTS;
 /* the hand-written (Hastlikhat) fonts are drawn in the legacy ASCII encoding:
    the text is converted for them (js/ascii.js) */
 export const GUR_ASCII = new Set(["riyasti", "puratan"]);
@@ -53,7 +58,7 @@ function readSettings() {
     hlMode: hl === "sentence" || hl === "word" ? hl : "off",
     autoScroll: raw("autoscroll-v1") !== "0",
     vishraam: raw("vishraam-v1") !== "0",                     // §1.3 colours on unless turned off
-    gurFont: GUR_FONTS.some(f => f[0] === gfRaw) ? gfRaw : "noto",   // §1.7
+    gurFont: (adv ? GUR_FONTS_ALL : GUR_FONTS).some(f => f[0] === gfRaw) ? gfRaw : "noto",   // §1.7, advanced faces only in Advanced mode
     appearance: ap === "day" || ap === "night" ? ap : "auto",
     layoutWide: normLayout(raw("layout-wide-v1")) || "para",
     layoutNarrow: normLayout(raw("layout-narrow-v1")) || "lines",

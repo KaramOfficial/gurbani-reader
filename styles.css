@@ -569,6 +569,7 @@
     overflow-wrap:anywhere;
     line-height:calc(2.05em / var(--gs));   /* the same spacing in every font (§1.7) */
     font-weight:500;
+    font-variation-settings:"wdth" var(--gwdth);   /* §1.7 Anek's width; 100 in every other font */
     color:var(--ink);
     margin:0;
     padding:2px 10px;
@@ -1275,16 +1276,20 @@ body.audio-loading #playBtn svg,body.audio-loading #cPlay svg{animation:gr-breat
 /* §1.7 the Gurbani text's font (Menu → Gurbani font, or the cluster's ੳ
    button): Noto Serif Gurmukhi, Sant Lipi (Shabad OS, self-hosted), Mukta
    Mahee (Google Fonts), the hand-written Hastlikhat pair, or Utara
-   (owner-supplied, self-hosted). Only the reading text and the ੳ sample
-   change; the chrome keeps its own type. A face downloads only once chosen. */
+   (owner-supplied, self-hosted) — and, in Advanced mode, Ek Type's Anek
+   Gurmukhi (its five widths) and Baloo Paaji 2 (self-hosted, SIL OFL,
+   licences beside the files). Only the reading text and the ੳ sample
+   change; the chrome keeps its own type. A face downloads only once it
+   is chosen, or previewed in the open picker. */
 @font-face{font-family:"Sant Lipi";src:url("vendor/fonts/SantLipi-VF.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
 /* one visual size for every font: --gs brings a font's letters (headline to
    baseline) to Noto's height at the same text size; --gw is its width per em
    against Noto, so the longest-word cap (§3.4, 5.9 Noto em) holds in any
    font. Measured once per font (canvas, letters ਸਕਮਨ / skmn at 100 px):
    Noto 62 high, 685 wide (ਸਤਿਨਾਮੁ ਕਰਤਾਪੁਰਖੁ); Sant Lipi 59 / 662; Mukta 58 / 690;
-   Riyasti 63 / 781; Puratan 98 / 1065; Utara 98 / 1038. */
-:root{--gur-font:"Noto Serif Gurmukhi","Noto Sans Gurmukhi",serif;--gs:1;--gw:1}
+   Riyasti 63 / 781; Puratan 98 / 1065; Utara 98 / 1038; Anek 61, and by
+   width 473 / 591 / 708 / 826 / 943; Baloo Paaji 2 59 / 682. */
+:root{--gur-font:"Noto Serif Gurmukhi","Noto Sans Gurmukhi",serif;--gs:1;--gw:1;--gwdth:100}
 :root.gf-santlipi{--gur-font:"Sant Lipi","Noto Sans Gurmukhi",sans-serif;--gs:1.05;--gw:.97}
 :root.gf-mukta{--gur-font:"Mukta Mahee","Noto Sans Gurmukhi",sans-serif;--gs:1.07;--gw:1.01}
 /* the hand-written fonts: one weight each, used as drawn; font-display:block
@@ -1297,10 +1302,47 @@ body.audio-loading #playBtn svg,body.audio-loading #cPlay svg{animation:gr-breat
    Noto fallback carries the Latin/punctuation its file does not include */
 @font-face{font-family:"Utara";src:url("vendor/fonts/Utara.woff2") format("woff2"),url("vendor/fonts/Utara.ttf") format("truetype");font-weight:100 900;font-style:normal;font-display:block}
 :root.gf-utara{--gur-font:"Utara","Noto Serif Gurmukhi","Noto Sans Gurmukhi",serif;--gs:.63;--gw:1.51}
-.qc-gur{font-family:var(--gur-font);font-size:calc(17px * var(--gs));font-weight:500}
-/* six fonts: the choice wraps to two rows rather than squeezing a name */
-#gurFontSeg{flex-wrap:wrap;border-radius:18px;row-gap:2px;max-width:100%}
-#gurFontSeg button{flex:1 0 30%;white-space:nowrap}
+/* the Ek Type faces (Advanced mode): variable, self-hosted; Anek's width
+   axis is the five choices, carried as --gwdth into the reading text */
+@font-face{font-family:"Anek Gurmukhi";src:url("vendor/fonts/AnekGurmukhi-VF.woff2") format("woff2");font-weight:100 800;font-stretch:75% 125%;font-style:normal;font-display:swap}
+@font-face{font-family:"Baloo Paaji 2";src:url("vendor/fonts/BalooPaaji2-VF.woff2") format("woff2");font-weight:400 800;font-style:normal;font-display:swap}
+:root.gf-anek-condensed{--gur-font:"Anek Gurmukhi","Noto Sans Gurmukhi",sans-serif;--gs:1.02;--gw:.69;--gwdth:75}
+:root.gf-anek-semicondensed{--gur-font:"Anek Gurmukhi","Noto Sans Gurmukhi",sans-serif;--gs:1.02;--gw:.86;--gwdth:87.5}
+:root.gf-anek{--gur-font:"Anek Gurmukhi","Noto Sans Gurmukhi",sans-serif;--gs:1.02;--gw:1.03;--gwdth:100}
+:root.gf-anek-semiexpanded{--gur-font:"Anek Gurmukhi","Noto Sans Gurmukhi",sans-serif;--gs:1.02;--gw:1.21;--gwdth:112.5}
+:root.gf-anek-expanded{--gur-font:"Anek Gurmukhi","Noto Sans Gurmukhi",sans-serif;--gs:1.02;--gw:1.38;--gwdth:125}
+:root.gf-baloo{--gur-font:"Baloo Paaji 2","Noto Sans Gurmukhi",sans-serif;--gs:1.05;--gw:1}
+.qc-gur{font-family:var(--gur-font);font-size:calc(17px * var(--gs));font-weight:500;font-variation-settings:"wdth" var(--gwdth)}
+/* §1.7 the picker: a closed field naming the current font, dropping down
+   to the choices previewed in their own faces at the one visual size */
+.font-field{display:flex;align-items:center;gap:6px;min-height:38px;padding:7px 8px 7px 14px;border:1px solid var(--hairline);border-radius:999px;background:var(--bg);color:var(--ink);cursor:pointer;font:600 13.5px/1 "Inter",sans-serif}
+.font-field-chev{font-size:18px;line-height:1;color:var(--muted);transform:rotate(90deg);transition:transform .18s}
+.font-field[aria-expanded="true"] .font-field-chev{transform:rotate(-90deg)}
+.font-list{margin:6px 0 10px;padding:6px;border:1px solid var(--hairline);border-radius:18px;background:var(--bg);animation:font-list-in .18s ease-out}
+@keyframes font-list-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.font-group{padding:8px 10px 4px;font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.font-opt{display:flex;align-items:center;gap:10px;width:100%;min-height:50px;padding:6px 10px;border:0;border-radius:13px;background:transparent;color:var(--ink);cursor:pointer;text-align:left}
+.font-opt:active{background:var(--accent-soft)}
+.font-opt.active{background:var(--accent-soft)}
+.font-sample{flex:0 0 116px;overflow:hidden;white-space:nowrap;font-weight:500;line-height:1.55;color:var(--ink)}
+.font-opt-name{flex:1;min-width:0;font:600 13.5px/1.25 "Inter",sans-serif;color:var(--muted)}
+.font-opt.active .font-opt-name{color:var(--ink)}
+.font-opt-check{flex:none;width:18px;text-align:center;font-size:15px;font-weight:700;color:var(--accent-strong)}
+.font-more{display:flex;align-items:center;gap:10px;width:100%;min-height:50px;margin-top:4px;padding:6px 10px;border:0;border-top:1px solid var(--hairline);border-radius:0 0 13px 13px;background:transparent;color:var(--ink);cursor:pointer;text-align:left;font:600 13.5px/1.25 "Inter",sans-serif}
+.font-more-note{margin-left:auto;font-weight:600;color:var(--accent-strong);white-space:nowrap}
+/* each preview at the reading text's one visual size (20px × its --gs) */
+.font-sample[data-font="noto"]{font-family:"Noto Serif Gurmukhi",serif;font-size:20px}
+.font-sample[data-font="santlipi"]{font-family:"Sant Lipi","Noto Sans Gurmukhi",sans-serif;font-size:21px}
+.font-sample[data-font="mukta"]{font-family:"Mukta Mahee","Noto Sans Gurmukhi",sans-serif;font-size:21.4px}
+.font-sample[data-font="riyasti"]{font-family:"Riyasti Hastlikhat";font-size:19.6px}
+.font-sample[data-font="puratan"]{font-family:"Puratan Hastlikhat";font-size:12.6px}
+.font-sample[data-font="utara"]{font-family:"Utara","Noto Serif Gurmukhi",serif;font-size:12.6px}
+.font-sample[data-font^="anek"]{font-family:"Anek Gurmukhi","Noto Sans Gurmukhi",sans-serif;font-size:20.4px}
+.font-sample[data-font="anek-condensed"]{font-variation-settings:"wdth" 75}
+.font-sample[data-font="anek-semicondensed"]{font-variation-settings:"wdth" 87.5}
+.font-sample[data-font="anek-semiexpanded"]{font-variation-settings:"wdth" 112.5}
+.font-sample[data-font="anek-expanded"]{font-variation-settings:"wdth" 125}
+.font-sample[data-font="baloo"]{font-family:"Baloo Paaji 2","Noto Sans Gurmukhi",sans-serif;font-size:21px}
 
 /* ======================================================================
    History (§14.6) — the week at a glance, then each session as a card in

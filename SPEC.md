@@ -90,14 +90,29 @@ readgurbani.com, served from `vendor/fonts`; owner's choice, Dec 8 — the
 files name their makers, Uday Singh Nihung Singh / Tat Khalsa and Kulbir
 Singh Thind, and carry no licence), and **Utara** (owner-supplied Dec 21,
 served from `vendor/fonts` as woff2 with the supplied ttf as fallback).
+**Advanced mode** adds Ek Type's other Gurmukhi faces (owner's choice,
+Dec 21, downloaded from ektype.in, SIL OFL, served from `vendor/fonts`
+with their licences): **Anek Gurmukhi** in its five widths (Condensed,
+SemiCondensed, regular, SemiExpanded, Expanded — one variable file, the
+width axis carried into the reading text) and **Baloo Paaji 2** (one
+variable file). Mukta Mahee is Ek Type's too and stays a standard choice.
+Ek Type's Sama Gurmukhi is licensed/paid and Naatak Gurmukhi is upcoming
+and licensed, so neither is included. With Advanced mode off the Ek Type
+faces are not offered anywhere (picker or the ੳ cycle), and turning it
+off while one is in use returns the text to Noto.
 Utara is a Unicode font, so it needs no conversion; its file carries
 Gurmukhi and dandas but no Latin, so Noto remains its fallback for any
 Latin or punctuation. The hand-written fonts are drawn in the
 legacy ASCII encoding, so with one of them the text is converted
 (`js/ascii.js`, a port of Shabad OS gurmukhi-utils' to_ascii, MIT; it passes
 that library's own 84 conversion tests); the conversion is cached per word.
-Chosen in Menu → Display → Gurbani font, or by cycling the quick cluster's ੳ
-button (in the text-size group; the ੳ shows the current font). A new font is
+Chosen in Menu → Display → Gurbani font — a closed field naming the
+current font, which drops down to the choices grouped (Fonts, then
+Advanced · Ek Type), each previewed in its own face at the one visual
+size with the current one checked; with Advanced mode off the list's
+foot offers to turn it on for the Ek Type faces — or by cycling the
+quick cluster's ੳ button (in the text-size group; the ੳ shows the
+current font, and the cycle runs only over the faces the mode offers). A new font is
 loaded first, then the text re-flows once around the line being read. Every
 font is drawn at one visual size: a per-font factor brings its letters
 (headline to baseline) to Noto's height at the chosen text size (Puratan's
