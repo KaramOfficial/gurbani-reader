@@ -1,22 +1,22 @@
 /* Surfaces (§7.3–7.6): Menu / Library / Search sheet, Go-to-Ang + Paath popups. */
 
-import { $, bus, esc, paNum, latinNum, rlog, cleanText } from "./util.js?v=t54";
-import { BANIS, ANG_MAX, ANG_MIN, BUILD } from "./config.js?v=t54";
-import { angKey, baniKey, textKey, textTitle, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t54";
-import { WORKS, SGGS_BANIS, workById } from "./texts.js?v=t54";
-import { player, usesMse } from "./audio.js?v=t54";
+import { $, bus, esc, paNum, latinNum, rlog, cleanText } from "./util.js?v=t55";
+import { BANIS, ANG_MAX, ANG_MIN, BUILD } from "./config.js?v=t55";
+import { angKey, baniKey, textKey, textTitle, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t55";
+import { WORKS, SGGS_BANIS, workById } from "./texts.js?v=t55";
+import { player, usesMse } from "./audio.js?v=t55";
 import {
   settings, setSetting, getPaaths, addPaath, renamePaath, activeCtx, getHead, headKey, lastFreeCtx, paathById,
-  getFavs, favById, addFolder, renameFolder, removeFolder, restoreFolder, removeFav, restoreFav, isReview, REVIEW, GUR_FONTS, entryWords } from "./store.js?v=t54";
-import * as E from "./engine.js?v=t54";
-import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t54";
-import { openSearchPanel, closeSearchPanel } from "./search.js?v=t54";
-import { installKind, promptInstall } from "./install.js?v=t54";
-import { SOURCES, DEFAULT_SOURCE, sourceOf, sourceName, sourceLine, sourceBadge } from "./sources.js?v=t54";
-import { openSurface, closeSurface } from "./nav.js?v=t54";
-import { renderHistory, fmtDur } from "./historyview.js?v=t54";
-import { sessions as histSessions, todayMs } from "./history.js?v=t54";
-import { fmLogText, fmLogSize, clearFmLog, restoreFmLog } from "./fmlog.js?v=t54";
+  getFavs, favById, addFolder, renameFolder, removeFolder, restoreFolder, removeFav, restoreFav, isReview, REVIEW, GUR_FONTS, entryWords } from "./store.js?v=t55";
+import * as E from "./engine.js?v=t55";
+import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t55";
+import { openSearchPanel, closeSearchPanel } from "./search.js?v=t55";
+import { installKind, promptInstall } from "./install.js?v=t55";
+import { SOURCES, DEFAULT_SOURCE, sourceOf, sourceName, sourceLine, sourceBadge } from "./sources.js?v=t55";
+import { openSurface, closeSurface } from "./nav.js?v=t55";
+import { renderHistory, fmtDur } from "./historyview.js?v=t55";
+import { sessions as histSessions, todayMs } from "./history.js?v=t55";
+import { fmLogText, fmLogSize, clearFmLog, restoreFmLog } from "./fmlog.js?v=t55";
 
 const body = document.body;
 
@@ -24,6 +24,7 @@ const body = document.body;
 let panel = null;
 let lastFocus = null;
 export function openSheet(p) {
+  fromLibrary = false;
   if (p === "search") E.takeReadingNow();              // §5.2 the line being read is the place a result jumps from
   hideCluster();
   if (body.classList.contains("popup-open")) closePopup();
@@ -59,8 +60,9 @@ function renderSheet(keep = false) {
 function toLibrary() { panel = "library"; renderSheet(); }
 /* §7.13 Back in a sheet: Favourites and History go back to the Library they
    were opened from (and stay a layer); anything else closes */
+let fromLibrary = false;                              // Favourites / History were opened from the Library (not the Paath popup's dock)
 function sheetBack() {
-  if (panel === "favs" || panel === "history") { panel = "library"; renderSheet(); openSurface("sheet", sheetBack); return; }
+  if ((panel === "favs" || panel === "history") && fromLibrary) { panel = "library"; renderSheet(); openSurface("sheet", sheetBack); return; }
   closeSheet();
 }
 $("sheetClose").onclick = closeSheet;
@@ -204,11 +206,34 @@ function libTabs() {
   const t = h("div", { class: "lib-tabs", role: "group", "aria-label": "Your collections" });
   const n = getFavs().folders.filter(f => !isReview(f.id)).length;
   const rv = favById(REVIEW), rn = rv ? rv.items.length : 0;
-  t.appendChild(h("button", { class: "lib-tab", on: { click: () => { panel = "favs"; renderSheet(); } } }, `${HEART}<span class="lib-tab-label">Favourites</span><span class="lib-tab-note">${paNum(n)} ${n === 1 ? "folder" : "folders"}</span>`));
+  t.appendChild(h("button", { class: "lib-tab", on: { click: () => { fromLibrary = true; panel = "favs"; renderSheet(); } } }, `${HEART}<span class="lib-tab-label">Favourites</span><span class="lib-tab-note">${paNum(n)} ${n === 1 ? "folder" : "folders"}</span>`));
   const today = todayMs(), hn = histSessions().length;
-  t.appendChild(h("button", { class: "lib-tab", on: { click: () => { panel = "history"; renderSheet(); } } }, `${CLOCK}<span class="lib-tab-label">History</span><span class="lib-tab-note">${today >= 60e3 ? esc(fmtDur(today)) + " today" : hn ? paNum(hn) + (hn === 1 ? " session" : " sessions") : "Empty"}</span>`));
+  t.appendChild(h("button", { class: "lib-tab", on: { click: () => { fromLibrary = true; panel = "history"; renderSheet(); } } }, `${CLOCK}<span class="lib-tab-label">History</span><span class="lib-tab-note">${today >= 60e3 ? esc(fmtDur(today)) + " today" : hn ? paNum(hn) + (hn === 1 ? " session" : " sessions") : "Empty"}</span>`));
   t.appendChild(h("button", { class: "lib-tab" + (activeCtx() === "fav:" + REVIEW ? " current" : ""), on: { click: () => { closeSheet(); E.openFav(REVIEW); } } }, `${REVIEW_ICO}<span class="lib-tab-label">Review</span><span class="lib-tab-note">${rn ? paNum(rn) + " to review" : "Empty"}</span>`));
   return t;
+}
+/* §7.4a the Paath popup's dock: the Library's doors, one row of small tiles,
+   so the popup stays a Paath picker and never a long Library to scroll */
+function quickDock() {
+  const d = h("div", { class: "quick-dock", role: "group", "aria-label": "Library" });
+  const rv = favById(REVIEW), rn = rv ? rv.items.length : 0;
+  const tile = (ico, label, note, cls, go) => d.appendChild(h("button", { class: "quick-tile" + cls, on: { click: () => { closePopup(); go(); } } },
+    `${ico}<span class="qt-label">${label}</span>${note ? `<span class="qt-note">${note}</span>` : ""}`));
+  tile(HEART, "Favourites", "", "", () => openSheet("favs"));
+  tile(CLOCK, "History", "", "", () => openSheet("history"));
+  tile(REVIEW_ICO, "Review", rn ? paNum(rn) : "", activeCtx() === "fav:" + REVIEW ? " current" : "", () => E.openFav(REVIEW));
+  tile(LIB_ICO, "Library", "", "", () => openSheet("library"));
+  return d;
+}
+/* §7.4a the Nitnem Banis as one row of chips that scrolls sideways */
+function nitnemStrip() {
+  const w = h("div", { class: "quick-nitnem" });
+  w.appendChild(h("h3", { class: "pop-h" }, "ਨਿਤਨੇਮ · Nitnem"));
+  const row = h("div", { class: "qn-row" });
+  const act = activeCtx();
+  BANIS.forEach(b => row.appendChild(h("button", { class: "qn-chip" + (act === "bani:" + b.id ? " active" : ""), title: b.en, on: { click: () => { closePopup(); E.openBani(b.id); } } }, esc(b.pa))));
+  w.appendChild(row);
+  return w;
 }
 function renderLibrary(b) {
   b.appendChild(h("button", { class: "menu-back", on: { click: () => { panel = "menu"; renderSheet(); } } }, "‹ Menu"));
@@ -479,8 +504,9 @@ function renderPopup() {
     c.appendChild(paathBlock(closePopup));
   } else if (popupKind === "paath") {
     title.textContent = "Sehaj Paath";
-    c.appendChild(h("p", { class: "ang-pop-cur" }, "Switch Paath, or go back to Default reading."));
+    c.appendChild(quickDock());
     paathRows(c, { done: closePopup });
+    c.appendChild(nitnemStrip());
   } else if (popupKind === "assign" && saveTo) {
     renderSaveScope(c, title);
   } else if (popupKind === "assign") {

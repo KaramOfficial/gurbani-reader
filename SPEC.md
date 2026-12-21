@@ -480,7 +480,7 @@ button on it is listed here, with when it is present:
 | Button | Present when |
 |---|---|
 | Undo jump | there is a jump to undo, and Recenter is, the reader is walking the jumps (5.5), or the reader is reading by hand (5.2, where there is no Recenter); never while Follow me is on |
-| Sehaj Paath (book) | always; opens the Paath switcher |
+| Sehaj Paath (book) | always; opens the Paath switcher (7.4a) |
 | **Recenter** | the head is out of the band while listening or with Follow me on (6.4), never reading by hand; while Follow me is on, the head is the line it last heard (13.6) |
 | Save (bookmark) | outside a folder |
 | Loop | inside a folder (Review too), once its audio has started (12.6) |
@@ -516,6 +516,18 @@ while there is no place yet, and always on while Follow me is on (13.1). The sel
 it and the folds settle only after the fade; while it stays, buttons fold in
 or out in place; when it arrives, they are already in place under the
 fade-in. Nothing on it ever leaves ahead of the rest.
+
+7.4a **The Paath switcher** (the island's book) stays a Sehaj Paath picker,
+small and quick, with the Library's doors at hand (from t55). On top, a dock
+of four small tiles in one row: **Favourites**, **History**, **Review** (its
+count in the corner) and **Library**; each opens that place and closes the
+popup. Below, the Paath list as before (Default, the Paaths, New Sehaj
+Paath). At the foot, **ਨਿਤਨੇਮ · Nitnem**: the Nitnem Banis as one row of
+chips that scrolls sideways, the open one marked. Nothing else is added (no
+Go to Ang, no More Banis and Granths: those are in the Library), so it never
+becomes a long list to scroll. Favourites or History opened from the dock
+close on Back (7.13), back to the reading; opened from the Library they go
+back to it.
 
 7.5 **Menu:** Display (text size, layout Lines / Paragraph / Print per size
 class, paragraph header style, appearance + night falloff), Reading
@@ -641,8 +653,8 @@ stack, newest first: Paath → Review → a pankti, then Back, Back, is the
 Paath again. It never loops: coming to a context that is already on the
 stack (by Back or by hand) takes the stack back to below it, so Paath →
 Review → Paath leaves nothing to go back to. An open sheet or popup is on
-top of the stack: Back closes it first (Favourites goes back to the Library
-it came from). With nothing left, Back leaves the app as it always did: the
+top of the stack: Back closes it first (Favourites or History opened from the
+Library go back to it; opened from the Paath switcher's dock, 7.4a, they close). With nothing left, Back leaves the app as it always did: the
 browser history holds one entry of the app's own, only while there is
 somewhere to go back to. The way back lasts the session (a reload keeps it),
 on this device only, never synced. The self-check (11.4) walks the stack.
