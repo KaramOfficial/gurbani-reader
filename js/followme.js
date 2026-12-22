@@ -8,17 +8,17 @@
    The follower itself (search to find the place, the Cracker window to
    follow it) is followcore.js, which knows nothing of the page. */
 
-import { $, bus, rlog } from "./util.js?v=t65";
-import { BUILD } from "./config.js?v=t65";
-import { player } from "./audio.js?v=t65";
-import { getItem, peekItem, nextKey } from "./data.js?v=t65";
-import { hasItem, lineEl, ensureItem } from "./stream.js?v=t65";
-import { follow as camFollow, trackerReset, stopGlide } from "./camera.js?v=t65";
-import * as E from "./engine.js?v=t65";
-import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t65";
-import { FollowCore, textKey } from "./followcore.js?v=t65";
-import { activeCtx } from "./store.js?v=t65";
-import { flog } from "./fmlog.js?v=t65";
+import { $, bus, rlog } from "./util.js?v=t66";
+import { BUILD } from "./config.js?v=t66";
+import { player } from "./audio.js?v=t66";
+import { getItem, peekItem, nextKey } from "./data.js?v=t66";
+import { hasItem, lineEl, ensureItem } from "./stream.js?v=t66";
+import { follow as camFollow, trackerReset, stopGlide } from "./camera.js?v=t66";
+import * as E from "./engine.js?v=t66";
+import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t66";
+import { FollowCore, textKey } from "./followcore.js?v=t66";
+import { activeCtx } from "./store.js?v=t66";
+import { flog } from "./fmlog.js?v=t66";
 
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 export const fmAvailable = !!SR;

@@ -4,9 +4,9 @@
    (meaningworker.js) and are downloaded once (stored on the device); the
    panktis' text comes in small files, only for the results shown. */
 
-import { MEANING_BASE, baniById } from "./config.js?v=t65";
-import { esc, paNum, cleanText, rlog, ls } from "./util.js?v=t65";
-import * as E from "./engine.js?v=t65";
+import { MEANING_BASE, baniById } from "./config.js?v=t66";
+import { esc, paNum, cleanText, rlog, ls } from "./util.js?v=t66";
+import * as E from "./engine.js?v=t66";
 
 const SHOW = 10;
 let worker = null, ready = false, readyInfo = null, loadPromise = null, seq = 0, onProgress = null;
@@ -15,7 +15,7 @@ const base = () => new URL(MEANING_BASE, document.baseURI).href;
 
 function getWorker() {
   if (worker) return worker;
-  worker = new Worker(new URL("./meaningworker.js?v=t65", import.meta.url), { type: "module" });
+  worker = new Worker(new URL("./meaningworker.js?v=t66", import.meta.url), { type: "module" });
   worker.onmessage = ev => {
     const m = ev.data || {};
     if (m.type === "progress") { onProgress && onProgress(m.got, m.total); return; }
