@@ -15,18 +15,18 @@
       (spoken line still on screen) glides back, a real departure waits
       for Recenter (§6.3). */
 
-import { player } from "./audio.js?v=t66";
-import { getItem, peekItem, lineAt, wordAt, nextLitWord, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t66";
-import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t66";
-import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t66";
+import { player } from "./audio.js?v=t67";
+import { getItem, peekItem, lineAt, wordAt, nextLitWord, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t67";
+import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t67";
+import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t67";
 import {
   settings, activeCtx, setActiveCtx, getHead, setHead, headKey, ctxForItem, lastAngCtx,
   getView, setView, clearView, validCtxId, paathById, favById, addFav,
   folderLoops, REVIEW, reviewEntryOf, entryWords, markWord,
-} from "./store.js?v=t66";
-import { bus, rlog, cleanText, previewText } from "./util.js?v=t66";
-import { baniById, BANI_CHAIN } from "./config.js?v=t66";
-import { noteCtxSwitch, setCtxBack } from "./nav.js?v=t66";
+} from "./store.js?v=t67";
+import { bus, rlog, cleanText, previewText } from "./util.js?v=t67";
+import { baniById, BANI_CHAIN } from "./config.js?v=t67";
+import { noteCtxSwitch, setCtxBack } from "./nav.js?v=t67";
 
 export const app = {
   manualHold: false,
@@ -319,29 +319,9 @@ export async function playFrom(key, idx, wi = 0, { preview = false } = {}) {
   startAt(key, item, t0);
   if (preview) startPreview(item, idx, wi, t0);
 }
-/* §4.6 a preview starts a breath early: up to two words before the tapped
-   one, the nearest within 4 s and the next within 2 s, never into a title or
-   another saved entry. Where no earlier word can be taken (the first line
-   after a title, a long pause, the start of the audio) it still starts up to
-   0.6 s early, in the quiet after whatever came before. */
-const LEAD_ONE = 4, LEAD_TWO = 2, BREATH = 0.6;
-function leadIn(item, idx, wi, t) {
-  let i = idx, j = wi, n = 0, at = t, floor = 0;
-  const eid = item.lines[idx].eid;
-  while (n < 2) {
-    if (--j < 0) {
-      if (--i < 0) break;
-      const L = item.lines[i];
-      if (L.hdr || L.eid !== eid || !L.words.length) { const lw = L.words[L.words.length - 1]; floor = lw ? lw.end : L.end || 0; break; }
-      j = L.words.length - 1;
-    }
-    const w = item.lines[i].words[j];
-    if (!w) break;
-    if (t - w.start > (n ? LEAD_TWO : LEAD_ONE)) { if (!n) floor = w.end; break; }
-    at = w.start; n++;
-  }
-  return n ? at : Math.max(0, floor, t - BREATH);
-}
+/* §4.6 a preview starts a fixed 1.5 s early, whatever comes before */
+const LEAD_S = 1.5;
+function leadIn(item, idx, wi, t) { return Math.max(0, t - LEAD_S); }
 
 /* triple-tap: hear this word and the next few one notch clearer */
 function startPreview(item, idx, wi, from) {

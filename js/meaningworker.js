@@ -5,7 +5,7 @@
    Messages out: {type:"progress", got, total}  {type:"ready"}  {type:"error", msg}
                  {type:"result", id, docs:[[doc, score], ...], ms} */
 
-import { makeModel } from "./meaningmodel.js?v=t66";
+import { makeModel } from "./meaningmodel.js?v=t67";
 
 const DB = "gurbani-meaning", STORE = "files";
 let base = "", index = null, model = null, V = null, loading = null;
