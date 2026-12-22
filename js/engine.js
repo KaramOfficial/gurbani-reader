@@ -15,18 +15,18 @@
       (spoken line still on screen) glides back, a real departure waits
       for Recenter (§6.3). */
 
-import { player } from "./audio.js?v=t63";
-import { getItem, peekItem, lineAt, wordAt, nextLitWord, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t63";
-import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t63";
-import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t63";
+import { player } from "./audio.js?v=t64";
+import { getItem, peekItem, lineAt, wordAt, nextLitWord, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t64";
+import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t64";
+import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t64";
 import {
   settings, activeCtx, setActiveCtx, getHead, setHead, headKey, ctxForItem, lastAngCtx,
   getView, setView, clearView, validCtxId, paathById, favById, addFav,
   folderLoops, REVIEW, reviewEntryOf, entryWords, markWord,
-} from "./store.js?v=t63";
-import { bus, rlog, cleanText, previewText } from "./util.js?v=t63";
-import { baniById, BANI_CHAIN } from "./config.js?v=t63";
-import { noteCtxSwitch, setCtxBack } from "./nav.js?v=t63";
+} from "./store.js?v=t64";
+import { bus, rlog, cleanText, previewText } from "./util.js?v=t64";
+import { baniById, BANI_CHAIN } from "./config.js?v=t64";
+import { noteCtxSwitch, setCtxBack } from "./nav.js?v=t64";
 
 export const app = {
   manualHold: false,
@@ -571,7 +571,7 @@ function settle() {
   evaluate();
 }
 export function userGesture() {
-  if (handReading()) readMoved = true;                            // §5.2 the next rest takes the line being read
+  if (handReading()) { readMoved = true; quietReading(); }        // §5.2 the next rest takes the line being read; §5.8 its highlight waits for a touch
   cancelLanding();
   clearMark();
   if (!player.paused && settings.autoScroll) { app.manualHold = true; stopGlide(); armSettle(); }
@@ -625,8 +625,8 @@ function farFromReading(h) {
 export function takeReadingNow() { if (readMoved && handReading()) saveViewNow(); }
 /* §4.8 the player came on screen: the parked audio moves to the head */
 export function parkIfDue() { if (parkDue) { parkDue = false; parkHead(); } }
-bus.on("audio:play", () => { readMoved = false; parkDue = false; });
-bus.on("fm", f => { if (f.on) { readMoved = false; parkDue = false; } });
+bus.on("audio:play", () => { readMoved = false; parkDue = false; readQuiet = false; });
+bus.on("fm", f => { if (f.on) { readMoved = false; parkDue = false; readQuiet = false; } });
 /* a place that arrived by sync is newer than a scroll made before it: that scroll is not taken over it */
 /* §8.4 while "Your latest place" is offered (9 s), reading by hand does not overwrite it, so Go there still goes there */
 const SYNC_HOLD_MS = 9000;
@@ -634,17 +634,24 @@ let remoteAt = 0;
 bus.on("head", (id, h, opts) => { if (opts && opts.remote && id === activeCtx()) { readMoved = false; remoteAt = Date.now(); } });
 
 /* §5.8 reading by hand, seen: body.hand lets the line highlight of the head
-   (.read) stand in for the audio's sentence highlight. Repainted only when
-   the head, the mode or the stream changes; nothing while scrolling. */
-let readEl = null;
+   (.read) stand in for the audio's sentence highlight, when the highlight
+   setting is on. Once the hand scrolls, it goes quiet: hidden, and not
+   repainted at rest (the head is still tracked), until a touch raises the
+   chrome or the quick cluster (revealReading). Repainted only when the head,
+   the mode or the stream changes; nothing while scrolling. */
+let readEl = null, readQuiet = false;
 export function paintReading() {
   const on = handReading(), b = document.body;
   if (b.classList.contains("hand") !== on) b.classList.toggle("hand", on);
   let el = null;
-  if (on) { const h = getHead(); el = h ? lineEl(headKey(h), h.idx) : null; }
+  if (on && !readQuiet && settings.hlMode !== "off") { const h = getHead(); el = h ? lineEl(headKey(h), h.idx) : null; }
   if (el !== readEl) { readEl && readEl.classList.remove("read"); el && el.classList.add("read"); readEl = el; }
 }
+function quietReading() { if (!readQuiet) { readQuiet = true; paintReading(); } }
+/* a touch asked for the UI: the active line is lit again, wherever it now is */
+export function revealReading() { if (readQuiet) { readQuiet = false; paintReading(); } }
 ["head", "ctx", "fm", "audio:play", "audio:pause", "audio:stopped", "stream:mounted", "stream:changed"].forEach(ev => bus.on(ev, paintReading));
+bus.on("setting", n => { if (n === "hlMode") paintReading(); });
 function ctxOfKeyFor(key, ctx) {
   if (key.startsWith("b:")) return ctx.startsWith("bani:") ? ctx : "bani:" + key.slice(2);
   if (key.startsWith("f:")) return "fav:" + key.slice(2);

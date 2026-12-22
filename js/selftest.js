@@ -3,24 +3,24 @@
    plays sound after a gesture) and measure what really comes out of the
    speaker path on this device. */
 
-import { getItem, angKey, baniKey, textKey, buildFav, nextKey, prevKey, parseKey, wordAt, nextLitWord, sungMark } from "./data.js?v=t63";
-import { WORKS } from "./texts.js?v=t63";
-import { FollowCore, FM } from "./followcore.js?v=t63";
-import { favRange, app, handReading, userGesture, saveViewNow, evaluate, readingY } from "./engine.js?v=t63";
-import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t63";
-import { getHead, setHead, headKey, activeCtx, flushPlace, favById, REVIEW, renameFolder, removeFolder, cleanFolder, entryWords, folderOrder } from "./store.js?v=t63";
-import { switchLayers } from "./nav.js?v=t63";
-import { stream, lineAtY, scrollToY, lineEl } from "./stream.js?v=t63";
-import { zone } from "./camera.js?v=t63";
-import { bus, nextTap, TAP_GAP, islandShown } from "./util.js?v=t63";
-import { FONT_SIZES, BUILD, BANIS, MEANING_BASE, baniById } from "./config.js?v=t63";
-import { SOURCES, sourceOf } from "./sources.js?v=t63";
-import { offerPlace } from "./sync.js?v=t63";
-import { app as engApp, noteJumpFrom, keepWayBack, walking, canUndo } from "./engine.js?v=t63";
-import { activeCtx as actCtx } from "./store.js?v=t63";
-import { mergeHist, HSYNC, openSession as openS2 } from "./history.js?v=t63";
-import { HIST, openSession, credit, step, keepable, summary as histSummary, groupOf, angSpans, isFar, peekStart, peekStep, fromSplit, falseStart, restartAt } from "./history.js?v=t63";
-import { screenKeptOn, screenLockError, showFloat, hideFloat, floatTexts, STACK_MAX, stackDrop } from "./ui.js?v=t63";
+import { getItem, angKey, baniKey, textKey, buildFav, nextKey, prevKey, parseKey, wordAt, nextLitWord, sungMark } from "./data.js?v=t64";
+import { WORKS } from "./texts.js?v=t64";
+import { FollowCore, FM } from "./followcore.js?v=t64";
+import { favRange, app, handReading, userGesture, saveViewNow, evaluate, readingY, revealReading, paintReading } from "./engine.js?v=t64";
+import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t64";
+import { getHead, setHead, headKey, activeCtx, settings, flushPlace, favById, REVIEW, renameFolder, removeFolder, cleanFolder, entryWords, folderOrder } from "./store.js?v=t64";
+import { switchLayers } from "./nav.js?v=t64";
+import { stream, lineAtY, scrollToY, lineEl } from "./stream.js?v=t64";
+import { zone } from "./camera.js?v=t64";
+import { bus, nextTap, TAP_GAP, islandShown } from "./util.js?v=t64";
+import { FONT_SIZES, BUILD, BANIS, MEANING_BASE, baniById } from "./config.js?v=t64";
+import { SOURCES, sourceOf } from "./sources.js?v=t64";
+import { offerPlace } from "./sync.js?v=t64";
+import { app as engApp, noteJumpFrom, keepWayBack, walking, canUndo } from "./engine.js?v=t64";
+import { activeCtx as actCtx } from "./store.js?v=t64";
+import { mergeHist, HSYNC, openSession as openS2 } from "./history.js?v=t64";
+import { HIST, openSession, credit, step, keepable, summary as histSummary, groupOf, angSpans, isFar, peekStart, peekStep, fromSplit, falseStart, restartAt } from "./history.js?v=t64";
+import { screenKeptOn, screenLockError, showFloat, hideFloat, floatTexts, STACK_MAX, stackDrop } from "./ui.js?v=t64";
 
 export async function runSelfTest() {
   const out = [];
@@ -423,7 +423,7 @@ export async function runSelfTest() {
     return "Ang 300 and Japji were peeks: one session, Ang 10 read 0–19, one jump noted; a 3-minute stay became its own session; a wrong first match was dropped and noted; a step back over an Ang's start is no jump";
   });
   await check("§7.14 Search by meaning: its index, tokenizer and pankti places", async () => {
-    const { makeTokenizer } = await import("./meaningmodel.js?v=t63");
+    const { makeTokenizer } = await import("./meaningmodel.js?v=t64");
     const get = (f, how) => fetch(MEANING_BASE + f, { cache: "no-cache" }).then(r => { assert(r.ok, f + " HTTP " + r.status); return r[how](); });
     const ix = await get("index.json", "json");
     assert(ix.vectors.rows >= ix.docs.n && ix.vectors.dim > 0 && ix.model.bytes > 1e6, "index sizes");
@@ -437,7 +437,7 @@ export async function runSelfTest() {
       const it = await getItem(k); assert(li >= 0 && li < it.lines.length, k + " has no line " + li);
     }
     let q = "";
-    const m = await import("./meaning.js?v=t63");
+    const m = await import("./meaning.js?v=t64");
     if (m.meaningAgreed()) {     // downloaded on this device: one real query (no new download)
       await m.loadMeaning();
       const res = await m.searchMeaning("air is the guru, water the father and the earth the great mother");
@@ -447,7 +447,7 @@ export async function runSelfTest() {
     return ix.docs.n + " panktis, " + Math.round((ix.model.bytes + ix.vectors.bytes) / 1e6) + " MB" + q;
   });
   await check("§12.7 a download is the clip cut from its mp3", async () => {
-    const { buildAudio } = await import("./download.js?v=t63");
+    const { buildAudio } = await import("./download.js?v=t64");
     const it = await getItem(angKey(225));
     const a = it.lines[3].start, b = it.lines[4].start;
     const s = it.segs[0], clip = { urls: s.urls, start: 0, dur: b - a, from: (s.from || 0) + a - s.start };
@@ -466,6 +466,7 @@ export async function runSelfTest() {
     const frames = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
     const same = (h, at) => h && at && headKey(h) === at.key && h.idx === at.idx;
     let verdict = null; const onRec = r => { verdict = r; }; bus.on("recenter", onRec);
+    const hl0 = settings.hlMode; settings.hlMode = "sentence";       // §5.8 lit only with the highlight on (restored below, never saved)
     try {
       document.body.classList.add("fm-on");                       // Follow me: the hand's scroll is not reading
       assert(!handReading(), "Follow me on should not count as reading by hand");
@@ -481,8 +482,14 @@ export async function runSelfTest() {
       // §5.8 the head's line is lit, and only that line; no band is drawn
       assert(document.body.classList.contains("hand"), "body.hand should be on while reading by hand");
       assert(!document.getElementById("readBand"), "no reading band should be drawn");
-      const lit = document.querySelectorAll("#stream .line.read");
-      assert(lit.length === 1 && lit[0] === lineEl(at.key, at.idx), "the line read should be the one lit (" + lit.length + " lit)");
+      // §5.8 after a hand scroll the highlight is quiet; a touch that raises the UI lights the active line
+      const litNow = () => document.querySelectorAll("#stream .line.read");
+      assert(!litNow().length, "the highlight should stay hidden after a hand scroll (" + litNow().length + " lit)");
+      revealReading();
+      const lit = litNow();
+      assert(lit.length === 1 && lit[0] === lineEl(at.key, at.idx), "a touch should light the line read (" + lit.length + " lit)");
+      settings.hlMode = "off"; paintReading();
+      assert(!litNow().length, "highlight Off: nothing lit while reading by hand");
       // §5.5 a far rest is a jump: the line left behind goes on Undo
       let far = "far case skipped (page too short)";
       const near = getHead(ctx), n0 = (app.hist[ctx] || { undo: [] }).undo.length;
@@ -494,8 +501,9 @@ export async function runSelfTest() {
         u.pop(); if (u.length > n0) u.length = n0;               // leave the reader's Undo as it was
         far = "far fling went on Undo";
       }
-      return "took " + at.key + ":" + at.idx + ", lit, no band; " + far;
+      return "took " + at.key + ":" + at.idx + ", quiet after the scroll, lit on touch, none with Off; " + far;
     } finally {
+      settings.hlMode = hl0; paintReading();
       document.body.classList.remove("fm-on");
       bus.off("recenter", onRec);
       if (before) setHead(ctx, before);

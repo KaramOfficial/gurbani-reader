@@ -428,11 +428,17 @@ other.
 
 5.8 **Reading by hand, seen.** No band or marker is drawn at the reading
 spot (one was, in t51, and was removed in t52: the lit line is enough). The
-head's line wears a line highlight, whatever the follow-along
-highlight setting (7.5, which is about following audio). It replaces the
-audio's sentence and word highlight while reading by hand; those return
-with audio and Follow me (13.5). It is repainted only when the head, the
-mode or the stream changes; no IntersectionObserver, nothing per frame.
+head's line wears a line highlight when the follow-along highlight (7.5) is
+on (Sentence or Word); with it Off nothing is lit while reading by hand. It
+replaces the audio's sentence and word highlight while reading by hand;
+those return, as the setting says, with audio and Follow me (13.5).
+**It waits for a touch** (from t64): once the hand scrolls, the highlight
+goes away and stays away, at rest too, while the head goes on being tracked
+underneath (5.2); a tap that brings up the bars or the quick cluster (7.1,
+7.2) lights the active line again, wherever it now is. Pausing the audio or
+stopping Follow me starts lit, until the next scroll. It is repainted only
+when the head, the mode, the stream or that touch changes it; no
+IntersectionObserver, nothing per frame.
 
 ## 6. The camera
 
