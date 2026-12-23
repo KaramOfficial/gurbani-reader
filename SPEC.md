@@ -345,8 +345,9 @@ raised), so the self-check (11.4) also offers a listening test.
 
 4.6 Triple-tap a word: hear it and the next few words one notch slower
 (1× when faster, else 0.75× / 0.5×), then the speed returns. The audio starts
-1.5 s early, whatever comes before (a title, a pause, an earlier pankti); a
-plain fixed lead, simplified in t67. The
+two words before the tapped one; if that is less than 2 s early, three
+words before, and so on, one word more until it is at least 2 s (from t68).
+It counts back through anything, titles and earlier panktis included. The
 tapped pankti is still the one marked (and the one Review gets).
 
 4.7 Media Session: title = the Paath / Bani / ਅੰਗ N, artist = the pankti,

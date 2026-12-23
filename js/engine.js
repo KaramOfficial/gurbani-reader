@@ -15,18 +15,18 @@
       (spoken line still on screen) glides back, a real departure waits
       for Recenter (§6.3). */
 
-import { player } from "./audio.js?v=t67";
-import { getItem, peekItem, lineAt, wordAt, nextLitWord, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t67";
-import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t67";
-import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t67";
+import { player } from "./audio.js?v=t68";
+import { getItem, peekItem, lineAt, wordAt, nextLitWord, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t68";
+import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t68";
+import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t68";
 import {
   settings, activeCtx, setActiveCtx, getHead, setHead, headKey, ctxForItem, lastAngCtx,
   getView, setView, clearView, validCtxId, paathById, favById, addFav,
   folderLoops, REVIEW, reviewEntryOf, entryWords, markWord,
-} from "./store.js?v=t67";
-import { bus, rlog, cleanText, previewText } from "./util.js?v=t67";
-import { baniById, BANI_CHAIN } from "./config.js?v=t67";
-import { noteCtxSwitch, setCtxBack } from "./nav.js?v=t67";
+} from "./store.js?v=t68";
+import { bus, rlog, cleanText, previewText } from "./util.js?v=t68";
+import { baniById, BANI_CHAIN } from "./config.js?v=t68";
+import { noteCtxSwitch, setCtxBack } from "./nav.js?v=t68";
 
 export const app = {
   manualHold: false,
@@ -319,9 +319,18 @@ export async function playFrom(key, idx, wi = 0, { preview = false } = {}) {
   startAt(key, item, t0);
   if (preview) startPreview(item, idx, wi, t0);
 }
-/* §4.6 a preview starts a fixed 1.5 s early, whatever comes before */
-const LEAD_S = 1.5;
-function leadIn(item, idx, wi, t) { return Math.max(0, t - LEAD_S); }
+/* §4.6 a preview starts two words before the tapped one; if that is less
+   than 2 s early, one more word back, and so on until it is (titles too) */
+const LEAD_WORDS = 2, LEAD_S = 2;
+function leadIn(item, idx, wi, t) {
+  let i = idx, j = wi, n = 0, at = t;
+  while (n < LEAD_WORDS || t - at < LEAD_S) {
+    while (--j < 0) { if (--i < 0) return at; j = item.lines[i].words.length; }
+    const w = item.lines[i].words[j];
+    if (w) { at = w.start; n++; }
+  }
+  return at;
+}
 
 /* triple-tap: hear this word and the next few one notch clearer */
 function startPreview(item, idx, wi, from) {
