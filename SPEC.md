@@ -347,7 +347,10 @@ raised), so the self-check (11.4) also offers a listening test.
 (1× when faster, else 0.75× / 0.5×), then the speed returns. The audio starts
 two words before the tapped one; if that is less than 2 s early, three
 words before, and so on, one word more until it is at least 2 s (from t68).
-It counts back through anything, titles and earlier panktis included. The
+It counts back through anything, titles and earlier panktis included.
+The lead-in moves nothing: the active line and the camera stay on the
+tapped pankti while the earlier words play (a pause there keeps it too), and
+follow from the tapped word on (from t69). The
 tapped pankti is still the one marked (and the one Review gets).
 
 4.7 Media Session: title = the Paath / Bani / ਅੰਗ N, artist = the pankti,

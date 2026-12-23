@@ -15,18 +15,18 @@
       (spoken line still on screen) glides back, a real departure waits
       for Recenter (§6.3). */
 
-import { player } from "./audio.js?v=t68";
-import { getItem, peekItem, lineAt, wordAt, nextLitWord, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t68";
-import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t68";
-import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t68";
+import { player } from "./audio.js?v=t69";
+import { getItem, peekItem, lineAt, wordAt, nextLitWord, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t69";
+import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t69";
+import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t69";
 import {
   settings, activeCtx, setActiveCtx, getHead, setHead, headKey, ctxForItem, lastAngCtx,
   getView, setView, clearView, validCtxId, paathById, favById, addFav,
   folderLoops, REVIEW, reviewEntryOf, entryWords, markWord,
-} from "./store.js?v=t68";
-import { bus, rlog, cleanText, previewText } from "./util.js?v=t68";
-import { baniById, BANI_CHAIN } from "./config.js?v=t68";
-import { noteCtxSwitch, setCtxBack } from "./nav.js?v=t68";
+} from "./store.js?v=t69";
+import { bus, rlog, cleanText, previewText } from "./util.js?v=t69";
+import { baniById, BANI_CHAIN } from "./config.js?v=t69";
+import { noteCtxSwitch, setCtxBack } from "./nav.js?v=t69";
 
 export const app = {
   manualHold: false,
@@ -316,8 +316,8 @@ export async function playFrom(key, idx, wi = 0, { preview = false } = {}) {
   trackerReset();
   const t0 = preview ? leadIn(item, idx, wi, t) : t;
   rlog("info", "play.from", { key, idx, wi, lead: Math.round((t - t0) * 100) / 100 });
+  if (preview) { startPreview(item, idx, wi, t0); if (app.preview) { app.preview.at = t; app.preview.idx = idx; } }   // set before the seek: its first time update is already the lead-in
   startAt(key, item, t0);
-  if (preview) startPreview(item, idx, wi, t0);
 }
 /* §4.6 a preview starts two words before the tapped one; if that is less
    than 2 s early, one more word back, and so on until it is (titles too) */
@@ -412,13 +412,14 @@ bus.on("audio:time", t => {
   };
   if (t < gate.from) gate.from = -Infinity;          // before the first word
   const ctx = ctxForItem(key, activeCtx());
-  // §5.2 the head follows the audio of the active context
-  if (ctx === activeCtx() || (key.startsWith("b:") && activeCtx().startsWith("bani:") && !player.paused)) {
+  // §5.2 the head follows the audio of the active context; §4.6 a preview's lead-in moves neither the head nor the camera off the tapped word
+  const leadIn = app.preview && app.preview.key === key && t < app.preview.at - 0.05;
+  if (!leadIn && (ctx === activeCtx() || (key.startsWith("b:") && activeCtx().startsWith("bani:") && !player.paused))) {
     if (ctx !== activeCtx()) setActiveCtx(ctx);   // chain rollover into another Bani
     const h = getHead(ctx);
     if (!h || headKey(h) !== key || h.idx !== li) setHead(ctx, headFromLine(key, li, item, t), { follow: true });
   }
-  if (following()) {
+  if (!leadIn && following()) {
     if (!hasItem(key)) ensureItem(key);
     const onset = onsetPending; onsetPending = false;
     follow(key, li, wi, { onset });
@@ -443,8 +444,9 @@ bus.on("audio:pause", () => {
   // seal the head with the exact second
   const key = player.key; const item = key && peekItem(key);
   if (item && ctxForItem(key) === activeCtx()) {
-    const t = player.currentTime, li = lineAt(item, t);
-    setHead(activeCtx(), headFromLine(key, li, item, t));
+    const t = player.currentTime, pv = app.preview;
+    if (pv && pv.key === key && t < pv.at) setHead(activeCtx(), headFromLine(key, pv.idx, item, pv.at));   // §4.6 paused in a lead-in: the tapped pankti
+    else setHead(activeCtx(), headFromLine(key, lineAt(item, t), item, t));
     bus.emit("dirty", activeCtx());
   }
   endPreview();
