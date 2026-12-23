@@ -8,20 +8,20 @@
    The follower itself (search to find the place, the Cracker window to
    follow it) is followcore.js, which knows nothing of the page. */
 
-import { $, bus, rlog } from "./util.js?v=t69";
-import { BUILD } from "./config.js?v=t69";
-import { player } from "./audio.js?v=t69";
-import { getItem, peekItem, nextKey } from "./data.js?v=t69";
-import { hasItem, lineEl, ensureItem } from "./stream.js?v=t69";
-import { follow as camFollow, trackerReset, stopGlide } from "./camera.js?v=t69";
-import * as E from "./engine.js?v=t69";
-import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t69";
-import { FollowCore, textKey } from "./followcore.js?v=t69";
-import { activeCtx } from "./store.js?v=t69";
-import { flog } from "./fmlog.js?v=t69";
+import { $, bus, rlog } from "./util.js?v=t70";
+import { BUILD } from "./config.js?v=t70";
+import { player } from "./audio.js?v=t70";
+import { getItem, peekItem, nextKey } from "./data.js?v=t70";
+import { hasItem, lineEl, ensureItem } from "./stream.js?v=t70";
+import { follow as camFollow, trackerReset, stopGlide } from "./camera.js?v=t70";
+import * as E from "./engine.js?v=t70";
+import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t70";
+import { FollowCore, textKey } from "./followcore.js?v=t70";
+import { activeCtx } from "./store.js?v=t70";
+import { flog } from "./fmlog.js?v=t70";
+import { getSR, srAvailable, nativeFailed, warmLocalSR, isLocalSR, onLocalLoad } from "./localsr.js?v=t70";
 
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-export const fmAvailable = !!SR;
+export const fmAvailable = srAvailable;   // the browser's own engine, or on-device Whisper (localsr.js)
 const body = document.body;
 const HOLD_MS = 1200;                     // §13.6 the hand's hold, as in §6.3
 
@@ -65,11 +65,20 @@ async function twin(pick) {
 /* ---------- start / stop ---------- */
 export async function start() {
   if (on) return;
-  if (!SR) { bus.emit("toast", "Follow me needs a browser that can listen, such as Chrome."); return; }
+  if (!srAvailable) { bus.emit("toast", "Follow me needs a browser that can listen, such as Chrome."); return; }
   if (!player.paused) player.pause();          // §13.7 the app's own audio and the mic never run together
   searchMicStop();
   on = true; setPhase("search"); paintBtn();
   bus.emit("fm", { on: true, phase });
+  if (isLocalSR()) {                            // on-device listening: say so while the model comes down
+    let told = false;
+    const off = onLocalLoad(st => {
+      if (st.state === "loading" && !told) { told = true; bus.emit("toast", "Downloading the on-device speech model (once, about 250 MB)…"); }
+      if (st.state === "ready" && told) bus.emit("toast", "On-device listening is ready — start reciting.");
+      if (st.state === "error") { bus.emit("toast", "The on-device speech model couldn't load — check your connection."); }
+      if (st.state === "ready" || st.state === "error") setTimeout(() => off(), 0);
+    });
+  }
   try { await loadAligner(); } catch { failStart("Follow me couldn't load — check your connection and try again."); return; }
   if (!on) return;
   const A = window.CrackerAligner;
@@ -158,7 +167,7 @@ function openRecog() {
   clearTimeout(retryT); retryT = 0;
   if (!on) return;
   recogState = {}; lastFinal = {};
-  const r = recog = new SR();
+  const SR = getSR(); const r = recog = new SR();
   r.lang = "pa-IN"; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
   r.onstart = () => { if (recog === r) { flog("mic.on", { downMs: downSince ? Date.now() - downSince : 0, fails }); heardAt = Date.now(); micUp(); } };
   r.onresult = ev => {
@@ -171,6 +180,7 @@ function openRecog() {
   };
   r.onerror = ev => {
     if (recog !== r) return;
+    if (nativeFailed(ev.error)) { flog("mic.local", { why: ev.error }); bus.emit("toast", "Switching to on-device listening — the first time it downloads a speech model, which takes a minute."); warmLocalSR(); return; }   // onend reopens on our engine
     if (FATAL[ev.error]) { flog("mic.error", { err: ev.error, fatal: 1 }); bus.emit("toast", FATAL[ev.error]); stop("mic:" + ev.error); return; }
     if (ev.error !== "no-speech" && ev.error !== "aborted") fails++;   // silence is not a failure
     flog("mic.error", { err: ev.error, fails });
