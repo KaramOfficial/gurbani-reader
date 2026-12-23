@@ -10,7 +10,7 @@
 
    getSR() picks the engine: the browser's own wherever it works. */
 
-import { BUILD } from "./config.js?v=t70";
+import { BUILD } from "./config.js?v=t71";
 
 const NATIVE = window.SpeechRecognition || window.webkitSpeechRecognition;
 let nativeBroken = !!navigator.brave;   // Brave: known not to work, skip the failed first try
@@ -33,7 +33,7 @@ function getWorker() {
   worker = new Worker("js/asrworker.js?v=" + BUILD, { type: "module" });
   worker.onmessage = ({ data: m }) => {
     if (m.type === "progress" || m.type === "ready" || m.type === "loaderror") {
-      loadState = m.type === "ready" ? { state: "ready" } : m.type === "loaderror" ? { state: "error", msg: m.msg } : { state: "loading", pct: m.pct };
+      loadState = m.type === "ready" ? { state: "ready" } : m.type === "loaderror" ? { state: "error", msg: m.msg } : { state: "loading", pct: m.pct, cached: !!m.cached };
       loadWatchers.forEach(f => f(loadState));
       if (m.type === "loaderror") { pending.forEach(p => p.rej(new Error(m.msg))); pending.clear(); worker.terminate(); worker = null; }
       return;
@@ -46,6 +46,7 @@ function getWorker() {
   worker.postMessage({ type: "load" });
   return worker;
 }
+export const localState = () => loadState;
 export function onLocalLoad(f) { loadWatchers.add(f); f(loadState); return () => loadWatchers.delete(f); }
 export function warmLocalSR() { if (isLocalSR()) getWorker(); }
 function transcribe(audio, lang) {

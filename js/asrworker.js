@@ -14,12 +14,15 @@ async function load() {
   const T = await import(LIB);
   T.env.allowLocalModels = false;
   const gpu = !!(self.navigator && navigator.gpu && await navigator.gpu.requestAdapter().catch(() => null));
+  /* already downloaded once? then this is only a warm-up, not a download */
+  const cached = await caches.open("transformers-cache").then(c => c.keys()).then(ks => ks.some(r => r.url.includes(MODEL))).catch(() => false);
+  postMessage({ type: "progress", pct: cached ? 100 : 0, cached });
   const files = new Map();
   const progress_callback = p => {
     if (p.status !== "progress" || !p.total) return;
     files.set(p.file, [p.loaded, p.total]);
     let got = 0, all = 0; files.forEach(([g, t]) => { got += g; all += t; });
-    postMessage({ type: "progress", pct: Math.round(100 * got / all) });
+    postMessage({ type: "progress", pct: Math.round(100 * got / all), cached });
   };
   asr = await T.pipeline("automatic-speech-recognition", MODEL, gpu
     ? { device: "webgpu", dtype: { encoder_model: "fp32", decoder_model_merged: "fp32" }, progress_callback }

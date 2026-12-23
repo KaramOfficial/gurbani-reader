@@ -1,16 +1,17 @@
 /* Chrome: bars, taps, quick cluster, Ang unit, player controls, island,
    appearance, font size, media session, wake lock, resize settle. */
 
-import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t70";
-import { player } from "./audio.js?v=t70";
-import { workById } from "./texts.js?v=t70";
-import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey, textTitle } from "./data.js?v=t70";
-import { stream, scrolling, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact, textMode } from "./stream.js?v=t70";
-import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t70";
-import { settings, setSetting, GUR_FONTS, GUR_FONTS_ALL, GUR_FONTS_ADV, gurFonts, GUR_ASCII, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW, markWord } from "./store.js?v=t70";
-import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t70";
-import * as E from "./engine.js?v=t70";
-import { fmAvailable, fmOn, sayWord, stopWord } from "./followme.js?v=t70";
+import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t71";
+import { player } from "./audio.js?v=t71";
+import { workById } from "./texts.js?v=t71";
+import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey, textTitle } from "./data.js?v=t71";
+import { stream, scrolling, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact, textMode } from "./stream.js?v=t71";
+import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t71";
+import { settings, setSetting, GUR_FONTS, GUR_FONTS_ALL, GUR_FONTS_ADV, gurFonts, GUR_ASCII, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW, markWord } from "./store.js?v=t71";
+import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t71";
+import * as E from "./engine.js?v=t71";
+import { fmAvailable, fmOn, sayWord, stopWord } from "./followme.js?v=t71";
+import { onLocalLoad } from "./localsr.js?v=t71";
 
 const body = document.body;
 const UI_SEL = ".bar, #island, #cluster, #sheet, #popup, #angUnit, #float, #toast, #scrim, .stream-status, #selftest, .fav-tools, .fav-acts, .fav-fold, .fav-pv, .rv-sort";
@@ -22,6 +23,24 @@ export function toast(msg, ms = 3200) {
   clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), ms);
 }
 bus.on("toast", m => toast(m));
+/* the on-device speech model (localsr.js), where the browser can't listen by
+   itself: one notice that counts the first download up, then says it's ready.
+   From the cache it is ready in a moment, and then nothing is shown. */
+{
+  let shown = false, waitT = 0, last = 0, fresh = false;
+  const show = () => { waitT = 0; shown = true; showFloat(fresh ? `Downloading voice for this device… ${last}% (one time only)` : "Getting voice ready…", [], 0, "asr"); };
+  onLocalLoad(st => {
+    if (st.state === "loading") {
+      last = st.pct || 0; fresh = !st.cached;                       // a real download, not a warm-up from the cache
+      if (shown) show(); else if (!waitT) waitT = setTimeout(show, fresh ? 300 : 2500);   // a quick warm-up from the cache shows nothing
+    } else if (st.state === "ready" || st.state === "error") {
+      clearTimeout(waitT); waitT = 0;
+      if (st.state === "ready" && shown) showFloat("Voice is ready — start reciting", [], 4000, "asr");
+      if (st.state === "error") { if (shown) hideFloat("asr"); toast("Voice couldn't get ready — check the connection and try again.", 4500); }
+      shown = false; fresh = false;
+    }
+  });
+}
 /* §7.5b a notice: its message, then its actions, each the same gold pill,
    in the order given: the way to where the change was made ("Go there",
    "Open") first, Undo last, beside the dismiss. acts: [[label, run], …].
@@ -331,7 +350,7 @@ async function toReview(key, idx, wi) {
   const r = await E.addReview(key, idx, wi).catch(() => null);
   if (!r) return;
   const card = lineEl(key, idx); if (card) { card.classList.remove("marked"); void card.offsetWidth; card.classList.add("marked"); setTimeout(() => card.classList.remove("marked"), 1200); }
-  const peek = () => import("./sheets.js?v=t70").then(m => m.openFolderPeek(REVIEW, r.e.id));
+  const peek = () => import("./sheets.js?v=t71").then(m => m.openFolderPeek(REVIEW, r.e.id));
   /* §12.9 marking it again is the way back once Undo has gone: the notice
      offers Remove (itself undoable); its text opens the peek */
   if (r.word != null) {
@@ -682,7 +701,7 @@ document.addEventListener("click", e => {
   const fid = cardFolder(b); if (!fid) return;
   const card = b.closest(".fav-card");
   const ui = { progress: t => showFloat(t, [], 0, "download"), done: t => showFloat(t, [], 3500, "download"), fail: t => { hideFloat("download"); toast(t, 4500); } };
-  import("./download.js?v=t70").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
+  import("./download.js?v=t71").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
 });
 /* the grip lifts its card; the others slide aside as it passes their middle;
    cards are measured once at the lift, so every move is transforms only */
