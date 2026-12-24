@@ -19,14 +19,14 @@
         pause and hide push at once; one write in flight.
    §8.6 the SDK loads only for a device that signed in before, or on tap. */
 
-import { FIREBASE, BUILD } from "./config.js?v=t78";
-import { ls, bus, rlog, paNum, esc } from "./util.js?v=t78";
-import { player } from "./audio.js?v=t78";
-import { itemPlace } from "./data.js?v=t78";
-import { getPaaths, applyPaathList, getHead, setHead, activeCtx, paathById, getFavs, applyFavs, favById, validCtxId } from "./store.js?v=t78";
-import * as E from "./engine.js?v=t78";
-import { showFloat } from "./ui.js?v=t78";
-import { histRecords, applyHistRecords } from "./history.js?v=t78";
+import { FIREBASE, BUILD } from "./config.js?v=t79";
+import { ls, bus, rlog, paNum, esc, cleanText } from "./util.js?v=t79";
+import { player } from "./audio.js?v=t79";
+import { itemPlace, getItem } from "./data.js?v=t79";
+import { getPaaths, applyPaathList, getHead, setHead, activeCtx, paathById, getFavs, applyFavs, favById, validCtxId } from "./store.js?v=t79";
+import * as E from "./engine.js?v=t79";
+import { showFloat } from "./ui.js?v=t79";
+import { histRecords, applyHistRecords } from "./history.js?v=t79";
 
 const META_KEY = "sync-v2";
 const meta = Object.assign({ cid: null, ownerUid: null, sent: {}, seen: {} }, ls.get(META_KEY, {}) || {});
@@ -132,8 +132,10 @@ function noteAct() {
 }
 const DEV = (() => {
   const ua = navigator.userAgent || "";
-  if (/iPad|Tablet/i.test(ua) || (/Android/i.test(ua) && !/Mobile/i.test(ua)) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return "tablet";
-  return /Mobi|iPhone|Android/i.test(ua) ? "phone" : "computer";
+  if (/iPhone/.test(ua)) return "iPhone";
+  if (/iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return "iPad";
+  if (/Android/i.test(ua)) return /Mobile/i.test(ua) ? "Android phone" : "Android tablet";
+  return /Macintosh/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows PC" : /CrOS/.test(ua) ? "Chromebook" : /Mobi/i.test(ua) ? "phone" : "computer";
 })();
 function actState() { return { ts: act ? act.ts : 0, sent: !act || meta.sent.rec_last === JSON.stringify(act) }; }
 function startOpening() { opening = { at: Date.now(), ...actState() }; }
@@ -165,8 +167,12 @@ function applyLast(data) {
   if (r.ctx === activeCtx() && here && here.key === to.key && Math.abs(here.idx - to.idx) <= 3) return false;
   offered.add(at);
   const name = lastName(r.ctx, to.key);
-  const dev = (r.dev === DEV ? "other " : "") + (["phone", "tablet", "computer"].includes(r.dev) ? r.dev : "device");
-  showFloat("You were reading " + name + " on your " + dev + ", " + agoText(Date.now() - at), [["Go there", () => resumeAt(r.ctx, to, name)]], 15000, "place");
+  const dev = (r.dev === DEV ? "Your other " : "Your ") + (typeof r.dev === "string" && r.dev ? r.dev.slice(0, 24) : "device");
+  const n = showFloat([["pl-top", "You were here"], ["pl-sec", name], ["pl-line", r.glf.pv || ""], ["pl-meta", dev + " · " + agoText(Date.now() - at)]],
+    [["Go there", () => resumeAt(r.ctx, to, name)]], 20000, "place");
+  // the record carries only the pankti's first words: the whole of it from its page
+  const line = n.el.querySelector(".pl-line");
+  getItem(to.key).then(it => { const l = it.lines[to.idx]; if (l) line.textContent = cleanText(l.text); }).catch(() => {});
   rlog("info", "sync.last.offer", { ctx: r.ctx, at: to.key + ":" + to.idx });
   return true;
 }

@@ -1197,6 +1197,16 @@ body.audio-loading #playBtn svg,body.audio-loading #cPlay svg{animation:gr-breat
 
 /* §7.5b a notice's actions sit side by side, the same pill each */
 #float .btn+.btn{margin-left:-4px}
+/* §8.8 the place card: where you were on another device, full width */
+#float>.note.place{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;width:min(92vw,440px);max-width:none;padding:12px 12px 12px 18px;border-radius:20px}
+#float>.note.place>span{display:contents}
+.note.place .pl-top{grid-area:1/1;align-self:center;font:700 11px/1.4 "Inter",sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--accent-strong)}
+.note.place .ib{grid-area:1/2;justify-self:end}
+.note.place .pl-sec{grid-area:2/1/auto/span 2;font:600 14.5px/1.4 "Inter","Noto Sans Gurmukhi",sans-serif;color:var(--ink-soft);overflow-wrap:anywhere}
+.note.place .pl-line{grid-area:3/1/auto/span 2;margin:6px 6px 10px 0;padding-left:12px;border-left:3px solid var(--accent);font:600 19px/1.55 "Noto Sans Gurmukhi",sans-serif;color:var(--ink);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.note.place .pl-line:empty{display:none}
+.note.place .pl-meta{grid-area:4/1;align-self:center;min-width:0;font:500 12.5px/1.35 "Inter",sans-serif;color:var(--muted)}
+.note.place .btn{grid-area:4/2;min-height:36px}
 /* §12.10 the folder peek: the switcher's card, its head held while the list scrolls */
 #popup.peek-pop .ang-pop-head{position:sticky;top:-15px;z-index:1;background:var(--sheet-bg);margin:-15px -16px 0;padding:15px 16px 4px;border-radius:20px 20px 0 0}
 #popup.peek-pop .ang-pop-head h2{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

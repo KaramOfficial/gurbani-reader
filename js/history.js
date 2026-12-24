@@ -15,13 +15,13 @@
    8.7): each finished session once, merged by its id, so readings from
    several devices come together without duplicates or losses. */
 
-import { bus, ls, rlog, previewText } from "./util.js?v=t78";
-import { player } from "./audio.js?v=t78";
-import { peekItem, lineAt, nextKey } from "./data.js?v=t78";
-import { lineAtY, stream } from "./stream.js?v=t78";
-import { zone } from "./camera.js?v=t78";
-import { activeCtx, ctxForItem, paathById, favById, isReview } from "./store.js?v=t78";
-import { flog } from "./fmlog.js?v=t78";
+import { bus, ls, rlog, previewText } from "./util.js?v=t79";
+import { player } from "./audio.js?v=t79";
+import { peekItem, lineAt, nextKey } from "./data.js?v=t79";
+import { lineAtY, stream } from "./stream.js?v=t79";
+import { zone } from "./camera.js?v=t79";
+import { activeCtx, ctxForItem, paathById, favById, isReview } from "./store.js?v=t79";
+import { flog } from "./fmlog.js?v=t79";
 
 /* ---------- the rules (§14.2, §14.3, §14.4) ---------- */
 export const HIST = {

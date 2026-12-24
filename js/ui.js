@@ -1,16 +1,16 @@
 /* Chrome: bars, taps, quick cluster, Ang unit, player controls, island,
    appearance, font size, media session, wake lock, resize settle. */
 
-import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t78";
-import { player } from "./audio.js?v=t78";
-import { workById } from "./texts.js?v=t78";
-import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey, textTitle } from "./data.js?v=t78";
-import { stream, scrolling, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact, textMode } from "./stream.js?v=t78";
-import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t78";
-import { settings, setSetting, GUR_FONTS, GUR_FONTS_ALL, GUR_FONTS_ADV, gurFonts, GUR_ASCII, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW, markWord } from "./store.js?v=t78";
-import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t78";
-import * as E from "./engine.js?v=t78";
-import { fmAvailable, fmOn, sayWord, stopWord } from "./followme.js?v=t78";
+import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t79";
+import { player } from "./audio.js?v=t79";
+import { workById } from "./texts.js?v=t79";
+import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey, textTitle } from "./data.js?v=t79";
+import { stream, scrolling, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact, textMode } from "./stream.js?v=t79";
+import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t79";
+import { settings, setSetting, GUR_FONTS, GUR_FONTS_ALL, GUR_FONTS_ADV, gurFonts, GUR_ASCII, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW, markWord } from "./store.js?v=t79";
+import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t79";
+import * as E from "./engine.js?v=t79";
+import { fmAvailable, fmOn, sayWord, stopWord } from "./followme.js?v=t79";
 
 const body = document.body;
 const UI_SEL = ".bar, #island, #cluster, #sheet, #popup, #angUnit, #float, #toast, #scrim, .stream-status, #selftest, .fav-tools, .fav-acts, .fav-fold, .fav-pv, .rv-sort";
@@ -28,7 +28,8 @@ bus.on("toast", m => toast(m));
    §7.5c notices stack: the newest on top, the older ones moved down, at
    most STACK_MAX, each closing on its own timer (ms 0 = until dismissed).
    A notice shown again under the same key is updated in place (a download's
-   progress, your latest place), keeping its spot and restarting its timer. */
+   progress, your latest place), keeping its spot and restarting its timer.
+   text: a string, or the parts of a place card [[class, text], …] (§8.8). */
 export const STACK_MAX = 3;
 const notes = [];                                   // newest first: { el, key, keep, t }
 /* which notice gives way when one more arrives: the oldest that offers no
@@ -64,7 +65,9 @@ export function showFloat(text, acts = [], ms = 8000, key = "") {
   }
   n.keep = !ms || acts.some(([label]) => label === "Undo");
   const f = n.el; f.innerHTML = "";
-  const s = document.createElement("span"); s.textContent = text; f.appendChild(s);
+  const s = document.createElement("span"), card = Array.isArray(text);
+  if (card) text.forEach(([cls, t]) => { const d = document.createElement("span"); d.className = cls; d.textContent = t; s.appendChild(d); }); else s.textContent = text;
+  f.classList.toggle("place", card); f.appendChild(s);
   acts.forEach(([label, run]) => { const b = document.createElement("button"); b.className = "btn"; b.textContent = label; b.onclick = () => { closeNote(n); run(); }; f.appendChild(b); });
   const x = document.createElement("button"); x.className = "ib small"; x.setAttribute("aria-label", "Dismiss"); x.innerHTML = '<svg><use href="#i-close"/></svg>'; x.onclick = () => closeNote(n); f.appendChild(x);
   if (fresh) {
@@ -342,7 +345,7 @@ async function toReview(key, idx, wi) {
   const r = await E.addReview(key, idx, wi).catch(() => null);
   if (!r) return;
   const card = lineEl(key, idx); if (card) { card.classList.remove("marked"); void card.offsetWidth; card.classList.add("marked"); setTimeout(() => card.classList.remove("marked"), 1200); }
-  const peek = () => import("./sheets.js?v=t78").then(m => m.openFolderPeek(REVIEW, r.e.id));
+  const peek = () => import("./sheets.js?v=t79").then(m => m.openFolderPeek(REVIEW, r.e.id));
   /* §12.9 marking it again is the way back once Undo has gone: the notice
      offers Remove (itself undoable); its text opens the peek */
   if (r.word != null) {
@@ -712,7 +715,7 @@ document.addEventListener("click", e => {
   const fid = cardFolder(b); if (!fid) return;
   const card = b.closest(".fav-card");
   const ui = { progress: t => showFloat(t, [], 0, "download"), done: t => showFloat(t, [], 3500, "download"), fail: t => { hideFloat("download"); toast(t, 4500); } };
-  import("./download.js?v=t78").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
+  import("./download.js?v=t79").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
 });
 /* the grip lifts its card; the others slide aside as it passes their middle;
    cards are measured once at the lift, so every move is transforms only */

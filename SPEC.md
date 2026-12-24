@@ -817,8 +817,12 @@ text, read by hand, listened to or followed. Only the reader's own moves
 write it: opening the app, a place arriving by sync and a rebuilt folder do
 not. When the app is opened, or comes back to the screen, the cloud's record
 is read before this device's is pushed. If another device wrote it and it is
-the later one, a notice offers it for 15 s: "You were reading ਜਪੁਜੀ ਸਾਹਿਬ on
-your phone, 5 min ago" with **Go there**, which opens that reading at that
+the later one, a card offers it for 20 s, wider than a plain notice (from
+t79): **You were here**, the section (the Bani, the Paath and its Ang, the
+folder), the active pankti in full (three rows at most; its first words
+until its page has loaded), the device and how long ago ("Your Android phone
+· 5 min ago"; "Your other …" when it is the same kind as this one), and
+**Go there**, which opens that reading at that
 pankti, followed by "Moved to …" with **Undo** back to the reading and screen
 left. Nothing moves unless Go there is tapped.
 - Later: if this device's own last activity is already in the cloud, any
