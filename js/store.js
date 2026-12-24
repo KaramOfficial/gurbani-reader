@@ -20,9 +20,9 @@
    minute of writes. Every change is also written to IndexedDB (committed per
    transaction); at boot the newer of the two (by revision) wins. */
 
-import { ls, rlog, bus, latinNum, paNum } from "./util.js?v=t73";
-import { FONT_SIZES, SPEEDS, SPEEDS_ADV, BANIS, baniById } from "./config.js?v=t73";
-import { parseTextId, workById } from "./texts.js?v=t73";
+import { ls, rlog, bus, latinNum, paNum } from "./util.js?v=t74";
+import { FONT_SIZES, SPEEDS, SPEEDS_ADV, BANIS, baniById } from "./config.js?v=t74";
+import { parseTextId, workById } from "./texts.js?v=t74";
 
 /* ---------- settings ---------- */
 /* §1.7 the Gurbani text's fonts: [id, name]. The Ek Type faces beyond
@@ -396,6 +396,9 @@ export function setHead(id, head, opts = {}) {
   const same = prev && prev.mode === h.mode && prev.item === h.item && prev.idx === h.idx;
   h.ts = same && !opts.remote ? (prev.ts || Date.now()) : (h.ts || Date.now());
   if (!h.pv && same && prev.pv) h.pv = prev.pv;
+  // §8.4 when this device received the place by sync (this device's clock only):
+  // a screen remembered before then is older than the place and does not win over it
+  if (opts.remote) h.rat = Date.now(); else if (same && prev.rat) h.rat = prev.rat; else delete h.rat;
   ctx.heads[id] = h;
   saveCtx();
   if (!same) bus.emit("head", id, h, opts);
@@ -403,7 +406,7 @@ export function setHead(id, head, opts = {}) {
 }
 export function headKey(h) { return h ? (h.mode === "ang" ? "a:" + h.item : h.mode === "fav" ? "f:" + h.item : h.mode === "text" ? "t:" + h.item : "b:" + h.item) : null; }
 export function getView(id = ctx.active) { return ctx.views[id] || null; }
-export function setView(id, v) { ctx.views[id] = v; saveCtx(); }
+export function setView(id, v) { ctx.views[id] = { ...v, at: Date.now() }; saveCtx(); }
 export function clearView(id) { delete ctx.views[id]; saveCtx(); }
 
 

@@ -18,16 +18,17 @@
         pause and hide push at once; one write in flight.
    §8.6 the SDK loads only for a device that signed in before, or on tap. */
 
-import { FIREBASE, BUILD } from "./config.js?v=t73";
-import { ls, bus, rlog, paNum, esc } from "./util.js?v=t73";
-import { player } from "./audio.js?v=t73";
-import { getPaaths, applyPaathList, getHead, setHead, activeCtx, paathById, getFavs, applyFavs, favById } from "./store.js?v=t73";
-import * as E from "./engine.js?v=t73";
-import { showFloat } from "./ui.js?v=t73";
-import { histRecords, applyHistRecords } from "./history.js?v=t73";
+import { FIREBASE, BUILD } from "./config.js?v=t74";
+import { ls, bus, rlog, paNum, esc } from "./util.js?v=t74";
+import { player } from "./audio.js?v=t74";
+import { getPaaths, applyPaathList, getHead, setHead, activeCtx, paathById, getFavs, applyFavs, favById } from "./store.js?v=t74";
+import * as E from "./engine.js?v=t74";
+import { showFloat } from "./ui.js?v=t74";
+import { histRecords, applyHistRecords } from "./history.js?v=t74";
 
 const META_KEY = "sync-v2";
 const meta = Object.assign({ cid: null, ownerUid: null, sent: {}, seen: {} }, ls.get(META_KEY, {}) || {});
+meta.base = meta.base || {};          // §8.3 per place record: the ts last in step with the cloud
 if (meta.signedIn == null) meta.signedIn = !!meta.ownerUid;     // earlier builds: an owner meant signed in
 if (!meta.cid) { const old = ls.get("sync-v1", null); meta.cid = (old && old.cid) || ("c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8)); }
 const CID = meta.cid;
@@ -79,10 +80,44 @@ function localRecords() {
 const stampMs = v => { try { return v && typeof v.toMillis === "function" ? v.toMillis() : (typeof v === "number" ? v : null); } catch { return null; } };
 const isRecord = f => (f === "rec_paaths" || f === "rec_free" || f === "rec_favs" || f.startsWith("rec_ctx_") || f.startsWith("rec_fctx_")) && !/_(at|by)$/.test(f);
 
+/* §8.3 a place from the cloud against this device's. base is the reading time
+   (ts) of the place this device last had in step with the cloud for that
+   reading. A side has moved when its ts is no longer base, compared for
+   equality only, so a wrong device clock never decides it. Only when both
+   moved does the later reading win, and the other place is then offered, so
+   no place is ever dropped unseen. No base yet (before this build): the later
+   reading wins, as before, without an offer. */
+export function decide(local, g, base) {
+  const lt = local ? local.ts || 0 : 0, gt = g.ts || 0;
+  if (!local) return "take";
+  if (lt === gt) return "same";
+  if (base == null) return lt > gt ? "push" : "take";
+  const remoteMoved = gt !== base, localMoved = lt !== base;
+  if (!remoteMoved) return "push";
+  if (!localMoved) return "take";
+  const samePlace = local.mode === g.mode && String(local.item) === String(g.item) && local.idx === g.idx;
+  return lt > gt ? (samePlace ? "push" : "push-offer") : (samePlace ? "take" : "take-offer");
+}
+const refOf = h => ({ key: h.mode === "ang" ? "a:" + h.item : h.mode === "fav" ? "f:" + h.item : h.mode === "text" ? "t:" + h.item : "b:" + h.item, idx: h.idx });
+const lblOf = g => g.mode === "ang" ? " · ਅੰਗ " + paNum(g.item) : g.mode === "fav" && favById(g.item) ? " · " + favById(g.item).name : "";
+const ctxName = ctx => ctx.startsWith("paath:") && paathById(ctx.slice(6)) ? paathById(ctx.slice(6)).name : ctx.startsWith("fav:") && favById(ctx.slice(4)) ? favById(ctx.slice(4)).name : "";
+/* this device's newer place was kept; the other device's stays one tap away */
+function offerOther({ ctx, ref, g }, eng = E) {
+  const n = ctxName(ctx);
+  return showFloat("Another device was at" + (n ? " " + n : "") + lblOf(g), [["Go there", () => eng.arriveIn(ctx, ref.key, ref.idx)]], 12000, "other:" + ctx);
+}
+/* a reading that moved by sync while closed: say so when it is opened */
+const arrived = {};
+bus.on("ctx:entered", ctx => {
+  const lbl = arrived[ctx]; if (lbl == null) return;
+  delete arrived[ctx];
+  showFloat("Opened at your latest place" + lbl, E.canUndo() ? [["Undo", () => { if (activeCtx() === ctx) E.undo(); }]] : [], 8000, "place");
+});
+
 const isHist = f => f.startsWith("hist_");
 function applyDoc(data) {
   lastDoc = data || {};
-  let moved = null;
+  let moved = null; const offers = [];
   // §8.7 History: per session, the newer record wins; our own echo changes nothing
   const hist = {};
   for (const f of Object.keys(lastDoc)) if (isHist(f)) { try { hist[f.slice(5)] = JSON.parse(lastDoc[f]); meta.sent[f] = lastDoc[f]; } catch {} }
@@ -110,22 +145,33 @@ function applyDoc(data) {
     if (ctx.startsWith("paath:") && !paathById(ctx.slice(6))) continue;
     if (ctx.startsWith("fav:") && !favById(ctx.slice(4))) continue;
     const g = rec && rec.glf; if (!g) continue;
-    const local = getHead(ctx);
-    if (local && (local.ts || 0) >= (g.ts || 0)) { if ((local.ts || 0) > (g.ts || 0)) wanted = true; continue; }   // ours is as new or newer
-    if (ctx === activeCtx() && !player.paused) { wanted = true; continue; }       // the playing device keeps its place
+    const local = getHead(ctx), base = meta.base[f];
+    let d = decide(local, g, base);
+    if ((d === "take" || d === "take-offer") && ctx === activeCtx() && !player.paused) d = "push";   // the playing device keeps its place
+    if (d === "same") { meta.base[f] = g.ts || 0; continue; }
+    if (d === "push" || d === "push-offer") {                     // ours stands; the cloud gets it
+      wanted = true;
+      if (d === "push-offer") offers.push({ ctx, ref: refOf(g), g });
+      continue;
+    }
+    const was = local && refOf(local);
     const same = local && local.mode === g.mode && local.item === g.item && local.idx === g.idx;
     setHead(ctx, { ...g, t: g.start }, { remote: true });
     meta.sent[f] = JSON.stringify({ glf: canonHead(getHead(ctx)) });
-    rlog("info", "sync.apply", { f, item: g.item, idx: g.idx });
-    if (!same && ctx === activeCtx()) moved = g;
+    meta.base[f] = g.ts || 0;
+    rlog("info", "sync.apply", { f, item: g.item, idx: g.idx, d });
+    if (same) continue;
+    if (ctx === activeCtx()) moved = g;
+    else if (was) { E.noteJumpFrom(was, ctx); arrived[ctx] = lblOf(g); }   // §8.4 told, with Undo, when that reading is opened
   }
   saveMeta();
   if (wanted) schedule(1500);
   if (moved) {                                                    // §8.4
     E.evaluate();
-    const lbl = moved.mode === "ang" ? " · ਅੰਗ " + paNum(moved.item) : moved.mode === "fav" && favById(moved.item) ? " · " + favById(moved.item).name : "";
-    offerPlace(lbl);
+    offerPlace(lblOf(moved));
   }
+  offers.forEach(o => offerOther(o));
+
 }
 /* §8.4 "Go there" always offers the way back: the place the reader was
    looking at is noted as a jump, and a notice with Undo follows the move
@@ -173,7 +219,9 @@ function push() {
   const giveUp = setTimeout(() => { if (!inFlight) return; inFlight = false; wanted = true; setNote("Still syncing — will keep trying."); schedule(20000); }, 25000);
   db.collection("progress").doc(user.uid).set(upd, { merge: true }).then(() => {
     clearTimeout(giveUp); inFlight = false;
-    Object.assign(meta.sent, sentNow); saveMeta();
+    Object.assign(meta.sent, sentNow);
+    for (const [f, j] of Object.entries(sentNow)) if (/^rec_(ctx_|fctx_|free$)/.test(f)) { try { meta.base[f] = JSON.parse(j).glf.ts || 0; } catch {} }   // §8.3 now in step
+    saveMeta();
     rlog("info", "sync.push", { recs: Object.keys(sentNow) });
     setNote("Synced across your devices.");
     if (wanted) schedule(1500);
@@ -212,7 +260,7 @@ function onAuth(u) {
   if (unsub) { unsub(); unsub = null; }
   user = u || null;
   meta.signedIn = !!user;
-  if (user && meta.ownerUid !== user.uid) { meta.ownerUid = user.uid; meta.sent = {}; meta.seen = {}; }   // a new account: compare everything afresh
+  if (user && meta.ownerUid !== user.uid) { meta.ownerUid = user.uid; meta.sent = {}; meta.seen = {}; meta.base = {}; }   // a new account: compare everything afresh
   saveMeta();
   if (user) attach(); else { hydrated = false; setNote(""); }
   rlog("info", "sync.auth", { signedIn: !!user });

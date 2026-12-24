@@ -3,24 +3,24 @@
    plays sound after a gesture) and measure what really comes out of the
    speaker path on this device. */
 
-import { getItem, angKey, baniKey, textKey, buildFav, nextKey, prevKey, parseKey, wordAt, nextLitWord, sungMark } from "./data.js?v=t73";
-import { WORKS } from "./texts.js?v=t73";
-import { FollowCore, FM } from "./followcore.js?v=t73";
-import { favRange, app, handReading, userGesture, saveViewNow, evaluate, readingY, revealReading, paintReading } from "./engine.js?v=t73";
-import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t73";
-import { getHead, setHead, headKey, activeCtx, settings, flushPlace, favById, REVIEW, renameFolder, removeFolder, cleanFolder, entryWords, folderOrder } from "./store.js?v=t73";
-import { switchLayers } from "./nav.js?v=t73";
-import { stream, lineAtY, scrollToY, lineEl } from "./stream.js?v=t73";
-import { zone } from "./camera.js?v=t73";
-import { bus, nextTap, TAP_GAP, islandShown } from "./util.js?v=t73";
-import { FONT_SIZES, BUILD, BANIS, MEANING_BASE, baniById } from "./config.js?v=t73";
-import { SOURCES, sourceOf } from "./sources.js?v=t73";
-import { offerPlace } from "./sync.js?v=t73";
-import { app as engApp, noteJumpFrom, keepWayBack, walking, canUndo } from "./engine.js?v=t73";
-import { activeCtx as actCtx } from "./store.js?v=t73";
-import { mergeHist, HSYNC, openSession as openS2 } from "./history.js?v=t73";
-import { HIST, openSession, credit, step, keepable, summary as histSummary, groupOf, angSpans, isFar, peekStart, peekStep, fromSplit, falseStart, restartAt } from "./history.js?v=t73";
-import { screenKeptOn, screenLockError, showFloat, hideFloat, floatTexts, STACK_MAX, stackDrop } from "./ui.js?v=t73";
+import { getItem, angKey, baniKey, textKey, buildFav, nextKey, prevKey, parseKey, wordAt, nextLitWord, sungMark } from "./data.js?v=t74";
+import { WORKS } from "./texts.js?v=t74";
+import { FollowCore, FM } from "./followcore.js?v=t74";
+import { favRange, app, handReading, userGesture, saveViewNow, evaluate, readingY, revealReading, paintReading } from "./engine.js?v=t74";
+import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t74";
+import { getPaaths, getHead, setHead, headKey, activeCtx, settings, flushPlace, favById, REVIEW, renameFolder, removeFolder, cleanFolder, entryWords, folderOrder } from "./store.js?v=t74";
+import { switchLayers } from "./nav.js?v=t74";
+import { stream, lineAtY, scrollToY, lineEl } from "./stream.js?v=t74";
+import { zone } from "./camera.js?v=t74";
+import { bus, nextTap, TAP_GAP, islandShown } from "./util.js?v=t74";
+import { FONT_SIZES, BUILD, BANIS, MEANING_BASE, baniById } from "./config.js?v=t74";
+import { SOURCES, sourceOf } from "./sources.js?v=t74";
+import { offerPlace, decide } from "./sync.js?v=t74";
+import { app as engApp, noteJumpFrom, keepWayBack, walking, canUndo } from "./engine.js?v=t74";
+import { activeCtx as actCtx } from "./store.js?v=t74";
+import { mergeHist, HSYNC, openSession as openS2 } from "./history.js?v=t74";
+import { HIST, openSession, credit, step, keepable, summary as histSummary, groupOf, angSpans, isFar, peekStart, peekStep, fromSplit, falseStart, restartAt } from "./history.js?v=t74";
+import { screenKeptOn, screenLockError, showFloat, hideFloat, floatTexts, STACK_MAX, stackDrop } from "./ui.js?v=t74";
 
 export async function runSelfTest() {
   const out = [];
@@ -192,6 +192,38 @@ export async function runSelfTest() {
     assert(shown, "the island's Undo is not kept after Go there");
     hideFloat(); await wait(320);
     return "the place left noted, Undo offered and taken; none when already there";
+  });
+  await check("§8.3 sync: a place from another device never erases one unseen", () => {
+    const P = (item, idx, ts) => ({ mode: "ang", item, idx, ts });
+    const cases = [
+      [null, P(9, 1, 50), 10, "take", "nothing here yet"],
+      [P(5, 1, 10), P(5, 1, 10), 10, "same", "our own echo"],
+      [P(5, 1, 10), P(9, 1, 50), 10, "take", "only the other device read on"],
+      [P(5, 1, 10), P(9, 1, 5), 10, "take", "only the other device read on, its clock behind"],
+      [P(7, 1, 60), P(5, 1, 10), 10, "push", "only this device read on"],
+      [P(7, 1, 5), P(5, 1, 10), 10, "push", "only this device read on, its clock behind"],
+      [P(7, 1, 60), P(9, 1, 50), 10, "push-offer", "both read on, this one later: the other is offered"],
+      [P(7, 1, 40), P(9, 1, 50), 10, "take-offer", "both read on, the other later: this one stays on Undo"],
+      [P(9, 1, 60), P(9, 1, 50), 10, "push", "both read on to the same line: nothing to offer"],
+      [P(7, 1, 60), P(9, 1, 50), undefined, "push", "before this build: the later reading, as before"],
+      [P(7, 1, 40), P(9, 1, 50), undefined, "take", "before this build: the later reading, as before"],
+    ];
+    for (const [l, g, b, want, why] of cases) { const got = decide(l, g, b); assert(got === want, why + ": " + got + ", not " + want); }
+    return cases.length + " cases";
+  });
+  await check("§8.4 a remembered screen never wins over a newer synced place", () => {
+    const p = getPaaths().list.map(x => "paath:" + x.id).find(id => id !== actCtx());
+    if (!p) return "only one reading: nothing to try on";            // never the open one: a sync there holds hand reading (§8.4)
+    const h0 = getHead(p), copy = h0 ? { ...h0 } : null;
+    const base = h0 || { mode: "ang", item: 1, idx: 0, ts: 1 };
+    setHead(p, { ...base, idx: base.idx + 1, ts: Date.now() + 1 }, { remote: true });
+    const r = getHead(p).rat;
+    setHead(p, { ...base, idx: base.idx + 2 });
+    const cleared = !getHead(p).rat;
+    if (copy) { delete copy.rat; setHead(p, copy, { remote: true }); const hh = getHead(p); if (!h0.rat) delete hh.rat; }
+    assert(r > 0, "a synced place carries no arrival time");
+    assert(cleared, "a place read here still carries the sync mark");
+    return "arrival noted, dropped once read here";
   });
   await check("§14.5 History merges across devices: no duplicates, no losses, removals kept", () => {
     const mk = (id, start, w) => ({ id, start, end: start + 1000, w, act: 1000 });
@@ -423,7 +455,7 @@ export async function runSelfTest() {
     return "Ang 300 and Japji were peeks: one session, Ang 10 read 0–19, one jump noted; a 3-minute stay became its own session; a wrong first match was dropped and noted; a step back over an Ang's start is no jump";
   });
   await check("§7.14 Search by meaning: its index, tokenizer and pankti places", async () => {
-    const { makeTokenizer } = await import("./meaningmodel.js?v=t73");
+    const { makeTokenizer } = await import("./meaningmodel.js?v=t74");
     const get = (f, how) => fetch(MEANING_BASE + f, { cache: "no-cache" }).then(r => { assert(r.ok, f + " HTTP " + r.status); return r[how](); });
     const ix = await get("index.json", "json");
     assert(ix.vectors.rows >= ix.docs.n && ix.vectors.dim > 0 && ix.model.bytes > 1e6, "index sizes");
@@ -437,7 +469,7 @@ export async function runSelfTest() {
       const it = await getItem(k); assert(li >= 0 && li < it.lines.length, k + " has no line " + li);
     }
     let q = "";
-    const m = await import("./meaning.js?v=t73");
+    const m = await import("./meaning.js?v=t74");
     if (m.meaningAgreed()) {     // downloaded on this device: one real query (no new download)
       await m.loadMeaning();
       const res = await m.searchMeaning("air is the guru, water the father and the earth the great mother");
@@ -447,7 +479,7 @@ export async function runSelfTest() {
     return ix.docs.n + " panktis, " + Math.round((ix.model.bytes + ix.vectors.bytes) / 1e6) + " MB" + q;
   });
   await check("§12.7 a download is the clip cut from its mp3", async () => {
-    const { buildAudio } = await import("./download.js?v=t73");
+    const { buildAudio } = await import("./download.js?v=t74");
     const it = await getItem(angKey(225));
     const a = it.lines[3].start, b = it.lines[4].start;
     const s = it.segs[0], clip = { urls: s.urls, start: 0, dur: b - a, from: (s.from || 0) + a - s.start };

@@ -15,18 +15,18 @@
       (spoken line still on screen) glides back, a real departure waits
       for Recenter (§6.3). */
 
-import { player } from "./audio.js?v=t73";
-import { getItem, peekItem, lineAt, wordAt, nextLitWord, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t73";
-import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t73";
-import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t73";
+import { player } from "./audio.js?v=t74";
+import { getItem, peekItem, lineAt, wordAt, nextLitWord, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t74";
+import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t74";
+import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t74";
 import {
   settings, activeCtx, setActiveCtx, getHead, setHead, headKey, ctxForItem, lastAngCtx,
   getView, setView, clearView, validCtxId, paathById, favById, addFav,
   folderLoops, REVIEW, reviewEntryOf, entryWords, markWord,
-} from "./store.js?v=t73";
-import { bus, rlog, cleanText, previewText } from "./util.js?v=t73";
-import { baniById, BANI_CHAIN } from "./config.js?v=t73";
-import { noteCtxSwitch, setCtxBack } from "./nav.js?v=t73";
+} from "./store.js?v=t74";
+import { bus, rlog, cleanText, previewText } from "./util.js?v=t74";
+import { baniById, BANI_CHAIN } from "./config.js?v=t74";
+import { noteCtxSwitch, setCtxBack } from "./nav.js?v=t74";
 
 export const app = {
   manualHold: false,
@@ -175,7 +175,8 @@ export async function enterCtx(ctx, opts = {}) {
   }
   const v = !opts.target && !opts.noView ? getView(ctx) : null;
   const vk = v && v.key;
-  const viewOk = vk && (ctx.startsWith("bani:") ? vk === "b:" + ctx.slice(5) || BANI_CHAIN.includes(vk.slice(2)) && BANI_CHAIN.includes(ctx.slice(5))
+  // §8.4 a screen remembered before a newer place arrived by sync never wins over it
+  const viewOk = vk && !(h.rat && !(v.at > h.rat)) && (ctx.startsWith("bani:") ? vk === "b:" + ctx.slice(5) || BANI_CHAIN.includes(vk.slice(2)) && BANI_CHAIN.includes(ctx.slice(5))
     : ctx.startsWith("fav:") ? vk === "f:" + ctx.slice(4) : ctx.startsWith("text:") ? vk.startsWith("t:") && textCtx(vk) === ctx : vk.startsWith("a:"));
   rlog("info", "ctx.enter", { ctx, head: headKey(h) + "/" + h.idx, view: viewOk ? vk + "/" + v.idx : null });
   bus.emit("ctx:entered", ctx);
@@ -258,6 +259,14 @@ export async function openTarget(key, idx, inCtx) {
    inside the reading it was started in. An Ang stays in the Sehaj Paath (or
    Default) being read; from a Bani, folder or text, an Ang is Default, never
    a Paath, whose place a misheard line must not move. */
+/* §8.3 the place another device had, offered after a sync kept this one's:
+   arrive there inside that reading, as a jump Undo can walk back */
+export async function arriveIn(ctx, key, idx) {
+  if (!validCtxId(ctx)) return;
+  if (!player.paused) player.pause();
+  noteJump({ key, idx }, ctx);
+  await enterCtx(ctx, { target: { key, idx } });
+}
 export async function fmArrive(key, idx) {
   const a = activeCtx();
   const ctx = key.startsWith("b:") ? "bani:" + key.slice(2) : key.startsWith("t:") ? textCtx(key)
@@ -567,7 +576,7 @@ function settle() {
   evaluate();
 }
 export function userGesture() {
-  if (handReading()) { readMoved = true; quietReading(); }        // §5.2 the next rest takes the line being read; §5.8 its highlight waits for a touch
+  if (handReading()) { readMoved = true; handAt = Date.now(); quietReading(); }        // §5.2 the next rest takes the line being read; §5.8 its highlight waits for a touch
   cancelLanding();
   clearMark();
   if (!player.paused && settings.autoScroll) { app.manualHold = true; stopGlide(); armSettle(); }
@@ -576,9 +585,11 @@ export function userGesture() {
 
 /* ---------- view memory (device-local) ---------- */
 let viewTimer = 0;
+let handAt = 0;
 export function saveViewNow() {
   if (Date.now() < app.landingUntil || !stream.sections.length) return;
   if (following()) { clearView(activeCtx()); return; }
+  { const h = getHead(); if (h && h.rat && !(handAt > h.rat)) { clearView(activeCtx()); return; } }   // §8.4 not read here since a place arrived: the screen is not kept over it
   const z = zone();
   const at = lineAtY(z.top + 2); if (!at) return;
   const ctx = activeCtx();
