@@ -757,7 +757,8 @@ and runs one query where the model is already on the device.
 8.1 One Firestore doc per user, `progress/{uid}`, shared with the Nitnem
 Tracker (merge writes only). Synced: the Paath list and each Paath's head,
 free reading's head, the favourites folders and each folder's head, and
-(from t48.5) the History's finished sessions (8.7). Not synced: Bani places,
+(from t48.5) the History's finished sessions (8.7), and (from t78) the
+reading last used on any device (8.8). Not synced: each Bani's own place,
 settings, view memory, undo history, the History session under way.
 
 8.2 Fields (compatible with earlier Reader builds): `rec_paaths`
@@ -772,7 +773,9 @@ server stamp is newer than the last one seen and another device wrote it
 edit). A head applies when it is newer
 in reading time (`ts`) than the local one, **whichever device wrote it —
 this one included**, so a place this device pushed but then lost locally
-comes back. A local head that is newer is republished. The device that is
+comes back. A reading opened for the first time starts at its first pankti
+with the oldest possible time (from t78), so a new device never puts Ang 1
+over a place read elsewhere. A local head that is newer is republished. The device that is
 playing that context keeps its own place.
 
 8.4 **Applying never moves the screen:** if the active context's place moved,
@@ -806,6 +809,26 @@ These fields carry no `_at`/`_by`. A change is pushed ~3 s after a session is
 sealed, removed or restored, and with every other push. Signed out, History
 works on the device as before, and what was read offline goes up at the next
 sign-in or reconnect.
+
+8.8 **Pick up where another device left off** (from t78). `rec_last`
+`{ctx, glf:head, ts, dev}` (with `_at`, `_by` as in 8.2) is the reading last
+used, on whichever device: Default, a Sehaj Paath, a Bani, a folder or a
+text, read by hand, listened to or followed. Only the reader's own moves
+write it: opening the app, a place arriving by sync and a rebuilt folder do
+not. When the app is opened, or comes back to the screen, the cloud's record
+is read before this device's is pushed. If another device wrote it and it is
+the later one, a notice offers it for 15 s: "You were reading ਜਪੁਜੀ ਸਾਹਿਬ on
+your phone, 5 min ago" with **Go there**, which opens that reading at that
+pankti, followed by "Moved to …" with **Undo** back to the reading and screen
+left. Nothing moves unless Go there is tapped.
+- Later: if this device's own last activity is already in the cloud, any
+  write by another device since is later, whatever the clocks say; if not
+  (read offline), the later time wins.
+- Not offered: while audio plays or Follow me is on here; when the screen is
+  already within 3 panktis of it; for a Paath or folder this device does not
+  have; twice for the same activity without the app being reloaded.
+- It takes the place of "Your latest place" (8.4) when both would show.
+- Two devices open at once do not notify each other; the check is on opening.
 
 ## 9. Performance budget
 

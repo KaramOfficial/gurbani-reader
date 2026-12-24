@@ -15,18 +15,18 @@
       (spoken line still on screen) glides back, a real departure waits
       for Recenter (§6.3). */
 
-import { player } from "./audio.js?v=t77";
-import { getItem, peekItem, lineAt, wordAt, nextLitWord, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t77";
-import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t77";
-import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t77";
+import { player } from "./audio.js?v=t78";
+import { getItem, peekItem, lineAt, wordAt, nextLitWord, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t78";
+import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t78";
+import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t78";
 import {
   settings, activeCtx, setActiveCtx, getHead, setHead, headKey, ctxForItem, lastAngCtx,
   getView, setView, clearView, validCtxId, paathById, favById, addFav,
   folderLoops, REVIEW, reviewEntryOf, entryWords, markWord,
-} from "./store.js?v=t77";
-import { bus, rlog, cleanText, previewText } from "./util.js?v=t77";
-import { baniById, BANI_CHAIN } from "./config.js?v=t77";
-import { noteCtxSwitch, setCtxBack } from "./nav.js?v=t77";
+} from "./store.js?v=t78";
+import { bus, rlog, cleanText, previewText } from "./util.js?v=t78";
+import { baniById, BANI_CHAIN } from "./config.js?v=t78";
+import { noteCtxSwitch, setCtxBack } from "./nav.js?v=t78";
 
 export const app = {
   manualHold: false,
@@ -171,7 +171,7 @@ export async function enterCtx(ctx, opts = {}) {
   if (!h) {
     const d = defaultHead(ctx), dk = headKey(d);
     const it = await getItem(dk).catch(() => null);
-    setHead(ctx, it ? headFromLine(dk, 0, it) : d); h = getHead(ctx);
+    setHead(ctx, { ...(it ? headFromLine(dk, 0, it) : d), ts: 1 }); h = getHead(ctx);   // §8.3 not read yet: any real place is later
   }
   const v = !opts.target && !opts.noView ? getView(ctx) : null;
   const vk = v && v.key;
@@ -638,6 +638,7 @@ bus.on("fm", f => { if (f.on) { readMoved = false; parkDue = false; readQuiet = 
 /* §8.4 while "Your latest place" is offered (9 s), reading by hand does not overwrite it, so Go there still goes there */
 const SYNC_HOLD_MS = 9000;
 let remoteAt = 0;
+bus.on("ctx", () => { remoteAt = 0; });                          // the hold is for the reading the place arrived in
 bus.on("head", (id, h, opts) => { if (opts && opts.remote && id === activeCtx()) { readMoved = false; remoteAt = Date.now(); } });
 
 /* §5.8 reading by hand, seen: body.hand lets the line highlight of the head
@@ -843,7 +844,7 @@ async function rebuildFolders(id, hold) {
     const it = await getItem(key).catch(() => null); if (!it) continue;
     const ctx = "fav:" + fid, h = getHead(ctx);
     const map = ref => { const l = old && ref && old.lines[ref.idx]; if (!l) return null; const n = it.lines.findIndex(x => x.eid === l.eid && x.src.key === l.src.key && x.src.idx === l.src.idx); return n >= 0 ? n : null; };
-    if (h) { const n = map({ idx: h.idx }); if (n != null && n !== h.idx) setHead(ctx, { ...h, idx: n, start: it.lines[n].start, t: it.lines[n].start }); }
+    if (h) { const n = map({ idx: h.idx }); if (n != null && n !== h.idx) setHead(ctx, { ...h, idx: n, start: it.lines[n].start, t: it.lines[n].start }, { rebuilt: true }); }
     if (playing) {
       const cur = player.segs[player.seg];
       const k = cur ? it.segs.findIndex(sg => sg.eid === cur.eid && sg.from === cur.from && sg.urls[0] === cur.urls[0]) : -1;

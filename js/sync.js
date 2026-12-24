@@ -6,6 +6,7 @@
      rec_free          {"glf":{...}}
      rec_favs          {"folders":[{id,name,used,items:[{id,parts,ts,pv}]}]}   §12
      rec_fctx_<folder> {"glf":{mode:"fav",item,idx,start,ts,pv}}
+     rec_last          {ctx,glf,ts,dev}  the reading last used, on any device  §8.8
      <field>_at / _by  server stamp / writer device id                  §8.2
      hist_<sessionId>  one History session, or {"del":t} once removed   §8.7
 
@@ -18,13 +19,14 @@
         pause and hide push at once; one write in flight.
    §8.6 the SDK loads only for a device that signed in before, or on tap. */
 
-import { FIREBASE, BUILD } from "./config.js?v=t77";
-import { ls, bus, rlog, paNum, esc } from "./util.js?v=t77";
-import { player } from "./audio.js?v=t77";
-import { getPaaths, applyPaathList, getHead, setHead, activeCtx, paathById, getFavs, applyFavs, favById } from "./store.js?v=t77";
-import * as E from "./engine.js?v=t77";
-import { showFloat } from "./ui.js?v=t77";
-import { histRecords, applyHistRecords } from "./history.js?v=t77";
+import { FIREBASE, BUILD } from "./config.js?v=t78";
+import { ls, bus, rlog, paNum, esc } from "./util.js?v=t78";
+import { player } from "./audio.js?v=t78";
+import { itemPlace } from "./data.js?v=t78";
+import { getPaaths, applyPaathList, getHead, setHead, activeCtx, paathById, getFavs, applyFavs, favById, validCtxId } from "./store.js?v=t78";
+import * as E from "./engine.js?v=t78";
+import { showFloat } from "./ui.js?v=t78";
+import { histRecords, applyHistRecords } from "./history.js?v=t78";
 
 const META_KEY = "sync-v2";
 const meta = Object.assign({ cid: null, ownerUid: null, sent: {}, seen: {} }, ls.get(META_KEY, {}) || {});
@@ -74,6 +76,7 @@ function localRecords() {
   const F = getFavs();
   out.rec_favs = { folders: F.folders.map(x => ({ id: x.id, name: x.name, used: x.used || 0, loop: x.loop !== false, items: x.items })) };
   F.folders.forEach(x => { const hh = getHead("fav:" + x.id); if (hh) out["rec_fctx_" + x.id] = { glf: canonHead(hh) }; });
+  if (act) out.rec_last = act;                                                    // §8.8
   for (const [id, r] of Object.entries(histRecords())) out["hist_" + id] = r;     // §8.7
   return out;
 }
@@ -114,8 +117,69 @@ bus.on("ctx:entered", ctx => {
   showFloat("Opened at your latest place" + lbl, E.canUndo() ? [["Undo", () => { if (activeCtx() === ctx) E.undo(); }]] : [], 8000, "place");
 });
 
+/* ---------- §8.8 pick up where another device left off ----------
+   act: what this device last read, listened to or followed, in any reading
+   (Banis and texts too). Only the reader's own moves count: opening the app,
+   a place arriving by sync and a rebuilt folder do not. It goes up with the
+   other records; opening the app reads it before anything is pushed. */
+const ACT_KEY = "last-act";
+let act = ls.get(ACT_KEY, null);
+let opening = null;                                  // set on opening the app, until the cloud has answered
+function noteAct() {
+  const ctx = activeCtx(), h = getHead(ctx); if (!h) return;
+  act = { ctx, glf: canonHead(h), ts: Date.now(), dev: DEV };
+  ls.set(ACT_KEY, act);
+}
+const DEV = (() => {
+  const ua = navigator.userAgent || "";
+  if (/iPad|Tablet/i.test(ua) || (/Android/i.test(ua) && !/Mobile/i.test(ua)) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return "tablet";
+  return /Mobi|iPhone|Android/i.test(ua) ? "phone" : "computer";
+})();
+function actState() { return { ts: act ? act.ts : 0, sent: !act || meta.sent.rec_last === JSON.stringify(act) }; }
+function startOpening() { opening = { at: Date.now(), ...actState() }; }
+/* is the other device's activity the later one? What this device did is
+   already up: whatever another device wrote since is later, whatever the
+   clocks say. Not yet up (read offline): the later time */
+export function otherIsLater(mine, theirs) { return mine.sent || theirs.ts > mine.ts; }
+export function agoText(ms) {
+  const m = Math.floor(ms / 60000), h = Math.floor(m / 60), d = Math.floor(h / 24);
+  return m < 2 ? "just now" : m < 60 ? m + " min ago" : h < 24 ? h + (h === 1 ? " hour ago" : " hours ago") : d + (d === 1 ? " day ago" : " days ago");
+}
+function lastName(ctx, key) {
+  const n = ctxName(ctx);
+  return ctx.startsWith("paath:") ? n + " · " + itemPlace(key) : n || itemPlace(key);
+}
+const offered = new Set();                           // one offer per activity while the app stays loaded
+/* true when the notice was shown */
+function applyLast(data) {
+  if (!opening || document.visibilityState === "hidden") return false;
+  const mine = Date.now() - opening.at < 20000 ? opening : actState();   // a touch right after opening is not yet reading
+  opening = null;
+  const at = stampMs(data.rec_last_at);
+  if (at == null || data.rec_last_by === CID) return false;
+  let r; try { r = JSON.parse(data.rec_last); } catch { return false; }
+  if (!r || !r.glf || !validCtxId(r.ctx) || !otherIsLater(mine, r)) return false;
+  if (act && act.ts === mine.ts) meta.sent.rec_last = JSON.stringify(act);   // ours is the older one: it never goes up over theirs
+  if (!player.paused || document.body.classList.contains("fm-on") || offered.has(at)) return false;
+  const to = refOf(r.glf), here = E.hereRef();
+  if (r.ctx === activeCtx() && here && here.key === to.key && Math.abs(here.idx - to.idx) <= 3) return false;
+  offered.add(at);
+  const name = lastName(r.ctx, to.key);
+  const dev = (r.dev === DEV ? "other " : "") + (["phone", "tablet", "computer"].includes(r.dev) ? r.dev : "device");
+  showFloat("You were reading " + name + " on your " + dev + ", " + agoText(Date.now() - at), [["Go there", () => resumeAt(r.ctx, to, name)]], 15000, "place");
+  rlog("info", "sync.last.offer", { ctx: r.ctx, at: to.key + ":" + to.idx });
+  return true;
+}
+async function resumeAt(ctx, to, name) {
+  const from = activeCtx(), h = E.headRef();
+  if (ctx === from && h && h.key === to.key && h.idx === to.idx) return goThere();   // its place is already here: §8.4
+  await E.arriveIn(ctx, to.key, to.idx);
+  if (activeCtx() !== ctx) return;
+  showFloat("Moved to " + name, [["Undo", () => { if (activeCtx() !== ctx) return; if (from === ctx) E.undo(); else E.enterCtx(from); }]], 8000, "place");
+}
+
 const isHist = f => f.startsWith("hist_");
-function applyDoc(data) {
+function applyDoc(data, pending = false) {
   lastDoc = data || {};
   let moved = null; const offers = [];
   // §8.7 History: per session, the newer record wins; our own echo changes nothing
@@ -164,11 +228,12 @@ function applyDoc(data) {
     if (ctx === activeCtx()) moved = g;
     else if (was) { E.noteJumpFrom(was, ctx); arrived[ctx] = lblOf(g); }   // §8.4 told, with Undo, when that reading is opened
   }
+  const resumed = !pending && applyLast(lastDoc);                 // §8.8, after the Paaths and folders it may name
   saveMeta();
   if (wanted) schedule(1500);
   if (moved) {                                                    // §8.4
     E.evaluate();
-    offerPlace(lblOf(moved));
+    if (!resumed) offerPlace(lblOf(moved));
   }
   offers.forEach(o => offerOther(o));
 
@@ -240,15 +305,15 @@ bus.on("dirty", (id, opts = {}) => {
 bus.on("audio:pause", () => schedule(300));
 bus.on("history", () => { if (user) schedule(3000); });          // §8.7 a session sealed, removed or restored
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "hidden") push();
+  if (document.visibilityState === "hidden") { E.saveViewNow(); push(); }   // the line being read is taken before it goes up
   else if (user && db) pull();
 });
-window.addEventListener("pagehide", push);
+window.addEventListener("pagehide", () => { E.saveViewNow(); push(); });
 window.addEventListener("online", () => { if (user && db) pull(); });
 
 /* reactivation: read the server before writing again */
 function pull() {
-  hydrated = false;
+  hydrated = false; startOpening();
   const open = setTimeout(() => { hydrated = true; }, 8000);
   db.collection("progress").doc(user.uid).get({ source: "server" })
     .then(s => applyDoc(s.data() || {})).catch(() => {})
@@ -267,11 +332,11 @@ function onAuth(u) {
   rerender();
 }
 function attach() {
-  hydrated = false; lastDoc = {};
+  hydrated = false; lastDoc = {}; startOpening();
   setNote("Syncing…");
   unsub = db.collection("progress").doc(user.uid).onSnapshot(snap => {
     if (snap.metadata.fromCache && !hydrated) return;
-    applyDoc(snap.data() || {});
+    applyDoc(snap.data() || {}, snap.metadata.fromCache || snap.metadata.hasPendingWrites);
     if (!hydrated) { hydrated = true; push(); }
     if (!snap.metadata.hasPendingWrites && !note.err) setNote("Synced across your devices.");
   }, e => {
@@ -321,6 +386,9 @@ function checkBuild() {
 window.addEventListener("focus", checkBuild);
 
 export function initSync() {
+  // §8.8 from here on (the app is open at its own place) the reader's moves count
+  bus.on("ctx", () => { noteAct(); schedule(1500); });
+  bus.on("head", (id, h, opts) => { if (id === activeCtx() && !(opts && (opts.remote || opts.rebuilt))) noteAct(); });
   setTimeout(checkBuild, 5000);
   if (meta.signedIn) (window.requestIdleCallback || (f => setTimeout(f, 800)))(() => loadSdk(), { timeout: 3000 });
 }
