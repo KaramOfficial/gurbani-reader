@@ -8,17 +8,17 @@
    The follower itself (search to find the place, the Cracker window to
    follow it) is followcore.js, which knows nothing of the page. */
 
-import { $, bus, rlog } from "./util.js?v=t82";
-import { BUILD } from "./config.js?v=t82";
-import { player } from "./audio.js?v=t82";
-import { getItem, peekItem, nextKey } from "./data.js?v=t82";
-import { hasItem, lineEl, ensureItem } from "./stream.js?v=t82";
-import { follow as camFollow, trackerReset, stopGlide } from "./camera.js?v=t82";
-import * as E from "./engine.js?v=t82";
-import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t82";
-import { FollowCore, textKey } from "./followcore.js?v=t82";
-import { activeCtx } from "./store.js?v=t82";
-import { flog } from "./fmlog.js?v=t82";
+import { $, bus, rlog } from "./util.js?v=t83";
+import { BUILD } from "./config.js?v=t83";
+import { player } from "./audio.js?v=t83";
+import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t83";
+import { hasItem, lineEl, ensureItem } from "./stream.js?v=t83";
+import { follow as camFollow, trackerReset, stopGlide } from "./camera.js?v=t83";
+import * as E from "./engine.js?v=t83";
+import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t83";
+import { FollowCore, textKey } from "./followcore.js?v=t83";
+import { activeCtx } from "./store.js?v=t83";
+import { flog } from "./fmlog.js?v=t83";
 
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 export const fmAvailable = !!SR;
@@ -353,7 +353,21 @@ window.addEventListener("offline", () => { if (on) flog("net.offline", {}); });
    is untouched. While it plays (and a moment after), words the mic hears
    are the app's own voice, not the reader's, so they are not followed. */
 let actx = null, clip = null, tapEl = null, hushUntil = 0;
-const PRE = 0.05, POST = 0.22, HUSH_AFTER = 900;      // a word's timing can end early: a fuller tail
+const POST = 0.22, HUSH_AFTER = 900;                  // a word's timing can end early: a fuller tail, never into the next word
+/* where a tapped word stops: at the next sung word's start (the next line's
+   first, after a line's last; empty markers are not sung), or POST after its
+   own end, whichever is first. Pure, for the self-check */
+export function wordStop(item, li, wi) {
+  const w = item.lines[li].words[wi];
+  for (let i = li, j = wi + 1; i < item.lines.length && i <= li + 3; i++, j = 0)
+    for (const W = item.lines[i].words; j < W.length; j++)
+      if (!emptyMark(W[j]) && W[j].start > w.start + 1e-3) return Math.min(w.end + POST, W[j].start);
+  return w.end + POST;
+}
+/* the clip's edges: in over 15 ms, quick at first so a soft ਹ is heard, and out over 12 ms, rounded */
+const FADE_IN = 0.015, FADE_OUT = 0.012, CURVE = 32;
+const inCurve = Float32Array.from({ length: CURVE }, (_, i) => Math.sin(Math.PI / 2 * i / (CURVE - 1)));
+const outCurve = Float32Array.from({ length: CURVE }, (_, i) => i === CURVE - 1 ? 0 : Math.cos(Math.PI / 2 * i / (CURVE - 1)));
 const decoded = new Map();                 // url → Promise<AudioBuffer | null>; the newest two
 function bufferOf(url) {
   if (decoded.has(url)) { const p = decoded.get(url); decoded.delete(url); decoded.set(url, p); return p; }
@@ -381,7 +395,7 @@ export async function sayWord(key, li, wi, el, { free = false } = {}) {
   try { if (actx.state === "suspended") actx.resume(); } catch {}
   let seg = item.segs[0];
   for (const sg of item.segs) if (sg.start <= w.start + 1e-3) seg = sg;
-  const off = (seg.from || 0) + (w.start - seg.start), dur = Math.max(0.12, w.end - w.start);
+  const off = (seg.from || 0) + (w.start - seg.start), dur = wordStop(item, li, wi) - w.start;
   endClip();
   tapEl = el || null; if (tapEl) tapEl.classList.add("fm-tap");
   const mine = tapEl;
@@ -391,12 +405,17 @@ export async function sayWord(key, li, wi, el, { free = false } = {}) {
   if ((!on && !free) || tapEl !== mine || !player.paused) { if (tapEl === mine) endClip(); return; }   // stopped, another word tapped, or the audio started meanwhile
   if (!buf) { endClip(); bus.emit("toast", "Couldn't load that word's audio — check your connection."); return; }
   const src = actx.createBufferSource();
-  src.buffer = buf; src.connect(actx.destination);
-  const from = Math.max(0, off - PRE), len = Math.min(dur + PRE + POST, Math.max(0, buf.duration - from));
+  const from = Math.max(0, off), len = Math.min(dur, buf.duration - from);
+  if (!(len > 0)) { endClip(); return; }
+  const g = actx.createGain(), t0 = actx.currentTime + 0.005, k = Math.min(1, len / (FADE_IN + FADE_OUT));
+  src.buffer = buf; src.connect(g); g.connect(actx.destination);
+  g.gain.value = 0;
+  g.gain.setValueCurveAtTime(inCurve, t0, FADE_IN * k * 0.99);
+  g.gain.setValueCurveAtTime(outCurve, t0 + len - FADE_OUT * k, FADE_OUT * k);
   hushUntil = Date.now() + len * 1000 + HUSH_AFTER;
   src.onended = () => { if (clip === src) { clip = null; if (tapEl === mine) { tapEl.classList.remove("fm-tap"); tapEl = null; } } };
   clip = src;
-  src.start(0, from, len);
+  src.start(t0, from, len);
 }
 bus.on("fm", f => { if (!f || !f.on) { endClip(); hushUntil = 0; } });
 

@@ -1244,9 +1244,12 @@ line per entry with its time, to paste or share) and **Clear** (with Undo).
 This is not the general log viewer removed in 10.
 
 13.11 **Hear one word while following** (from t48.1). While Follow me is on,
-a single tap on a word plays that word alone from the app's recitation: its
-own timing, from 50 ms before to 220 ms after (a word's timing can end a
-little early), at normal speed, the word lit while it plays; the app's audio
+a single tap on a word plays that word alone from the app's recitation: from
+its own start to the start of the next sung word (the next pankti's first,
+after a pankti's last; empty verse markers, 2.1a, are not sung), or 220 ms
+past its own end if that comes first (a word's timing can end a little
+early) (from t83; it used to run into the next word), faded in over 15 ms and
+out over 12 ms, at normal speed, the word lit while it plays; the app's audio
 pauses if it was playing. It plays through a separate Web Audio voice, not
 the app's player, so the place, the highlight, the screen and the head do
 not move; tapping another word cuts the first short. A second tap within the

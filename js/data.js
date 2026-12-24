@@ -9,10 +9,10 @@
    text-only work, §2.5: no recording, so segs is empty; a line that is a
    Gursevak Bani is a link line, { link: "b:<id>" }). */
 
-import { ANG_MIN, ANG_MAX, angDataUrl, angAudioUrl, angAudioFallback, baniById, baniDataUrl, baniSegUrl, chainNext, chainPrev } from "./config.js?v=t82";
-import { paNum, rlog } from "./util.js?v=t82";
-import { favById, entryWords, folderOrder, reviewGroup, isReview, settings } from "./store.js?v=t82";
-import { parseTextId, workById, textDataUrl, unitName } from "./texts.js?v=t82";
+import { ANG_MIN, ANG_MAX, angDataUrl, angAudioUrl, angAudioFallback, baniById, baniDataUrl, baniSegUrl, chainNext, chainPrev } from "./config.js?v=t83";
+import { paNum, rlog } from "./util.js?v=t83";
+import { favById, entryWords, folderOrder, reviewGroup, isReview, settings } from "./store.js?v=t83";
+import { parseTextId, workById, textDataUrl, unitName } from "./texts.js?v=t83";
 
 const KEEP = 40;
 const cache = new Map();        // key -> Promise<Item>
