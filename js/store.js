@@ -20,9 +20,9 @@
    minute of writes. Every change is also written to IndexedDB (committed per
    transaction); at boot the newer of the two (by revision) wins. */
 
-import { ls, rlog, bus, latinNum, paNum } from "./util.js?v=t75";
-import { FONT_SIZES, SPEEDS, SPEEDS_ADV, BANIS, baniById } from "./config.js?v=t75";
-import { parseTextId, workById } from "./texts.js?v=t75";
+import { ls, rlog, bus, latinNum, paNum } from "./util.js?v=t76";
+import { FONT_SIZES, SPEEDS, SPEEDS_ADV, BANIS, baniById } from "./config.js?v=t76";
+import { parseTextId, workById } from "./texts.js?v=t76";
 
 /* ---------- settings ---------- */
 /* §1.7 the Gurbani text's fonts: [id, name]. The Ek Type faces beyond
@@ -280,6 +280,29 @@ export function folderOrder(f, sort = settings.reviewSort) {
   if (sort === "ang") at.sort((x, y) => { const a = entryPlace(x.e), b = entryPlace(y.e); return a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || x.i - y.i; });
   else at.sort((x, y) => (y.e.ts || 0) - (x.e.ts || 0) || y.i - x.i);   // newest first; undated (older builds) by their stored order, latest first
   return at.map(x => x.e);
+}
+/* §12.12 Review's groups, by the order chosen: by day (Newest) or by source
+   (By Ang: Sri Guru Granth Sahib Ji, then each Nitnem Bani); none in your own
+   order. Each order keeps a group's entries together, so a group is a run. */
+const DAY = 864e5, WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+export function reviewGroup(e, sort, now = Date.now()) {
+  if (sort === "ang") {
+    const k = e.parts[0] ? e.parts[0].key : "";
+    if (k.startsWith("b:")) { const b = baniById(k.slice(2)); return { id: k, name: b ? b.pa : k.slice(2), sub: "Nitnem" + (b ? " · " + b.en : "") }; }
+    return { id: "sggs", name: "ਸ੍ਰੀ ਗੁਰੂ ਗ੍ਰੰਥ ਸਾਹਿਬ ਜੀ", sub: "Sehaj Paath" };
+  }
+  if (sort !== "new") return null;
+  if (!e.ts) return { id: "old", name: "Earlier", sub: "" };
+  const d = new Date(e.ts), today = new Date(now); today.setHours(0, 0, 0, 0);
+  const day = new Date(d); day.setHours(0, 0, 0, 0);
+  const ago = Math.round((today - day) / DAY);
+  const id = "d" + day.getFullYear() + "-" + day.getMonth() + "-" + day.getDate();
+  if (ago <= 0) return { id, name: "Today", sub: "" };
+  if (ago === 1) return { id, name: "Yesterday", sub: "" };
+  const date = day.getDate() + " " + MONTHS[day.getMonth()] + (day.getFullYear() !== today.getFullYear() ? " " + day.getFullYear() : "");
+  if (ago < 7) return { id, name: WEEKDAYS[day.getDay()], sub: date };
+  return { id, name: date, sub: "" };
 }
 /* the Review entry that is exactly this one pankti, if any */
 export function reviewEntryOf(key, idx) {

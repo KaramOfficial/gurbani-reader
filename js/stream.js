@@ -15,11 +15,11 @@
      scrollTo during a fling fights the fling and the text jumps. Append
      only adds below and runs at once. */
 
-import { getItem, peekItem, nextKey, prevKey, parseKey, itemPlace, sungMark } from "./data.js?v=t75";
-import { esc, paNum, rlog, bus, cleanText } from "./util.js?v=t75";
-import { toAscii } from "./ascii.js?v=t75";
-import { settings, isReview, GUR_ASCII } from "./store.js?v=t75";
-import { sourceBadge } from "./sources.js?v=t75";
+import { getItem, peekItem, nextKey, prevKey, parseKey, itemPlace, sungMark } from "./data.js?v=t76";
+import { esc, paNum, rlog, bus, cleanText } from "./util.js?v=t76";
+import { toAscii } from "./ascii.js?v=t76";
+import { settings, isReview, GUR_ASCII } from "./store.js?v=t76";
+import { sourceBadge } from "./sources.js?v=t76";
 
 const MAX_ITEMS = 7;             // §3.3
 const LOAD_AHEAD_SCREENS = 2;    // append/prepend when this close to an edge
@@ -130,14 +130,25 @@ function headHTML(item) {
   const n = item.kind === "fav" ? new Set(item.lines.map(l => l.eid)).size : 0;
   const en = item.kind === "ang" ? "Sri Guru Granth Sahib Ji · " + item.titleEn : item.kind === "text" ? item.titleEn + " · " + sourceBadge(item.key) : item.kind === "fav" ? (isReview(item.id) ? "Review · " + n + " to review" : "Favourites · " + n + " saved") : item.titleEn;
   const rv = item.kind === "fav" && isReview(item.id);
-  const acts = !n ? "" : rv ? `<div class="fav-acts"><button class="fav-dl-all"><svg aria-hidden="true"><use href="#i-download"/></svg>Download all</button></div>${rvSortHTML()}` : `<div class="fav-acts"><button class="fav-dl-all"><svg aria-hidden="true"><use href="#i-download"/></svg>Download folder</button><button class="fav-fold-all" aria-pressed="${settings.favCompact}"><span class="when-full"><svg aria-hidden="true"><use href="#i-fold-in"/></svg>Collapse</span><span class="when-compact"><svg aria-hidden="true"><use href="#i-fold-out"/></svg>Expand</span></button></div>`;
+  const acts = !n ? "" : rv ? `<div class="fav-acts"><button class="fav-dl-all"><svg aria-hidden="true"><use href="#i-download"/></svg>Download all</button></div>${rvSortHTML()}${rvJumpHTML(item)}` : `<div class="fav-acts"><button class="fav-dl-all"><svg aria-hidden="true"><use href="#i-download"/></svg>Download folder</button><button class="fav-fold-all" aria-pressed="${settings.favCompact}"><span class="when-full"><svg aria-hidden="true"><use href="#i-fold-in"/></svg>Collapse</span><span class="when-compact"><svg aria-hidden="true"><use href="#i-fold-out"/></svg>Expand</span></button></div>`;
   return `<header class="book-head"><div class="ornament" aria-hidden="true">· · ·</div><div class="pa-title">${esc(item.titlePa)}</div><div class="en-title">${esc(en)}</div>${item.location ? `<div class="loc">${esc(item.location)}</div>` : ""}${acts}<div class="rule" aria-hidden="true"></div></header>`;
 }
 /* §12.11 Review's order: newest first (the default), by Ang, or your own
    (the only one that can be dragged) */
-const RV_SORTS = [["new", "Newest"], ["ang", "By Ang"], ["own", "Your order"]];
+const RV_SORTS = [["new", "By day"], ["ang", "By source"], ["own", "Your order"]];
 function rvSortHTML() {
   return `<div class="rv-sort" role="radiogroup" aria-label="Order">${RV_SORTS.map(([v, l]) => `<button role="radio" data-sort="${v}" aria-checked="${settings.reviewSort === v}">${l}</button>`).join("")}</div>`;
+}
+/* §12.12 Review's groups: a row of chips under the order, one per group with
+   its count, that jumps to it (only with two or more); and a heading over
+   each group in the list */
+function rvJumpHTML(item) {
+  const gs = item.lines.filter(l => l.rvGroup).map(l => l.rvGroup);
+  if (gs.length < 2) return "";
+  return `<nav class="rv-jump" aria-label="Groups">${gs.map(g => `<button data-g="${esc(g.id)}"><span class="${/[\u0A00-\u0A7F]/.test(g.name) ? "pa" : ""}">${esc(g.name)}</span><b>${g.n}</b></button>`).join("")}</nav>`;
+}
+function rvGroupHTML(g) {
+  return `<div class="rv-group" data-g="${esc(g.id)}"><h3 class="${/[\u0A00-\u0A7F]/.test(g.name) ? "pa" : ""}">${esc(g.name)}</h3>${g.sub ? `<span class="rv-group-sub">${esc(g.sub)}</span>` : ""}<span class="rv-group-n">${g.n} ${g.n === 1 ? "pankti" : "panktis"}</span></div>`;
 }
 /* §12 a favourites folder: one card per saved entry (where it is from, how
    many panktis, download, remove, drag to reorder); the panktis inside are ordinary
@@ -171,7 +182,7 @@ function sectionHTML(item, first) {
   const rv = fav && isReview(item.id);
   h += `<div class="lines section${rv ? " fav-list rv" : fav ? " fav-list" + (settings.favCompact ? " compact" : "") : ""}">`;
   item.lines.forEach((l, i) => {
-    if (fav && l.groupStart) h += (i ? `</div>` : "") + (rv ? rvCardHead(item, i) : favCardHead(item, i));
+    if (fav && l.groupStart) h += (i ? `</div>` : "") + (rv && l.rvGroup ? rvGroupHTML(l.rvGroup) : "") + (rv ? rvCardHead(item, i) : favCardHead(item, i));
     if (l.groupStart && l.groupTitle && (item.kind === "bani" || item.kind === "text")) h += `<div class="section-head"><h2>${esc(l.groupTitle)}</h2></div>`;
     if (l.link) { h += `<p class="line link-line" data-i="${i}"><button class="bani-link" data-b="${esc(l.link.slice(2))}"><span class="p">${tokHTML(l.text)}</span><span class="bani-link-note">Open it with audio ›</span></button></p>`; if (flow) h += " "; return; }
     let cls = "line";
@@ -183,7 +194,7 @@ function sectionHTML(item, first) {
   });
   if (fav && item.lines.length) h += `</div>`;
   if (fav && !item.lines.length) h += isReview(item.id)
-    ? `<p class="fav-empty">Nothing to review yet.<br>Triple-tap a pankti while auto-scroll follows the audio, or double-tap one while reading by hand, and it lands here.</p>`
+    ? `<p class="fav-empty">Nothing to review yet.<br>Tap a word while reading by hand, or triple-tap a pankti while the audio plays, and it lands here.</p>`
     : `<p class="fav-empty">Nothing saved here yet.<br>Tap the bookmark on the island while reading to save a pankti, a few, or a whole shabad here.</p>`;
   h += `</div>`;
   return h;

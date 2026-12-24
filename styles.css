@@ -1274,6 +1274,18 @@ body.audio-loading #playBtn svg,body.audio-loading #cPlay svg{animation:gr-breat
 .rv-sort button{border:0;background:transparent;padding:0 13px;min-height:32px;border-radius:999px;font:600 12.5px/1 "Inter",sans-serif;color:var(--muted);cursor:pointer}
 .rv-sort button[aria-checked="true"]{background:var(--accent);color:var(--on-accent)}
 :root.night .rv-sort button[aria-checked="true"]{color:#0b0906}
+/* §12.12 Review's groups: chips that jump, and a quiet heading over each run */
+.rv-jump{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;max-width:560px;margin:12px auto 0;padding:0 8px}
+.rv-jump button{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--hairline);background:var(--paper);border-radius:999px;padding:0 6px 0 12px;min-height:32px;font:600 12.5px/1 "Inter",sans-serif;color:var(--ink);cursor:pointer}
+.rv-jump button .pa{font-family:"Noto Sans Gurmukhi",sans-serif;font-weight:500;font-size:13.5px}
+.rv-jump button b{min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--bg);color:var(--muted);font:600 11px/20px "Inter",sans-serif;text-align:center}
+.rv-jump button:active{background:var(--accent-soft)}
+.rv-group{display:flex;align-items:baseline;gap:8px;margin:14px 6px 0;padding:0 2px 6px;border-bottom:1px solid var(--hairline)}
+.fav-list.rv > .rv-group:first-child{margin-top:2px}
+.rv-group h3{margin:0;white-space:nowrap;font:700 13px/1.3 "Inter",sans-serif;letter-spacing:.02em;color:var(--ink)}
+.rv-group h3.pa{font:600 15px/1.3 "Noto Sans Gurmukhi",sans-serif;letter-spacing:0}
+.rv-group-sub{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:500 12px/1.3 "Inter",sans-serif;color:var(--muted)}
+.rv-group-n{margin-left:auto;font:500 11.5px/1.3 "Inter",sans-serif;color:var(--muted);white-space:nowrap}
 
 /* §1.3 vishraam colours off (the cluster's vishraam button): the word takes
    the ink like its neighbours, in Day, Auto and Night alike; the spoken or

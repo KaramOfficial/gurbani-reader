@@ -9,10 +9,10 @@
    text-only work, §2.5: no recording, so segs is empty; a line that is a
    Gursevak Bani is a link line, { link: "b:<id>" }). */
 
-import { ANG_MIN, ANG_MAX, angDataUrl, angAudioUrl, angAudioFallback, baniById, baniDataUrl, baniSegUrl, chainNext, chainPrev } from "./config.js?v=t75";
-import { paNum, rlog } from "./util.js?v=t75";
-import { favById, entryWords, folderOrder } from "./store.js?v=t75";
-import { parseTextId, workById, textDataUrl, unitName } from "./texts.js?v=t75";
+import { ANG_MIN, ANG_MAX, angDataUrl, angAudioUrl, angAudioFallback, baniById, baniDataUrl, baniSegUrl, chainNext, chainPrev } from "./config.js?v=t76";
+import { paNum, rlog } from "./util.js?v=t76";
+import { favById, entryWords, folderOrder, reviewGroup, isReview, settings } from "./store.js?v=t76";
+import { parseTextId, workById, textDataUrl, unitName } from "./texts.js?v=t76";
 
 const KEEP = 40;
 const cache = new Map();        // key -> Promise<Item>
@@ -158,9 +158,12 @@ function buildText(id, j) {
    builds folders with it. */
 export function buildFav(folder, items, sort) {
   const lines = [], segs = [];
-  let t = 0;
+  let t = 0, grp = null;
+  const rvSort = sort || settings.reviewSort, now = Date.now();
   folderOrder(folder, sort).forEach(e => {
     let first = true;
+    const g = isReview(folder.id) ? reviewGroup(e, rvSort, now) : null;   // §12.12 a group starts where its id changes
+    const newGroup = g && (!grp || grp.id !== g.id);
     e.parts.forEach(p => {
       const src = items[p.key]; if (!src || !src.lines.length) return;
       const from = Math.min(p.from, src.lines.length - 1), to = Math.min(Math.max(p.to, from), src.lines.length - 1);
@@ -178,8 +181,10 @@ export function buildFav(folder, items, sort) {
           ...l, start: l.start + shift, end: Math.min(l.end, b) + shift,
           words: l.words.map(w => ({ word: w.word, start: w.start + shift, end: w.end + shift })),
           groupStart: first, groupTitle: first ? itemPlace(p.key) : null,
+          ...(first && newGroup ? { rvGroup: (grp = { ...g, n: 0 }) } : {}),
           src: { key: p.key, idx: i }, eid: e.id, mw: e.parts.length === 1 && p.from === p.to ? entryWords(e) : [],
         });
+        if (first && g && grp && grp.id === g.id) grp.n++;
         first = false;
       }
       t += b - a;

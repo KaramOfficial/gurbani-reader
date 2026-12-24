@@ -1033,6 +1033,24 @@ clip, the head stays on its pankti — but the page stays where it is, at the
 top of the list where the order is chosen, rather than following a pankti
 that moved. Other folders keep their stored order. The folder peek (12.10)
 is always newest first. The self-check (11.4) checks the three orders.
+The control reads **By day** · **By source** · **Your order** (from t76;
+the same three orders, Newest and By Ang renamed for their groups, 12.12).
+
+12.12 **Review's groups** (from t76). In By day and By source, Review is
+shown in groups, the way Favourites has folders, so it can be taken a group
+at a time. By day: Today, Yesterday, the weekday for the rest of the last
+week (with its date beside it), then the date (with the year if not this
+one); entries from builds before marks were dated go under Earlier. By
+source: ਸ੍ਰੀ ਗੁਰੂ ਗ੍ਰੰਥ ਸਾਹਿਬ ਜੀ (Sehaj Paath, the Angs in order) first, then each
+Nitnem Bani in the Nitnem order. Your order has no groups. Each group has a
+quiet heading over its cards (its name, the source's or date's second line
+muted, and how many panktis), and under the order control a row of chips,
+one per group with its count, jumps to that group's heading; the chips show
+only when there are two groups or more. The groups are headings only:
+Review is still one track, read, played, looped and downloaded straight
+through in the order chosen (12.11). Built with the folder, so a day's
+label is as of the last change to Review. The self-check (11.4) checks the
+day and source groups.
 
 ## 13. Follow me (experimental, from t44)
 
