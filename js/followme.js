@@ -8,18 +8,18 @@
    The follower itself (search to find the place, the Cracker window to
    follow it) is followcore.js, which knows nothing of the page. */
 
-import { $, bus, rlog } from "./util.js?v=t71";
-import { BUILD } from "./config.js?v=t71";
-import { player } from "./audio.js?v=t71";
-import { getItem, peekItem, nextKey } from "./data.js?v=t71";
-import { hasItem, lineEl, ensureItem } from "./stream.js?v=t71";
-import { follow as camFollow, trackerReset, stopGlide } from "./camera.js?v=t71";
-import * as E from "./engine.js?v=t71";
-import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t71";
-import { FollowCore, textKey } from "./followcore.js?v=t71";
-import { activeCtx } from "./store.js?v=t71";
-import { flog } from "./fmlog.js?v=t71";
-import { getSR, srAvailable, nativeFailed, warmLocalSR, isLocalSR, onLocalLoad, localState } from "./localsr.js?v=t71";
+import { $, bus, rlog } from "./util.js?v=t72";
+import { BUILD } from "./config.js?v=t72";
+import { player } from "./audio.js?v=t72";
+import { getItem, peekItem, nextKey } from "./data.js?v=t72";
+import { hasItem, lineEl, ensureItem } from "./stream.js?v=t72";
+import { follow as camFollow, trackerReset, stopGlide } from "./camera.js?v=t72";
+import * as E from "./engine.js?v=t72";
+import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t72";
+import { FollowCore, textKey } from "./followcore.js?v=t72";
+import { activeCtx } from "./store.js?v=t72";
+import { flog } from "./fmlog.js?v=t72";
+import { getSR, srAvailable, nativeFailed, warmLocalSR, isLocalSR, onLocalLoad, localState } from "./localsr.js?v=t72";
 
 export const fmAvailable = srAvailable;   // the browser's own engine, or on-device Whisper (localsr.js)
 const body = document.body;

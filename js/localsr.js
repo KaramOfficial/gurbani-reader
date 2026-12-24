@@ -10,10 +10,14 @@
 
    getSR() picks the engine: the browser's own wherever it works. */
 
-import { BUILD } from "./config.js?v=t71";
+import { BUILD } from "./config.js?v=t72";
 
 const NATIVE = window.SpeechRecognition || window.webkitSpeechRecognition;
-let nativeBroken = !!navigator.brave;   // Brave: known not to work, skip the failed first try
+/* the browser's own engine first, always (Brave on a phone listens fine; Brave
+   on a laptop doesn't). Once it has failed on this device, remember that, so
+   the next visit goes straight to ours instead of failing first again. */
+const KEY = "sr-native-broken";
+let nativeBroken = (() => { try { return localStorage.getItem(KEY) === "1"; } catch { return false; } })();
 export const srAvailable = !!(NATIVE || (navigator.mediaDevices && window.AudioContext && window.Worker && window.WebAssembly));
 export function getSR() { return NATIVE && !nativeBroken ? NATIVE : LocalSR; }
 export function isLocalSR() { return getSR() === LocalSR; }
@@ -21,7 +25,7 @@ export function isLocalSR() { return getSR() === LocalSR; }
    rest of the visit. Returns true if it switched (the caller then retries). */
 export function nativeFailed(err) {
   if (err !== "network" || nativeBroken || !NATIVE) return false;
-  nativeBroken = true; return true;
+  nativeBroken = true; try { localStorage.setItem(KEY, "1"); } catch {} return true;
 }
 
 /* ---- the worker, shared by every recognizer ---- */
