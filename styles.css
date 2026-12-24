@@ -104,6 +104,32 @@
   :root.night .font-field-pill,
   :root.night .retry-btn,
   :root.night .play-btn{color:#0b0906}
+  /* §7.7 Night's brighter levels: the same true black and warm ink, lifted
+     for a room that is not fully dark. Brighter ≈ L* 36, Brightest ≈ L* 52;
+     vishraams keep their ink-shade steps, scaled with it; the accent lifts
+     a little so the spoken word still stands above the text */
+  :root.night.night-2{
+    --ink:#5c564a; --ink-soft:#4e493f; --muted:#48443b;
+    --accent:#9a7430; --accent-strong:#b3883b; --accent-soft:rgba(179,136,59,.18); --line-hl:rgba(179,136,59,.08);
+    --hairline:rgba(220,205,170,.13);
+  }
+  :root.night.night-2 .w.small-pause{color:#4f4a3f}
+  :root.night.night-2 .w.medium-pause{color:#675e4d}
+  :root.night.night-2 .w.large-pause{color:#746754}
+  :root.night.night-3{
+    --ink:#8a8170; --ink-soft:#756d5f; --muted:#6a6355;
+    --accent:#b98c3c; --accent-strong:#d4a24a; --accent-soft:rgba(212,162,74,.20); --line-hl:rgba(212,162,74,.09);
+    --hairline:rgba(220,205,170,.17);
+  }
+  :root.night.night-3 .w.small-pause{color:#776f60}
+  :root.night.night-3 .w.medium-pause{color:#9a8b6e}
+  :root.night.night-3 .w.large-pause{color:#a69272}
+  /* the level on the theme button: one, two or three small dots under the moon */
+  .fbtn[data-lift]:not([data-lift=""]),.orb[data-lift]:not([data-lift=""]){position:relative}
+  .fbtn[data-lift]:not([data-lift=""])::after,.orb[data-lift]:not([data-lift=""])::after{position:absolute;left:50%;bottom:3px;transform:translateX(-50%);font:700 7px/1 sans-serif;letter-spacing:1px;color:currentColor;opacity:.9;pointer-events:none}
+  [data-lift="1"]::after{content:"•"}
+  [data-lift="2"]::after{content:"••"}
+  [data-lift="3"]::after{content:"•••"}
   /* the solid accent slab out-glowed everything in night mode (jury);
      washed to a soft fill with a hairline, like the rest of the night UI */
   :root.night .ang-go{background:var(--accent-soft);color:var(--accent-strong);border:1px solid var(--hairline)}

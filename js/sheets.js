@@ -1,23 +1,23 @@
 /* Surfaces (§7.3–7.6): Menu / Library / Search sheet, Go-to-Ang + Paath popups. */
 
-import { $, bus, esc, paNum, latinNum, rlog, cleanText } from "./util.js?v=t76";
-import { BANIS, ANG_MAX, ANG_MIN, BUILD } from "./config.js?v=t76";
-import { angKey, baniKey, textKey, textTitle, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t76";
-import { WORKS, SGGS_BANIS, workById } from "./texts.js?v=t76";
-import { player, usesMse } from "./audio.js?v=t76";
+import { $, bus, esc, paNum, latinNum, rlog, cleanText } from "./util.js?v=t77";
+import { BANIS, ANG_MAX, ANG_MIN, BUILD } from "./config.js?v=t77";
+import { angKey, baniKey, textKey, textTitle, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t77";
+import { WORKS, SGGS_BANIS, workById } from "./texts.js?v=t77";
+import { player, usesMse } from "./audio.js?v=t77";
 import {
   settings, setSetting, getPaaths, addPaath, renamePaath, activeCtx, getHead, headKey, lastFreeCtx, paathById,
-  getFavs, favById, addFolder, renameFolder, removeFolder, restoreFolder, removeFav, restoreFav, isReview, REVIEW, GUR_FONTS, GUR_FONTS_ADV, GUR_FONTS_ALL, GUR_ASCII, entryWords } from "./store.js?v=t76";
-import * as E from "./engine.js?v=t76";
-import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t76";
-import { openSearchPanel, closeSearchPanel } from "./search.js?v=t76";
-import { toAscii } from "./ascii.js?v=t76";
-import { installKind, promptInstall } from "./install.js?v=t76";
-import { SOURCES, DEFAULT_SOURCE, sourceOf, sourceName, sourceLine, sourceBadge } from "./sources.js?v=t76";
-import { openSurface, closeSurface } from "./nav.js?v=t76";
-import { renderHistory, fmtDur } from "./historyview.js?v=t76";
-import { sessions as histSessions, todayMs } from "./history.js?v=t76";
-import { fmLogText, fmLogSize, clearFmLog, restoreFmLog } from "./fmlog.js?v=t76";
+  getFavs, favById, addFolder, renameFolder, removeFolder, restoreFolder, removeFav, restoreFav, isReview, REVIEW, GUR_FONTS, GUR_FONTS_ADV, GUR_FONTS_ALL, GUR_ASCII, entryWords } from "./store.js?v=t77";
+import * as E from "./engine.js?v=t77";
+import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t77";
+import { openSearchPanel, closeSearchPanel } from "./search.js?v=t77";
+import { toAscii } from "./ascii.js?v=t77";
+import { installKind, promptInstall } from "./install.js?v=t77";
+import { SOURCES, DEFAULT_SOURCE, sourceOf, sourceName, sourceLine, sourceBadge } from "./sources.js?v=t77";
+import { openSurface, closeSurface } from "./nav.js?v=t77";
+import { renderHistory, fmtDur } from "./historyview.js?v=t77";
+import { sessions as histSessions, todayMs } from "./history.js?v=t77";
+import { fmLogText, fmLogSize, clearFmLog, restoreFmLog } from "./fmlog.js?v=t77";
 
 const body = document.body;
 
@@ -171,6 +171,7 @@ function renderMenu(b) {
     currentLayout() === "lines" ? "One pankti per line." : currentLayout() === "para" ? "Panktis flow into paragraphs." : "Flows like print."));
   if (currentLayout() === "para") b.appendChild(row("Paragraph headers", seg([["inline", "Inline"], ["own", "Own line"]], settings.paraHead, v => setSetting("paraHead", v), "Paragraph headers")));
   b.appendChild(row("Appearance", seg([["day", "Day"], ["auto", "Auto"], ["night", "Night"]], settings.appearance, v => setSetting("appearance", v), "Appearance")));
+  if (settings.appearance === "night") b.appendChild(row("Night brightness", seg([["0", "Dim"], ["1", "Brighter"], ["2", "Brightest"]], String(settings.nightLift), v => setSetting("nightLift", +v), "Night brightness")));
   if (settings.appearance === "night") b.appendChild(row("Dim outside focus", seg([["none", "Off"], ["partial", "Partial"], ["full", "Full"]], settings.falloff, v => setSetting("falloff", v), "Dim outside focus")));
 
   fontPicker(b);

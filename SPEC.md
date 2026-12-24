@@ -631,7 +631,7 @@ Search closes, after 60 s with nothing heard, or after 5 failed reopens in
 a row; a recited line with only guesses leaves it listening. Search has two
 kinds, chosen at its top: **Words** (this rule) and **Meaning** (7.14).
 
-7.7 **Appearance:** Day / Auto / Night. Night is true black, the ink
+7.7 **Appearance:** Day / Auto / Night (with three levels, 7.7a). Night is true black, the ink
 washed down to the least light that still reads. Text and icons standing on
 the gold (the chosen option, Play, Go, Retry, a notice's button) take the
 colour that theme gives them: white on the deep gold of the light themes,
@@ -645,6 +645,18 @@ lightness (the lifted ones lean a touch toward the amber accent) — small `.`
 sinks a step (`#302d26`, L* 19), medium `,` lifts one (`#403b31`, L* 25),
 large `;` lifts two (`#494136`, L* 28). The page stays one warm tone; the
 spoken word is the one bright thing.
+
+7.7a **Night's brightness** (from t77). Night has three levels, for rooms
+from fully dark to dim: **Dim** (the default, as above, ink L* 22),
+**Brighter** (ink about L* 36) and **Brightest** (about L* 52). All three
+are true black with the same warm ink; the vishraam shades keep their steps,
+scaled with the ink, and the accent lifts a little with each level so the
+spoken word stays the brightest thing. Chosen in Menu → Display (Night
+brightness, shown with Night) or by the theme button, top bar and quick
+cluster alike, which steps **Night → Night brighter → Night brightest →
+Auto → Day → Night** (coming back to Night always starts at Dim); at Night
+the moon carries one, two or three small dots for the level. A setting on
+this device (`nightlift-v1`), applied before the first paint like the theme.
 
 7.8 **Layouts:** phone portrait = top bar + bottom player; phone landscape
 = slim side rails; ≥1024 px = right rail + centred player card. Desktop

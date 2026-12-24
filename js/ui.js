@@ -1,16 +1,16 @@
 /* Chrome: bars, taps, quick cluster, Ang unit, player controls, island,
    appearance, font size, media session, wake lock, resize settle. */
 
-import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t76";
-import { player } from "./audio.js?v=t76";
-import { workById } from "./texts.js?v=t76";
-import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey, textTitle } from "./data.js?v=t76";
-import { stream, scrolling, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact, textMode } from "./stream.js?v=t76";
-import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t76";
-import { settings, setSetting, GUR_FONTS, GUR_FONTS_ALL, GUR_FONTS_ADV, gurFonts, GUR_ASCII, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW, markWord } from "./store.js?v=t76";
-import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t76";
-import * as E from "./engine.js?v=t76";
-import { fmAvailable, fmOn, sayWord, stopWord } from "./followme.js?v=t76";
+import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t77";
+import { player } from "./audio.js?v=t77";
+import { workById } from "./texts.js?v=t77";
+import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey, textTitle } from "./data.js?v=t77";
+import { stream, scrolling, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact, textMode } from "./stream.js?v=t77";
+import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t77";
+import { settings, setSetting, GUR_FONTS, GUR_FONTS_ALL, GUR_FONTS_ADV, gurFonts, GUR_ASCII, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW, markWord } from "./store.js?v=t77";
+import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t77";
+import * as E from "./engine.js?v=t77";
+import { fmAvailable, fmOn, sayWord, stopWord } from "./followme.js?v=t77";
 
 const body = document.body;
 const UI_SEL = ".bar, #island, #cluster, #sheet, #popup, #angUnit, #float, #toast, #scrim, .stream-status, #selftest, .fav-tools, .fav-acts, .fav-fold, .fav-pv, .rv-sort";
@@ -342,7 +342,7 @@ async function toReview(key, idx, wi) {
   const r = await E.addReview(key, idx, wi).catch(() => null);
   if (!r) return;
   const card = lineEl(key, idx); if (card) { card.classList.remove("marked"); void card.offsetWidth; card.classList.add("marked"); setTimeout(() => card.classList.remove("marked"), 1200); }
-  const peek = () => import("./sheets.js?v=t76").then(m => m.openFolderPeek(REVIEW, r.e.id));
+  const peek = () => import("./sheets.js?v=t77").then(m => m.openFolderPeek(REVIEW, r.e.id));
   /* §12.9 marking it again is the way back once Undo has gone: the notice
      offers Remove (itself undoable); its text opens the peek */
   if (r.word != null) {
@@ -521,12 +521,17 @@ async function switchGurFont() {
 ["fsUpBtn", "cFsUp"].forEach(id => $(id).onclick = () => { stepFont(1); armCluster(); });
 ["fsDownBtn", "cFsDown"].forEach(id => $(id).onclick = () => { stepFont(-1); armCluster(); });
 
+const NIGHT_NAMES = ["Night", "Night · brighter", "Night · brightest"];
 export function applyAppearance() {
   const r = document.documentElement;
   r.classList.toggle("day", settings.appearance === "day");
-  r.classList.toggle("night", settings.appearance === "night");
-  const ic = settings.appearance === "day" ? "#i-sun" : settings.appearance === "night" ? "#i-moon" : "#i-auto";
-  ["appearanceBtn", "cAppearance"].forEach(id => { const b = $(id); b.querySelector("use").setAttribute("href", ic); b.classList.toggle("forced", settings.appearance !== "auto"); b.setAttribute("aria-label", "Appearance: " + settings.appearance); });
+  const night = settings.appearance === "night", lift = night ? settings.nightLift : 0;
+  r.classList.toggle("night", night);
+  r.classList.toggle("night-2", lift === 1);                     // §7.7 Night's three levels
+  r.classList.toggle("night-3", lift === 2);
+  const ic = settings.appearance === "day" ? "#i-sun" : night ? "#i-moon" : "#i-auto";
+  const label = night ? NIGHT_NAMES[lift] : settings.appearance === "day" ? "Day" : "Auto";
+  ["appearanceBtn", "cAppearance"].forEach(id => { const b = $(id); b.querySelector("use").setAttribute("href", ic); b.classList.toggle("forced", settings.appearance !== "auto"); b.dataset.lift = night ? lift + 1 : ""; b.setAttribute("aria-label", "Appearance: " + label); b.title = "Appearance: " + label; });
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.content = getComputedStyle(r).getPropertyValue("--bg").trim() || "#f7f2e9";
   body.classList.toggle("falloff-full", settings.falloff === "full");
@@ -538,7 +543,14 @@ export function applyAppearance() {
   body.classList.toggle("falloff-partial", settings.falloff === "partial");
   placeVeils();
 }
-function cycleAppearance() { const o = ["day", "auto", "night"]; setSetting("appearance", o[(o.indexOf(settings.appearance) + 1) % 3]); }
+/* §7.7 the theme button steps Night → Brighter → Brightest → Auto → Day → Night */
+function cycleAppearance() {
+  const a = settings.appearance;
+  if (a === "night" && settings.nightLift < 2) setSetting("nightLift", settings.nightLift + 1);
+  else if (a === "night") setSetting("appearance", "auto");
+  else if (a === "auto") setSetting("appearance", "day");
+  else { setSetting("nightLift", 0); setSetting("appearance", "night"); }
+}
 ["appearanceBtn", "cAppearance"].forEach(id => $(id).onclick = () => { cycleAppearance(); armCluster(); });
 $("cVis").onclick = () => { setSetting("vishraam", !settings.vishraam); armCluster(); };
 $("cGurFont").onclick = () => { const L = gurFonts(); const i = L.findIndex(f => f[0] === settings.gurFont); setSetting("gurFont", L[(i + 1) % L.length][0]); armCluster(); };
@@ -565,7 +577,7 @@ bus.on("setting", (name) => {
     // §1.7 an advanced font goes with Advanced mode: back to Noto
     if (!settings.advanced && GUR_FONTS_ADV.some(f => f[0] === settings.gurFont)) setSetting("gurFont", "noto"); }
   if (name === "autoScroll") { paintAuto(); if (settings.autoScroll) { E.app.manualHold = false; trackerReset(); } E.evaluate(); }
-  if (name === "appearance" || name === "falloff" || name === "vishraam") applyAppearance();
+  if (name === "appearance" || name === "nightLift" || name === "falloff" || name === "vishraam") applyAppearance();
   if (name === "gurFont") switchGurFont();
   if (name === "paraHead" && stream.layout === "para") { const ref = settleRef(); relayout(ref.line); settle(ref); }
 });
@@ -700,7 +712,7 @@ document.addEventListener("click", e => {
   const fid = cardFolder(b); if (!fid) return;
   const card = b.closest(".fav-card");
   const ui = { progress: t => showFloat(t, [], 0, "download"), done: t => showFloat(t, [], 3500, "download"), fail: t => { hideFloat("download"); toast(t, 4500); } };
-  import("./download.js?v=t76").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
+  import("./download.js?v=t77").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
 });
 /* the grip lifts its card; the others slide aside as it passes their middle;
    cards are measured once at the lift, so every move is transforms only */

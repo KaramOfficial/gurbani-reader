@@ -20,9 +20,9 @@
    minute of writes. Every change is also written to IndexedDB (committed per
    transaction); at boot the newer of the two (by revision) wins. */
 
-import { ls, rlog, bus, latinNum, paNum } from "./util.js?v=t76";
-import { FONT_SIZES, SPEEDS, SPEEDS_ADV, BANIS, baniById } from "./config.js?v=t76";
-import { parseTextId, workById } from "./texts.js?v=t76";
+import { ls, rlog, bus, latinNum, paNum } from "./util.js?v=t77";
+import { FONT_SIZES, SPEEDS, SPEEDS_ADV, BANIS, baniById } from "./config.js?v=t77";
+import { parseTextId, workById } from "./texts.js?v=t77";
 
 /* ---------- settings ---------- */
 /* §1.7 the Gurbani text's fonts: [id, name]. The Ek Type faces beyond
@@ -60,6 +60,7 @@ function readSettings() {
     vishraam: raw("vishraam-v1") !== "0",                     // §1.3 colours on unless turned off
     gurFont: (adv ? GUR_FONTS_ALL : GUR_FONTS).some(f => f[0] === gfRaw) ? gfRaw : "noto",   // §1.7, advanced faces only in Advanced mode
     appearance: ap === "day" || ap === "night" ? ap : "auto",
+    nightLift: ["1", "2"].includes(raw("nightlift-v1")) ? +raw("nightlift-v1") : 0,   // §7.7 Night, Brighter, Brightest
     layoutWide: normLayout(raw("layout-wide-v1")) || "para",
     layoutNarrow: normLayout(raw("layout-narrow-v1")) || "lines",
     paraHead: ph === "own" ? "own" : "inline",
@@ -78,7 +79,7 @@ const SETTING_KEYS = {
   layoutWide: ["layout-wide-v1", v => v], layoutNarrow: ["layout-narrow-v1", v => v], paraHead: ["parahead-v1", v => v],
   falloff: ["falloff-v1", v => v], nitnemOpen: ["nitnem-open", v => v ? "1" : "0"], paathsOpen: ["paaths-open", v => v ? "1" : "0"],
   favsOpen: ["favs-open", v => v ? "1" : "0"], textsOpen: ["texts-open", v => v ? "1" : "0"], favCompact: ["fav-compact", v => v ? "1" : "0"],
-  reviewSort: ["review-sort", v => v],
+  reviewSort: ["review-sort", v => v], nightLift: ["nightlift-v1", v => String(v)],
 };
 export const settings = readSettings();
 export function setSetting(name, value) {
