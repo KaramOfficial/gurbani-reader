@@ -8,17 +8,17 @@
    The follower itself (search to find the place, the Cracker window to
    follow it) is followcore.js, which knows nothing of the page. */
 
-import { $, bus, rlog } from "./util.js?v=t74";
-import { BUILD } from "./config.js?v=t74";
-import { player } from "./audio.js?v=t74";
-import { getItem, peekItem, nextKey } from "./data.js?v=t74";
-import { hasItem, lineEl, ensureItem } from "./stream.js?v=t74";
-import { follow as camFollow, trackerReset, stopGlide } from "./camera.js?v=t74";
-import * as E from "./engine.js?v=t74";
-import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t74";
-import { FollowCore, textKey } from "./followcore.js?v=t74";
-import { activeCtx } from "./store.js?v=t74";
-import { flog } from "./fmlog.js?v=t74";
+import { $, bus, rlog } from "./util.js?v=t75";
+import { BUILD } from "./config.js?v=t75";
+import { player } from "./audio.js?v=t75";
+import { getItem, peekItem, nextKey } from "./data.js?v=t75";
+import { hasItem, lineEl, ensureItem } from "./stream.js?v=t75";
+import { follow as camFollow, trackerReset, stopGlide } from "./camera.js?v=t75";
+import * as E from "./engine.js?v=t75";
+import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t75";
+import { FollowCore, textKey } from "./followcore.js?v=t75";
+import { activeCtx } from "./store.js?v=t75";
+import { flog } from "./fmlog.js?v=t75";
 
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 export const fmAvailable = !!SR;
@@ -369,8 +369,9 @@ function endClip() {
   if (clip) { const c = clip; clip = null; try { c.onended = null; c.stop(); } catch {} }
   if (tapEl) { tapEl.classList.remove("fm-tap"); tapEl = null; }
 }
-export async function sayWord(key, li, wi, el) {
-  if (!on) return;
+/* §13.11 one word alone, while following; §7.2 also while reading by hand (free) */
+export async function sayWord(key, li, wi, el, { free = false } = {}) {
+  if (!on && !free) return;
   const item = peekItem(key) || await getItem(key).catch(() => null);
   const line = item && item.lines[li], w = line && line.words && line.words[wi];
   if (!item || item.kind === "text" || !w || !item.segs || !item.segs.length) { bus.emit("toast", "This has no audio to play."); flog("tap.noAudio", { at: key + ":" + li + "." + wi }); return; }
@@ -387,7 +388,7 @@ export async function sayWord(key, li, wi, el) {
   flog("tap", { at: key + ":" + li + "." + wi, word: (line.text || "").split(/\s+/)[wi] || "", t: Math.round(w.start * 100) / 100, dur: Math.round(dur * 100) / 100 });
   let buf = null;
   for (const url of seg.urls || []) { buf = await bufferOf(url); if (buf) break; }
-  if (!on || tapEl !== mine || !player.paused) { if (tapEl === mine) endClip(); return; }   // stopped, another word tapped, or the audio started meanwhile
+  if ((!on && !free) || tapEl !== mine || !player.paused) { if (tapEl === mine) endClip(); return; }   // stopped, another word tapped, or the audio started meanwhile
   if (!buf) { endClip(); bus.emit("toast", "Couldn't load that word's audio — check your connection."); return; }
   const src = actx.createBufferSource();
   src.buffer = buf; src.connect(actx.destination);

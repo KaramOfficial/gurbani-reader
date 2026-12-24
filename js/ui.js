@@ -1,16 +1,16 @@
 /* Chrome: bars, taps, quick cluster, Ang unit, player controls, island,
    appearance, font size, media session, wake lock, resize settle. */
 
-import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t74";
-import { player } from "./audio.js?v=t74";
-import { workById } from "./texts.js?v=t74";
-import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey, textTitle } from "./data.js?v=t74";
-import { stream, scrolling, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact, textMode } from "./stream.js?v=t74";
-import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t74";
-import { settings, setSetting, GUR_FONTS, GUR_FONTS_ALL, GUR_FONTS_ADV, gurFonts, GUR_ASCII, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW, markWord } from "./store.js?v=t74";
-import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t74";
-import * as E from "./engine.js?v=t74";
-import { fmAvailable, fmOn, sayWord, stopWord } from "./followme.js?v=t74";
+import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t75";
+import { player } from "./audio.js?v=t75";
+import { workById } from "./texts.js?v=t75";
+import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey, textTitle } from "./data.js?v=t75";
+import { stream, scrolling, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact, textMode } from "./stream.js?v=t75";
+import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t75";
+import { settings, setSetting, GUR_FONTS, GUR_FONTS_ALL, GUR_FONTS_ADV, gurFonts, GUR_ASCII, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW, markWord } from "./store.js?v=t75";
+import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t75";
+import * as E from "./engine.js?v=t75";
+import { fmAvailable, fmOn, sayWord, stopWord } from "./followme.js?v=t75";
 
 const body = document.body;
 const UI_SEL = ".bar, #island, #cluster, #sheet, #popup, #angUnit, #float, #toast, #scrim, .stream-status, #selftest, .fav-tools, .fav-acts, .fav-fold, .fav-pv, .rv-sort";
@@ -310,8 +310,19 @@ document.addEventListener("click", e => {
        alone; a second tap within the double-tap window cuts it and is the
        ordinary double tap (play from here, the active line set), and every
        other gesture is the ordinary one: none of them stops Follow me */
-    if (fmOn()) {
-      if (tap.n === 1 && wEl && wEl.dataset.w != null) { byHand = player.paused || !settings.autoScroll; lite(wEl); if (!player.paused) player.pause(); sayWord(key, idx, wi, wEl); return; }
+    /* §7.2 §12.9 §13.11 a single tap on a word, while Follow me is on or while
+       reading by hand, plays that word alone at 1× and, once the double-tap
+       window has passed with no second tap, marks it in Review; a second tap
+       cuts the word and is the ordinary double tap (which marks it itself) */
+    clearTimeout(wordMark);
+    const wordTaps = fmOn() || E.handReading();
+    if (wordTaps) {
+      if (tap.n === 1 && wEl && wEl.dataset.w != null) {
+        byHand = player.paused || !settings.autoScroll; lite(wEl); if (!player.paused) player.pause();
+        sayWord(key, idx, wi, wEl, { free: true });
+        wordMark = setTimeout(() => toReview(key, idx, wi), TAP_GAP);
+        return;
+      }
       stopWord();
     }
     if (tap.n === 1) { byHand = player.paused || !settings.autoScroll; lite(wEl || lineE); toggleChrome(); return; }
@@ -326,12 +337,12 @@ document.addEventListener("click", e => {
 /* §12.9 the marking tap: the third while listening (audio playing with
    auto-scroll on), the second while reading by hand (audio paused, or
    auto-scroll off). Judged at the run's first tap, before its own play. */
-let byHand = true;
+let byHand = true, wordMark = 0;
 async function toReview(key, idx, wi) {
   const r = await E.addReview(key, idx, wi).catch(() => null);
   if (!r) return;
   const card = lineEl(key, idx); if (card) { card.classList.remove("marked"); void card.offsetWidth; card.classList.add("marked"); setTimeout(() => card.classList.remove("marked"), 1200); }
-  const peek = () => import("./sheets.js?v=t74").then(m => m.openFolderPeek(REVIEW, r.e.id));
+  const peek = () => import("./sheets.js?v=t75").then(m => m.openFolderPeek(REVIEW, r.e.id));
   /* §12.9 marking it again is the way back once Undo has gone: the notice
      offers Remove (itself undoable); its text opens the peek */
   if (r.word != null) {
@@ -682,7 +693,7 @@ document.addEventListener("click", e => {
   const fid = cardFolder(b); if (!fid) return;
   const card = b.closest(".fav-card");
   const ui = { progress: t => showFloat(t, [], 0, "download"), done: t => showFloat(t, [], 3500, "download"), fail: t => { hideFloat("download"); toast(t, 4500); } };
-  import("./download.js?v=t74").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
+  import("./download.js?v=t75").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
 });
 /* the grip lifts its card; the others slide aside as it passes their middle;
    cards are measured once at the lift, so every move is transforms only */

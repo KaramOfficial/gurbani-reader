@@ -488,7 +488,11 @@ later), and a double-tap goes immersive at once (7.2). It is class flips and
 timers only, nothing that measures layout, so it never costs a frame.
 (Line fitting, once here, is 3.4.)
 
-7.2 **Tap model:** 1 tap = soft feedback + toggles the chrome; 2 taps = play
+7.2 **Tap model:** 1 tap = soft feedback + toggles the chrome, except a
+tap on a word while reading by hand (5.2) or with Follow me on (13.11): that
+plays the word alone at 1× and marks it in Review (12.9), and the chrome
+stays as it is (a tap beside the words, between lines or in the margin, still
+toggles it) (from t75); 2 taps = play
 from that word and, with auto-scroll on, go immersive at once (bars,
 cluster and island away; not at the bars' timer or the next glide); with
 auto-scroll off the bars hide on their 3 s timer; 3 taps = slow preview (4.6).
@@ -982,7 +986,9 @@ fed by the marking tap (7.2): the third tap while listening (audio playing
 with auto-scroll on), the second while reading by hand (audio paused, or
 auto-scroll off), judged when the taps begin, before their own play; the
 tap's own play / preview happens as
-always. The pankti goes in as one line (a pankti tapped inside a folder goes
+always. A single tap on a word while reading by hand or with Follow me on
+marks that word too (from t75), once the double-tap window (400 ms) has
+passed with no second tap, so a double tap still marks once. The pankti goes in as one line (a pankti tapped inside a folder goes
 in as its source line; Review's own lines are not added again), at the end,
 once only: a pankti already there stays where it is. Marked on a word not
 yet marked, it keeps that word too ("Word marked in Review" with Undo);
@@ -1179,7 +1185,8 @@ not move; tapping another word cuts the first short. A second tap within the
 double-tap window (7.2) cuts the word and is the ordinary double tap (13.7):
 play from here, the active line set, Follow me still on; a third is the
 ordinary preview. A single tap that is not on a word shows or hides the bars,
-as always. Words the mic hears while a word plays and for 0.9 s after are
+as always. The single tap also marks the word in Review (12.9, from t75), and
+the same word tap works while reading by hand without Follow me (7.2). Words the mic hears while a word plays and for 0.9 s after are
 the app's voice, not the reader's, and are not followed. A text with no
 audio says so. The first tap in an Ang loads and decodes that
 Ang's mp3 (the newest two are kept), so it can take a moment.
