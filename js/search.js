@@ -3,17 +3,17 @@
    What was heard is never displayed. A hit opens the pankti as a free
    reading detour — no Sehaj Paath is ever disturbed. */
 
-import { SEARCH_BASE, BUILD, baniById } from "./config.js?v=t81";
-import { esc, paNum, cleanText, rlog, debounce, bus, ls } from "./util.js?v=t81";
-import { angKey, baniKey } from "./data.js?v=t81";
-import * as E from "./engine.js?v=t81";
+import { SEARCH_BASE, BUILD, baniById } from "./config.js?v=t82";
+import { esc, paNum, cleanText, rlog, debounce, bus, ls } from "./util.js?v=t82";
+import { angKey, baniKey } from "./data.js?v=t82";
+import * as E from "./engine.js?v=t82";
 
 let matcher = null, panktis = [], shardRanges = [], shardLoaded = {}, shardPromises = {}, initPromise = null;
 let ui = null;   // { input, mic, status, results, modes, foot }
 /* §7.14 the panel's two kinds of search: "words" (Pankti Search, this file) or "meaning" (meaning.js) */
 let mode = ls.get("search-mode-v1", "words") === "meaning" ? "meaning" : "words";
 let meaningMod = null;
-const loadMeaningMod = () => meaningMod ? Promise.resolve(meaningMod) : import("./meaning.js?v=t81").then(m => (meaningMod = m));
+const loadMeaningMod = () => meaningMod ? Promise.resolve(meaningMod) : import("./meaning.js?v=t82").then(m => (meaningMod = m));
 let seq = 0;
 
 function setStatus(m) { if (ui) ui.status.textContent = m || ""; }
@@ -90,7 +90,7 @@ function render(groups, folded) {
     b.innerHTML = `<span class="sh-text">${esc(cleanText(p.t))}</span><span class="sh-meta">${esc(locLabel(r) + (others.length ? " · also in " + others.join(", ") : ""))}</span>`;
     b.onclick = () => {
       rlog("info", "search.open", { ang: r.ang, bani: r.bani, line: r.line });
-      import("./sheets.js?v=t81").then(m => m.closeSheet());
+      import("./sheets.js?v=t82").then(m => m.closeSheet());
       if (r.bani) E.openTarget(baniKey(r.bani), r.line);
       else E.openTarget(angKey(r.ang), r.line);
     };
@@ -165,7 +165,7 @@ async function runMeaning(text) {
   try { res = await m.searchMeaning(text); } catch (e) { rlog("error", "meaning.run", String(e && e.message)); if (my === seq && ui) setStatus("Search failed — try again."); return; }
   if (!res || my !== seq || !ui || mode !== "meaning") return;
   setStatus(res.length ? "Closest in meaning:" : "Nothing found — try saying it another way.");
-  m.renderMeaning(res, ui, () => import("./sheets.js?v=t81").then(s => s.closeSheet()));
+  m.renderMeaning(res, ui, () => import("./sheets.js?v=t82").then(s => s.closeSheet()));
 }
 function setMode(next) {
   if (!ui || next === mode) return;

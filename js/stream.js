@@ -15,11 +15,11 @@
      scrollTo during a fling fights the fling and the text jumps. Append
      only adds below and runs at once. */
 
-import { getItem, peekItem, nextKey, prevKey, parseKey, itemPlace, sungMark } from "./data.js?v=t81";
-import { esc, paNum, rlog, bus, cleanText } from "./util.js?v=t81";
-import { toAscii } from "./ascii.js?v=t81";
-import { settings, isReview, GUR_ASCII } from "./store.js?v=t81";
-import { sourceBadge } from "./sources.js?v=t81";
+import { getItem, peekItem, nextKey, prevKey, parseKey, itemPlace, sungMark, emptyMark } from "./data.js?v=t82";
+import { esc, paNum, rlog, bus, cleanText } from "./util.js?v=t82";
+import { toAscii } from "./ascii.js?v=t82";
+import { settings, isReview, GUR_ASCII } from "./store.js?v=t82";
+import { sourceBadge } from "./sources.js?v=t82";
 
 const MAX_ITEMS = 7;             // §3.3
 const LOAD_AHEAD_SCREENS = 2;    // append/prepend when this close to an edge
@@ -74,13 +74,14 @@ const asciiHTML = t => { const s = esc(toAscii(t)); return numTok(t) ? s.replace
 const numHTML = t => textMode.ascii ? asciiHTML(t) : uniHTML(t);
 /* §1.5 ੴ in the reader's own Gurbani font, wrapped so it can be fitted */
 const tokHTML = t => t === "ੴ" ? `<span class="ik">${numHTML(t)}</span>` : numHTML(t);
-const plainSpan = t => `<span class="p${numTok(t) ? " num" : ""}">${tokHTML(t)}</span>`;
+const plainSpan = (t, cls = "") => `<span class="p${cls}${numTok(t) ? " num" : ""}">${tokHTML(t)}</span>`;
 function wordHTML(item, li, line) {
   const parts = [];
   const W = line.words;
   let wp = 0;
   const toks = line.text.split(/\s+/).filter(Boolean);
   const wordSpan = (tok, wi) => {
+    if (emptyMark(W[wi])) return plainSpan(tok, " mk");   // §2.1a a marker nobody sings is not a word: no glow, no tap of its own
     const lc = tok.charAt(tok.length - 1);
     let cls = "w", disp = tok;
     if (lc === ";" || lc === "," || lc === ".") {

@@ -1,16 +1,16 @@
 /* Chrome: bars, taps, quick cluster, Ang unit, player controls, island,
    appearance, font size, media session, wake lock, resize settle. */
 
-import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t81";
-import { player } from "./audio.js?v=t81";
-import { workById } from "./texts.js?v=t81";
-import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey, textTitle, emptyMark } from "./data.js?v=t81";
-import { stream, scrolling, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact, textMode } from "./stream.js?v=t81";
-import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t81";
-import { settings, setSetting, GUR_FONTS, GUR_FONTS_ALL, GUR_FONTS_ADV, gurFonts, GUR_ASCII, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW, markWord } from "./store.js?v=t81";
-import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t81";
-import * as E from "./engine.js?v=t81";
-import { fmAvailable, fmOn, sayWord, stopWord } from "./followme.js?v=t81";
+import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t82";
+import { player } from "./audio.js?v=t82";
+import { workById } from "./texts.js?v=t82";
+import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey, textTitle } from "./data.js?v=t82";
+import { stream, scrolling, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact, textMode } from "./stream.js?v=t82";
+import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t82";
+import { settings, setSetting, GUR_FONTS, GUR_FONTS_ALL, GUR_FONTS_ADV, gurFonts, GUR_ASCII, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW, markWord } from "./store.js?v=t82";
+import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t82";
+import * as E from "./engine.js?v=t82";
+import { fmAvailable, fmOn, sayWord, stopWord } from "./followme.js?v=t82";
 
 const body = document.body;
 const UI_SEL = ".bar, #island, #cluster, #sheet, #popup, #angUnit, #float, #toast, #scrim, .stream-status, #selftest, .fav-tools, .fav-acts, .fav-fold, .fav-pv, .rv-sort";
@@ -306,7 +306,8 @@ document.addEventListener("click", e => {
   if (lineE) {
     const sec = lineE.closest("section.item"); const key = sec && sec.dataset.k; const idx = +lineE.dataset.i;
     const wEl = e.target.closest(".w"); const wi = wEl ? +wEl.dataset.w : 0;
-    tap = nextTap(tap, { key, idx, wi, x: e.clientX, y: e.clientY }, now);
+    const mk = !!e.target.closest(".p.mk");                         // §2.1a an empty verse marker: like empty space, nothing lights
+    tap = nextTap(tap, { key, idx, wi, mk, x: e.clientX, y: e.clientY }, now);
     E.clearMark();
     if (tap.n >= 2) { try { getSelection().removeAllRanges(); } catch {} }
     /* §13.11 while Follow me is on, a single tap on a word plays that word
@@ -320,8 +321,7 @@ document.addEventListener("click", e => {
     clearTimeout(wordMark);
     const wordTaps = fmOn() || E.handReading();
     if (wordTaps) {
-      const it = peekItem(key), ln = it && it.lines[idx];
-      if (tap.n === 1 && wEl && wEl.dataset.w != null && !emptyMark(ln && ln.words[wi])) {   // §2.1a an empty verse marker is not a word: as a tap beside the words
+      if (tap.n === 1 && wEl && wEl.dataset.w != null) {
         byHand = player.paused || !settings.autoScroll; lite(wEl); if (!player.paused) player.pause();
         sayWord(key, idx, wi, wEl, { free: true });
         wordMark = setTimeout(() => toReview(key, idx, wi), TAP_GAP);
@@ -329,9 +329,9 @@ document.addEventListener("click", e => {
       }
       stopWord();
     }
-    if (tap.n === 1) { byHand = player.paused || !settings.autoScroll; lite(wEl || lineE); toggleChrome(); return; }
-    if (tap.n === 2) { lite(null); paintTap(tap.key, tap.idx, tap.wi); E.playFrom(tap.key, tap.idx, tap.wi); immerse(); if (byHand) toReview(tap.key, tap.idx, tap.wi); return; }
-    if (tap.n === 3) { E.playFrom(tap.key, tap.idx, tap.wi, { preview: true }); if (!byHand) toReview(tap.key, tap.idx, tap.wi); return; }
+    if (tap.n === 1) { byHand = player.paused || !settings.autoScroll; lite(mk ? null : wEl || lineE); toggleChrome(); return; }
+    if (tap.n === 2) { lite(null); paintTap(tap.key, tap.idx, tap.wi); E.playFrom(tap.key, tap.idx, tap.wi); immerse(); if (byHand) toReview(tap.key, tap.idx, tap.mk ? undefined : tap.wi); return; }
+    if (tap.n === 3) { E.playFrom(tap.key, tap.idx, tap.wi, { preview: true }); if (!byHand) toReview(tap.key, tap.idx, tap.mk ? undefined : tap.wi); return; }
     return;
   }
   tap.n = 0;
@@ -346,7 +346,7 @@ async function toReview(key, idx, wi) {
   const r = await E.addReview(key, idx, wi).catch(() => null);
   if (!r) return;
   const card = lineEl(key, idx); if (card) { card.classList.remove("marked"); void card.offsetWidth; card.classList.add("marked"); setTimeout(() => card.classList.remove("marked"), 1200); }
-  const peek = () => import("./sheets.js?v=t81").then(m => m.openFolderPeek(REVIEW, r.e.id));
+  const peek = () => import("./sheets.js?v=t82").then(m => m.openFolderPeek(REVIEW, r.e.id));
   /* §12.9 marking it again is the way back once Undo has gone: the notice
      offers Remove (itself undoable); its text opens the peek */
   if (r.word != null) {
@@ -716,7 +716,7 @@ document.addEventListener("click", e => {
   const fid = cardFolder(b); if (!fid) return;
   const card = b.closest(".fav-card");
   const ui = { progress: t => showFloat(t, [], 0, "download"), done: t => showFloat(t, [], 3500, "download"), fail: t => { hideFloat("download"); toast(t, 4500); } };
-  import("./download.js?v=t81").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
+  import("./download.js?v=t82").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
 });
 /* the grip lifts its card; the others slide aside as it passes their middle;
    cards are measured once at the lift, so every move is transforms only */

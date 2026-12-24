@@ -1036,7 +1036,9 @@ marks that word too (from t75), once the double-tap window (400 ms) has
 passed with no second tap, so a double tap still marks once. A verse marker
 with no time of its own (2.1a) is never a marked word (from t81): a single
 tap on it adds nothing, and a double or triple tap on it adds its pankti
-alone. The pankti goes in as one line (a pankti tapped inside a folder goes
+alone. It is drawn as plain text, like ॥ (from t82): a tap on it is a tap on
+empty space, with no glow, press or hover shade on it or its line; a double
+or triple tap on it plays from the start of its pankti. The pankti goes in as one line (a pankti tapped inside a folder goes
 in as its source line; Review's own lines are not added again), at the end,
 once only: a pankti already there stays where it is. Marked on a word not
 yet marked, it keeps that word too ("Word marked in Review" with Undo);
