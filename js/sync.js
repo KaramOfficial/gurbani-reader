@@ -19,14 +19,14 @@
         pause and hide push at once; one write in flight.
    §8.6 the SDK loads only for a device that signed in before, or on tap. */
 
-import { FIREBASE, BUILD } from "./config.js?v=t79";
-import { ls, bus, rlog, paNum, esc, cleanText } from "./util.js?v=t79";
-import { player } from "./audio.js?v=t79";
-import { itemPlace, getItem } from "./data.js?v=t79";
-import { getPaaths, applyPaathList, getHead, setHead, activeCtx, paathById, getFavs, applyFavs, favById, validCtxId } from "./store.js?v=t79";
-import * as E from "./engine.js?v=t79";
-import { showFloat } from "./ui.js?v=t79";
-import { histRecords, applyHistRecords } from "./history.js?v=t79";
+import { FIREBASE, BUILD } from "./config.js?v=t80";
+import { ls, bus, rlog, paNum, esc, cleanText } from "./util.js?v=t80";
+import { player } from "./audio.js?v=t80";
+import { itemPlace, getItem } from "./data.js?v=t80";
+import { getPaaths, applyPaathList, getHead, setHead, activeCtx, paathById, getFavs, applyFavs, favById, validCtxId } from "./store.js?v=t80";
+import * as E from "./engine.js?v=t80";
+import { showFloat } from "./ui.js?v=t80";
+import { histRecords, applyHistRecords } from "./history.js?v=t80";
 
 const META_KEY = "sync-v2";
 const meta = Object.assign({ cid: null, ownerUid: null, sent: {}, seen: {} }, ls.get(META_KEY, {}) || {});
@@ -130,13 +130,26 @@ function noteAct() {
   act = { ctx, glf: canonHead(h), ts: Date.now(), dev: DEV };
   ls.set(ACT_KEY, act);
 }
-const DEV = (() => {
-  const ua = navigator.userAgent || "";
-  if (/iPhone/.test(ua)) return "iPhone";
-  if (/iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return "iPad";
-  if (/Android/i.test(ua)) return /Mobile/i.test(ua) ? "Android phone" : "Android tablet";
-  return /Macintosh/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows PC" : /CrOS/.test(ua) ? "Chromebook" : /Mobi/i.test(ua) ? "phone" : "computer";
-})();
+/* "Pixel 6, Chrome": the model where the browser tells it (Android), else the
+   kind of device, then the browser. Pure, for the self-check */
+export function deviceName(ua, { model = "", brave = false, touch = 0 } = {}) {
+  const android = /Android/i.test(ua);
+  if (android && !model) { const m = /Android[^;)]*;\s*(?:[a-z]{2}[-_][a-z]{2};\s*)?([^;)]+?)(?:\s+Build\/[^;)]*)?[;)]/i.exec(ua); if (m && !/^(K|Mobile|Tablet|wv|rv:.*)$/i.test(m[1])) model = m[1]; }
+  model = String(model).trim().slice(0, 28);
+  if (/^SM-/i.test(model)) model = "Samsung " + model;
+  const kind = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) || (/Macintosh/.test(ua) && touch > 1) ? "iPad"
+    : android ? model || (/Mobile/i.test(ua) ? "Android phone" : "Android tablet")
+    : /Macintosh/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows PC" : /CrOS/.test(ua) ? "Chromebook" : /Linux/.test(ua) ? "Linux computer" : "Device";
+  const br = brave ? "Brave" : /Edg(e|A|iOS)?\//.test(ua) ? "Edge" : /SamsungBrowser\//.test(ua) ? "Samsung Internet" : /OPR\/|OPT\/|Opera/.test(ua) ? "Opera"
+    : /Firefox\/|FxiOS\//.test(ua) ? "Firefox" : /Chrome\/|CriOS\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "";
+  return br ? kind + ", " + br : kind;
+}
+const devOpts = { brave: !!navigator.brave, touch: navigator.maxTouchPoints || 0 };
+let DEV = deviceName(navigator.userAgent || "", devOpts);
+try {                                                // the model comes a moment later, and only from some browsers
+  const d = navigator.userAgentData;
+  if (d && d.getHighEntropyValues) d.getHighEntropyValues(["model"]).then(v => { if (v && v.model) DEV = deviceName(navigator.userAgent || "", { ...devOpts, model: v.model }); }).catch(() => {});
+} catch {}
 function actState() { return { ts: act ? act.ts : 0, sent: !act || meta.sent.rec_last === JSON.stringify(act) }; }
 function startOpening() { opening = { at: Date.now(), ...actState() }; }
 /* is the other device's activity the later one? What this device did is
@@ -167,7 +180,8 @@ function applyLast(data) {
   if (r.ctx === activeCtx() && here && here.key === to.key && Math.abs(here.idx - to.idx) <= 3) return false;
   offered.add(at);
   const name = lastName(r.ctx, to.key);
-  const dev = (r.dev === DEV ? "Your other " : "Your ") + (typeof r.dev === "string" && r.dev ? r.dev.slice(0, 24) : "device");
+  const d = typeof r.dev === "string" && r.dev ? r.dev.slice(0, 50) : "device";
+  const dev = r.dev === DEV ? "Another " + d : d.includes(", ") ? "On " + d : "On your " + d;   // t78 and t79 sent only the kind
   const n = showFloat([["pl-top", "You were here"], ["pl-sec", name], ["pl-line", r.glf.pv || ""], ["pl-meta", dev + " · " + agoText(Date.now() - at)]],
     [["Go there", () => resumeAt(r.ctx, to, name)]], 20000, "place");
   // the record carries only the pankti's first words: the whole of it from its page

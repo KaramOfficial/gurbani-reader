@@ -3,24 +3,24 @@
    plays sound after a gesture) and measure what really comes out of the
    speaker path on this device. */
 
-import { getItem, angKey, baniKey, textKey, buildFav, nextKey, prevKey, parseKey, wordAt, nextLitWord, sungMark } from "./data.js?v=t79";
-import { WORKS } from "./texts.js?v=t79";
-import { FollowCore, FM } from "./followcore.js?v=t79";
-import { favRange, app, handReading, userGesture, saveViewNow, evaluate, readingY, revealReading, paintReading } from "./engine.js?v=t79";
-import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t79";
-import { getPaaths, getHead, setHead, headKey, activeCtx, settings, flushPlace, favById, REVIEW, renameFolder, removeFolder, cleanFolder, entryWords, folderOrder, reviewGroup } from "./store.js?v=t79";
-import { switchLayers } from "./nav.js?v=t79";
-import { stream, lineAtY, scrollToY, lineEl } from "./stream.js?v=t79";
-import { zone } from "./camera.js?v=t79";
-import { bus, nextTap, TAP_GAP, islandShown } from "./util.js?v=t79";
-import { FONT_SIZES, BUILD, BANIS, MEANING_BASE, baniById } from "./config.js?v=t79";
-import { SOURCES, sourceOf } from "./sources.js?v=t79";
-import { offerPlace, decide, otherIsLater, agoText } from "./sync.js?v=t79";
-import { app as engApp, noteJumpFrom, keepWayBack, walking, canUndo } from "./engine.js?v=t79";
-import { activeCtx as actCtx } from "./store.js?v=t79";
-import { mergeHist, HSYNC, openSession as openS2 } from "./history.js?v=t79";
-import { HIST, openSession, credit, step, keepable, summary as histSummary, groupOf, angSpans, isFar, peekStart, peekStep, fromSplit, falseStart, restartAt } from "./history.js?v=t79";
-import { screenKeptOn, screenLockError, showFloat, hideFloat, floatTexts, STACK_MAX, stackDrop } from "./ui.js?v=t79";
+import { getItem, angKey, baniKey, textKey, buildFav, nextKey, prevKey, parseKey, wordAt, nextLitWord, sungMark } from "./data.js?v=t80";
+import { WORKS } from "./texts.js?v=t80";
+import { FollowCore, FM } from "./followcore.js?v=t80";
+import { favRange, app, handReading, userGesture, saveViewNow, evaluate, readingY, revealReading, paintReading } from "./engine.js?v=t80";
+import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t80";
+import { getPaaths, getHead, setHead, headKey, activeCtx, settings, flushPlace, favById, REVIEW, renameFolder, removeFolder, cleanFolder, entryWords, folderOrder, reviewGroup } from "./store.js?v=t80";
+import { switchLayers } from "./nav.js?v=t80";
+import { stream, lineAtY, scrollToY, lineEl } from "./stream.js?v=t80";
+import { zone } from "./camera.js?v=t80";
+import { bus, nextTap, TAP_GAP, islandShown } from "./util.js?v=t80";
+import { FONT_SIZES, BUILD, BANIS, MEANING_BASE, baniById } from "./config.js?v=t80";
+import { SOURCES, sourceOf } from "./sources.js?v=t80";
+import { offerPlace, decide, otherIsLater, agoText, deviceName } from "./sync.js?v=t80";
+import { app as engApp, noteJumpFrom, keepWayBack, walking, canUndo } from "./engine.js?v=t80";
+import { activeCtx as actCtx } from "./store.js?v=t80";
+import { mergeHist, HSYNC, openSession as openS2 } from "./history.js?v=t80";
+import { HIST, openSession, credit, step, keepable, summary as histSummary, groupOf, angSpans, isFar, peekStart, peekStep, fromSplit, falseStart, restartAt } from "./history.js?v=t80";
+import { screenKeptOn, screenLockError, showFloat, hideFloat, floatTexts, STACK_MAX, stackDrop } from "./ui.js?v=t80";
 
 export async function runSelfTest() {
   const out = [];
@@ -217,7 +217,16 @@ export async function runSelfTest() {
     assert(!otherIsLater({ sent: false, ts: 900 }, { ts: 500 }), "read offline here since: nothing to offer");
     const M = 60000, t = [M, 5 * M, 60 * M, 180 * M, 1440 * M, 4320 * M].map(agoText).join();
     assert(t === "just now,5 min ago,1 hour ago,3 hours ago,1 day ago,3 days ago", t);
-    return "3 cases, 6 ages";
+    const ch = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36";
+    const names = [[ch, { model: "Pixel 6" }, "Pixel 6, Chrome"], [ch, {}, "Android phone, Chrome"], [ch, { brave: true }, "Android phone, Brave"],
+      [ch.replace("10; K", "14; Pixel 6"), {}, "Pixel 6, Chrome"], [ch, { model: "SM-S918B" }, "Samsung SM-S918B, Chrome"],
+      ["Mozilla/5.0 (Android 14; Mobile; rv:131.0) Gecko/131.0 Firefox/131.0", {}, "Android phone, Firefox"],
+      ["Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1", {}, "iPhone, Safari"],
+      ["Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15", { touch: 5 }, "iPad, Safari"],
+      ["Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36", { brave: true }, "Mac, Brave"],
+      ["Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36 Edg/130.0.0.0", {}, "Windows PC, Edge"]];
+    for (const [ua, o, want] of names) assert(deviceName(ua, o) === want, deviceName(ua, o) + ", not " + want);
+    return "3 cases, 6 ages, " + names.length + " device names; this one: " + deviceName(navigator.userAgent, { touch: navigator.maxTouchPoints });
   });
   await check("§8.4 a remembered screen never wins over a newer synced place", () => {
     const p = getPaaths().list.map(x => "paath:" + x.id).find(id => id !== actCtx());
@@ -473,7 +482,7 @@ export async function runSelfTest() {
     return "Ang 300 and Japji were peeks: one session, Ang 10 read 0–19, one jump noted; a 3-minute stay became its own session; a wrong first match was dropped and noted; a step back over an Ang's start is no jump";
   });
   await check("§7.14 Search by meaning: its index, tokenizer and pankti places", async () => {
-    const { makeTokenizer } = await import("./meaningmodel.js?v=t79");
+    const { makeTokenizer } = await import("./meaningmodel.js?v=t80");
     const get = (f, how) => fetch(MEANING_BASE + f, { cache: "no-cache" }).then(r => { assert(r.ok, f + " HTTP " + r.status); return r[how](); });
     const ix = await get("index.json", "json");
     assert(ix.vectors.rows >= ix.docs.n && ix.vectors.dim > 0 && ix.model.bytes > 1e6, "index sizes");
@@ -487,7 +496,7 @@ export async function runSelfTest() {
       const it = await getItem(k); assert(li >= 0 && li < it.lines.length, k + " has no line " + li);
     }
     let q = "";
-    const m = await import("./meaning.js?v=t79");
+    const m = await import("./meaning.js?v=t80");
     if (m.meaningAgreed()) {     // downloaded on this device: one real query (no new download)
       await m.loadMeaning();
       const res = await m.searchMeaning("air is the guru, water the father and the earth the great mother");
@@ -497,7 +506,7 @@ export async function runSelfTest() {
     return ix.docs.n + " panktis, " + Math.round((ix.model.bytes + ix.vectors.bytes) / 1e6) + " MB" + q;
   });
   await check("§12.7 a download is the clip cut from its mp3", async () => {
-    const { buildAudio } = await import("./download.js?v=t79");
+    const { buildAudio } = await import("./download.js?v=t80");
     const it = await getItem(angKey(225));
     const a = it.lines[3].start, b = it.lines[4].start;
     const s = it.segs[0], clip = { urls: s.urls, start: 0, dur: b - a, from: (s.from || 0) + a - s.start };

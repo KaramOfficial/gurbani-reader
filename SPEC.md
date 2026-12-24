@@ -820,8 +820,9 @@ is read before this device's is pushed. If another device wrote it and it is
 the later one, a card offers it for 20 s, wider than a plain notice (from
 t79): **You were here**, the section (the Bani, the Paath and its Ang, the
 folder), the active pankti in full (three rows at most; its first words
-until its page has loaded), the device and how long ago ("Your Android phone
-· 5 min ago"; "Your other …" when it is the same kind as this one), and
+until its page has loaded), the device and how long ago ("On Pixel 6, Chrome
+· 5 min ago"; "Another Pixel 6, Chrome" when it goes by the same name as this
+one), and
 **Go there**, which opens that reading at that
 pankti, followed by "Moved to …" with **Undo** back to the reading and screen
 left. Nothing moves unless Go there is tapped.
@@ -832,6 +833,11 @@ left. Nothing moves unless Go there is tapped.
   already within 3 panktis of it; for a Paath or folder this device does not
   have; twice for the same activity without the app being reloaded.
 - It takes the place of "Your latest place" (8.4) when both would show.
+- The device's name (from t80) is what its browser tells: the phone's model
+  on Android where given (Chromium browsers; a Samsung by its model code),
+  else the kind (iPhone, iPad, Android phone, Mac, Windows PC, …), then the
+  browser (Chrome, Brave, Safari, Edge, Firefox, Samsung Internet, Opera). It
+  goes only into the reader's own sync record.
 - Two devices open at once do not notify each other; the check is on opening.
 
 ## 9. Performance budget
