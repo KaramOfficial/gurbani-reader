@@ -3,18 +3,17 @@
    What was heard is never displayed. A hit opens the pankti as a free
    reading detour — no Sehaj Paath is ever disturbed. */
 
-import { SEARCH_BASE, BUILD, baniById } from "./config.js?v=t72";
-import { esc, paNum, cleanText, rlog, debounce, bus, ls } from "./util.js?v=t72";
-import { angKey, baniKey } from "./data.js?v=t72";
-import * as E from "./engine.js?v=t72";
-import { getSR, srAvailable, nativeFailed, warmLocalSR } from "./localsr.js?v=t72";
+import { SEARCH_BASE, BUILD, baniById } from "./config.js?v=t73";
+import { esc, paNum, cleanText, rlog, debounce, bus, ls } from "./util.js?v=t73";
+import { angKey, baniKey } from "./data.js?v=t73";
+import * as E from "./engine.js?v=t73";
 
 let matcher = null, panktis = [], shardRanges = [], shardLoaded = {}, shardPromises = {}, initPromise = null;
 let ui = null;   // { input, mic, status, results, modes, foot }
 /* §7.14 the panel's two kinds of search: "words" (Pankti Search, this file) or "meaning" (meaning.js) */
 let mode = ls.get("search-mode-v1", "words") === "meaning" ? "meaning" : "words";
 let meaningMod = null;
-const loadMeaningMod = () => meaningMod ? Promise.resolve(meaningMod) : import("./meaning.js?v=t72").then(m => (meaningMod = m));
+const loadMeaningMod = () => meaningMod ? Promise.resolve(meaningMod) : import("./meaning.js?v=t73").then(m => (meaningMod = m));
 let seq = 0;
 
 function setStatus(m) { if (ui) ui.status.textContent = m || ""; }
@@ -91,7 +90,7 @@ function render(groups, folded) {
     b.innerHTML = `<span class="sh-text">${esc(cleanText(p.t))}</span><span class="sh-meta">${esc(locLabel(r) + (others.length ? " · also in " + others.join(", ") : ""))}</span>`;
     b.onclick = () => {
       rlog("info", "search.open", { ang: r.ang, bani: r.bani, line: r.line });
-      import("./sheets.js?v=t72").then(m => m.closeSheet());
+      import("./sheets.js?v=t73").then(m => m.closeSheet());
       if (r.bani) E.openTarget(baniKey(r.bani), r.line);
       else E.openTarget(angKey(r.ang), r.line);
     };
@@ -166,7 +165,7 @@ async function runMeaning(text) {
   try { res = await m.searchMeaning(text); } catch (e) { rlog("error", "meaning.run", String(e && e.message)); if (my === seq && ui) setStatus("Search failed — try again."); return; }
   if (!res || my !== seq || !ui || mode !== "meaning") return;
   setStatus(res.length ? "Closest in meaning:" : "Nothing found — try saying it another way.");
-  m.renderMeaning(res, ui, () => import("./sheets.js?v=t72").then(s => s.closeSheet()));
+  m.renderMeaning(res, ui, () => import("./sheets.js?v=t73").then(s => s.closeSheet()));
 }
 function setMode(next) {
   if (!ui || next === mode) return;
@@ -216,7 +215,7 @@ export function warmSearch() { return ensureIndex(); }
    second or two of silence, so while it is on each end reopens it (as Follow
    me does, 13.9), until a recited line finds a match, the mic is tapped
    again, Search closes, or MIC_MAX passes with nothing heard. */
-const SR = srAvailable;
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const MIC_MAX = 60000, MIC_FAILS = 5, MIC_DONE = 0.6;   // 0.6: the matcher's medium band, a real match rather than a guess
 let recog = null, listening = false, micFails = 0, micHeardAt = 0, micT = 0;
 function micOff(msg) {
@@ -235,7 +234,7 @@ function micOpen() {
   clearTimeout(micT); micT = 0;
   if (!listening || !ui) return;
   if (Date.now() - micHeardAt > MIC_MAX) { micOff("Nothing heard — tap the mic and recite again, a little closer."); return; }
-  const r = recog = new (getSR())(); r.lang = "pa-IN"; r.interimResults = false; r.continuous = true; r.maxAlternatives = 1;
+  const r = recog = new SR(); r.lang = "pa-IN"; r.interimResults = false; r.continuous = true; r.maxAlternatives = 1;
   r.onresult = async ev => {
     if (recog !== r) return;
     micFails = 0; micHeardAt = Date.now();
@@ -247,7 +246,6 @@ function micOpen() {
   };
   r.onerror = ev => {
     if (recog !== r) return;
-    if (nativeFailed(ev.error)) { setStatus("Switching to on-device listening — the first time downloads a speech model…"); warmLocalSR(); return; }   // onend reopens on our engine
     if (MIC_FATAL[ev.error]) { micOff(MIC_FATAL[ev.error]); return; }
     if (ev.error !== "no-speech" && ev.error !== "aborted") micFails++;   // silence is not a failure
   };

@@ -8,20 +8,20 @@
    The follower itself (search to find the place, the Cracker window to
    follow it) is followcore.js, which knows nothing of the page. */
 
-import { $, bus, rlog } from "./util.js?v=t72";
-import { BUILD } from "./config.js?v=t72";
-import { player } from "./audio.js?v=t72";
-import { getItem, peekItem, nextKey } from "./data.js?v=t72";
-import { hasItem, lineEl, ensureItem } from "./stream.js?v=t72";
-import { follow as camFollow, trackerReset, stopGlide } from "./camera.js?v=t72";
-import * as E from "./engine.js?v=t72";
-import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t72";
-import { FollowCore, textKey } from "./followcore.js?v=t72";
-import { activeCtx } from "./store.js?v=t72";
-import { flog } from "./fmlog.js?v=t72";
-import { getSR, srAvailable, nativeFailed, warmLocalSR, isLocalSR, onLocalLoad, localState } from "./localsr.js?v=t72";
+import { $, bus, rlog } from "./util.js?v=t73";
+import { BUILD } from "./config.js?v=t73";
+import { player } from "./audio.js?v=t73";
+import { getItem, peekItem, nextKey } from "./data.js?v=t73";
+import { hasItem, lineEl, ensureItem } from "./stream.js?v=t73";
+import { follow as camFollow, trackerReset, stopGlide } from "./camera.js?v=t73";
+import * as E from "./engine.js?v=t73";
+import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t73";
+import { FollowCore, textKey } from "./followcore.js?v=t73";
+import { activeCtx } from "./store.js?v=t73";
+import { flog } from "./fmlog.js?v=t73";
 
-export const fmAvailable = srAvailable;   // the browser's own engine, or on-device Whisper (localsr.js)
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+export const fmAvailable = !!SR;
 const body = document.body;
 const HOLD_MS = 1200;                     // §13.6 the hand's hold, as in §6.3
 
@@ -65,12 +65,11 @@ async function twin(pick) {
 /* ---------- start / stop ---------- */
 export async function start() {
   if (on) return;
-  if (!srAvailable) { bus.emit("toast", "Follow me needs a browser that can listen, such as Chrome."); return; }
+  if (!SR) { bus.emit("toast", "Follow me needs a browser that can listen, such as Chrome."); return; }
   if (!player.paused) player.pause();          // §13.7 the app's own audio and the mic never run together
   searchMicStop();
   on = true; setPhase("search"); paintBtn();
   bus.emit("fm", { on: true, phase });
-  if (isLocalSR()) warmLocalSR();               // the on-device model: ui.js shows its download and ready notices
   try { await loadAligner(); } catch { failStart("Follow me couldn't load — check your connection and try again."); return; }
   if (!on) return;
   const A = window.CrackerAligner;
@@ -159,7 +158,7 @@ function openRecog() {
   clearTimeout(retryT); retryT = 0;
   if (!on) return;
   recogState = {}; lastFinal = {};
-  const SR = getSR(); const r = recog = new SR();
+  const r = recog = new SR();
   r.lang = "pa-IN"; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
   r.onstart = () => { if (recog === r) { flog("mic.on", { downMs: downSince ? Date.now() - downSince : 0, fails }); heardAt = Date.now(); micUp(); } };
   r.onresult = ev => {
@@ -172,7 +171,6 @@ function openRecog() {
   };
   r.onerror = ev => {
     if (recog !== r) return;
-    if (nativeFailed(ev.error)) { flog("mic.local", { why: ev.error }); warmLocalSR(); return; }   // onend reopens on our engine
     if (FATAL[ev.error]) { flog("mic.error", { err: ev.error, fatal: 1 }); bus.emit("toast", FATAL[ev.error]); stop("mic:" + ev.error); return; }
     if (ev.error !== "no-speech" && ev.error !== "aborted") fails++;   // silence is not a failure
     flog("mic.error", { err: ev.error, fails });
@@ -319,10 +317,8 @@ function paintBtn() {
   b.setAttribute("aria-label", on ? "Stop Follow me" : "Follow me — listen and follow along as you recite");
   b.title = on ? "Stop Follow me" : "Follow me — recite from your own gutka or screen, the page follows";
   // §13.9 a restart that is taking a while shows; a quick one (most of them) does not
-  const ls = localState();
-  const l = b.querySelector(".fm-label"); if (l) l.textContent = on && isLocalSR() && ls.state === "loading" && !ls.cached ? `Preparing ${ls.pct || 0}%` : on && isLocalSR() && ls.state === "loading" ? "Preparing" : on && isLocalSR() && ls.state === "idle" ? "Preparing" : on && playSince ? "Paused" : on && !live && navigator.onLine === false ? "Offline" : on && !live && fails >= 2 ? "Reconnecting" : phase === "follow" ? "Following" : "Listening";
+  const l = b.querySelector(".fm-label"); if (l) l.textContent = on && playSince ? "Paused" : on && !live && navigator.onLine === false ? "Offline" : on && !live && fails >= 2 ? "Reconnecting" : phase === "follow" ? "Following" : "Listening";
 }
-onLocalLoad(() => { if (on) paintBtn(); });   // the pill counts the model in
 const btn = $("followBtn");
 if (btn) btn.onclick = () => { on ? stop("close") : start(); };
 
