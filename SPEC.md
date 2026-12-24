@@ -491,7 +491,7 @@ timers only, nothing that measures layout, so it never costs a frame.
 7.2 **Tap model:** 1 tap = soft feedback + toggles the chrome, except a
 tap on a word while reading by hand (5.2) or with Follow me on (13.11): that
 plays the word alone at 1× and marks it in Review (12.9), and the chrome
-stays as it is (a tap beside the words, between lines or in the margin, still
+stays as it is (a tap on a verse marker with no time of its own, 2.1a, or a tap beside the words, between lines or in the margin, still
 toggles it) (from t75); 2 taps = play
 from that word and, with auto-scroll on, go immersive at once (bars,
 cluster and island away; not at the bars' timer or the next glide); with
@@ -1033,7 +1033,10 @@ auto-scroll off), judged when the taps begin, before their own play; the
 tap's own play / preview happens as
 always. A single tap on a word while reading by hand or with Follow me on
 marks that word too (from t75), once the double-tap window (400 ms) has
-passed with no second tap, so a double tap still marks once. The pankti goes in as one line (a pankti tapped inside a folder goes
+passed with no second tap, so a double tap still marks once. A verse marker
+with no time of its own (2.1a) is never a marked word (from t81): a single
+tap on it adds nothing, and a double or triple tap on it adds its pankti
+alone. The pankti goes in as one line (a pankti tapped inside a folder goes
 in as its source line; Review's own lines are not added again), at the end,
 once only: a pankti already there stays where it is. Marked on a word not
 yet marked, it keeps that word too ("Word marked in Review" with Undo);

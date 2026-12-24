@@ -15,18 +15,18 @@
       (spoken line still on screen) glides back, a real departure waits
       for Recenter (§6.3). */
 
-import { player } from "./audio.js?v=t80";
-import { getItem, peekItem, lineAt, wordAt, nextLitWord, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t80";
-import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t80";
-import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t80";
+import { player } from "./audio.js?v=t81";
+import { getItem, peekItem, lineAt, wordAt, nextLitWord, emptyMark, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t81";
+import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t81";
+import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t81";
 import {
   settings, activeCtx, setActiveCtx, getHead, setHead, headKey, ctxForItem, lastAngCtx,
   getView, setView, clearView, validCtxId, paathById, favById, addFav,
   folderLoops, REVIEW, reviewEntryOf, entryWords, markWord,
-} from "./store.js?v=t80";
-import { bus, rlog, cleanText, previewText } from "./util.js?v=t80";
-import { baniById, BANI_CHAIN } from "./config.js?v=t80";
-import { noteCtxSwitch, setCtxBack } from "./nav.js?v=t80";
+} from "./store.js?v=t81";
+import { bus, rlog, cleanText, previewText } from "./util.js?v=t81";
+import { baniById, BANI_CHAIN } from "./config.js?v=t81";
+import { noteCtxSwitch, setCtxBack } from "./nav.js?v=t81";
 
 export const app = {
   manualHold: false,
@@ -814,6 +814,7 @@ export async function addReview(key, idx, wi) {
   if (key === "f:" + REVIEW) return null;
   const it = await itemOf(key).catch(() => null); const l = it && it.lines[idx];
   if (!l) return null;
+  if (l.words && emptyMark(l.words[wi])) wi = undefined;           // §12.9 a verse marker nobody sings is never marked as a word
   const src = key.startsWith("f:") ? l.src : { key, idx };
   if (!src || !/^(a|b):/.test(src.key)) return null;
   const had = reviewEntryOf(src.key, src.idx);

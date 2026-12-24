@@ -9,8 +9,8 @@
    copies it as plain text, or clears it. Each entry also goes to the
    browser console (§10). */
 
-import { ls, rlog } from "./util.js?v=t80";
-import { BUILD } from "./config.js?v=t80";
+import { ls, rlog } from "./util.js?v=t81";
+import { BUILD } from "./config.js?v=t81";
 
 const KEY = "fm-log-v1";
 export const FMLOG_MAX = 4000;
