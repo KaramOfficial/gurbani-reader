@@ -809,7 +809,7 @@ A removal reaches the other devices; an Undo of it (newer) brings the session
 back everywhere. Each device offers its newest 200 sessions; a session no
 device keeps any more, and a removal older than 120 days, leaves the doc.
 The session under way goes up as it stands with every push the reading
-already makes (8.4), and at once when the app is hidden; it adds no pushes of
+already makes (8.5), and at once when the app is hidden; it adds no pushes of
 its own. It goes up once it is worth
 keeping (14.2): a session ends only after 10 quiet minutes with the app open,
 so a phone locked after a Bani used to keep it to itself until opened again.
