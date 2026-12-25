@@ -19,14 +19,14 @@
         pause and hide push at once; one write in flight.
    §8.6 the SDK loads only for a device that signed in before, or on tap. */
 
-import { FIREBASE, BUILD } from "./config.js?v=t86";
-import { ls, bus, rlog, paNum, esc, cleanText } from "./util.js?v=t86";
-import { player } from "./audio.js?v=t86";
-import { itemPlace, getItem } from "./data.js?v=t86";
-import { getPaaths, applyPaathList, getHead, setHead, activeCtx, paathById, getFavs, applyFavs, favById, validCtxId } from "./store.js?v=t86";
-import * as E from "./engine.js?v=t86";
-import { showFloat } from "./ui.js?v=t86";
-import { histRecords, applyHistRecords } from "./history.js?v=t86";
+import { FIREBASE, BUILD } from "./config.js?v=t87";
+import { ls, bus, rlog, paNum, esc, cleanText } from "./util.js?v=t87";
+import { player } from "./audio.js?v=t87";
+import { itemPlace, getItem } from "./data.js?v=t87";
+import { getPaaths, applyPaathList, getHead, setHead, activeCtx, paathById, getFavs, applyFavs, favById, validCtxId } from "./store.js?v=t87";
+import * as E from "./engine.js?v=t87";
+import { showFloat } from "./ui.js?v=t87";
+import { histRecords, applyHistRecords } from "./history.js?v=t87";
 
 const META_KEY = "sync-v2";
 const meta = Object.assign({ cid: null, ownerUid: null, sent: {}, seen: {} }, ls.get(META_KEY, {}) || {});
@@ -37,6 +37,7 @@ const CID = meta.cid;
 const saveMeta = () => ls.set(META_KEY, meta);
 saveMeta();
 
+let authKnown = false;                               // Google has said whether this device is signed in
 let auth = null, db = null, user = null, unsub = null, sdk = null;
 let hydrated = false, lastDoc = {};
 let inFlight = false, wanted = false, lastPush = 0, pushT = 0;
@@ -47,13 +48,12 @@ const errCode = e => (e && (e.code || e.name)) || "error";
 
 /* ---------- the SDK, on demand (§8.6) ---------- */
 function loadScript(src) {
-  return new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = () => rej(new Error("load " + src)); document.head.appendChild(s); });
+  return new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.async = false; s.onload = res; s.onerror = () => rej(new Error("load " + src)); document.head.appendChild(s); });
 }
 function loadSdk() {
   if (sdk) return sdk;
   const base = "firebasejs/10.12.5/firebase-";
-  sdk = loadScript(base + "app-compat.js")
-    .then(() => Promise.all([loadScript(base + "auth-compat.js"), loadScript(base + "firestore-compat.js")]))
+  sdk = Promise.all(["app", "auth", "firestore"].map(n => loadScript(base + n + "-compat.js")))   // fetched together, run in this order
     .then(() => {
       firebase.initializeApp(FIREBASE);
       auth = firebase.auth(); db = firebase.firestore();
@@ -329,7 +329,7 @@ document.addEventListener("visibilitychange", () => {
   else if (user && db) pull();
 });
 window.addEventListener("pagehide", () => { E.saveViewNow(); push(); });
-window.addEventListener("online", () => { if (user && db) pull(); });
+window.addEventListener("online", () => { if (user && db) pull(); else if (meta.signedIn && !sdk) { setNote("Connecting…"); loadSdk(); } });
 
 /* reactivation: read the server before writing again */
 function pull() {
@@ -343,8 +343,9 @@ function pull() {
 /* ---------- identity ---------- */
 function onAuth(u) {
   if (unsub) { unsub(); unsub = null; }
-  user = u || null;
+  user = u || null; authKnown = true;
   meta.signedIn = !!user;
+  if (user) meta.email = user.email || ""; else delete meta.email;
   if (user && meta.ownerUid !== user.uid) { meta.ownerUid = user.uid; meta.sent = {}; meta.seen = {}; meta.base = {}; }   // a new account: compare everything afresh
   saveMeta();
   if (user) attach(); else { hydrated = false; setNote(""); }
@@ -385,6 +386,8 @@ bus.on("account:render", box => {
   if (user) {
     box.innerHTML = `<div class="menu-row"><div style="min-width:0"><span class="menu-label">Sync</span><p class="menu-note">${esc(user.email || "Signed in")}</p><p class="menu-note" id="syncNote">${esc(note.text)}</p></div><span class="menu-spacer"></span><button class="ang-go" id="signOut" style="flex:none">Sign out</button></div>`;
     box.querySelector("#signOut").onclick = () => auth.signOut().catch(() => {});
+  } else if (meta.signedIn && !authKnown) {                     // §8.6 signed in before: never shown as signed out while Google answers
+    box.innerHTML = `<div class="menu-row"><div style="min-width:0"><span class="menu-label">Sync</span><p class="menu-note">${esc(meta.email || "Signed in")}</p><p class="menu-note" id="syncNote">${esc(note.text || "Connecting…")}</p></div></div>`;
   } else {
     box.innerHTML = `<div class="menu-row"><div><span class="menu-label">Sync</span><p class="menu-note" id="syncNote">${esc(note.text || "Optional — keep your place, Sehaj Paaths & favourites in step across your devices.")}</p></div><span class="menu-spacer"></span><button id="syncBtn" style="flex:none">Sign in with Google</button></div>`;
     box.querySelector("#syncBtn").onclick = signIn;
@@ -410,5 +413,5 @@ export function initSync() {
   bus.on("ctx", () => { noteAct(); schedule(1500); });
   bus.on("head", (id, h, opts) => { if (id === activeCtx() && !(opts && (opts.remote || opts.rebuilt))) noteAct(); });
   setTimeout(checkBuild, 5000);
-  if (meta.signedIn) (window.requestIdleCallback || (f => setTimeout(f, 800)))(() => loadSdk(), { timeout: 3000 });
+  if (meta.signedIn) (window.requestIdleCallback || (f => setTimeout(f, 800)))(() => loadSdk(), { timeout: 1000 });
 }

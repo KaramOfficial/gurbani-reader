@@ -757,9 +757,9 @@ and runs one query where the model is already on the device.
 8.1 One Firestore doc per user, `progress/{uid}`, shared with the Nitnem
 Tracker (merge writes only). Synced: the Paath list and each Paath's head,
 free reading's head, the favourites folders and each folder's head, and
-(from t48.5) the History's finished sessions (8.7), and (from t78) the
+(from t48.5) the History's sessions (8.7), and (from t78) the
 reading last used on any device (8.8). Not synced: each Bani's own place,
-settings, view memory, undo history, the History session under way.
+settings, view memory, undo history.
 
 8.2 Fields (compatible with earlier Reader builds): `rec_paaths`
 `{"list":[{id,name}]}`, `rec_ctx_<id>` `{"glf":head}`, `rec_free`
@@ -793,9 +793,12 @@ wide screen with the bars down did not show.)
 most once a minute; always on pause and when the app is hidden. One write in flight; failures retry.
 
 8.6 The Firebase SDK loads only for a device that has signed in before, or
-when Sign in is tapped.
+when Sign in is tapped. A device that was signed in shows its account and
+"Connecting…" until Google answers (from t87), never "Sign in" for a moment
+first; if the SDK could not load, it tries again when the device is online.
 
-8.7 **History** (from t48.5). Each finished History session is one field,
+8.7 **History** (from t48.5). Each History session, **the one under way
+included** (from t87), is one field,
 `hist_<sessionId>`, holding the session as JSON with `w` (when it was last
 written: sealed or restored), or `{"del":t}` once removed (Remove, Clear
 history). Session ids carry 3 letters of the device, so two devices never
@@ -805,7 +808,14 @@ the readings of several devices come together without duplicates or losses.
 A removal reaches the other devices; an Undo of it (newer) brings the session
 back everywhere. Each device offers its newest 200 sessions; a session no
 device keeps any more, and a removal older than 120 days, leaves the doc.
-These fields carry no `_at`/`_by`. A change is pushed ~3 s after a session is
+The session under way goes up as it stands with every push the reading
+already makes (8.4), and at once when the app is hidden; it adds no pushes of
+its own. It goes up once it is worth
+keeping (14.2): a session ends only after 10 quiet minutes with the app open,
+so a phone locked after a Bani used to keep it to itself until opened again.
+Its later copies, and the finished session, are newer (`w`) and replace it.
+The device reading it ignores its own copy coming back; if it ends up not
+kept, it leaves a removal. These fields carry no `_at`/`_by`. A change is pushed ~3 s after a session is
 sealed, removed or restored, and with every other push. Signed out, History
 works on the device as before, and what was read offline goes up at the next
 sign-in or reconnect.
@@ -1333,7 +1343,7 @@ touch. One sample never credits more than 75 s, so a sleeping device or a
 throttled tab adds nothing.
 
 14.5 **On the device, and the account.** History lives in this browser's
-storage (`history-v1`), and while signed in its finished sessions sync to the
+storage (`history-v1`), and while signed in its sessions sync to the
 account (8.7), so the History screen shows the readings of every device. A `?selftest` run records nothing.
 The session under way is written every 10 s while reading and at once when
 the app is hidden or closed, so a session survives the app being killed;

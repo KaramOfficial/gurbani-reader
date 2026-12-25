@@ -12,16 +12,16 @@
    made-up readings. The page side samples the reading line every 2 s.
 
    Kept on this device, and when signed in synced to the account (14.5,
-   8.7): each finished session once, merged by its id, so readings from
+   8.7): each session once, the one under way as it stands, merged by its id, so readings from
    several devices come together without duplicates or losses. */
 
-import { bus, ls, rlog, previewText } from "./util.js?v=t86";
-import { player } from "./audio.js?v=t86";
-import { peekItem, lineAt, nextKey } from "./data.js?v=t86";
-import { lineAtY, stream } from "./stream.js?v=t86";
-import { zone } from "./camera.js?v=t86";
-import { activeCtx, ctxForItem, paathById, favById, isReview } from "./store.js?v=t86";
-import { flog } from "./fmlog.js?v=t86";
+import { bus, ls, rlog, previewText } from "./util.js?v=t87";
+import { player } from "./audio.js?v=t87";
+import { peekItem, lineAt, nextKey } from "./data.js?v=t87";
+import { lineAtY, stream } from "./stream.js?v=t87";
+import { zone } from "./camera.js?v=t87";
+import { activeCtx, ctxForItem, paathById, favById, isReview } from "./store.js?v=t87";
+import { flog } from "./fmlog.js?v=t87";
 
 /* ---------- the rules (§14.2, §14.3, §14.4) ---------- */
 export const HIST = {
@@ -218,7 +218,7 @@ export function keepable(s) {
   return s.act >= HIST.MIN_MS || lines >= HIST.MIN_LINES && s.act > 0;
 }
 /* what is stored: the working fields dropped */
-function sealed(s) { const { bud, pos, exc, ...rest } = s; return rest; }
+function sealed(s) { const { bud, pos, exc, pub, ...rest } = s; return rest; }
 
 /* ---------- summaries for the screen ---------- */
 export const angOf = key => key && key.startsWith("a:") ? parseInt(key.slice(2), 10) : null;
@@ -275,9 +275,24 @@ export function histRecords() {
   const out = {};
   rec.list.slice(0, HSYNC.KEEP).forEach(s => { out[s.id] = s; });
   for (const id in rec.del) out[id] = { del: rec.del[id] };
+  const live = liveRecord();
+  if (live) { out[live.id] = live; if (!cur.pub) { cur.pub = 1; persist(); } }
   return out;
 }
+/* §8.7 the session under way goes up too, as it stands: the app may be closed
+   on this device long before the session ends here. The next copy, or the
+   finished one, is written later (w) and takes its place everywhere */
+function liveRecord() {
+  if (!cur) return null;
+  const s = { ...sealed(cur), act: cur.act + pend, how: { ...cur.how, hand: (cur.how.hand || 0) + pend }, end: pend > 0 ? Math.max(cur.end, lastTick) : cur.end, w: cur.w || cur.end };
+  return keepable(s) ? s : null;
+}
 export function applyHistRecords(remote) {
+  const mine = cur && remote[cur.id];
+  if (mine) {                                        // our own session under way, come back: this device has the real one
+    remote = { ...remote }; delete remote[cur.id];
+    if (mine.del > Math.max(cur.w || 0, cur.end)) { rec.del[cur.id] = mine.del; cur = null; pend = 0; persist(); bus.emit("history"); }   // removed on another device since
+  }
   const m = mergeHist({ list: rec.list, del: rec.del }, remote);
   if (!m.changed) return false;
   rec.list = m.list; rec.del = m.del;
@@ -310,6 +325,7 @@ export function closeCurrent() {
 function seal(s) {
   const kept = keepable(s);
   if (kept) { delete rec.del[s.id]; rec.list.unshift({ ...sealed(s), w: Date.now() }); if (rec.list.length > HIST.KEEP) rec.list.length = HIST.KEEP; }
+  else if (s.pub) rec.del[s.id] = Date.now();        // it went up while under way, and is not history after all
   // §13.10 History's decisions go in the Follow me log too, so a reading that went missing can be traced
   flog("history.close", { kind: s.g, kept: kept ? 1 : 0, readS: Math.round(s.act / 1000), followS: Math.round((s.how.follow || 0) / 1000), lines: Object.values(s.items).reduce((a, it) => a + rangeCount(it.r), 0), jumps: s.jl ? s.jl.length : 0 });
 }
@@ -321,7 +337,7 @@ export function sessions() {
   return out;
 }
 export function removeSession(id) {
-  if (cur && cur.id === id) { const s = cur; cur = null; persist(); bus.emit("history"); return { s: sealed(s), i: 0 }; }
+  if (cur && cur.id === id) { const s = cur; cur = null; if (s.pub) rec.del[id] = Date.now(); persist(); bus.emit("history"); return { s: sealed(s), i: 0 }; }
   const i = rec.list.findIndex(s => s.id === id); if (i < 0) return null;
   const [s] = rec.list.splice(i, 1); rec.del[id] = Date.now(); persist(); bus.emit("history"); return { s, i };
 }
@@ -334,7 +350,7 @@ export function restoreSession(u) {
 }
 export function clearHistory() {
   const u = { list: rec.list, cur };
-  const t = Date.now(); rec.list.forEach(s => { rec.del[s.id] = t; });
+  const t = Date.now(); rec.list.forEach(s => { rec.del[s.id] = t; }); if (cur && cur.pub) rec.del[cur.id] = t;
   rec.list = []; cur = null; persist(); bus.emit("history"); return u;
 }
 export function restoreHistory(u) {
@@ -342,7 +358,7 @@ export function restoreHistory(u) {
   const have = new Set(rec.list.map(s => s.id));
   const t = Date.now();
   rec.list = rec.list.concat(u.list.filter(s => !have.has(s.id)).map(s => { delete rec.del[s.id]; return { ...s, w: t }; })).sort((a, b) => b.start - a.start);
-  if (!cur && u.cur) cur = u.cur;
+  if (!cur && u.cur) { cur = u.cur; cur.w = t; delete rec.del[cur.id]; }
   persist(); bus.emit("history");
 }
 
@@ -366,7 +382,7 @@ function commitHand(final) {
   const idle = Date.now() - lastInput > HIST.IDLE_MS;
   const ms = idle || final && Date.now() - lastInput > HIST.GRACE_MS * 4 ? Math.min(pend, HIST.GRACE_MS) : pend;
   cur.act += ms; cur.how.hand += ms;
-  cur.end = Math.max(cur.end, ms < pend ? lastInput + ms : Date.now());
+  cur.end = Math.max(cur.end, ms < pend ? lastInput + ms : Date.now()); cur.w = Date.now();
   pend = 0;
 }
 function modeNow() {
@@ -441,6 +457,7 @@ function tick() {
   saveSoon();
 }
 function touchCredit(s, dt, mode, now) {
+  s.w = now;
   if (mode === "hand") { pend += dt; s.bud = Math.min(HIST.BUDGET_MAX, s.bud + dt / 1000 / HIST.PACE.hand); }
   else credit(s, dt, mode, now);
 }
