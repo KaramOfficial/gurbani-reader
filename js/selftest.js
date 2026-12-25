@@ -3,25 +3,25 @@
    plays sound after a gesture) and measure what really comes out of the
    speaker path on this device. */
 
-import { getItem, angKey, baniKey, textKey, buildFav, nextKey, prevKey, parseKey, wordAt, nextLitWord, sungMark } from "./data.js?v=t84";
-import { wordStop } from "./followme.js?v=t84";
-import { WORKS } from "./texts.js?v=t84";
-import { FollowCore, FM } from "./followcore.js?v=t84";
-import { favRange, app, handReading, userGesture, saveViewNow, evaluate, readingY, revealReading, paintReading } from "./engine.js?v=t84";
-import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t84";
-import { getPaaths, getHead, setHead, headKey, activeCtx, settings, flushPlace, favById, REVIEW, renameFolder, removeFolder, cleanFolder, entryWords, folderOrder, reviewGroup } from "./store.js?v=t84";
-import { switchLayers } from "./nav.js?v=t84";
-import { stream, lineAtY, scrollToY, lineEl } from "./stream.js?v=t84";
-import { zone } from "./camera.js?v=t84";
-import { bus, nextTap, TAP_GAP, islandShown } from "./util.js?v=t84";
-import { FONT_SIZES, BUILD, BANIS, MEANING_BASE, baniById } from "./config.js?v=t84";
-import { SOURCES, sourceOf } from "./sources.js?v=t84";
-import { offerPlace, decide, otherIsLater, agoText, deviceName } from "./sync.js?v=t84";
-import { app as engApp, noteJumpFrom, keepWayBack, walking, canUndo } from "./engine.js?v=t84";
-import { activeCtx as actCtx } from "./store.js?v=t84";
-import { mergeHist, HSYNC, openSession as openS2 } from "./history.js?v=t84";
-import { HIST, openSession, credit, step, keepable, summary as histSummary, groupOf, angSpans, isFar, peekStart, peekStep, fromSplit, falseStart, restartAt } from "./history.js?v=t84";
-import { screenKeptOn, screenLockError, showFloat, hideFloat, floatTexts, STACK_MAX, stackDrop } from "./ui.js?v=t84";
+import { getItem, angKey, baniKey, textKey, buildFav, nextKey, prevKey, parseKey, wordAt, nextLitWord, sungMark } from "./data.js?v=t85";
+import { wordStop } from "./followme.js?v=t85";
+import { WORKS } from "./texts.js?v=t85";
+import { FollowCore, FM } from "./followcore.js?v=t85";
+import { favRange, app, handReading, userGesture, saveViewNow, evaluate, readingY, revealReading, paintReading } from "./engine.js?v=t85";
+import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t85";
+import { getPaaths, getHead, setHead, headKey, activeCtx, settings, flushPlace, favById, REVIEW, renameFolder, removeFolder, cleanFolder, entryWords, folderOrder, reviewGroup } from "./store.js?v=t85";
+import { switchLayers } from "./nav.js?v=t85";
+import { stream, lineAtY, scrollToY, lineEl } from "./stream.js?v=t85";
+import { zone } from "./camera.js?v=t85";
+import { bus, nextTap, TAP_GAP, islandShown } from "./util.js?v=t85";
+import { FONT_SIZES, BUILD, BANIS, MEANING_BASE, baniById } from "./config.js?v=t85";
+import { SOURCES, sourceOf } from "./sources.js?v=t85";
+import { offerPlace, decide, otherIsLater, agoText, deviceName } from "./sync.js?v=t85";
+import { app as engApp, noteJumpFrom, keepWayBack, walking, canUndo } from "./engine.js?v=t85";
+import { activeCtx as actCtx } from "./store.js?v=t85";
+import { mergeHist, HSYNC, openSession as openS2 } from "./history.js?v=t85";
+import { HIST, openSession, credit, step, keepable, summary as histSummary, groupOf, angSpans, isFar, peekStart, peekStep, fromSplit, falseStart, restartAt } from "./history.js?v=t85";
+import { screenKeptOn, screenLockError, showFloat, hideFloat, floatTexts, STACK_MAX, stackDrop } from "./ui.js?v=t85";
 
 export async function runSelfTest() {
   const out = [];
@@ -490,7 +490,7 @@ export async function runSelfTest() {
     return "Ang 300 and Japji were peeks: one session, Ang 10 read 0–19, one jump noted; a 3-minute stay became its own session; a wrong first match was dropped and noted; a step back over an Ang's start is no jump";
   });
   await check("§7.14 Search by meaning: its index, tokenizer and pankti places", async () => {
-    const { makeTokenizer } = await import("./meaningmodel.js?v=t84");
+    const { makeTokenizer } = await import("./meaningmodel.js?v=t85");
     const get = (f, how) => fetch(MEANING_BASE + f, { cache: "no-cache" }).then(r => { assert(r.ok, f + " HTTP " + r.status); return r[how](); });
     const ix = await get("index.json", "json");
     assert(ix.vectors.rows >= ix.docs.n && ix.vectors.dim > 0 && ix.model.bytes > 1e6, "index sizes");
@@ -504,7 +504,7 @@ export async function runSelfTest() {
       const it = await getItem(k); assert(li >= 0 && li < it.lines.length, k + " has no line " + li);
     }
     let q = "";
-    const m = await import("./meaning.js?v=t84");
+    const m = await import("./meaning.js?v=t85");
     if (m.meaningAgreed()) {     // downloaded on this device: one real query (no new download)
       await m.loadMeaning();
       const res = await m.searchMeaning("air is the guru, water the father and the earth the great mother");
@@ -514,7 +514,7 @@ export async function runSelfTest() {
     return ix.docs.n + " panktis, " + Math.round((ix.model.bytes + ix.vectors.bytes) / 1e6) + " MB" + q;
   });
   await check("§12.7 a download is the clip cut from its mp3", async () => {
-    const { buildAudio } = await import("./download.js?v=t84");
+    const { buildAudio } = await import("./download.js?v=t85");
     const it = await getItem(angKey(225));
     const a = it.lines[3].start, b = it.lines[4].start;
     const s = it.segs[0], clip = { urls: s.urls, start: 0, dur: b - a, from: (s.from || 0) + a - s.start };
