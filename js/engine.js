@@ -15,18 +15,18 @@
       (spoken line still on screen) glides back, a real departure waits
       for Recenter (§6.3). */
 
-import { player } from "./audio.js?v=t90";
-import { getItem, peekItem, lineAt, wordAt, nextLitWord, emptyMark, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t90";
-import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t90";
-import { zone, placeLine, lineInZone, lineDirection, follow, anchorWord, trackerReset, stopGlide, isGliding } from "./camera.js?v=t90";
+import { player } from "./audio.js?v=t91";
+import { getItem, peekItem, lineAt, wordAt, nextLitWord, emptyMark, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t91";
+import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t91";
+import { zone, placeLine, lineInZone, lineDirection, follow, anchorWord, trackerReset, stopGlide, isGliding } from "./camera.js?v=t91";
 import {
   settings, activeCtx, setActiveCtx, getHead, setHead, headKey, ctxForItem, lastAngCtx,
   getView, setView, clearView, validCtxId, paathById, favById, addFav,
   folderLoops, REVIEW, reviewEntryOf, entryWords, markWord,
-} from "./store.js?v=t90";
-import { bus, rlog, cleanText, previewText } from "./util.js?v=t90";
-import { baniById, BANI_CHAIN } from "./config.js?v=t90";
-import { noteCtxSwitch, setCtxBack } from "./nav.js?v=t90";
+} from "./store.js?v=t91";
+import { bus, rlog, cleanText, previewText } from "./util.js?v=t91";
+import { baniById, BANI_CHAIN } from "./config.js?v=t91";
+import { noteCtxSwitch, setCtxBack } from "./nav.js?v=t91";
 
 export const app = {
   manualHold: false,

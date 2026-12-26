@@ -3,14 +3,14 @@
    long and how; tapped, it opens to where it started and stopped, with the
    way back there and Remove. */
 
-import { esc, paNum, cleanText } from "./util.js?v=t90";
-import { BANIS, ANG_MAX, baniById } from "./config.js?v=t90";
-import { peekItem, getItem, itemPlace } from "./data.js?v=t90";
-import { paathById, favById, isReview } from "./store.js?v=t90";
-import { workById } from "./texts.js?v=t90";
-import * as E from "./engine.js?v=t90";
-import { showFloat } from "./ui.js?v=t90";
-import { sessions, summary, angSpans, kindOf, removeSession, restoreSession, clearHistory, restoreHistory } from "./history.js?v=t90";
+import { esc, paNum, cleanText } from "./util.js?v=t91";
+import { BANIS, ANG_MAX, baniById } from "./config.js?v=t91";
+import { peekItem, getItem, itemPlace } from "./data.js?v=t91";
+import { paathById, favById, isReview } from "./store.js?v=t91";
+import { workById } from "./texts.js?v=t91";
+import * as E from "./engine.js?v=t91";
+import { showFloat } from "./ui.js?v=t91";
+import { sessions, summary, angSpans, kindOf, removeSession, restoreSession, clearHistory, restoreHistory } from "./history.js?v=t91";
 
 let openId = null;          // the card that is open, kept across re-renders
 
