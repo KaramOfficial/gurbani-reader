@@ -1,16 +1,16 @@
 /* Chrome: bars, taps, quick cluster, Ang unit, player controls, island,
    appearance, font size, media session, wake lock, resize settle. */
 
-import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t92";
-import { player } from "./audio.js?v=t92";
-import { workById } from "./texts.js?v=t92";
-import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey, textTitle } from "./data.js?v=t92";
-import { stream, scrolling, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact, textMode } from "./stream.js?v=t92";
-import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t92";
-import { settings, setSetting, GUR_FONTS, GUR_FONTS_ALL, GUR_FONTS_ADV, gurFonts, GUR_ASCII, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW, markWord } from "./store.js?v=t92";
-import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t92";
-import * as E from "./engine.js?v=t92";
-import { fmAvailable, fmOn, sayWord, stopWord } from "./followme.js?v=t92";
+import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t93";
+import { player } from "./audio.js?v=t93";
+import { workById } from "./texts.js?v=t93";
+import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey, textTitle } from "./data.js?v=t93";
+import { stream, scrolling, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact, textMode } from "./stream.js?v=t93";
+import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t93";
+import { settings, setSetting, GUR_FONTS, GUR_FONTS_ALL, GUR_FONTS_ADV, gurFonts, GUR_ASCII, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW, markWord } from "./store.js?v=t93";
+import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t93";
+import * as E from "./engine.js?v=t93";
+import { fmAvailable, fmOn, sayWord, stopWord } from "./followme.js?v=t93";
 
 const body = document.body;
 const UI_SEL = ".bar, #island, #cluster, #sheet, #popup, #angUnit, #float, #toast, #scrim, .stream-status, #selftest, .fav-tools, .fav-acts, .fav-fold, .fav-pv, .rv-sort";
@@ -305,7 +305,7 @@ document.addEventListener("click", e => {
   const now = performance.now();
   if (lineE) {
     const sec = lineE.closest("section.item"); const key = sec && sec.dataset.k; const idx = +lineE.dataset.i;
-    const wEl = e.target.closest(".w"); const wi = wEl ? +wEl.dataset.w : 0;
+    const wEl = e.target.closest(".w:not(.part)"); const wi = wEl ? +wEl.dataset.w : 0;
     const mk = !!e.target.closest(".p.mk");                         // §2.1a an empty verse marker: like empty space, nothing lights
     tap = nextTap(tap, { key, idx, wi, mk, x: e.clientX, y: e.clientY }, now);
     E.clearMark();
@@ -346,7 +346,7 @@ async function toReview(key, idx, wi) {
   const r = await E.addReview(key, idx, wi).catch(() => null);
   if (!r) return;
   const card = lineEl(key, idx); if (card) { card.classList.remove("marked"); void card.offsetWidth; card.classList.add("marked"); setTimeout(() => card.classList.remove("marked"), 1200); }
-  const peek = () => import("./sheets.js?v=t92").then(m => m.openFolderPeek(REVIEW, r.e.id));
+  const peek = () => import("./sheets.js?v=t93").then(m => m.openFolderPeek(REVIEW, r.e.id));
   /* §12.9 marking it again is the way back once Undo has gone: the notice
      offers Remove (itself undoable); its text opens the peek */
   if (r.word != null) {
@@ -367,7 +367,7 @@ function paintTap(key, idx, wi) {
   const w = lineEl(key, idx) && lineEl(key, idx).querySelector(`.w[data-w="${wi}"]`);
   if (!w) return;
   w.classList.add("tap");
-  const item = peekItem(key); const end = item && item.lines[idx].words[wi] ? item.lines[idx].words[wi].end : 0;
+  const item = peekItem(key); const end = item && item.lines[idx].words[wi] ? item.lines[idx].words[wi].num || item.lines[idx].words[wi].end : 0;
   let unsub = null, timer = 0;
   const clear = () => { w.classList.remove("tap"); if (unsub) { unsub(); unsub = null; } clearTimeout(timer); };
   unsub = bus.on("audio:time", t => { if (player.key !== key || t > end + 0.05) clear(); });
@@ -716,7 +716,7 @@ document.addEventListener("click", e => {
   const fid = cardFolder(b); if (!fid) return;
   const card = b.closest(".fav-card");
   const ui = { progress: t => showFloat(t, [], 0, "download"), done: t => showFloat(t, [], 3500, "download"), fail: t => { hideFloat("download"); toast(t, 4500); } };
-  import("./download.js?v=t92").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
+  import("./download.js?v=t93").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
 });
 /* the grip lifts its card; the others slide aside as it passes their middle;
    cards are measured once at the lift, so every move is transforms only */

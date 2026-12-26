@@ -15,18 +15,18 @@
       (spoken line still on screen) glides back, a real departure waits
       for Recenter (§6.3). */
 
-import { player } from "./audio.js?v=t92";
-import { getItem, peekItem, lineAt, wordAt, nextLitWord, emptyMark, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t92";
-import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t92";
-import { zone, placeLine, lineInZone, lineDirection, follow, anchorWord, trackerReset, stopGlide, isGliding } from "./camera.js?v=t92";
+import { player } from "./audio.js?v=t93";
+import { getItem, peekItem, lineAt, wordAt, nextLitWord, emptyMark, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t93";
+import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t93";
+import { zone, placeLine, lineInZone, lineDirection, follow, anchorWord, trackerReset, stopGlide, isGliding } from "./camera.js?v=t93";
 import {
   settings, activeCtx, setActiveCtx, getHead, setHead, headKey, ctxForItem, lastAngCtx,
   getView, setView, clearView, validCtxId, paathById, favById, addFav,
   folderLoops, REVIEW, reviewEntryOf, entryWords, markWord,
-} from "./store.js?v=t92";
-import { bus, rlog, cleanText, previewText } from "./util.js?v=t92";
-import { baniById, BANI_CHAIN } from "./config.js?v=t92";
-import { noteCtxSwitch, setCtxBack } from "./nav.js?v=t92";
+} from "./store.js?v=t93";
+import { bus, rlog, cleanText, previewText } from "./util.js?v=t93";
+import { baniById, BANI_CHAIN } from "./config.js?v=t93";
+import { noteCtxSwitch, setCtxBack } from "./nav.js?v=t93";
 
 export const app = {
   manualHold: false,
@@ -426,6 +426,8 @@ bus.on("audio:time", t => {
     from: wi >= 0 ? L.words[wi].start : L.start,
     to: nk >= 0 ? L.words[nk].start : (nextLine ? nextLine.start : Infinity),   // §2.1a an empty marker never ends the gate
   };
+  const foot = wi >= 0 && L.words[wi].num;           // §2.1c the highlight moves from the word to its foot number
+  if (foot) { if (t < foot) gate.to = Math.min(gate.to, foot); else gate.from = foot; }
   if (t < gate.from) gate.from = -Infinity;          // before the first word
   const ctx = ctxForItem(key, activeCtx());
   // §5.2 the head follows the audio of the active context; §4.6 a preview's lead-in moves neither the head nor the camera off the tapped word
@@ -501,7 +503,7 @@ export function paintHighlight(force) {
     const el = lineEl(key, li);
     if (item.kind === "fav" && el) cardE = el.closest(".fav-card");   // §12.8 the playing card, whatever the highlight style
     if (mode !== "off") lineE = el;
-    if (mode === "word" && !player.paused || mode === "word" && force) { const wi = wordAt(item.lines[li], t); wordE = wordEl(key, li, wi); }
+    if (mode === "word" && !player.paused || mode === "word" && force) { const wi = wordAt(item.lines[li], t); wordE = wordEl(key, li, wi); const nt = wi >= 0 && item.lines[li].words[wi].num; if (nt && wordE) wordE = wordE.children[t < nt ? 0 : 1] || wordE; }
   }
   if (hlCard !== cardE) { hlCard && hlCard.classList.remove("playing"); cardE && cardE.classList.add("playing"); hlCard = cardE; }
   if (hlLine !== lineE) { hlLine && hlLine.classList.remove("cur"); lineE && mode === "sentence" && lineE.classList.add("cur"); hlLine = mode === "sentence" ? lineE : null; }

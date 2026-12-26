@@ -1077,6 +1077,8 @@ svg{display:block}
 .line.flash{animation:lineflash 1.6s ease}
 @keyframes lineflash{0%,60%{background:var(--accent-soft)}100%{background:transparent}}
 .w{white-space:nowrap}
+/* §2.1c a word and its sung foot number: one word to the finger, two to the highlight */
+.w.part:not(.cur):hover,.w.part:not(.cur):active{background:none}
 .p{white-space:nowrap}
 .w.num,.p.num{white-space:normal}
 /* §2.1b a verse marker that holds sung but unwritten words (the ਵਾਹੁ ਵਾਹੁ

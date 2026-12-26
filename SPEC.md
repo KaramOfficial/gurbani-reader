@@ -166,7 +166,7 @@ verse marker time: ਵਾਹੁ ਵਾਹੁ on Angs 947–956 and SGGS's last l
 those of the V4 files in `reader/` (from `pipeline/build_reader_data.py`),
 unchanged; an item v6 fast has no file for keeps its V4 timings, listed in
 `reader-v6fast/index.json` (`"v4"`).
-Line shape: `[start, end, text, [[word, start, end(, sung)], …]]`, seconds into that
+Line shape: `[start, end, text, [[word, start, end(, sung(, foot))], …]]`, seconds into that
 item's audio. The Reader never loads the 100-Ang chunks.
 
 2.1a A verse marker (॥N॥) is one of a line's words but has time only when
@@ -180,6 +180,14 @@ heading gold (the Mool Mantar's, 1.5), so the refrain after every pauri of
 the Vaar on Angs 947–956 and SGGS's last line sung again on Ang 1430 show
 where unwritten words are sung. While it is being read or tapped it shows
 as any word. A marker with no time keeps the text colour.
+
+2.1c **A small number at a word's foot** (ਤਿਪਦੇ₁₅, from t93) is part of its
+word. Where the number is itself sung, the word's 5th element is the time it
+starts (the 4th, the sung form, is 0 when there is none), and the word's end
+is the number's end: `["ਤਿਪਦੇ₁₅", start, end, 0, foot]`. The word is lit until
+that time, then the number alone. They stay one word for everything else:
+never wrapped apart, tapped, played, marked in Review and followed together.
+Without the 5th element the word is drawn and lit whole.
 
 2.2 Ang audio: `gurbani-audio-<1|2|3>/ang<N>.mp3` (Angs 1–500, 501–1000,
 1001–1430), CORS-open mirrors. Fallback: the gursevak origin stream.

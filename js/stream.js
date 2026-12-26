@@ -15,11 +15,11 @@
      scrollTo during a fling fights the fling and the text jumps. Append
      only adds below and runs at once. */
 
-import { getItem, peekItem, nextKey, prevKey, parseKey, itemPlace, sungMark, emptyMark } from "./data.js?v=t92";
-import { esc, paNum, rlog, bus, cleanText } from "./util.js?v=t92";
-import { toAscii } from "./ascii.js?v=t92";
-import { settings, isReview, GUR_ASCII } from "./store.js?v=t92";
-import { sourceBadge } from "./sources.js?v=t92";
+import { getItem, peekItem, nextKey, prevKey, parseKey, itemPlace, sungMark, emptyMark, FOOT } from "./data.js?v=t93";
+import { esc, paNum, rlog, bus, cleanText } from "./util.js?v=t93";
+import { toAscii } from "./ascii.js?v=t93";
+import { settings, isReview, GUR_ASCII } from "./store.js?v=t93";
+import { sourceBadge } from "./sources.js?v=t93";
 
 const MAX_ITEMS = 7;             // §3.3
 const LOAD_AHEAD_SCREENS = 2;    // append/prepend when this close to an edge
@@ -90,6 +90,8 @@ function wordHTML(item, li, line) {
     }
     if (line.mw && line.mw.includes(wi)) cls += " mw"; // §12.9 the words marked when it went into Review
     if (sungMark(W[wi])) cls += " sung"; // §2.1b a verse marker holding sung words, in the theme's gold
+    const ft = W[wi].num && FOOT.exec(disp);           // §2.1c the word and its sung foot number: one word, lit in turn
+    if (ft) return `<span class="${cls}" data-w="${wi}"><span class="w part">${tokHTML(ft[1])}</span><span class="w part">${tokHTML(ft[2])}</span></span>`;
     return `<span class="${cls}${numTok(disp) ? " num" : ""}" data-w="${wi}">${tokHTML(disp)}</span>`;
   };
   if (W.length) {

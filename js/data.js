@@ -9,10 +9,10 @@
    text-only work, §2.5: no recording, so segs is empty; a line that is a
    Gursevak Bani is a link line, { link: "b:<id>" }). */
 
-import { ANG_MIN, ANG_MAX, angDataUrl, angAudioUrl, angAudioFallback, baniById, baniDataUrl, baniSegUrl, chainNext, chainPrev } from "./config.js?v=t92";
-import { paNum, rlog } from "./util.js?v=t92";
-import { favById, entryWords, folderOrder, reviewGroup, isReview, settings } from "./store.js?v=t92";
-import { parseTextId, workById, textDataUrl, unitName } from "./texts.js?v=t92";
+import { ANG_MIN, ANG_MAX, angDataUrl, angAudioUrl, angAudioFallback, baniById, baniDataUrl, baniSegUrl, chainNext, chainPrev } from "./config.js?v=t93";
+import { paNum, rlog } from "./util.js?v=t93";
+import { favById, entryWords, folderOrder, reviewGroup, isReview, settings } from "./store.js?v=t93";
+import { parseTextId, workById, textDataUrl, unitName } from "./texts.js?v=t93";
 
 const KEEP = 40;
 const cache = new Map();        // key -> Promise<Item>
@@ -78,10 +78,19 @@ export function isHeader(t) {
 }
 const isMool = t => t.indexOf("ੴ") === 0 && t.indexOf("ਕਰਤਾਪੁਰਖੁ") > 0 && t.indexOf("ਗੁਰਪ੍ਰਸਾਦਿ") > 0;
 
+/* a 4th element is the word's sung form where it differs (§13.12), or 0; a 5th
+   the time its small foot number starts, where that is sung (§2.1c) */
+export function timedWord(w) {
+  const o = { word: w[0], start: w[1], end: w[2] };
+  if (w[3]) o.sung = w[3];
+  if (w[4] > w[1] && w[4] < w[2] && FOOT.test(w[0])) o.num = w[4];
+  return o;
+}
+/* §2.1c a word written with a small number at its foot (ਤਿਪਦੇ₁₅): [, word, number] */
+export const FOOT = /^([^₀-₉]+)([₀-₉]+)$/;
 function line(r) {
   const [start, end, text, ws] = r;
-  // a 4th element is the word's sung form where it differs (§13.12)
-  return { text, start, end, words: ws.map(w => w[3] ? { word: w[0], start: w[1], end: w[2], sung: w[3] } : { word: w[0], start: w[1], end: w[2] }), mool: isMool(text), hdr: isHeader(text) };
+  return { text, start, end, words: ws.map(timedWord), mool: isMool(text), hdr: isHeader(text) };
 }
 function finish(item) {
   const ss = [];
@@ -179,7 +188,7 @@ export function buildFav(folder, items, sort) {
         const l = src.lines[i];
         lines.push({
           ...l, start: l.start + shift, end: Math.min(l.end, b) + shift,
-          words: l.words.map(w => ({ word: w.word, start: w.start + shift, end: w.end + shift })),
+          words: l.words.map(w => ({ word: w.word, start: w.start + shift, end: w.end + shift, ...(w.num ? { num: w.num + shift } : {}) })),
           groupStart: first, groupTitle: first ? itemPlace(p.key) : null,
           ...(first && newGroup ? { rvGroup: (grp = { ...g, n: 0 }) } : {}),
           src: { key: p.key, idx: i }, eid: e.id, mw: e.parts.length === 1 && p.from === p.to ? entryWords(e) : [],
