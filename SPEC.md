@@ -943,6 +943,17 @@ own player, B the way build t11 played (speed set before start, no
 re-apply), C through Web Audio. Which ones sound raised tells which path is
 at fault. Run it on any phone where something sounds or lands wrong.
 
+11.6 **ReadGurbani runs on this engine.** The redesign at
+https://karamofficial.github.io/readgurbani/ (its code, README and design
+file are in the `KaramOfficial.github.io` repo, folder `readgurbani/`) loads
+this app's own modules at the current build token, with its own `ui.js`,
+`sheets.js`, `nav.js` and `install.js` in place of ours. New timings, texts
+and engine fixes reach it by themselves. It keeps its own storage and never
+touches this app's. What it leans on: the exports of the other modules, and
+the names the engine asks of those four files. After renaming or removing an
+export, `node readgurbani/tools/check-engine.mjs <this checkout>` in that
+repo names what it would miss.
+
 ## 12. Favourites
 
 12.1 **A folder is one item, one track.** A favourites folder holds saved
