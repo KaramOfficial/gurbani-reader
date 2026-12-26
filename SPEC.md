@@ -453,7 +453,10 @@ height. Re-derived whenever width, height or line height changes.
 6.2 **Glides while following** (one at a time, time-normalised easing):
 G1 — the spoken pankti changes: glide its first row to the band top
 (skipped in paragraph flow when the new pankti starts on the previous one's
-row). G2 — within a pankti, when the spoken word's row reaches the band
+row). A double or triple tap (from t88) glides the tapped word's own row to
+the band top instead, whether audio was playing or not; the sound starts a
+frame or two before the word (4.1), often still in the pankti before, and
+until the word is reached neither the head nor the page moves. G2 — within a pankti, when the spoken word's row reaches the band
 bottom: shift by exactly that much, once per row. G0 — on a fresh load
 (open, a seek to another file, a land): place without a glide. Audio that
 runs on by itself — into its next segment, its next clip (a favourites

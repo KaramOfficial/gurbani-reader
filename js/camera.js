@@ -10,8 +10,8 @@
    G2 shifts by one row when the spoken word's row reaches the section bottom;
    G0 (reset) places without a glide on loads. One glide at a time. */
 
-import { vh, scrollToY, lineHeightPx, lineEl, wordEl, lineTop, stream } from "./stream.js?v=t87";
-import { bus } from "./util.js?v=t87";
+import { vh, scrollToY, lineHeightPx, lineEl, wordEl, lineTop, stream } from "./stream.js?v=t88";
+import { bus } from "./util.js?v=t88";
 
 let zoneCache = null;
 export function zone() {
@@ -87,6 +87,16 @@ export function lineDirection(key, idx) {
 /* ---------- the follow tracker ---------- */
 const T = { key: null, idx: -1, g2: null };
 export function trackerReset() { T.key = null; T.idx = -1; T.g2 = null; bus.emit("tracker:reset"); }
+
+/* §6.2 play from a tapped word: its own row glides to the section top, and
+   the tracker counts its pankti as placed. False when it is not on the page */
+export function anchorWord(key, idx, wi) {
+  const el = lineEl(key, idx); if (!el) return false;
+  T.key = key; T.idx = idx; T.g2 = null;
+  const w = wordEl(key, idx, wi), r = w && w.getClientRects()[0];
+  glideTo(window.scrollY + (r && r.height ? r.top : lineTop(el)) - zone().top);
+  return true;
+}
 
 /* called every audio frame while following; returns nothing */
 export function follow(key, idx, wi, { onset = false } = {}) {

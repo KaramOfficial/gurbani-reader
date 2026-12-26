@@ -15,18 +15,18 @@
       (spoken line still on screen) glides back, a real departure waits
       for Recenter (§6.3). */
 
-import { player } from "./audio.js?v=t87";
-import { getItem, peekItem, lineAt, wordAt, nextLitWord, emptyMark, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t87";
-import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t87";
-import { zone, placeLine, lineInZone, lineDirection, follow, trackerReset, stopGlide, isGliding } from "./camera.js?v=t87";
+import { player } from "./audio.js?v=t88";
+import { getItem, peekItem, lineAt, wordAt, nextLitWord, emptyMark, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t88";
+import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t88";
+import { zone, placeLine, lineInZone, lineDirection, follow, anchorWord, trackerReset, stopGlide, isGliding } from "./camera.js?v=t88";
 import {
   settings, activeCtx, setActiveCtx, getHead, setHead, headKey, ctxForItem, lastAngCtx,
   getView, setView, clearView, validCtxId, paathById, favById, addFav,
   folderLoops, REVIEW, reviewEntryOf, entryWords, markWord,
-} from "./store.js?v=t87";
-import { bus, rlog, cleanText, previewText } from "./util.js?v=t87";
-import { baniById, BANI_CHAIN } from "./config.js?v=t87";
-import { noteCtxSwitch, setCtxBack } from "./nav.js?v=t87";
+} from "./store.js?v=t88";
+import { bus, rlog, cleanText, previewText } from "./util.js?v=t88";
+import { baniById, BANI_CHAIN } from "./config.js?v=t88";
+import { noteCtxSwitch, setCtxBack } from "./nav.js?v=t88";
 
 export const app = {
   manualHold: false,
@@ -323,6 +323,7 @@ export async function playFrom(key, idx, wi = 0, { preview = false } = {}) {
   cancelLanding();
   app.manualHold = false;
   trackerReset();
+  tapped = { key, idx, wi, t };                                   // after the reset, which drops an earlier one
   const t0 = preview ? leadIn(item, idx, wi, t) : t;
   rlog("info", "play.from", { key, idx, wi, lead: Math.round((t - t0) * 100) / 100 });
   if (preview) { startPreview(item, idx, wi, t0); if (app.preview) { app.preview.at = t; app.preview.idx = idx; } }   // set before the seek: its first time update is already the lead-in
@@ -405,7 +406,13 @@ let gate = { key: null, from: 0, to: -1 };
 let onsetPending = true, prefetched = { item: null, seg: -1 };
 // a fresh load is placed without a glide (G0); audio that ran on by itself glides on (G1)
 bus.on("audio:loaded", (k, runOn) => { onsetPending = !runOn; gate.to = -1; });
-bus.on("tracker:reset", () => { gate.to = -1; });
+/* §6.2 the word playback was asked to start from. The sound starts a frame or
+   two before it (§4.1), often still inside the pankti before: until the word
+   itself is reached neither the head nor the camera moves; then the camera
+   takes the word's row to the band top, once */
+const PRE_ROLL = 0.5;
+let tapped = null;
+bus.on("tracker:reset", () => { gate.to = -1; tapped = null; });
 bus.on("audio:time", t => {
   if (app.preview && t >= app.preview.end) endPreview();
   const key = player.key; if (!key) return;
@@ -422,7 +429,8 @@ bus.on("audio:time", t => {
   if (t < gate.from) gate.from = -Infinity;          // before the first word
   const ctx = ctxForItem(key, activeCtx());
   // §5.2 the head follows the audio of the active context; §4.6 a preview's lead-in moves neither the head nor the camera off the tapped word
-  const leadIn = app.preview && app.preview.key === key && t < app.preview.at - 0.05;
+  const early = tapped && tapped.key === key && t < tapped.t && t > tapped.t - PRE_ROLL;
+  const leadIn = early || app.preview && app.preview.key === key && t < app.preview.at - 0.05;
   if (!leadIn && (ctx === activeCtx() || (key.startsWith("b:") && activeCtx().startsWith("bani:") && !player.paused))) {
     if (ctx !== activeCtx()) setActiveCtx(ctx);   // chain rollover into another Bani
     const h = getHead(ctx);
@@ -431,7 +439,8 @@ bus.on("audio:time", t => {
   if (!leadIn && following()) {
     if (!hasItem(key)) ensureItem(key);
     const onset = onsetPending; onsetPending = false;
-    follow(key, li, wi, { onset });
+    const at = tapped; tapped = null;
+    if (!(at && at.key === key && at.idx === li && anchorWord(key, li, at.wi))) follow(key, li, wi, { onset });
     if (app.markLine && (app.markLine.key !== key || app.markLine.idx !== li)) clearMark();
   }
   paintHighlight();
