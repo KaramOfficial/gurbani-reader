@@ -45,6 +45,15 @@ export function cases(per = 6, seed = 1) {
   add("other Gurbani in a pause, then reads on", i => { const k = i % 2 ? A(ang()) : bani(i), li = rl(k, 16); return { plan: [{ key: k, li, lines: 5 }, { key: k, li: li + 5, lines: 5, ev: "resume", pause: 16 }], wps: 1.8, read: { breath: [0.3, 1.2] }, listen: { ...LIVE[i % 3], noise: 1.4 }, bg: (w, r) => { const e = w.findIndex(x => x.ev === "resume"), a = w[e - 1].t1; return w.slice(0, e).concat(other(r, a + 1.5, 60).filter(x => x.t1 < w[e].t0 - 0.6), w.slice(e)); } }; });
   add("stops, other Gurbani is heard", i => { const k = i % 2 ? A(ang()) : bani(i); return { plan: [{ key: k, li: rl(k, 14), lines: 5 }], wps: 1.6, read: { breath: [0.5, 1.2] }, listen: { ...LIVE[i % 3], noise: 1.6, wrong: 0.1, drop: 0.1 }, bg: (w, r) => w.concat(other(r, w[w.length - 1].t1 + 2, 34)) }; });
   add("stops", i => { const k = i % 2 ? A(ang()) : bani(i); return { plan: [{ key: k, li: rl(k, 14), lines: 5 }], wps: 1.8, listen: LIVE[i % 3], quiet: 25 }; });
+  /* The two stretches of Japji Karam named on Dec 27, 2026. Paudis 16 to 19 are his recording: 63 panktis, 293 words, as long as it is
+     (69.5 s) and with the breaths its sound shows. Paudis 8 to 15 are where t99 kept going back on him, nearly every pankti opening alike
+     and each Paudi closing alike; their speed is not known, so both that one and a slower. The words heard are made up here as everywhere. */
+  const ROOM = i => ({ ...LIVE[i % 3], noise: 1.6, wrong: 0.09, drop: 0.1, stalls: 0.08, stall: 1.8 }), REST = [[24, 0.9], [28, 0.95], [40, 0.95], [49, 0.6], [61, 0.85]];
+  add("Japji 16 to 19, very fast, a live room", i => ({ plan: [{ key: "b:japji", li: 108, lines: 63 }], wps: 5.05, read: { breath: [0, 0.06], rests: REST }, listen: ROOM(i) }));
+  add("Japji 8 to 15, very fast, a live room", i => ({ plan: [{ key: "b:japji", li: 60, lines: 48 }], wps: 5.05, read: { breath: [0, 0.06], rests: REST }, listen: ROOM(i) }));
+  add("Japji 8 to 15, slower, a live room", i => ({ plan: [{ key: "b:japji", li: 60, lines: 48 }], wps: i % 2 ? 1.7 : 2.6, read: { breath: [0.2, 0.9] }, listen: ROOM(i) }));
+  /* …and stops half way for 12 s, every other time with other Gurbani in the room meanwhile, then reads on */
+  add("Japji 8 to 19, very fast, with a stop", i => { const li = i % 4 < 2 ? 60 : 108, n = 20 + i % 5; return { plan: [{ key: "b:japji", li, lines: n }, { key: "b:japji", li: li + n, lines: 20, ev: "resume", pause: 12 }], wps: 5.05, read: { breath: [0, 0.06] }, listen: ROOM(i), bg: i % 2 ? (w, r) => { const e = w.findIndex(x => x.ev === "resume"); return w.slice(0, e).concat(other(r, w[e - 1].t1 + 1.2, 60).filter(x => x.t1 < w[e].t0 - 0.6), w.slice(e)); } : null }; });
   return out;
 }
 /* where the texts themselves repeat: found, not written down */

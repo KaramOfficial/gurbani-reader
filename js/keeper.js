@@ -16,7 +16,7 @@
    - It never leaves the text being read. When what is heard is clearly somewhere
      else in Gurbani, that place is offered (onOffer) and the reader decides. */
 
-import { Follower, FL, sound, alike, fits, weight } from "./follower.js?v=t101";
+import { Follower, FL, sound, alike, fits, weight } from "./follower.js?v=t102";
 
 export const KL = {
   SETTLE: 4,            // words followed before the place is the reader's
@@ -29,8 +29,12 @@ export const KL = {
   LATE: 0.45,           // share of the steps that go by the time gone, when more was due than was heard
   GOES: 0.4, GOES_SOON: 0.5, GOES_ON: 0.7, GOES_FAR: 0.85, GOES_LED: 0.62,                             // sure enough to go on; …after a quiet; …after words that were somebody else's; …over more than a few words; …to where the light is already
   TURN_ON: 1.3, TURN: 1.65, TURN_FAR: 2.7, TURN_SEEN: 0.9,             // how sure, summed over the words heard there one after another, to skip ahead; to turn back or begin elsewhere on the screen; to go to a pankti that is not on it; to begin on a page the reader's hand has moved to
-  COAST: [2, 4.5],      // s the place goes on with nothing that fits, by how far apart this reader's words come
-  UNTOLD: [3.5, 9],     // …and how much longer when words come that can't be told, with no quiet before them: the reader, badly heard. By how many of theirs come wrong
+  COAST: [1.5, 4.5],    // s the place goes on with nothing that fits, by how far apart this reader's words come
+  UNTOLD: [2.5, 9],     // …and how much longer when words come that can't be told: the reader, badly heard. By how many of theirs come wrong
+  LULL: [1.3, 1.4],     // a quiet this long, and this many times as long as this reader's words are apart, may be a pause
+  AFTER: [0.8, 3],      // …and after one, words that can't be told are more likely somebody else's: only this much longer
+  STOPS: 0.6, FIRM: 2,  // …and this likely waiting is enough to hold; until so many words are surely the reader's again
+  WALL: 2.5,            // with nothing heard there it stops at the end of the next pankti, or, for a fast reader, the first pankti's end this many s on
   HOLD: 0.6,            // this likely waiting, or this long after the coast: waiting
   HOLD_AFTER: 1.2,
   LISTEN: 6,            // s of waiting before the pill says Listening again
@@ -39,7 +43,7 @@ export const KL = {
 };
 
 export class Keeper extends Follower {
-  clear() { super.clear(); this.kept = false; this.good = 0; this.miss = 0.1; this.waiting = false; this.waitAt = 0; this.turn = null; this.gaps = []; this.gap = 0.8; this.odds = 0; this.away = null; this.offered(null); }
+  clear() { super.clear(); this.kept = false; this.lull = false; this.good = 0; this.miss = 0.1; this.waiting = false; this.waitAt = 0; this.turn = null; this.gaps = []; this.gap = 0.8; this.odds = 0; this.away = null; this.offered(null); }
   offered(o) { const was = this.offer; this.offer = o; if ((was && was.at) !== (o && o.at)) { if (o) this.log("offer", { at: o.at, sure: o.sure }); else if (was) this.log("offer.gone", { at: was.at }); this.d.onOffer && this.d.onOffer(o); } }
   stop() { super.stop(); }
 
@@ -122,6 +126,7 @@ export class Keeper extends Follower {
     if (all.length) this.measure(t, all.length);
     let k = 0; while (k < all.length && k < this.open.length && this.open[k].w === all[k] && this.open[k].part === (k === all.length - 1 && k >= nd)) k++;
     const grew = all.length > this.open.length, changed = k < all.length || k < this.open.length, gap = t - this.lastT, had = this.open.length;
+    if (grew && gap > Math.max(KL.LULL[0], this.gap * KL.LULL[1])) { this.lull = true; this.firm = 0; }
     this.open.length = k;
     for (let i = k; i < all.length; i++) {
       const pv = this.open[i - 1] || this.trail[this.trail.length - 1] || this.start0, pv2 = this.open[i - 2] || (i - 2 < 0 ? this.trail[this.trail.length - 2 + i] : null) || null, st = { part: i === all.length - 1 && i >= nd, stay: KL.STAY[0] + (KL.STAY[1] - KL.STAY[0]) * this.badly(), soon: this.odds < 2 };
@@ -166,8 +171,8 @@ export class Keeper extends Follower {
       if (far || this.waiting) this.log(far ? "turn" : "on", { from: this.name(here), to: this.name(w), sure: +m.toFixed(2) });
       const rested = this.waiting && this.head && this.head.seg === w.seg && !far; this.show(w, t, far);
       if (rested && this.head.u - this.U[w.i + 1] > this.pace * 0.6) this.head.u = this.said(w) + this.pace * 0.3;      // it had gone on past where they stopped: begin again from the word heard
-      this.waiting = false; this.odds = 0; this.turn = null; if (this.phase !== "follow") this.setPhase("follow"); this.leaveAway();
-    } else if (grew) { if (s.out > 0.5) this.odds++; else if (s.out < 0.2) this.odds = 0; }
+      this.waiting = false; if (this.lull && grew && m > 0.7 && !s.part && ++this.firm >= KL.FIRM) this.lull = false; this.odds = 0; this.turn = null; if (this.phase !== "follow") this.setPhase("follow"); this.leaveAway();
+    } else if (grew) { if (s.out > 0.5) this.odds++; else if (s.out < 0.2) this.odds = 0; if (this.lull && s.out > KL.STOPS) this.wait(t); }
     this.sure = m;
     if (grew) this.log("word", { w: s.w, at: this.name(w), sure: +m.toFixed(2), wait: +s.out.toFixed(2), n: this.odds || undefined });
     if (this.odds >= KL.ASK_AT && !this.away) this.look2(t);
@@ -179,13 +184,13 @@ export class Keeper extends Follower {
   run(t) {
     const h = this.head, o = this.obs; if (!h || !o) return; const dt = Math.max(0, Math.min(1, t - h.t)); h.t = t; const v = this.pace;
     /* it goes on past the end of the pankti last heard, never past the end of the next with nothing heard there (the one after, for a reader heard badly) */
-    const bad = this.badly(), c = this.coast() * Math.min(1, 0.5 + this.long.t / 16), heard = Math.min(Math.max(o.t, this.waiting ? 0 : this.lastT), o.t + KL.UNTOLD[0] + (KL.UNTOLD[1] - KL.UNTOLD[0]) * bad), idle = t - heard;
+    const bad = this.badly(), more = this.lull ? KL.AFTER : KL.UNTOLD, c = this.coast() * Math.min(1, 0.5 + this.long.t / 16), heard = Math.min(Math.max(o.t, this.waiting ? 0 : this.lastT), o.t + more[0] + (more[1] - more[0]) * bad), idle = t - heard;
     const on = this.waiting ? 0 : idle <= c ? 1 : Math.exp((c - idle) / 0.4), gone = heard - o.t + (idle <= c ? Math.max(0, idle) : c + 0.4 * (1 - on));
     let aim = o.u + v * (this.late() + gone), wall = Infinity;
     for (const u of this.lineEnds(o.u + 0.01, aim)) if (u < aim) { aim = Math.max(u - 0.01, aim - v * this.breath); if (aim < u) { wall = u - 0.01; break; } }
-    const ends = this.lineEnds(o.u + 0.01, o.u + v * 12); const last = bad > 0.5 ? 2 : 1; if (ends[last] != null) wall = Math.min(wall, ends[last] - 0.01);
+    const ends = this.lineEnds(o.u + 0.01, o.u + v * 12); const last = bad > 0.5 ? 2 : 1; const far = ends.findIndex((u, k) => k >= last && u >= o.u + v * Math.max(KL.WALL, this.lull ? 0 : heard - o.t + 0.5)); if (far >= 0) wall = Math.min(wall, ends[far] - 0.01);
     const e = aim - h.u, was = h.u;
-    if (this.waiting && e > 0) ; else if (e > 0) h.u = Math.min(aim, h.u + v * dt * (1 + Math.min(2.5, e * 0.9))); else h.u += v * dt * on * Math.max(0, 1 + e * 0.8);
+    if (this.waiting && e > 0) ; else if (e > 0) h.u = Math.min(aim, h.u + v * dt * (1 + Math.min(3, e * 1.2))); else h.u += v * dt * on * Math.max(0, 1 + e * 0.8);
     if (h.u > wall) h.u = Math.max(was, wall);
     if (!this.waiting && idle > c + KL.HOLD_AFTER) this.wait(t);
   }

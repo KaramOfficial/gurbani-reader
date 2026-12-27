@@ -1265,13 +1265,19 @@ merged words included.
     don't fit leave the place where it is, instead of sending it to look.
   - *A late result is not a pause.* How far apart this reader's words come is
     learned; no gap makes going back or jumping likelier.
-  - *The pace carries it.* With nothing that fits, the light goes on at the
-    reader's pace for 2 to 4.5 s (by that gap, and no more than about four
-    words); while words come that can't be told, 3.5 s longer, up to 9 s for a
-    reader of whom many words come wrong (that share is learned too). It stops
-    at the end of the pankti after the last one heard (the one after that for a
-    reader heard badly), and holds. Where it has gone on to is itself a likely
-    place, so one right word there is enough to go on.
+  - *The pace carries it; what is heard confirms it.* With nothing that fits,
+    the light goes on at the reader's pace for 1.5 to 4.5 s (by that gap, and
+    no more than about four words); while words come that can't be told, 2.5 s
+    longer, up to 9 s for a reader of whom many words come wrong (that share is
+    learned too). It stops at the end of the pankti after the last one heard,
+    or, for a fast reader, at the first pankti's end 2.5 s on, and holds. Where
+    it has gone on to is itself a likely place, so one right word there is
+    enough to go on.
+  - *A pause is a quiet, then words that don't fit.* A gap of 1.3 s or more, and
+    1.4 times this reader's own, may be one. After it, words that can't be told
+    are taken for somebody else's: the light goes on only 0.8 s for them (3 s
+    for a reader heard badly) and holds as soon as waiting is likelier (0.6),
+    until two words are surely the reader's again.
   - *Going on needs little, a turn needs more.* To go back, skip, or begin
     elsewhere on the screen, words must fit there one after another, their
     likelihoods adding up to 1.65 (back or elsewhere), 1.3 (ahead), 2.7 (not on
@@ -1452,7 +1458,9 @@ jumps and the time to find it again. `starts.mjs` measures how soon the line
 lights from the reader's first word, beside the service's own delay. From t101
 six more groups: slow with long breaths in a noisy room, sung slowly and heard
 in patches, other voices between the words, other Gurbani in a pause or after
-the reader stops, and a plain stop; and four more columns: steps back the
+the reader stops, and a plain stop; and, from t102, the two stretches of Japji
+Karam named (Paudis 8 to 15 and 16 to 19), at his recording's speed and slower,
+and with a stop; and four more columns: steps back the
 reader did not take, times taken to a text the reader is not in, panktis moved
 while the reader was silent, and places offered. It runs followers 2 and 3
 (`WAYS=old,new,keep`). `log.mjs <file>` plays a **real** reading, copied from

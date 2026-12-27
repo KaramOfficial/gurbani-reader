@@ -11,20 +11,20 @@
    FOLLOWER says which). What only the new one needs is under "the new
    follower"; everything else serves both. */
 
-import { $, bus, rlog } from "./util.js?v=t101";
-import { BUILD, FOLLOWER, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t101";
-import { player } from "./audio.js?v=t101";
-import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t101";
-import { hasItem, lineEl, ensureItem, lineAtY, vh } from "./stream.js?v=t101";
-import { follow as camFollow, trackerReset, stopGlide, softGlides, steady, reduced } from "./camera.js?v=t101";
-import * as E from "./engine.js?v=t101";
-import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t101";
-import { FollowCore, textKey } from "./followcore.js?v=t101";
-import { Follower, Ear } from "./follower.js?v=t101";
-import { Keeper } from "./keeper.js?v=t101";
-import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t101";
-import { activeCtx } from "./store.js?v=t101";
-import { flog } from "./fmlog.js?v=t101";
+import { $, bus, rlog } from "./util.js?v=t102";
+import { BUILD, FOLLOWER, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t102";
+import { player } from "./audio.js?v=t102";
+import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t102";
+import { hasItem, lineEl, ensureItem, lineAtY, vh } from "./stream.js?v=t102";
+import { follow as camFollow, trackerReset, stopGlide, softGlides, steady, reduced } from "./camera.js?v=t102";
+import * as E from "./engine.js?v=t102";
+import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t102";
+import { FollowCore, textKey } from "./followcore.js?v=t102";
+import { Follower, Ear } from "./follower.js?v=t102";
+import { Keeper } from "./keeper.js?v=t102";
+import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t102";
+import { activeCtx } from "./store.js?v=t102";
+import { flog } from "./fmlog.js?v=t102";
 
 let SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 export const fmAvailable = !!SR;
@@ -179,6 +179,7 @@ function openRecog() {
   r.lang = "pa-IN"; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
   r.onstart = () => { if (recog === r) { const down = downSince ? Date.now() - downSince : 0; flog("mic.on", { downMs: down, fails }); heardAt = r.__on = Date.now(); micUp(); if (fol) newSession(down); } };
   if (fol) r.onspeechstart = () => { if (recog === r && fol) fol.speech(), flog("speech", {}); };
+  if (fol) for (const e of ["soundstart", "speechend", "soundend"]) r["on" + e] = () => { if (recog === r) flog("ear", { e }); };      // logged only, to learn whether they tell a pause
   r.onresult = ev => {
     if (recog !== r) return;
     heardAt = Date.now();

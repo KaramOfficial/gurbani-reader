@@ -28,8 +28,9 @@ export function spoken(line) {
 }
 /* plan: [{ key, li, tok?, words?, lines?, pause? }] stretches read one after another.
    → [{ key, li, tok, w, t0, t1, ev? }], ev names what the reader just did.
-   breath: the seconds of quiet at a line's end. speed: word number → how much faster than wps. */
-export function readAloud(plan, items, { wps: base = 2.2, r, headers = 0.85, jitter = 0.2, breath = null, speed = null }) {
+   breath: the seconds of quiet at a line's end. rests: [[after s, s of quiet]], a breath at the first line's end after that time. speed: word number → how much faster than wps. */
+export function readAloud(plan, items, { wps: base = 2.2, r, headers = 0.85, jitter = 0.2, breath = null, rests = null, speed = null }) {
+  const due = (rests || []).slice();
   const out = []; let t = 1, wps = base;
   const syl = w => 0.6 + (w.match(/[ਾੀੇੈੋੌੂਆਈਏਐਓਔਊ]/g) || []).length * 0.55 + (w.match(/[ਕ-ੜਅੳੲੴ]/g) || []).length * 0.35;
   for (const st of plan) {
@@ -50,6 +51,7 @@ export function readAloud(plan, items, { wps: base = 2.2, r, headers = 0.85, jit
         if (r() < 0.03) t += between(r, 0.2, 0.5);
       });
       if (ws.length) t += breath ? between(r, breath[0], breath[1]) : between(r, 0.12, 0.65) * Math.min(1.5, 2.2 / wps);
+      if (due.length && t >= due[0][0]) t += due.shift()[1];
       li++; lines++;
     }
   }
