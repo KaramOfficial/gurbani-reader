@@ -15,11 +15,11 @@
      scrollTo during a fling fights the fling and the text jumps. Append
      only adds below and runs at once. */
 
-import { getItem, peekItem, nextKey, prevKey, parseKey, itemPlace, sungMark, emptyMark, FOOT } from "./data.js?v=t93";
-import { esc, paNum, rlog, bus, cleanText } from "./util.js?v=t93";
-import { toAscii } from "./ascii.js?v=t93";
-import { settings, isReview, GUR_ASCII } from "./store.js?v=t93";
-import { sourceBadge } from "./sources.js?v=t93";
+import { getItem, peekItem, nextKey, prevKey, parseKey, itemPlace, sungMark, emptyMark, FOOT } from "./data.js?v=t94";
+import { esc, paNum, rlog, bus, cleanText } from "./util.js?v=t94";
+import { toAscii } from "./ascii.js?v=t94";
+import { settings, isReview, GUR_ASCII } from "./store.js?v=t94";
+import { sourceBadge } from "./sources.js?v=t94";
 
 const MAX_ITEMS = 7;             // §3.3
 const LOAD_AHEAD_SCREENS = 2;    // append/prepend when this close to an edge
@@ -115,13 +115,16 @@ function wordHTML(item, li, line) {
   return out;
 }
 
-function paraBreaks(lines) {
-  const brk = {}; let count = 0;
+/* §7.5d where paragraphs end: at every verse end (॥੧॥), at every ਰਹਾਉ, and before
+   a title; a run of titles (the ਰਾਗੁ ਮਹਲਾ line, its ੴ under it) stays with what it
+   opens, each on its own row and close together ("row") */
+const VERSE_END = /॥\s*[੦-੯]+\s*॥\s*$/, RAHAO_END = /ਰਹਾਉ[^॥]*॥[\s੦-੯॥]*$/;
+export function paraBreaks(lines) {
+  const brk = {};
   lines.forEach((l, i) => {
-    if (l.hdr || l.groupStart) { if (count > 0 && i > 0) brk[i - 1] = true; count = 0; }
-    count++;
-    if (l.text.includes("ਰਹਾਉ")) { brk[i] = true; count = 0; }
-    else if (count >= 5 && /[੦-੯]\s*॥\s*$/.test(l.text)) { brk[i] = true; count = 0; }
+    const next = lines[i + 1]; if (!next) return;
+    if (l.hdr) { if (next.hdr) brk[i] = "row"; else if (next.groupStart) brk[i] = true; return; }
+    if (next.hdr || next.groupStart || VERSE_END.test(l.text) || RAHAO_END.test(l.text)) brk[i] = true;
   });
   return brk;
 }
@@ -193,7 +196,7 @@ function sectionHTML(item, first) {
     else if (l.text.charAt(0) === "ੴ") cls += " ikl";
     if (l.hdr && flow) cls += ownHead ? " hdr own" : " hdr";
     h += `<p class="${cls}" data-i="${i}">${wordHTML(item, i, l)}</p>`;
-    if (flow) h += brk[i] ? `<span class="pbrk"></span>` : " ";
+    if (flow) h += brk[i] ? `<span class="pbrk${brk[i] === "row" ? " tie" : ""}"></span>` : " ";
   });
   if (fav && item.lines.length) h += `</div>`;
   if (fav && !item.lines.length) h += isReview(item.id)

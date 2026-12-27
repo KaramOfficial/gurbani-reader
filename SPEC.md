@@ -601,6 +601,13 @@ folder (12.9); its note counts what is in it. History's note is today's
 reading time once it reaches a minute, else how many sessions are kept, else
 "Empty".
 
+7.5d **Paragraphs.** In Paragraph layout every verse is its own paragraph:
+one ends at each verse end (॥੧॥), at each ਰਹਾਉ, and before a title. A run of
+titles (the ਰਾਗੁ and ਮਹਲਾ line, its ੴ under it) stays together with the verse it
+opens, a row each, with only the room the ੴ needs between them. Never a gap after an Ang's last line: the Ang edge is the gap. A verse
+that runs over an Ang edge goes on after it. (Until t93 a verse end counted
+only after five panktis, so short verses ran together.)
+
 7.5a **Closing a sheet** (Menu, Library, Search): ✕, Escape, its own top-bar
 button again, or **any press outside it**, on every screen. On a phone the
 dimmed backdrop takes that press; on a wide screen the sheet is a panel docked
@@ -940,7 +947,7 @@ Screen. The row is gone once installed and inside the installed app.
 
 11.4 Self-check: open the app with `?selftest` to run the built-in checks.
 Each is named by the rule it guards: 1.3, 1.5, 2.1, 2.1a, 2.1b, 2.4, 2.5, 3.3, 3.4, 4.1 (audio
-path), 4.7, 5.2, 5.7, 5.8, 7.2, 7.4, 7.5c, 7.13, 7.14, 12.1, 12.7, 12.9, 12.11, 13, 13.12, 14, 8.4, 14.5.
+path), 4.7, 5.2, 5.7, 5.8, 7.2, 7.4, 7.5c, 7.5d, 7.13, 7.14, 12.1, 12.7, 12.9, 12.11, 13, 13.12, 14, 8.4, 14.5.
 A self-check run is never recorded in History (14.5). A rule that can break silently gets
 a check when it is written. A button then measures on the device itself: it seeks to
 three word starts the way the player does and compares the audio heard

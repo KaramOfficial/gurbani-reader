@@ -636,6 +636,7 @@
   .lay-para .section{text-align:left}
   .pbrk{display:none}
   .lay-para .pbrk{display:block;height:.85em}
+  .lay-para .pbrk.tie{height:.3em}
   .lay-para .line.hdr{font-weight:700;color:var(--accent-strong)}
   /* print mode — the whole Ang as one continuous page (readgurbani.com
      print view): panktis flow inline line after line with NO paragraph
