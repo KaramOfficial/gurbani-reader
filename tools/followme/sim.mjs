@@ -164,5 +164,11 @@ export function score(words, shown) {
   /* finding the reader again after what they did */
   const back = [];
   words.forEach((w, k) => { if (!w.ev || k === 0) return; let ok = null; for (let t = w.t0; t < w.t0 + 25; t += 0.1) { let j = k; while (j + 1 < n && words[j + 1].t0 <= t) j++; const p = at(t); if (p && speak(p, words[j])) { if (ok == null) ok = t; if (t - ok >= 1) break; } else ok = null; } back.push({ ev: w.ev, s: ok == null ? 25 : ok - w.t0 }); });
-  return { old, ahead, still, over, find, lags, looks, right, near, stuck, jumps, back };
+  /* from t100, over the whole session, the quiet and the other voices after it too: steps back on the screen the reader did not take,
+     times it went to a text the reader is not in, and the panktis it went on or back while the reader was silent */
+  let backs = 0, away = 0, drift = 0; { const own = new Set(words.map(w => w.key)); for (const k of [...own]) if (k[0] === "a") own.add("a:" + (+k.slice(2) + 1)); let p = null, j = 0, from = null; for (const s of shown) { if (s.t < t0 || !s.key) continue; while (j + 1 < n && words[j + 1].t0 <= s.t) j++; const w = words[j];
+    if (p && p.key === s.key && s.li < p.li && !words.some(x => x.ev && s.t - x.t0 > -0.5 && s.t - x.t0 < 12)) backs++;
+    if (!own.has(s.key) && (!p || p.key !== s.key)) away++;
+    if (s.t > w.t1 + 1) { if (own.has(s.key) && s.key === w.key && (j + 1 >= n || s.t < words[j + 1].t0)) drift = Math.max(drift, Math.abs(s.li - w.li)); } p = s; } }
+  return { old, ahead, still, over, find, lags, looks, right, near, stuck, jumps, back, backs, away, drift, mins: n ? (words[n - 1].t1 - words[0].t0) / 60 : 0 };
 }

@@ -10,8 +10,8 @@
    G2 shifts by one row when the spoken word's row reaches the section bottom;
    G0 (reset) places without a glide on loads. One glide at a time. */
 
-import { vh, scrollToY, lineHeightPx, lineEl, wordEl, lineTop, stream } from "./stream.js?v=t99";
-import { bus } from "./util.js?v=t99";
+import { vh, scrollToY, lineHeightPx, lineEl, wordEl, lineTop, stream } from "./stream.js?v=t100";
+import { bus } from "./util.js?v=t100";
 
 const calm = window.matchMedia ? matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
 let zoneCache = null;
@@ -56,6 +56,46 @@ function springTo(targetY, done) {
   };
   glide = g; g.raf = requestAnimationFrame(step);
 }
+/* §13.6 from t100: the page goes at the reader's pace. steady() is told every
+   frame where in its pankti the voice is, and the point of the text being
+   read stays at one height of the screen: a row takes as long to pass as it
+   takes to say. It never goes back for a small correction, it waits; only a
+   place well above moves the page back. */
+const GO = 2.6, TO = 5;                          // how closely it keeps: along with the voice; to a place it was moved to
+let rows = null;
+bus.on("stream:shift", dy => { if (rows) rows.forEach(r => { r.y += dy; }); });
+["stream:changed", "stream:mounted"].forEach(ev => bus.on(ev, () => { rows = null; }));
+function rowsOf(el, key, idx) {
+  const n = performance.now(); if (rows && rows.el === el && rows.w === window.innerWidth && n - rows.at < 700) return rows;
+  const out = [], top = window.scrollY; el.querySelectorAll(":scope > .w, :scope > .p").forEach((s, i) => {
+    const r = s.getBoundingClientRect(); if (!r.height) return; const y = r.top + top, l = out[out.length - 1];
+    if (l && Math.abs(l.y - y) < r.height * 0.6) { l.to = i; l.x1 = r.right; l.at[i] = [r.left, r.right]; } else out.push({ y, h: r.height, from: i, to: i, x0: r.left, x1: r.right, at: { [i]: [r.left, r.right] } });
+  });
+  const nx = lineEl(key, idx + 1), last = out[out.length - 1]; if (last) { const y = nx ? lineTop(nx) + top : 0; last.next = y > last.y && y < last.y + 6 * lineHeightPx() ? y : last.y + lineHeightPx(); }
+  for (let i = 0; i + 1 < out.length; i++) out[i].next = out[i + 1].y;
+  out.el = el; out.w = window.innerWidth; out.at = n; return rows = out;
+}
+/* tok: the word being said; part: how much of it is said, 0 … 1; moved: the place was put somewhere else */
+export function steady(key, idx, tok, part, moved) {
+  const el = lineEl(key, idx); if (!el) return false; const R = rowsOf(el, key, idx); if (!R.length) return false;
+  const r = R.find(x => tok <= x.to) || R[R.length - 1], a = r.at[tok] || [r.x0, r.x0], w = Math.max(1, r.x1 - r.x0), f = Math.max(0, Math.min(1, (a[0] + (a[1] - a[0]) * part - r.x0) / w));
+  const lh = lineHeightPx(), max = Math.max(0, document.documentElement.scrollHeight - vh()), y = Math.max(0, Math.min(max, r.y + f * (r.next - r.y) - zone().top - 0.8 * lh)), now = window.scrollY, dy = y - now;
+  const g = glide && glide.steady ? glide : null;
+  if (Math.abs(dy) > 1.5 * vh()) { if (!glide) glideTo(y); return true; }
+  if (glide && !g) return true;                                              // another glide is on its way: this one takes over from where it ends
+  if (g) { if (moved) g.back = dy < 0; if (dy >= 0 || dy < -1.7 * lh || g.back) { g.target = y; if (dy >= 0) g.back = false; } else g.target = Math.max(g.y, y); if (moved || dy > 2.5 * lh || dy < -1.7 * lh) g.k = TO; return true; }
+  if (Math.abs(dy) < 0.5 || dy < 0 && dy > -1.7 * lh && !moved) return true;
+  const n = { steady: true, target: y, y: now, v: 0, k: moved || dy > 2.5 * lh || dy < 0 ? TO : GO, back: dy < 0, raf: 0 }; let last = performance.now();
+  const step = t => {
+    if (glide !== n) return; const dt = Math.min(0.05, Math.max(0, (t - last) / 1000)); last = t; if (Math.abs(window.scrollY - n.y) > 2) n.y = window.scrollY;
+    const x = n.y - n.target, e = Math.exp(-n.k * dt), c = n.v + n.k * x; n.y = n.target + (x + c * dt) * e; n.v = (n.v - n.k * c * dt) * e;
+    if (n.k > GO && Math.abs(n.y - n.target) < lh * 0.5) n.k = Math.max(GO, n.k - 4 * dt);
+    if (Math.abs(n.y - n.target) < 0.3 && Math.abs(n.v) < 1.5) { glide = null; return; }
+    stream.programmatic = t; window.scrollTo(0, n.y); n.raf = requestAnimationFrame(step);
+  };
+  glide = n; n.raf = requestAnimationFrame(step); return true;
+}
+export const reduced = () => calm.matches;
 export function isGliding() { return !!glide; }
 export function stopGlide() { if (glide) { cancelAnimationFrame(glide.raf); const d = glide.done; glide = null; d && d(); } }
 export function glideTo(targetY, done) {

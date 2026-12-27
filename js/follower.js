@@ -62,7 +62,7 @@ const near = {};
   ["ਿੀ", .15], ["ੁੂ", .15], ["ੇੈ", .15], ["ੋੌ", .15], ["ਿੇ", .25], ["ੀੇ", .3], ["ੁੋ", .25], ["ੂੋ", .3], ["ਾੌ", .35], ["ਾੈ", .35]].forEach(([p, c]) => { near[p] = c; near[p[1] + p[0]] = c; });
 const wt = c => c === "ਂ" ? 0.2 : c === "ਹ" ? 0.45 : c === "ਾ" ? 0.4 : VOW.includes(c) ? 0.3 : c === "ਯ" || c === "ਵ" ? 0.7 : 1;
 const sub = (a, b) => { if (a === b) return 0; const k = near[a + b]; if (k != null) return VOW.includes(a) ? k : k; const va = VOW.includes(a), vb = VOW.includes(b); return va && vb ? 0.45 : va !== vb ? 1 : 1; };
-const W = {}; const weight = s => { let n = W[s]; if (n == null) { n = 0; for (const c of s) n += wt(c); W[s] = n; } return n; };
+const W = {}; export const weight = s => { let n = W[s]; if (n == null) { n = 0; for (const c of s) n += wt(c); W[s] = n; } return n; };
 let row0 = new Float64Array(64), row1 = new Float64Array(64);
 /* 0 … 1; part: a is the start of a word still being said */
 export function alike(a, b, part = false) {
@@ -77,7 +77,7 @@ export function alike(a, b, part = false) {
 }
 /* how much likelier a word this alike is when it IS that word than when it is any word (1: no telling) */
 const TELL = [[0, 0.08], [0.25, 0.1], [0.35, 0.25], [0.45, 1], [0.55, 3.5], [0.65, 10], [0.75, 28], [0.85, 60], [1, 160]].map(([s, v]) => [s, Math.log(v)]);
-const fits = s => { let i = 1; while (i < TELL.length - 1 && s > TELL[i][0]) i++; const [a, x] = TELL[i - 1], [b, y] = TELL[i]; return Math.exp(x + (y - x) * Math.min(1, (s - a) / (b - a))); };
+export const fits = s => { let i = 1; while (i < TELL.length - 1 && s > TELL[i][0]) i++; const [a, x] = TELL[i - 1], [b, y] = TELL[i]; return Math.exp(x + (y - x) * Math.min(1, (s - a) / (b - a))); };
 
 /* ---------- the ear: what the speech service sends → words ----------
    A result may be sent again, longer; one marked final may be sent twice; and

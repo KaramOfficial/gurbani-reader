@@ -1,7 +1,7 @@
 /* How soon the line lights: from the first word the reader says of what is on the page to that line shown and kept (SPEC 13.13).
    node tools/followme/starts.mjs [readings per kind] [seed] [kind filter]   (GC, GS as in run.mjs). Simulated readings (sim.mjs).
    service: when the speech service first sends anything of it, which no follower can beat; two: when it has sent two words */
-import { rng, readAloud, listen, spoken } from "./sim.mjs"; import { items, item } from "./data.mjs"; import { repeats } from "./cases.mjs"; import { runNew } from "./new.mjs";
+import { rng, readAloud, listen, spoken } from "./sim.mjs"; import { items, item } from "./data.mjs"; import { repeats } from "./cases.mjs"; import { runNew, runKeep } from "./new.mjs"; const follow = process.env.WAYS === "new" ? runNew : runKeep;
 const per = +process.argv[2] || 12, seed = +process.argv[3] || 1, only = process.argv[4], R = rng(seed * 104729), VIEW = 14;
 const some = a => a[Math.floor(R() * a.length)], int = (a, b) => a + Math.floor(R() * (b - a + 1)), n = (k, li) => spoken(item(k).lines[li] || {}).length;
 const at = (back = 3, tok = 0) => { for (;;) { const key = "a:" + int(3, 1420), L = item(key).lines.length, top = int(0, Math.max(0, L - VIEW - 8)), li = top + int(0, VIEW - 1); if (li + 9 < L && li >= back && n(key, li) >= 4 + tok) return { key, top, li }; } };
@@ -26,7 +26,7 @@ for (const kind in KINDS) {
     const c = KINDS[kind](i), sd = ++id; if (only && !new RegExp(only).test(kind)) continue;
     const words = readAloud(c.plan, items, { wps: [2.4, 1.7, 3.3][i % 3], r: rng(sd), breath: [0.3, 1] }), { ev, end } = listen(words, { r: rng(sd + 17), style: ["desk", "phone", "cum"][(i >> 1) % 3] });
     const near = { key: c.x.key, li: c.x.top + 4, from: c.x.top, to: c.x.top + VIEW - 1 }, k = Math.max(0, words.findIndex(w => w.ev === "on")); if (c.y) near.next = { t: words[k].t0 - 2, key: c.y.key, from: c.y.top, to: c.y.top + VIEW - 1 };
-    const shown = await runNew(ev, end, near, words);
+    const shown = await follow(ev, end, near, words);
     const t0 = words[k].t0, on = t => { let p = null; for (const s of shown) { if (s.t > t) break; p = s; } return p && p.key ? p : null; };
     const res = ev.filter(e => e.type === "result" && e.t > t0 + 0.1), said = e => e.results[e.results.length - 1].text.split(/\s+/).filter(Boolean).length;
     let ok = null, bad = 0; for (let t = t0; t < t0 + 20; t += 0.05) { let j = k; while (j + 1 < words.length && words[j + 1].t0 <= t) j++; const p = on(t), good = p && words.slice(Math.max(k, j - 2), j + 3).some(w => w.key === p.key && w.li === p.li); if (good) { if (ok == null) ok = t; if (t - ok > 0.8) break; } else { ok = null; if (p && (k === 0 || !(p.key === words[k - 1].key && Math.abs(p.li - words[k - 1].li) <= 1))) bad += 0.05; } }

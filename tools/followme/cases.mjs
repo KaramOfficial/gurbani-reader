@@ -1,5 +1,5 @@
-/* The replay's readings, in groups. Each: { group, near, plan, wps, listen } */
-import { rng, spoken } from "./sim.mjs"; import { item } from "./data.mjs";
+/* The replay's readings, in groups. Each: { group, near, plan, wps, listen, read?, bg?(words, r) → the words with other voices among them, quiet?: s of silence after } */
+import { rng, spoken, readAloud } from "./sim.mjs"; import { item, items } from "./data.mjs";
 const A = n => "a:" + n;
 /* two different panktis on one Ang that share most of their words: where close matches bite */
 const TWINS = [[7, 0], [515, 3], [1083, 5], [6, 25], [262, 10], [1137, 5], [917, 30], [324, 12], [12, 1], [1402, 4]];
@@ -36,6 +36,15 @@ export function cases(per = 6, seed = 1) {
   add("speed changes at once", i => page(140, { read: { breath: [0.2, 0.7], speed: n => n > 45 && n < 95 ? (i % 2 ? 1.8 : 0.55) : 1 }, wps: i % 2 ? 1.9 : 3 }));
   add("results come late", () => page(110, { listen: { lag: 0.7, stalls: 0.09, stall: 2.6 }, read: { breath: [0.2, 0.9] } }));
   add("long breaths and real stops", () => { const k = A(ang()), li = rl(k, 16); return { plan: [{ key: k, li, lines: 3 }, { key: k, li: li + 3, lines: 3, ev: "rest", pause: 2.5 }, { key: k, li: li + 6, lines: 3, ev: "rest", pause: 6 }, { key: k, li: li + 9, lines: 3, ev: "rest", pause: 11 }], read: { breath: [0.6, 1.8] } }; });
+  /* from t100: slow singing, and what is heard that is not the reader. bg: other Gurbani, from another Ang, laid over the reading */
+  const LIVE = [{ style: "cum" }, {}, { style: "phone" }], bani = i => "b:" + ["japji", "japji", "anand", "sukhmani", "asa", "rehraas"][i % 6];
+  const other = (r, at, n, wps = 1.3) => readAloud([{ key: A(100 + Math.floor(r() * 1200)), li: 4, words: n }], items, { wps, r }).map(w => ({ ...w, t0: w.t0 + at - 1, t1: w.t1 + at - 1, bg: true }));
+  add("slow, long breaths, a noisy room", i => { const k = i % 2 ? bani(i) : "b:japji"; return { plan: [{ key: k, li: rl(k, 16), lines: 12 }], wps: 1.5, read: { breath: [0.6, 1.8] }, listen: { ...LIVE[i % 3], noise: 1.8, wrong: 0.1, drop: 0.1 } }; });
+  add("sung slowly, heard in patches", i => { const k = i % 2 ? bani(i) : "b:japji"; return { plan: [{ key: k, li: rl(k, 14), lines: 9 }], wps: 1.05, read: { breath: [0.8, 2.4] }, listen: { ...LIVE[i % 3], noise: 1.5, wrong: 0.1, drop: 0.2, lag: 0.8, stalls: 0.1, stall: 2.8 } }; });
+  add("other voices between the words", i => { const k = bani(i); return { plan: [{ key: k, li: rl(k, 14), lines: 8 }], wps: 1.7, read: { breath: [0.4, 1.4] }, listen: { ...LIVE[i % 3], noise: 1.4 }, bg: (w, r) => { const o = other(r, 6, 400, 1.6), out = []; let j = 0; for (const x of w) { out.push(x); while (j < o.length && o[j].t0 < x.t1) j++; if (r() < 0.16 && o[j]) out.push({ ...o[j], t0: x.t1 - 0.02, t1: x.t1 + 0.12 }); } return out; } }; });
+  add("other Gurbani in a pause, then reads on", i => { const k = i % 2 ? A(ang()) : bani(i), li = rl(k, 16); return { plan: [{ key: k, li, lines: 5 }, { key: k, li: li + 5, lines: 5, ev: "resume", pause: 16 }], wps: 1.8, read: { breath: [0.3, 1.2] }, listen: { ...LIVE[i % 3], noise: 1.4 }, bg: (w, r) => { const e = w.findIndex(x => x.ev === "resume"), a = w[e - 1].t1; return w.slice(0, e).concat(other(r, a + 1.5, 60).filter(x => x.t1 < w[e].t0 - 0.6), w.slice(e)); } }; });
+  add("stops, other Gurbani is heard", i => { const k = i % 2 ? A(ang()) : bani(i); return { plan: [{ key: k, li: rl(k, 14), lines: 5 }], wps: 1.6, read: { breath: [0.5, 1.2] }, listen: { ...LIVE[i % 3], noise: 1.6, wrong: 0.1, drop: 0.1 }, bg: (w, r) => w.concat(other(r, w[w.length - 1].t1 + 2, 34)) }; });
+  add("stops", i => { const k = i % 2 ? A(ang()) : bani(i); return { plan: [{ key: k, li: rl(k, 14), lines: 5 }], wps: 1.8, listen: LIVE[i % 3], quiet: 25 }; });
   return out;
 }
 /* where the texts themselves repeat: found, not written down */

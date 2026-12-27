@@ -1,16 +1,16 @@
 /* Chrome: bars, taps, quick cluster, Ang unit, player controls, island,
    appearance, font size, media session, wake lock, resize settle. */
 
-import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t99";
-import { player } from "./audio.js?v=t99";
-import { workById } from "./texts.js?v=t99";
-import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey, textTitle } from "./data.js?v=t99";
-import { stream, scrolling, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact, textMode } from "./stream.js?v=t99";
-import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t99";
-import { settings, setSetting, GUR_FONTS, GUR_FONTS_ALL, GUR_FONTS_ADV, gurFonts, GUR_ASCII, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW, markWord } from "./store.js?v=t99";
-import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t99";
-import * as E from "./engine.js?v=t99";
-import { fmAvailable, fmOn, sayWord, stopWord } from "./followme.js?v=t99";
+import { $, bus, fmtTime, paNum, rlog, cleanText, clamp, nextTap, TAP_GAP, islandShown } from "./util.js?v=t100";
+import { player } from "./audio.js?v=t100";
+import { workById } from "./texts.js?v=t100";
+import { peekItem, getItem, lineAt, parseKey, nextKey, prevKey, angKey, textTitle } from "./data.js?v=t100";
+import { stream, scrolling, lineEl, lineAtY, relayout, setLayout, vh, keepAnchor, lineTop, scrollToY, setFavCompact, textMode } from "./stream.js?v=t100";
+import { zone, placeLine, trackerReset, stopGlide } from "./camera.js?v=t100";
+import { settings, setSetting, GUR_FONTS, GUR_FONTS_ALL, GUR_FONTS_ADV, gurFonts, GUR_ASCII, speedLadder, nextSpeed, activeCtx, getHead, headKey, paathById, ctxKind, favById, moveFav, removeFav, restoreFav, folderLoops, setFolderLoop, isReview, REVIEW, markWord } from "./store.js?v=t100";
+import { FONT_SIZES, COLLECTION_SGGS, baniById, ANG_MAX } from "./config.js?v=t100";
+import * as E from "./engine.js?v=t100";
+import { fmAvailable, fmOn, sayWord, stopWord } from "./followme.js?v=t100";
 
 const body = document.body;
 const UI_SEL = ".bar, #island, #cluster, #sheet, #popup, #angUnit, #float, #toast, #scrim, .stream-status, #selftest, .fav-tools, .fav-acts, .fav-fold, .fav-pv, .rv-sort";
@@ -211,6 +211,18 @@ $("island").addEventListener("pointerdown", () => { callIsland(); }, { passive: 
 let outT = 0;
 let fm = { on: false, phase: "off" };                     // Follow me (§13), told by followme.js
 bus.on("fm", f => { fm = f; paintIsland(); });
+/* §13.4 Follow me hears another place clearly: the place card (§8.8) offers it. One that was dismissed is not offered again until Follow me is started anew */
+{ let card = null; const refused = new Set();
+  bus.on("fm", f => { if (!f.on) refused.clear(); });
+  bus.on("fm:offer", o => {
+    if (!o) { if (card) { if (!card.taken && !card.el.isConnected) refused.add(card.key); card = null; hideFloat("fm-offer"); } return; }
+    const text = c => getItem(o.key).then(it => { const l = it.lines[o.li]; if (l) c.line.textContent = cleanText(l.text); }).catch(() => {});
+    if (card && card.key === o.key) { card.take = o.take; if (card.el.isConnected) text(card); return; }
+    if (refused.has(o.key)) return;
+    const b = o.key.startsWith("b:") && baniById(o.key.slice(2)), c = card = { key: o.key, take: o.take };
+    c.el = showFloat([["pl-top", "You seem to be here"], ["pl-sec", b ? b.pa : "ਅੰਗ " + paNum(o.key.slice(2))], ["pl-line", ""]], [["Go there", () => { c.taken = true; c.take(); }]], 0, "fm-offer").el;
+    c.line = c.el.querySelector(".pl-line"); text(c);
+  }); }
 const outs = () => {
   const fid = folderOfCtx();
   return [
@@ -346,7 +358,7 @@ async function toReview(key, idx, wi) {
   const r = await E.addReview(key, idx, wi).catch(() => null);
   if (!r) return;
   const card = lineEl(key, idx); if (card) { card.classList.remove("marked"); void card.offsetWidth; card.classList.add("marked"); setTimeout(() => card.classList.remove("marked"), 1200); }
-  const peek = () => import("./sheets.js?v=t99").then(m => m.openFolderPeek(REVIEW, r.e.id));
+  const peek = () => import("./sheets.js?v=t100").then(m => m.openFolderPeek(REVIEW, r.e.id));
   /* §12.9 marking it again is the way back once Undo has gone: the notice
      offers Remove (itself undoable); its text opens the peek */
   if (r.word != null) {
@@ -716,7 +728,7 @@ document.addEventListener("click", e => {
   const fid = cardFolder(b); if (!fid) return;
   const card = b.closest(".fav-card");
   const ui = { progress: t => showFloat(t, [], 0, "download"), done: t => showFloat(t, [], 3500, "download"), fail: t => { hideFloat("download"); toast(t, 4500); } };
-  import("./download.js?v=t99").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
+  import("./download.js?v=t100").then(m => m.downloadFav(fid, card ? card.dataset.e : null, ui)).catch(() => ui.fail("Couldn't start the download — check your connection."));
 });
 /* the grip lifts its card; the others slide aside as it passes their middle;
    cards are measured once at the lift, so every move is transforms only */

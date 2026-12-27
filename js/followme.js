@@ -5,24 +5,26 @@
    Listening pill closes it.
 
    This file is the page side: the microphone, the screen and the island.
-   The follower itself knows nothing of the page: follower.js from t95 (NEW
-   below), or followcore.js, the Cracker window it replaced (config.js
+   The follower itself knows nothing of the page: keeper.js from t100, which
+   keeps its place; follower.js, t96 to t99, which it is built on (NEW below:
+   either); or followcore.js, the Cracker window they replaced (config.js
    FOLLOWER says which). What only the new one needs is under "the new
    follower"; everything else serves both. */
 
-import { $, bus, rlog } from "./util.js?v=t99";
-import { BUILD, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t99";
-import { player } from "./audio.js?v=t99";
-import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t99";
-import { hasItem, lineEl, ensureItem, lineAtY, vh } from "./stream.js?v=t99";
-import { follow as camFollow, trackerReset, stopGlide, softGlides } from "./camera.js?v=t99";
-import * as E from "./engine.js?v=t99";
-import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t99";
-import { FollowCore, textKey } from "./followcore.js?v=t99";
-import { Follower, Ear } from "./follower.js?v=t99";
-import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t99";
-import { activeCtx } from "./store.js?v=t99";
-import { flog } from "./fmlog.js?v=t99";
+import { $, bus, rlog } from "./util.js?v=t100";
+import { BUILD, FOLLOWER, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t100";
+import { player } from "./audio.js?v=t100";
+import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t100";
+import { hasItem, lineEl, ensureItem, lineAtY, vh } from "./stream.js?v=t100";
+import { follow as camFollow, trackerReset, stopGlide, softGlides, steady, reduced } from "./camera.js?v=t100";
+import * as E from "./engine.js?v=t100";
+import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t100";
+import { FollowCore, textKey } from "./followcore.js?v=t100";
+import { Follower, Ear } from "./follower.js?v=t100";
+import { Keeper } from "./keeper.js?v=t100";
+import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t100";
+import { activeCtx } from "./store.js?v=t100";
+import { flog } from "./fmlog.js?v=t100";
 
 let SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 export const fmAvailable = !!SR;
@@ -176,7 +178,7 @@ function openRecog() {
   const r = recog = new SR();
   r.lang = "pa-IN"; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
   r.onstart = () => { if (recog === r) { const down = downSince ? Date.now() - downSince : 0; flog("mic.on", { downMs: down, fails }); heardAt = r.__on = Date.now(); micUp(); if (fol) newSession(down); } };
-  if (fol) r.onspeechstart = () => { if (recog === r && fol) fol.speech(); };
+  if (fol) r.onspeechstart = () => { if (recog === r && fol) fol.speech(), flog("speech", {}); };
   r.onresult = ev => {
     if (recog !== r) return;
     heardAt = Date.now();
@@ -243,6 +245,7 @@ function hear(w) {
    The speech service's results go through the Ear (which words are settled,
    which are still a guess) to the Follower, all of them at once; a frame
    loop asks it where the reader is now and shows that. */
+const KEEP = NEW && FOLLOWER === 3;
 let ear = null, muted = 0, frame = 0, shownAt = "", shownFrame = 0;
 const nowS = () => { const n = Date.now(); return (n - playMs - (playSince ? n - playSince : 0)) / 1000; };
 function nearPlace() {
@@ -260,8 +263,8 @@ async function startNew() {
   playMs = 0; playSince = 0; muted = 0; shownAt = "";
   ear = new Ear(); softGlides(true); trackerReset();
   const away = openSearch(new URL(SEARCH_BASE, location.href).href, BUILD); if (!away) warmSearch();
-  const f = fol = new Follower({ search: t => searchAway(t, searchPlaces), getItem: k => getItem(k).catch(() => null), nextKey, near: nearPlace, view: viewNow, now: nowS, onPhase: p => { if (p === "off") return; setPhase(p); if (p === "search") bus.emit("fm:at", null); }, log: flog });
-  flog("start", { near: nearPlace(), view: E.viewedItemKey(), online: navigator.onLine, build: BUILD, follower: 2, thread: away });
+  const f = fol = new (KEEP ? Keeper : Follower)({ onOffer: offerPlace, search: t => searchAway(t, searchPlaces), getItem: k => getItem(k).catch(() => null), nextKey, near: nearPlace, view: viewNow, now: nowS, onPhase: p => { if (p === "off") return; setPhase(p); if (p === "search") bus.emit("fm:at", null); }, log: flog });
+  flog("start", { near: nearPlace(), view: E.viewedItemKey(), online: navigator.onLine, build: BUILD, follower: FOLLOWER, thread: away });
   startRecog();
   tickT = setInterval(() => { if (fol) fol.tick(); watchMic(); renewMic(); }, 1000);
   frame = requestAnimationFrame(look);
@@ -271,13 +274,15 @@ function stopNew() { fol.stop(); fol = null; ear = null; cancelAnimationFrame(fr
 function newSession(downMs) { ear.reset(); muted = 0; if (nowS() - fol.lastT < downMs / 1000 + 1.5) fol.lost(downMs / 1000); }
 function hearNew(ev) {
   const res = new Array(ev.results.length);
-  for (let i = ev.resultIndex; i < ev.results.length; i++) { const x = ev.results[i], t = x[0].transcript.trim(); res[i] = { text: t, final: x.isFinal, conf: x[0].confidence }; if (x.isFinal && t) flog("heard", { t, c: +(x[0].confidence || 0).toFixed(2), i }); }
+  for (let i = ev.resultIndex; i < ev.results.length; i++) { const x = ev.results[i], t = x[0].transcript.trim(); res[i] = { text: t, final: x.isFinal, conf: x[0].confidence }; if (t) flog("res", { i, t, f: x.isFinal ? 1 : undefined, c: x[0].confidence ? +x[0].confidence.toFixed(2) : undefined }); }      // §13.10 all of it, so a reading can be played to the follower again
   let { done, open } = ear.take(res, ev.resultIndex, nowS());
   // §13.7, §13.11 the app's own voice is not the reader: those words are left out, now and when they settle
   if (playSince || Date.now() < hushUntil) { muted = open.length; return; }
   if (muted) { const d = Math.min(muted, done.length); done = done.slice(d); muted -= d; open = open.slice(Math.min(muted, open.length)); if (!open.length && !done.length) return; }
   const was = fol.lastT; fol.hear(done, open); if (fol.lastT !== was) beat();
 }
+/* §13.4 heard clearly somewhere else while the reader's place waits: ui.js offers it on the app's place card; never taken without a tap */
+const offerPlace = o => bus.emit("fm:offer", o ? { key: o.key, li: o.li, take: () => { if (fol) { flog("offer.tap", { at: o.at }); fol.take(); } } } : null);
 /* a guess with nothing more to come is as settled as it will be */
 function settle() { if (fol && fol.open.length) fol.hear(fol.open.map(s => s.w), []); }
 /* each word heard shows at once as a beat of the pill's dot, before there is a place to show */
@@ -290,9 +295,9 @@ function look(t) {
   frame = on && fol ? requestAnimationFrame(look) : 0; if (!frame || t - shownFrame < 30) return; shownFrame = t;
   if (playSince) return;
   const p = fol.at(); if (!p) return;
-  const unsure = phase !== "follow" || p.out > 0.5; if (body.classList.contains("fm-unsure") !== unsure) body.classList.toggle("fm-unsure", unsure);
-  const at = p.key + ":" + p.li + "." + p.tok; if (at === shownAt && !p.moved) return; shownAt = at;
-  showNew(p);
+  const unsure = phase !== "follow" || (KEEP ? p.waiting : p.out > 0.5); if (body.classList.contains("fm-unsure") !== unsure) body.classList.toggle("fm-unsure", unsure);
+  const at = p.key + ":" + p.li + "." + p.tok; const same = at === shownAt && !p.moved; shownAt = at; if (!same) showNew(p);
+  if (KEEP && !reduced() && !opening && !handHeld()) steady(p.key, p.li, p.tok, p.part, p.moved);      // §13.6 the page at the reader's pace
 }
 async function showNew(p) {
   const h = p.heard, line = p.key + ":" + p.li, said = []; for (let i = 0; i < p.tok; i++) said.push(i);
@@ -344,7 +349,7 @@ async function place(p) {
   }
   paint(p);
   const w = wordIndexAt(p.key, p.li, p.tok);
-  camFollow(p.key, p.li, w);
+  if (!KEEP || reduced()) camFollow(p.key, p.li, w);
   E.scheduleViewSave();
 }
 /* the token's span → its data-w (timed words), else −1 (the line is placed, not the row) */
