@@ -1,4 +1,4 @@
-/* Follow me replay: a simulated reader and a simulated speech service (SPEC 13.14).
+/* Follow me replay: a simulated reader and a simulated speech service (SPEC 13.13).
 
    NOTHING HERE IS A REAL VOICE. A reader is made from the reader app's own
    lines and word timings (sped up, slowed, paused, skipping, repeating,

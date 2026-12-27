@@ -1,5 +1,5 @@
-/* A made-up reader for the page (SPEC 13.14): a stand-in for the browser's speech service that "hears"
-   the panktis from where the page is. Opened from the self-check only. how: "", "fast", "slow", "phone", "skip" */
+/* A made-up reader for the page (SPEC 13.13): a stand-in for the browser's speech service that "hears"
+   the panktis from where the page is. Opened from the self-check only. how, from ?selftest=…: fast, slow, phone, skip, or far (reads Ang 700 whatever is on the page) */
 import { rng, readAloud, listen } from "./sim.mjs";
 export function reader(items, key, li, how) {
   const wps = how === "fast" ? 3.8 : how === "slow" ? 1.5 : 2.4;

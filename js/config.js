@@ -1,6 +1,6 @@
 /* Static facts: data locations, Bani names (source-exact), ladders. */
 
-export const BUILD = "t95";
+export const BUILD = "t96";
 
 /* local development serves a checkout of the Checker repo at /_gc */
 export const DATA_BASE = location.hostname === "localhost" ? "/_gc" : "https://karamofficial.github.io/gurbani-checker";
@@ -8,11 +8,11 @@ export const SEARCH_BASE = "https://karamofficial.github.io/gurbani-voice-search
 /* §7.14 Search by meaning: built by tools/meaning/, served with the app */
 export const MEANING_BASE = "meaning/";
 
-/* §13.3 which follower Follow me uses. 2: js/follower.js (from t95). 1: the
-   Cracker window (js/followcore.js), as it was to t94; this one number turns
+/* §13.3 which follower Follow me uses. 2: js/follower.js (from t96). 1: the
+   Cracker window (js/followcore.js), as it was to t95; this one number turns
    it back. Only the reader itself has the new one: an app that runs on this
    engine (§11.6, ReadGurbani) keeps the Cracker window. */
-export const FOLLOWER = +new URLSearchParams(location.search).get("follower") || 1;   // ?follower=1 or 2 tries the other for one visit
+export const FOLLOWER = +new URLSearchParams(location.search).get("follower") || 2;   // ?follower=1 or 2 tries the other for one visit
 export const NEW_FOLLOW = FOLLOWER === 2 && (location.hostname === "localhost" || /^\/gurbani-reader(\/|$)/.test(location.pathname));
 
 export const ANG_MIN = 1;

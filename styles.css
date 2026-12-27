@@ -678,9 +678,9 @@
      leaves it slowly, so word after word reads as one movement. When Follow me
      is not sure of the place it stays, paler, and moves nothing. */
   .w.fm-now,.p.fm-now{border-radius:6px;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 9%,transparent);
-    background:linear-gradient(var(--accent-soft),var(--accent-soft)) 0 0/100% 100% no-repeat color-mix(in srgb,var(--accent) 9%,transparent);
+    background:linear-gradient(90deg,var(--accent-soft) calc(100% - .7em),transparent) 0 0/calc(100% + .7em) 100% no-repeat color-mix(in srgb,var(--accent) 9%,transparent);
     animation:fmFill var(--fm-t,.4s) linear}
-  @keyframes fmFill{from{background-size:0% 100%}to{background-size:100% 100%}}
+  @keyframes fmFill{from{background-size:0 100%}to{background-size:calc(100% + .7em) 100%}}
   .fm-line .w{transition:background-color .3s,box-shadow .3s,color .18s,opacity .5s}
   body.fm-unsure .fm-now{background:color-mix(in srgb,var(--accent) 7%,transparent);box-shadow:none;animation:none}
   body.fm-unsure .fm-said{opacity:.7}

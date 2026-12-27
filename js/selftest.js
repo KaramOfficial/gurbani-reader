@@ -3,26 +3,26 @@
    plays sound after a gesture) and measure what really comes out of the
    speaker path on this device. */
 
-import { getItem, angKey, baniKey, textKey, buildFav, nextKey, prevKey, parseKey, wordAt, nextLitWord, sungMark, timedWord } from "./data.js?v=t95";
-import { wordStop, fmListenWith, start as fmStart, stop as fmStop, fmOn } from "./followme.js?v=t95";
-import { Follower, Ear, FL } from "./follower.js?v=t95";
-import { WORKS } from "./texts.js?v=t95";
-import { FollowCore, FM } from "./followcore.js?v=t95";
-import { favRange, app, handReading, userGesture, saveViewNow, evaluate, readingY, revealReading, paintReading } from "./engine.js?v=t95";
-import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t95";
-import { getPaaths, getHead, setHead, headKey, activeCtx, settings, flushPlace, favById, REVIEW, renameFolder, removeFolder, cleanFolder, entryWords, folderOrder, reviewGroup } from "./store.js?v=t95";
-import { switchLayers } from "./nav.js?v=t95";
-import { stream, paraBreaks, lineAtY, scrollToY, lineEl } from "./stream.js?v=t95";
-import { zone } from "./camera.js?v=t95";
-import { bus, nextTap, TAP_GAP, islandShown } from "./util.js?v=t95";
-import { FONT_SIZES, BUILD, BANIS, MEANING_BASE, baniById } from "./config.js?v=t95";
-import { SOURCES, sourceOf } from "./sources.js?v=t95";
-import { offerPlace, decide, otherIsLater, agoText, deviceName } from "./sync.js?v=t95";
-import { app as engApp, noteJumpFrom, keepWayBack, walking, canUndo } from "./engine.js?v=t95";
-import { activeCtx as actCtx } from "./store.js?v=t95";
-import { mergeHist, HSYNC, openSession as openS2 } from "./history.js?v=t95";
-import { HIST, openSession, credit, step, keepable, summary as histSummary, groupOf, angSpans, isFar, peekStart, peekStep, fromSplit, falseStart, restartAt } from "./history.js?v=t95";
-import { screenKeptOn, screenLockError, showFloat, hideFloat, floatTexts, STACK_MAX, stackDrop } from "./ui.js?v=t95";
+import { getItem, angKey, baniKey, textKey, buildFav, nextKey, prevKey, parseKey, wordAt, nextLitWord, sungMark, timedWord } from "./data.js?v=t96";
+import { wordStop, fmListenWith, start as fmStart, stop as fmStop, fmOn } from "./followme.js?v=t96";
+import { Follower, Ear, FL } from "./follower.js?v=t96";
+import { WORKS } from "./texts.js?v=t96";
+import { FollowCore, FM } from "./followcore.js?v=t96";
+import { favRange, app, handReading, userGesture, saveViewNow, evaluate, readingY, revealReading, paintReading } from "./engine.js?v=t96";
+import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t96";
+import { getPaaths, getHead, setHead, headKey, activeCtx, settings, flushPlace, favById, REVIEW, renameFolder, removeFolder, cleanFolder, entryWords, folderOrder, reviewGroup } from "./store.js?v=t96";
+import { switchLayers } from "./nav.js?v=t96";
+import { stream, paraBreaks, lineAtY, scrollToY, lineEl } from "./stream.js?v=t96";
+import { zone } from "./camera.js?v=t96";
+import { bus, nextTap, TAP_GAP, islandShown } from "./util.js?v=t96";
+import { FONT_SIZES, BUILD, BANIS, MEANING_BASE, baniById } from "./config.js?v=t96";
+import { SOURCES, sourceOf } from "./sources.js?v=t96";
+import { offerPlace, decide, otherIsLater, agoText, deviceName } from "./sync.js?v=t96";
+import { app as engApp, noteJumpFrom, keepWayBack, walking, canUndo } from "./engine.js?v=t96";
+import { activeCtx as actCtx } from "./store.js?v=t96";
+import { mergeHist, HSYNC, openSession as openS2 } from "./history.js?v=t96";
+import { HIST, openSession, credit, step, keepable, summary as histSummary, groupOf, angSpans, isFar, peekStart, peekStep, fromSplit, falseStart, restartAt } from "./history.js?v=t96";
+import { screenKeptOn, screenLockError, showFloat, hideFloat, floatTexts, STACK_MAX, stackDrop } from "./ui.js?v=t96";
 
 export async function runSelfTest() {
   const out = [];
@@ -530,7 +530,7 @@ export async function runSelfTest() {
     return "Ang 300 and Japji were peeks: one session, Ang 10 read 0–19, one jump noted; a 3-minute stay became its own session; a wrong first match was dropped and noted; a step back over an Ang's start is no jump";
   });
   await check("§7.14 Search by meaning: its index, tokenizer and pankti places", async () => {
-    const { makeTokenizer } = await import("./meaningmodel.js?v=t95");
+    const { makeTokenizer } = await import("./meaningmodel.js?v=t96");
     const get = (f, how) => fetch(MEANING_BASE + f, { cache: "no-cache" }).then(r => { assert(r.ok, f + " HTTP " + r.status); return r[how](); });
     const ix = await get("index.json", "json");
     assert(ix.vectors.rows >= ix.docs.n && ix.vectors.dim > 0 && ix.model.bytes > 1e6, "index sizes");
@@ -544,7 +544,7 @@ export async function runSelfTest() {
       const it = await getItem(k); assert(li >= 0 && li < it.lines.length, k + " has no line " + li);
     }
     let q = "";
-    const m = await import("./meaning.js?v=t95");
+    const m = await import("./meaning.js?v=t96");
     if (m.meaningAgreed()) {     // downloaded on this device: one real query (no new download)
       await m.loadMeaning();
       const res = await m.searchMeaning("air is the guru, water the father and the earth the great mother");
@@ -554,7 +554,7 @@ export async function runSelfTest() {
     return ix.docs.n + " panktis, " + Math.round((ix.model.bytes + ix.vectors.bytes) / 1e6) + " MB" + q;
   });
   await check("§12.7 a download is the clip cut from its mp3", async () => {
-    const { buildAudio } = await import("./download.js?v=t95");
+    const { buildAudio } = await import("./download.js?v=t96");
     const it = await getItem(angKey(225));
     const a = it.lines[3].start, b = it.lines[4].start;
     const s = it.segs[0], clip = { urls: s.urls, start: 0, dur: b - a, from: (s.from || 0) + a - s.start };
@@ -696,13 +696,13 @@ function listenTest(box) {
     };
     wrap.appendChild(b);
   }
-  { /* §13.14 the whole of Follow me on the page, with a made-up reader in place of the microphone */
+  { /* §13.13 the whole of Follow me on the page, with a made-up reader in place of the microphone */
     const b = document.createElement("button"); b.id = "fmDemo"; b.textContent = "▶ Watch Follow me with a made-up reader";
     b.onclick = async () => {
       if (fmOn()) { fmStop("demo"); fmListenWith(null); return; }
-      const { reader } = await import("../tools/followme/demo.mjs?v=" + BUILD), a = lineAtY(readingY());
+      const { reader } = await import("../tools/followme/demo.mjs?v=" + BUILD), how = new URLSearchParams(location.search).get("selftest"), a = how === "far" ? { key: "a:700", idx: 12 } : lineAtY(readingY());
       const items = {}; for (let k = a.key, i = 0; k && i < 3; k = nextKey(k), i++) items[k] = await getItem(k);
-      fmListenWith(reader(items, a.key, a.idx, new URLSearchParams(location.search).get("selftest"))); box.style.display = "none"; fmStart();
+      fmListenWith(reader(items, a.key, a.idx, how)); box.style.display = "none"; fmStart();
     };
     wrap.appendChild(b);
   }

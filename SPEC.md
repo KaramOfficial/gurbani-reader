@@ -947,7 +947,7 @@ Screen. The row is gone once installed and inside the installed app.
 
 11.4 Self-check: open the app with `?selftest` to run the built-in checks.
 Each is named by the rule it guards: 1.3, 1.5, 2.1, 2.1a, 2.1b, 2.4, 2.5, 3.3, 3.4, 4.1 (audio
-path), 4.7, 5.2, 5.7, 5.8, 7.2, 7.4, 7.5c, 7.5d, 7.13, 7.14, 12.1, 12.7, 12.9, 12.11, 13, 13.12, 14, 8.4, 14.5.
+path), 4.7, 5.2, 5.7, 5.8, 7.2, 7.4, 7.5c, 7.5d, 7.13, 7.14, 12.1, 12.7, 12.9, 12.11, 13, 13.3, 13.12, 14, 8.4, 14.5.
 A self-check run is never recorded in History (14.5). A rule that can break silently gets
 a check when it is written. A button then measures on the device itself: it seeks to
 three word starts the way the player does and compares the audio heard
@@ -1162,7 +1162,12 @@ audio plays inside Follow me (13.7) the pill reads "Paused".
 13.2 **Finding the place (SEARCH).** Every heard word goes into a short
 rolling buffer. Every 2 new words (sooner after a pause), the last 10 (at
 least 4) go to the Pankti Search matcher over all of Gurbani (7.6's index,
-nothing displayed). A hit **locks** when it scores in the matcher's high band
+nothing displayed). From t96 the search runs on a
+thread of its own (`js/fmsearch.js`, a Worker; the page's own search where one
+can't start): each takes a third of a second and more, and on the page's
+thread each one stopped the highlight and the words coming in. The rules for
+a lock that follow are the Cracker window's; the follower of 13.3 weighs the
+hits itself. A hit **locks** when it scores in the matcher's high band
 (≥ 0.78) and stands clear of any other pankti (by 0.06) or repeats on the
 next search; or in the medium band (≥ 0.62) when it repeats and stands
 0.15 above any rival. The next line of the same shabad scoring second is the
@@ -1173,39 +1178,77 @@ Follow me locks there instead (from t48.3), nearest its last place: a Nitnem
 Bani's line is also on its Ang, and Sohila's close Rehras, but reading a Bani
 stays in that Bani.
 
-13.3 **Following (FOLLOW).** After a lock, a Cracker tracker
-(`vendor/cracker-aligner.js`, 13.8) runs over a **window** only: 2 panktis
-before the found one and about 650 words (about two Angs) after it,
-crossing into the next Ang or the next Bani of the chain. Each heard word
-moves it. Within 200 words of the window's end a new window is built from
-where the reader is. Words reach the follower the way Cracker feeds them: a
-word only once two interim transcripts agree on it, the rest when the
-result is final, a final delivered twice never; a gap over 1 s is a pause,
-and words arriving after a gap over 1.5 s get Cracker's grace for late words.
+13.3 **The follower** (`js/follower.js`, from t96). It never holds one place.
+It holds a likelihood for every word of the text it is looking at: the reader
+has just said this one. Each heard word moves all of them at once: mostly on
+to the next word, sometimes over a word the speech service dropped, back to
+the start of a pankti, on to one of the next, or anywhere. A heard word is
+weighed by how it sounds against each word of the text (ਵ and ਬ, ਯ and ਜ, a
+dropped ਿ or ੁ are near; a word that is everywhere tells little), split and
+merged words included.
+- **Close matches.** Panktis that share most of their words are told apart by
+  where the reader has been and by the first word that differs, not by a
+  score over the last few words. The same pankti twice is the one the reader
+  has come to.
+- **Mid-line.** Every word is as good a place to begin as a pankti's first,
+  so a start in the middle of a line, first or after a pause, is no special
+  case.
+- **The newest guess counts at once.** Words the service has not settled are
+  open steps; when it changes its guess only the steps that changed are taken
+  again, so a wrong guess is taken back. A result that repeats and extends an
+  earlier unsettled one replaces it (some phones send every guess as a new
+  "final" result with a confidence of 0).
+- **The text looked at** is the page in front of the reader from the start
+  (14 panktis back, about 260 words on), then about 500 words ahead of the
+  place, refilled within 180 of its end, crossing into the next Ang or Bani.
+  A first place never waits for the next Ang to load.
+- **Somewhere else** is one more place with its own likelihood. When it passes
+  0.2, or while no place is known, the words since the last sure one (3 to 9)
+  are searched over all of Gurbani (13.2); up to 8 places found join the text
+  looked at, the nearer to the reader the likelier, and the last 14 words are
+  weighed again over all of it. So nothing is dropped to look elsewhere, and
+  the next words decide. The same pankti in the item being read is preferred
+  to a copy elsewhere, as in 13.2.
+- **First shown** at a likelihood of 0.88 on the page, 0.93 elsewhere, from 3
+  words; two copies of the same words are shown after 7, both kept. It moves
+  to another pankti at 0.6, to another place at 0.85, and a wobble of a word
+  or two back is not shown.
+- **The reader's pace** is measured in what a word takes to say (its letters
+  and long vowels, a little more at a vishraam and a pankti's end), over the
+  last few seconds, pauses left out. Every word arrives late, so the place
+  shown runs on from the last one heard at that pace: by the lateness (0.6 s,
+  then measured each time the mic hears a voice begin) and at most 2 more
+  words. It waits rather than steps back; after 1.4 s with nothing new it
+  rests on the next word to say.
+`config.js` `FOLLOWER` chooses: 2 is this; 1 is the Cracker window of t44 to
+t95 (`js/followcore.js`, 13.8), one number away, and `?follower=1` or `2`
+tries the other for one visit. An app on this engine (11.6) keeps the Cracker
+window.
 
-13.4 **Losing and finding again.** If the place has not moved forward for
-20 s, the window is dropped and it is back to SEARCH, listening, the page
-left where it is. While following, 8 words in a row that move nothing also
-run the outside search; a hit there (≥ 0.6, repeated, 0.2 above any rival,
-and more than 2 panktis from the shown place) moves the window to it at once,
-so a jump or a repeated line is found without waiting for the quiet. And
-while the reader keeps reading, 24 heard words in a row that take the place
-no further than it has already been mean it is **lost** (the Cracker tracker
-freezes its display when the reader skips ahead or the mic loses a phrase,
-and waits): the window is dropped and the newest 8 words search again at
-once, so it finds the place within a line instead of sitting on the old one.
-Reading a pankti again does not count as lost until it has gone that long
-without getting past where the reader had reached. A search that takes over
-8 s is given up, so one stuck download never stops the searches after it.
+13.4 **Losing and finding again.** After 20 s of quiet, or when "somewhere
+else" stays likelier than any place for 6 words, the pill says Listening
+again and the light goes pale (13.5), but the text and the place are kept, so
+reading on is followed at the first word or two. A silence the mic was down in
+counts as words missed at the reader's pace, not as a skip. A search that
+takes over 8 s is given up. (The Cracker window dropped the window at 20 s,
+and searched only after 8 words without progress or 24 with no new ground.)
 
 13.5 **The highlight.** The reader's pankti holds the highlight band
 (`--line-hl`, the sentence highlight's own); the words of it already said
-step back (quieter, their vishraam colours kept); the next word to say is
-softly lit. The audio's own highlight stands down while Follow me is on.
+step back (quieter, their vishraam colours kept). One light goes with the
+voice (from t96): it fills the word being said from its start to its end, in
+the time this reader takes to say it, and leaves it slowly, so word after
+word reads as one movement. When the place is not sure it goes pale and
+stands still. Each word heard also beats the pill's dot at once, before there
+is a place to show. No fill and no beat with reduced motion. The audio's own
+highlight stands down while Follow me is on.
 
 13.6 **The page.** The camera follows Follow me's place as it follows the
 audio (6): a new pankti glides into the band, a word on the next row glides
-the row up. A place in the next item grows the stream (3.1); a place
+the row up. Its glides are a spring (from t96): soft at both ends, about 0.6 s,
+the speed of one carried into the next. The light goes on under the reader's
+hand while the page waits. The head and History go by the word last heard,
+not by the light, which may be a word or two on. A place in the next item grows the stream (3.1); a place
 anywhere else arrives like a search hit (7.6), as a jump Undo can walk back
 after Follow me stops, but **inside the reading it was started in** (from
 t48.3): an Ang stays in the Sehaj Paath (or Default) being read; a Bani
@@ -1239,9 +1282,10 @@ a dropped speech service does not (13.9).
 13.8 **Vendor rule.** `vendor/cracker-aligner.js` is the Cracker prototype's
 aligner (`gurbani-checker/cracker-prototype/aligner.js`) byte for byte; it
 is never edited, like the search files (9.1). It loads the first time
-Follow me is tapped. The follower (`js/followcore.js`) has no page in it, so
-the same file runs in a Node test; `js/followme.js` is the microphone, the
-screen and the island.
+Follow me is tapped where the Cracker window is the follower (13.3); the new
+one does not use it. Neither follower (`js/follower.js`, `js/followcore.js`)
+has a page in it, so the same files run in the replay (13.13);
+`js/followme.js` is the microphone, the screen and the island.
 
 13.9 **The mic keeps going.** The browser's speech service ends a listening
 session on its own: after a silence, after about a minute, and every few
@@ -1255,7 +1299,9 @@ retrying. After 14 failed restarts in a row with no word heard in between
 (about a minute and a half of trying), Follow me stops with a notice. The time the mic is down does not count
 toward the 20 s quiet that drops the window (13.4). A mic that has been
 live for 40 s with nothing coming back is restarted the same way, since the
-service can keep a session open and stop sending. Some phones play their
+service can keep a session open and stop sending. The service also ends every
+session at about five minutes; from t96 one older than four is renewed in the
+first breath of 0.9 s, so no words fall in the gap. Some phones play their
 own short sound each time the mic starts; the app cannot silence it.
 
 13.10 **The Follow me log** (from t48.1). Follow me keeps a detailed record
@@ -1315,6 +1361,20 @@ the place on it and count as progress, however many times they are sung, and
 the next written word goes on as usual. So singing the refrain, even twice,
 never sends the place to Ang 947 where the refrain is written, and reading
 on without it never stalls.
+
+13.13 **The replay** (`tools/followme/`, from t95). `node
+tools/followme/run.mjs [readings] [seed]`, with `GC` and `GS` naming checkouts
+of gurbani-checker and gurbani-voice-search, runs both followers over the same
+made-up readings in 16 groups (slow to fast, badly heard, phones, poor
+connection, skips, repeats, jumps, close matches, mid-line starts, pauses,
+Nitnem) and prints the time to find the place, how far behind it runs, the
+share of time on the right pankti and word, the longest time off it, wrong
+jumps and the time to find it again. **The readers and the speech service in it
+are simulated** (`sim.mjs`): it says which follower is better on the same
+readings, not how either does with a person. A change to the follower ships
+only if no group gets worse. The self-check's "Watch Follow me with a made-up
+reader" button plays one through the real page (`?selftest=fast`, `slow`,
+`phone`, `skip`, `far`).
 
 ---
 
