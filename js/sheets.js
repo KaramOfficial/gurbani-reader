@@ -1,23 +1,24 @@
 /* Surfaces (§7.3–7.6): Menu / Library / Search sheet, Go-to-Ang + Paath popups. */
 
-import { $, bus, esc, paNum, latinNum, rlog, cleanText } from "./util.js?v=t104";
-import { BANIS, ANG_MAX, ANG_MIN, BUILD } from "./config.js?v=t104";
-import { angKey, baniKey, textKey, textTitle, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t104";
-import { WORKS, SGGS_BANIS, workById } from "./texts.js?v=t104";
-import { player, usesMse } from "./audio.js?v=t104";
+import { $, bus, esc, paNum, latinNum, rlog, cleanText } from "./util.js?v=t105";
+import { BANIS, ANG_MAX, ANG_MIN, BUILD } from "./config.js?v=t105";
+import { angKey, baniKey, textKey, textTitle, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t105";
+import { WORKS, SGGS_BANIS, workById } from "./texts.js?v=t105";
+import { player, usesMse } from "./audio.js?v=t105";
 import {
   settings, setSetting, getPaaths, addPaath, renamePaath, activeCtx, getHead, headKey, lastFreeCtx, paathById,
-  getFavs, favById, addFolder, renameFolder, removeFolder, restoreFolder, removeFav, restoreFav, isReview, REVIEW, GUR_FONTS, GUR_FONTS_ADV, GUR_FONTS_ALL, GUR_ASCII, entryWords } from "./store.js?v=t104";
-import * as E from "./engine.js?v=t104";
-import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t104";
-import { openSearchPanel, closeSearchPanel } from "./search.js?v=t104";
-import { toAscii } from "./ascii.js?v=t104";
-import { installKind, promptInstall } from "./install.js?v=t104";
-import { SOURCES, DEFAULT_SOURCE, sourceOf, sourceName, sourceLine, sourceBadge } from "./sources.js?v=t104";
-import { openSurface, closeSurface } from "./nav.js?v=t104";
-import { renderHistory, fmtDur } from "./historyview.js?v=t104";
-import { sessions as histSessions, todayMs } from "./history.js?v=t104";
-import { fmLogText, fmLogFile, fmLogSize, clearFmLog, restoreFmLog } from "./fmlog.js?v=t104";
+  getFavs, favById, addFolder, renameFolder, removeFolder, restoreFolder, removeFav, restoreFav, isReview, REVIEW, GUR_FONTS, GUR_FONTS_ADV, GUR_FONTS_ALL, GUR_ASCII, entryWords } from "./store.js?v=t105";
+import * as E from "./engine.js?v=t105";
+import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t105";
+import { openSearchPanel, closeSearchPanel } from "./search.js?v=t105";
+import { toAscii } from "./ascii.js?v=t105";
+import { installKind, promptInstall } from "./install.js?v=t105";
+import { SOURCES, DEFAULT_SOURCE, sourceOf, sourceName, sourceLine, sourceBadge } from "./sources.js?v=t105";
+import { openSurface, closeSurface } from "./nav.js?v=t105";
+import { renderHistory, fmtDur } from "./historyview.js?v=t105";
+import { sessions as histSessions, todayMs } from "./history.js?v=t105";
+import { soundCan, soundArmed, armSound, soundMeta, soundFile, clearSound } from "./fmsound.js?v=t105";
+import { fmLogText, fmLogFile, fmLogSize, clearFmLog, restoreFmLog } from "./fmlog.js?v=t105";
 
 const body = document.body;
 
@@ -191,14 +192,17 @@ function renderMenu(b) {
 
   const src = sourceRow(); if (src) b.appendChild(src);
 
-  // §13.10 the Follow me log: hand the last day's readings over as a file, copy it all as text, or clear it
+  // §13.14 record the reader's voice with the next Follow me; §13.10 the Follow me log: hand the last day and the recording over as files, copy the log as text, or clear both
+  const snd = soundMeta(), mins = snd && snd.pieces ? Math.max(1, Math.round(snd.secs / 60)) + " min of sound" : "";
+  if (soundCan()) b.appendChild(row("Record my next Follow me", seg([[false, "Off"], [true, "On"]], soundArmed(), armSound, "Record my next Follow me"), snd && snd.said ? "Last time: " + snd.said : "Your voice beside the words it hears, to make following better. Stays on this device until you send it."));
   if (fmLogSize()) {
     const lg = h("span", { style: "display:flex;gap:4px" });
+    const voice = mins ? soundFile() : null;      // read before the tap: a share must follow it at once
     lg.appendChild(h("button", { class: "fbtn", on: { click: async () => {
-      const f = fmLogFile();
-      if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f] }); return; } catch (e) { if (e && e.name === "AbortError") return; } }
-      const a = h("a", { href: URL.createObjectURL(f), download: f.name }); document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-      toast("Saved to your downloads as " + f.name);
+      const files = [fmLogFile()].concat(await voice || []);
+      if (navigator.canShare && navigator.canShare({ files })) { try { await navigator.share({ files }); return; } catch (e) { if (e && e.name === "AbortError") return; } }
+      for (const f of files) { const a = h("a", { href: URL.createObjectURL(f), download: f.name }); document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
+      toast("Saved to your downloads: " + files.map(f => f.name).join(", "));
     } } }, "Send"));
     lg.appendChild(h("button", { class: "fbtn", on: { click: async () => {
       const txt = fmLogText();
@@ -208,10 +212,10 @@ function renderMenu(b) {
       toast(ok ? "Follow me log copied — " + fmLogSize() + " entries." : "Couldn't copy the log on this device.");
     } } }, "Copy"));
     lg.appendChild(h("button", { class: "fbtn", on: { click: () => {
-      const old = clearFmLog(); renderSheet();
-      showFloat("Follow me log cleared", [["Undo", () => { restoreFmLog(old); if (panel === "menu") renderSheet(); }]], 7000);
+      const old = clearFmLog(); let gone = mins ? setTimeout(() => clearSound(snd.t0), 7500) : 0; renderSheet();
+      showFloat(mins ? "Follow me log and recording cleared" : "Follow me log cleared", [["Undo", () => { clearTimeout(gone); restoreFmLog(old); if (panel === "menu") renderSheet(); }]], 7000);
     } } }, "Clear"));
-    b.appendChild(row("Follow me log", lg, fmLogSize() + " entries · kept on this device only"));
+    b.appendChild(row("Follow me log", lg, fmLogSize() + " entries" + (mins ? " and " + mins : "") + " · kept on this device only"));
   }
 
   // §11.1 which build is running, and the audio path this device uses (§4.1, §4.4);

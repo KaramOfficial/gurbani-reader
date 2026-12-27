@@ -11,20 +11,21 @@
    FOLLOWER says which). What only the new one needs is under "the new
    follower"; everything else serves both. */
 
-import { $, bus, rlog } from "./util.js?v=t104";
-import { BUILD, FOLLOWER, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t104";
-import { player } from "./audio.js?v=t104";
-import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t104";
-import { hasItem, lineEl, ensureItem, lineAtY, vh } from "./stream.js?v=t104";
-import { follow as camFollow, trackerReset, stopGlide, softGlides, steady, reduced } from "./camera.js?v=t104";
-import * as E from "./engine.js?v=t104";
-import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t104";
-import { FollowCore, textKey } from "./followcore.js?v=t104";
-import { Follower, Ear } from "./follower.js?v=t104";
-import { Keeper } from "./keeper.js?v=t104";
-import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t104";
-import { activeCtx } from "./store.js?v=t104";
-import { flog } from "./fmlog.js?v=t104";
+import { $, bus, rlog } from "./util.js?v=t105";
+import { BUILD, FOLLOWER, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t105";
+import { player } from "./audio.js?v=t105";
+import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t105";
+import { hasItem, lineEl, ensureItem, lineAtY, vh } from "./stream.js?v=t105";
+import { follow as camFollow, trackerReset, stopGlide, softGlides, steady, reduced } from "./camera.js?v=t105";
+import * as E from "./engine.js?v=t105";
+import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t105";
+import { FollowCore, textKey } from "./followcore.js?v=t105";
+import { Follower, Ear } from "./follower.js?v=t105";
+import { Keeper } from "./keeper.js?v=t105";
+import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t105";
+import { activeCtx } from "./store.js?v=t105";
+import { soundBegin, soundWord, soundEnd } from "./fmsound.js?v=t105";
+import { flog } from "./fmlog.js?v=t105";
 
 let SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 export const fmAvailable = !!SR;
@@ -104,6 +105,7 @@ export function stop(reason) {
   stopRecog();
   if (core) { core.stop(); core = null; }
   if (fol) stopNew();
+  soundEnd();
   clearPaint(); pos = null; heldPos = null; lastAt = null;
   bus.emit("fm:at", null);
   if (playSince) { playSince = 0; body.classList.remove("fm-playing"); }
@@ -177,13 +179,13 @@ function openRecog() {
   recogState = {}; lastFinal = {};
   const r = recog = new SR();
   r.lang = "pa-IN"; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
-  r.onstart = () => { if (recog === r) { const down = downSince ? Date.now() - downSince : 0; flog("mic.on", { downMs: down, fails }); heardAt = r.__on = Date.now(); micUp(); if (fol) newSession(down); } };
+  r.onstart = () => { if (recog === r) { const down = downSince ? Date.now() - downSince : 0; flog("mic.on", { downMs: down, fails }); heardAt = r.__on = Date.now(); micUp(); if (fol) { newSession(down); soundBegin(() => { if (recog) try { recog.abort(); } catch {} }); } } };
   if (fol) r.onspeechstart = () => { if (recog === r && fol) fol.speech(), flog("speech", {}); };
   if (fol) for (const e of ["soundstart", "speechend", "soundend"]) r["on" + e] = () => { if (recog === r) flog("ear", { e }); };      // logged only, to learn whether they tell a pause
   r.onresult = ev => {
     if (recog !== r) return;
     heardAt = Date.now();
-    if (fol) { for (let i = ev.resultIndex; i < ev.results.length; i++) if (ev.results[i][0].transcript.trim()) fails = 0; hearNew(ev); return; }
+    if (fol) { for (let i = ev.resultIndex; i < ev.results.length; i++) if (ev.results[i][0].transcript.trim()) fails = 0; soundWord(); hearNew(ev); return; }
     for (let i = ev.resultIndex; i < ev.results.length; i++) {
       const tr = ev.results[i][0].transcript.trim();
       if (tr) { fails = 0; if (ev.results[i].isFinal && lastFinal[i] !== tr) flog("heard", tr); feedStable(i, tr, ev.results[i].isFinal); }

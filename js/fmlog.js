@@ -9,18 +9,18 @@
    row hands the last day's readings over as a file, copies all of it as plain
    text, or clears it. Each entry also goes to the browser console (§10). */
 
-import { ls, rlog } from "./util.js?v=t104";
-import { BUILD } from "./config.js?v=t104";
+import { ls, rlog } from "./util.js?v=t105";
+import { BUILD } from "./config.js?v=t105";
 
 const KEY = "fm-log-v1";
-export const FMLOG_MAX = 4000;
+export const FMLOG_MAX = 12000;            // about half an hour of Follow me
 let buf = ls.get(KEY, []);
 if (!Array.isArray(buf)) buf = [];
 let saveT = 0;
 function persist() { clearTimeout(saveT); saveT = 0; ls.set(KEY, buf); }
 /* the whole log is written each time: wait for a moment the page is not busy */
 const quietly = window.requestIdleCallback ? f => window.requestIdleCallback(f, { timeout: 2000 }) : f => f();
-function saveSoon() { if (!saveT) saveT = setTimeout(() => quietly(persist), 4000); }
+function saveSoon() { if (!saveT) saveT = setTimeout(() => quietly(persist), buf.length > 4000 ? 15000 : 4000); }
 
 /* one entry: [time ms, event, details] */
 export function flog(ev, d) {

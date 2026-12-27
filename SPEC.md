@@ -1419,11 +1419,12 @@ meanwhile; each move of the head (13.6); and History's peeks, returns
 and moves (14.7) and its sessions opening and closing
 (kept or not, with reading time, Follow me time and panktis) or a sample it
 could not place (14.3). It is kept on this device only (`fm-log-v1`, the
-newest 4000 entries), never synced or sent by itself; each entry also goes to
+newest 12,000 entries, about half an hour of Follow me), never synced or sent by itself; each entry also goes to
 the browser console (10). The Menu's **Follow me log** row (before Version,
 shown once there is a log) has **Send** (from t104: the day Follow me was last
 on, as a text file through the device's own share sheet, or saved to its
-downloads where a file can't be shared; the stored log is not touched),
+downloads where a file can't be shared, and from t105 the recording of 13.14
+beside it; the stored log is not touched),
 **Copy** (the whole log as plain text, one line per entry with its time) and
 **Clear** (with Undo). In the file a guess is written as what it changed:
 `k` words are as they were in the guess before it, `t` is the rest.
@@ -1493,6 +1494,23 @@ reader" button plays one through the real page (`?selftest=fast`, `slow`,
 `phone`, `skip`, `far`, and from t100 `sung` and `other`).
 
 ---
+
+13.14 **The reader's voice beside the words** (`js/fmsound.js`, from t105).
+The Menu's **Record my next Follow me** (above the Follow me log row; Off
+until turned on, and Off again once a reading has begun) records the reader
+during that one reading: whether a device gives a page the sound while its
+speech service listens is not known beforehand, and the recording with the
+log shows where a pause was and what the service never heard. Mono, 24 kbit/s
+(about 11 MB an hour), in pieces of 4 s kept in this browser's own database
+(`fm-sound`) as they are made, 90 minutes at most; one recording is kept, the
+next takes its place. The log gets the sound's level four times a second
+(`sound`, dB) and the recording's own start and end (`sound.start`,
+`sound.end`), on the log's clock. **Following comes first**: 15 s without a
+word while a voice is loud in the recording, or 8 s of nothing but silence in
+it, end the recording and leave the mic to the speech service. At the end a
+notice says whether the sound, the words or both came, and the Menu's row
+says it until the next one. It leaves the device only with the log row's
+**Send** (13.10), which hands over both files; **Clear** deletes both.
 
 ## 14. History (from t45)
 
