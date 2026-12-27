@@ -3,28 +3,28 @@
    plays sound after a gesture) and measure what really comes out of the
    speaker path on this device. */
 
-import { getItem, angKey, baniKey, textKey, buildFav, nextKey, prevKey, parseKey, wordAt, nextLitWord, sungMark, timedWord } from "./data.js?v=t102";
-import { wordStop, fmListenWith, start as fmStart, stop as fmStop, fmOn } from "./followme.js?v=t102";
-import { Follower, Ear, FL } from "./follower.js?v=t102";
-import { Keeper, KL } from "./keeper.js?v=t102";
-import { WORKS } from "./texts.js?v=t102";
-import { FollowCore, FM } from "./followcore.js?v=t102";
-import { favRange, app, handReading, userGesture, saveViewNow, evaluate, readingY, revealReading, paintReading } from "./engine.js?v=t102";
-import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t102";
-import { getPaaths, getHead, setHead, headKey, activeCtx, settings, flushPlace, favById, REVIEW, renameFolder, removeFolder, cleanFolder, entryWords, folderOrder, reviewGroup } from "./store.js?v=t102";
-import { switchLayers } from "./nav.js?v=t102";
-import { stream, paraBreaks, lineAtY, scrollToY, lineEl } from "./stream.js?v=t102";
-import { zone } from "./camera.js?v=t102";
-import { bus, nextTap, TAP_GAP, islandShown, previewText } from "./util.js?v=t102";
-import { FONT_SIZES, BUILD, BANIS, MEANING_BASE, baniById } from "./config.js?v=t102";
-import { SOURCES, sourceOf } from "./sources.js?v=t102";
-import { offerPlace, decide, otherIsLater, agoText, deviceName } from "./sync.js?v=t102";
-import { app as engApp, noteJumpFrom, keepWayBack, walking, canUndo } from "./engine.js?v=t102";
-import { MOVED, shiftOf, moveSession } from "./moved.js?v=t102";
-import { activeCtx as actCtx } from "./store.js?v=t102";
-import { mergeHist, HSYNC, openSession as openS2 } from "./history.js?v=t102";
-import { HIST, openSession, credit, step, keepable, summary as histSummary, groupOf, angSpans, isFar, peekStart, peekStep, fromSplit, falseStart, restartAt } from "./history.js?v=t102";
-import { screenKeptOn, screenLockError, showFloat, hideFloat, floatTexts, STACK_MAX, stackDrop } from "./ui.js?v=t102";
+import { getItem, angKey, baniKey, textKey, buildFav, nextKey, prevKey, parseKey, wordAt, nextLitWord, sungMark, timedWord } from "./data.js?v=t103";
+import { wordStop, fmListenWith, start as fmStart, stop as fmStop, fmOn } from "./followme.js?v=t103";
+import { Follower, Ear, FL } from "./follower.js?v=t103";
+import { Keeper, KL } from "./keeper.js?v=t103";
+import { WORKS } from "./texts.js?v=t103";
+import { FollowCore, FM } from "./followcore.js?v=t103";
+import { favRange, app, handReading, userGesture, saveViewNow, evaluate, readingY, revealReading, paintReading } from "./engine.js?v=t103";
+import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t103";
+import { getPaaths, getHead, setHead, headKey, activeCtx, settings, flushPlace, favById, REVIEW, renameFolder, removeFolder, cleanFolder, entryWords, folderOrder, reviewGroup } from "./store.js?v=t103";
+import { switchLayers } from "./nav.js?v=t103";
+import { stream, paraBreaks, lineAtY, scrollToY, lineEl } from "./stream.js?v=t103";
+import { zone } from "./camera.js?v=t103";
+import { bus, nextTap, TAP_GAP, islandShown, previewText } from "./util.js?v=t103";
+import { FONT_SIZES, BUILD, BANIS, MEANING_BASE, baniById } from "./config.js?v=t103";
+import { SOURCES, sourceOf } from "./sources.js?v=t103";
+import { offerPlace, decide, otherIsLater, agoText, deviceName } from "./sync.js?v=t103";
+import { app as engApp, noteJumpFrom, keepWayBack, walking, canUndo } from "./engine.js?v=t103";
+import { MOVED, shiftOf, moveSession } from "./moved.js?v=t103";
+import { activeCtx as actCtx } from "./store.js?v=t103";
+import { mergeHist, HSYNC, openSession as openS2 } from "./history.js?v=t103";
+import { HIST, openSession, credit, step, keepable, summary as histSummary, groupOf, angSpans, isFar, peekStart, peekStep, fromSplit, falseStart, restartAt } from "./history.js?v=t103";
+import { screenKeptOn, screenLockError, showFloat, hideFloat, floatTexts, STACK_MAX, stackDrop } from "./ui.js?v=t103";
 
 export async function runSelfTest() {
   const out = [];
@@ -429,7 +429,7 @@ export async function runSelfTest() {
     assert(r.done.length === 8, "a pankti sung twice was heard once (" + r.done.length + ")");
     return "found from the page mid-line, second twin kept, back a pankti, on after a silence; goes on by itself, then holds; three the same in a row; sung twice heard twice";
   });
-  await check("§13.4 the place is kept: other Gurbani in a pause, a word that fits elsewhere, a true repeat, and the offer", async () => {
+  await check("§13.4 the place is kept: other Gurbani in a pause, a word that fits elsewhere, a true repeat, the offer, and on from where it stopped", async () => {
     let t = 0, offer = null; const it = await getItem(angKey(2)), far = await getItem(angKey(700)), words = (item, li, from = 0) => item.lines[li].text.replace(/[॥;,.੦-੯]/g, "").split(/\s+/).filter(Boolean).slice(from);
     const f = new Keeper({ search: async () => [{ key: "a:700", li: 12, score: 1, text: far.lines[12].text }], getItem, nextKey, near: () => ({ key: "a:2", li: 4 }), view: () => ({ from: { key: "a:2", li: Math.max(0, (f.place ? f.place.li : 4) - 5) }, to: { key: "a:2", li: (f.place ? f.place.li : 4) + 8 } }), now: () => t, onOffer: o => { offer = o; } });
     await f.start(); const say = async ws => { for (let i = 1; i <= ws.length; i++) { for (let k = 0; k < 9; k++) { t += 0.05; f.at(); } f.hear([], ws.slice(0, i)); await new Promise(r => setTimeout(r, 0)); } f.hear(ws, []); await new Promise(r => setTimeout(r, 0)); return f.at(); };
@@ -441,6 +441,9 @@ export async function runSelfTest() {
     await say(words(it, 8)); await say(words(it, 9)); assert(f.place.li === 9 && !f.waiting && !offer, "reading on after it was not followed (" + f.place.li + (offer ? ", still offered" : "") + ")");
     await say(words(it, 8)); assert(f.place.li === 8, "a pankti said again was not followed back (" + f.place.li + ")");
     for (let i = 0; i < 160; i++) { t += 0.05; f.at(); } for (let li = 12; li < 16; li++) await say(words(far, li)); assert(offer, "no second offer"); const to = await f.take(); assert(to && to.key === "a:700" && f.at().key === "a:700" && !offer, "the offered place was not taken");
+    /* stopped in Japji's ਸੁਣਿਐ, Follow me closed and opened: the refrain that comes four times is the one just after the stop, from the middle of it too */
+    const jp = await getItem("b:japji"), at = jp.lines.findIndex(l => /ਸੁਣਿਐ.*ਸਹਜਿ ਧਿਆਨੁ/.test(l.text)), again = async ws => { t += 5; const g = new Keeper({ search: async () => [], getItem, nextKey, near: () => ({ key: "b:japji", li: at - 4 }), stopped: () => ({ key: "b:japji", li: at, tok: 3 }), view: () => ({ from: { key: "b:japji", li: at - 11 }, to: { key: "b:japji", li: at + 8 } }), now: () => t }); await g.start(); for (let i = 1; i <= ws.length; i++) { t += 0.45; g.hear([], ws.slice(0, i)); await new Promise(r => setTimeout(r, 0)); } const p = g.place; g.stop(); return p && p.li - at; };
+    assert(at > 0 && await again(["ਨਾਨਕ", "ਭਗਤਾ", "ਸਦਾ"]) === 1, "from the stop, the refrain just after it was not the one taken"); assert(await again(["ਭਗਤਾ", "ਸਦਾ", "ਵਿਗਾਸ"]) === 1, "the same from the middle of the line was not");
     f.stop(); return "held at pankti " + held.li + " through a pause and another Ang, offered it, read on, back a pankti, then taken";
   });
   await check("§13 Follow me finds a pankti and follows it", async () => {
@@ -570,7 +573,7 @@ export async function runSelfTest() {
     return "Ang 300 and Japji were peeks: one session, Ang 10 read 0–19, one jump noted; a 3-minute stay became its own session; a wrong first match was dropped and noted; a step back over an Ang's start is no jump";
   });
   await check("§7.14 Search by meaning: its index, tokenizer and pankti places", async () => {
-    const { makeTokenizer } = await import("./meaningmodel.js?v=t102");
+    const { makeTokenizer } = await import("./meaningmodel.js?v=t103");
     const get = (f, how) => fetch(MEANING_BASE + f, { cache: "no-cache" }).then(r => { assert(r.ok, f + " HTTP " + r.status); return r[how](); });
     const ix = await get("index.json", "json");
     assert(ix.vectors.rows >= ix.docs.n && ix.vectors.dim > 0 && ix.model.bytes > 1e6, "index sizes");
@@ -584,7 +587,7 @@ export async function runSelfTest() {
       const it = await getItem(k); assert(li >= 0 && li < it.lines.length, k + " has no line " + li);
     }
     let q = "";
-    const m = await import("./meaning.js?v=t102");
+    const m = await import("./meaning.js?v=t103");
     if (m.meaningAgreed()) {     // downloaded on this device: one real query (no new download)
       await m.loadMeaning();
       const res = await m.searchMeaning("air is the guru, water the father and the earth the great mother");
@@ -594,7 +597,7 @@ export async function runSelfTest() {
     return ix.docs.n + " panktis, " + Math.round((ix.model.bytes + ix.vectors.bytes) / 1e6) + " MB" + q;
   });
   await check("§12.7 a download is the clip cut from its mp3", async () => {
-    const { buildAudio } = await import("./download.js?v=t102");
+    const { buildAudio } = await import("./download.js?v=t103");
     const it = await getItem(angKey(225));
     const a = it.lines[3].start, b = it.lines[4].start;
     const s = it.segs[0], clip = { urls: s.urls, start: 0, dur: b - a, from: (s.from || 0) + a - s.start };

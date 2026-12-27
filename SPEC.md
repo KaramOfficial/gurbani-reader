@@ -1213,9 +1213,11 @@ merged words included.
   from its middle. A reader who does go back is followed at the first words
   that fit only there. A phrase the service sends again is taken as sung again
   when it comes late enough to have been said twice, or starts over.
-- **What is on the screen** (from t99) is looked at first: a pankti's first
-  word there is the likeliest place to begin, then a word after a vishraam,
-  then any, nearer the reading height likelier. A page scrolled to another Ang
+- **What is on the screen** (from t99) is looked at first,
+  nearer the reading height likelier. From t103 a pankti's first word counts
+  for no more than any other: a start goes by the words one after another,
+  over panktis' ends too, so one in the middle of a pankti is found as well as
+  one at its beginning. A page scrolled to another Ang
   joins the text looked at within a second.
 - **Mid-line.** Every word is as good a place to begin as a pankti's first,
   so a start in the middle of a line, first or after a pause, is no special
@@ -1226,7 +1228,7 @@ merged words included.
   earlier unsettled one replaces it (some phones send every guess as a new
   "final" result with a confidence of 0).
 - **The text looked at** is the page in front of the reader from the start
-  (14 panktis back, about 260 words on), then about 500 words ahead of the
+  (30 panktis back, about 260 words on), then about 500 words ahead of the
   place, refilled within 180 of its end, crossing into the next Ang or Bani.
   A first place never waits for the next Ang to load.
 - **Somewhere else** is one more place with its own likelihood. When it passes
@@ -1278,6 +1280,17 @@ merged words included.
     are taken for somebody else's: the light goes on only 0.8 s for them (3 s
     for a reader heard badly) and holds as soon as waiting is likelier (0.6),
     until two words are surely the reader's again.
+  - *Going on after a stop* (from t103). The word last heard is the likeliest,
+    then what follows it, falling to a third 30 words on; then the words before,
+    half as likely and falling to a third 14 back; then, a little, back to the
+    beginning of the Paudi before; then the rest of the screen. By words, never
+    by lines, and it only settles close calls: one sure word (0.9) near there is
+    enough to go to it. Of the refrains that come again and again it takes the
+    one at or just after the stop. The stop is kept when Follow me is closed and
+    opened again while the app is open. A page the reader has moved more than
+    two panktis off the stop, or another text, comes first instead. If the light
+    had run on into a later pankti and nothing at all is heard for 5 s (11 s for
+    a reader heard badly), it goes back once to the word after the stop.
   - *Going on needs little, a turn needs more.* To go back, skip, or begin
     elsewhere on the screen, words must fit there one after another, their
     likelihoods adding up to 1.65 (back or elsewhere), 1.3 (ahead), 2.7 (not on
@@ -1454,7 +1467,9 @@ connection, skips, repeats, jumps, close matches, mid-line starts, pauses,
 Nitnem; from t99 the texts' own repeats, found in the data, steady and
 changing speed, late results, real stops) and prints the time to find the place, how far behind it runs, the
 share of time on the right pankti and word, the longest time off it, wrong
-jumps and the time to find it again. `starts.mjs` measures how soon the line
+jumps and the time to find it again. `starts.mjs` measures (from t103 the same
+places begun at a pankti's start and in its middle, and going on at each
+distance from a stop) how soon the line
 lights from the reader's first word, beside the service's own delay. From t101
 six more groups: slow with long breaths in a noisy room, sung slowly and heard
 in patches, other voices between the words, other Gurbani in a pause or after

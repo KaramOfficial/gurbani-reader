@@ -11,20 +11,20 @@
    FOLLOWER says which). What only the new one needs is under "the new
    follower"; everything else serves both. */
 
-import { $, bus, rlog } from "./util.js?v=t102";
-import { BUILD, FOLLOWER, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t102";
-import { player } from "./audio.js?v=t102";
-import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t102";
-import { hasItem, lineEl, ensureItem, lineAtY, vh } from "./stream.js?v=t102";
-import { follow as camFollow, trackerReset, stopGlide, softGlides, steady, reduced } from "./camera.js?v=t102";
-import * as E from "./engine.js?v=t102";
-import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t102";
-import { FollowCore, textKey } from "./followcore.js?v=t102";
-import { Follower, Ear } from "./follower.js?v=t102";
-import { Keeper } from "./keeper.js?v=t102";
-import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t102";
-import { activeCtx } from "./store.js?v=t102";
-import { flog } from "./fmlog.js?v=t102";
+import { $, bus, rlog } from "./util.js?v=t103";
+import { BUILD, FOLLOWER, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t103";
+import { player } from "./audio.js?v=t103";
+import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t103";
+import { hasItem, lineEl, ensureItem, lineAtY, vh } from "./stream.js?v=t103";
+import { follow as camFollow, trackerReset, stopGlide, softGlides, steady, reduced } from "./camera.js?v=t103";
+import * as E from "./engine.js?v=t103";
+import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t103";
+import { FollowCore, textKey } from "./followcore.js?v=t103";
+import { Follower, Ear } from "./follower.js?v=t103";
+import { Keeper } from "./keeper.js?v=t103";
+import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t103";
+import { activeCtx } from "./store.js?v=t103";
+import { flog } from "./fmlog.js?v=t103";
 
 let SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 export const fmAvailable = !!SR;
@@ -264,14 +264,16 @@ async function startNew() {
   playMs = 0; playSince = 0; muted = 0; shownAt = "";
   ear = new Ear(); softGlides(true); trackerReset();
   const away = openSearch(new URL(SEARCH_BASE, location.href).href, BUILD); if (!away) warmSearch();
-  const f = fol = new (KEEP ? Keeper : Follower)({ onOffer: offerPlace, search: t => searchAway(t, searchPlaces), getItem: k => getItem(k).catch(() => null), nextKey, near: nearPlace, view: viewNow, now: nowS, onPhase: p => { if (p === "off") return; setPhase(p); if (p === "search") bus.emit("fm:at", null); }, log: flog });
+  const f = fol = new (KEEP ? Keeper : Follower)({ onOffer: offerPlace, search: t => searchAway(t, searchPlaces), getItem: k => getItem(k).catch(() => null), nextKey, near: nearPlace, view: viewNow, stopped: () => stoppedAt, now: nowS, onPhase: p => { if (p === "off") return; setPhase(p); if (p === "search") bus.emit("fm:at", null); }, log: flog });
   flog("start", { near: nearPlace(), view: E.viewedItemKey(), online: navigator.onLine, build: BUILD, follower: FOLLOWER, thread: away });
   startRecog();
   tickT = setInterval(() => { if (fol) fol.tick(); watchMic(); renewMic(); }, 1000);
   frame = requestAnimationFrame(look);
   await f.start();
 }
-function stopNew() { fol.stop(); fol = null; ear = null; cancelAnimationFrame(frame); frame = 0; softGlides(false); stopGlide(); restSearch(); body.classList.remove("fm-unsure"); }
+/* §13.3 where the reader was when Follow me was closed: opened again, it begins from there (while the app is open) */
+let stoppedAt = null;
+function stopNew() { if (fol.kept && fol.place) stoppedAt = { key: fol.place.key, li: fol.place.li, tok: fol.place.tok }; fol.stop(); fol = null; ear = null; cancelAnimationFrame(frame); frame = 0; softGlides(false); stopGlide(); restSearch(); body.classList.remove("fm-unsure"); }
 function newSession(downMs) { ear.reset(); muted = 0; if (nowS() - fol.lastT < downMs / 1000 + 1.5) fol.lost(downMs / 1000); }
 function hearNew(ev) {
   const res = new Array(ev.results.length);

@@ -1,23 +1,23 @@
 /* Surfaces (§7.3–7.6): Menu / Library / Search sheet, Go-to-Ang + Paath popups. */
 
-import { $, bus, esc, paNum, latinNum, rlog, cleanText } from "./util.js?v=t102";
-import { BANIS, ANG_MAX, ANG_MIN, BUILD } from "./config.js?v=t102";
-import { angKey, baniKey, textKey, textTitle, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t102";
-import { WORKS, SGGS_BANIS, workById } from "./texts.js?v=t102";
-import { player, usesMse } from "./audio.js?v=t102";
+import { $, bus, esc, paNum, latinNum, rlog, cleanText } from "./util.js?v=t103";
+import { BANIS, ANG_MAX, ANG_MIN, BUILD } from "./config.js?v=t103";
+import { angKey, baniKey, textKey, textTitle, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t103";
+import { WORKS, SGGS_BANIS, workById } from "./texts.js?v=t103";
+import { player, usesMse } from "./audio.js?v=t103";
 import {
   settings, setSetting, getPaaths, addPaath, renamePaath, activeCtx, getHead, headKey, lastFreeCtx, paathById,
-  getFavs, favById, addFolder, renameFolder, removeFolder, restoreFolder, removeFav, restoreFav, isReview, REVIEW, GUR_FONTS, GUR_FONTS_ADV, GUR_FONTS_ALL, GUR_ASCII, entryWords } from "./store.js?v=t102";
-import * as E from "./engine.js?v=t102";
-import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t102";
-import { openSearchPanel, closeSearchPanel } from "./search.js?v=t102";
-import { toAscii } from "./ascii.js?v=t102";
-import { installKind, promptInstall } from "./install.js?v=t102";
-import { SOURCES, DEFAULT_SOURCE, sourceOf, sourceName, sourceLine, sourceBadge } from "./sources.js?v=t102";
-import { openSurface, closeSurface } from "./nav.js?v=t102";
-import { renderHistory, fmtDur } from "./historyview.js?v=t102";
-import { sessions as histSessions, todayMs } from "./history.js?v=t102";
-import { fmLogText, fmLogSize, clearFmLog, restoreFmLog } from "./fmlog.js?v=t102";
+  getFavs, favById, addFolder, renameFolder, removeFolder, restoreFolder, removeFav, restoreFav, isReview, REVIEW, GUR_FONTS, GUR_FONTS_ADV, GUR_FONTS_ALL, GUR_ASCII, entryWords } from "./store.js?v=t103";
+import * as E from "./engine.js?v=t103";
+import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t103";
+import { openSearchPanel, closeSearchPanel } from "./search.js?v=t103";
+import { toAscii } from "./ascii.js?v=t103";
+import { installKind, promptInstall } from "./install.js?v=t103";
+import { SOURCES, DEFAULT_SOURCE, sourceOf, sourceName, sourceLine, sourceBadge } from "./sources.js?v=t103";
+import { openSurface, closeSurface } from "./nav.js?v=t103";
+import { renderHistory, fmtDur } from "./historyview.js?v=t103";
+import { sessions as histSessions, todayMs } from "./history.js?v=t103";
+import { fmLogText, fmLogSize, clearFmLog, restoreFmLog } from "./fmlog.js?v=t103";
 
 const body = document.body;
 

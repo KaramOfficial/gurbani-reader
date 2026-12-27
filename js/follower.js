@@ -28,11 +28,12 @@ export const FL = {
   JUMP: 0.0015,         // anywhere in the text being looked at
   OUT: 0.004,           // somewhere else entirely
   PAUSED: 5,            // back, on, jump and out are this much likelier after a pause
-  AHEAD: 500, BEHIND: 25, REFILL: 180,   // words of text held
+  AHEAD: 500, BEHIND: 30, REFILL: 180,   // words of text held ahead, lines behind
   PLACE_AHEAD: 60,      // …of a place that is only a candidate
   MEMORY: 14,           // heard words kept to weigh a new place with
   FIND: 0.88, FIND_FAR: 0.93,            // sure enough to show a first place
   SEEN: [0.5, 0.5, 0.55],                  // …on the screen, after 1, 2, 3 words, when no other place is half as likely: a quick guess the next words put right
+  NEAR: { on: 30, back: 14, behind: 0.5, stop: 4, screen: 0.12, stanza: 0.05 },   // where a reader who stopped goes on, by words from there: falls to a third this many ahead, this many back; back against ahead; the stop itself; at least this on the screen; at least this back to the last Paudi's beginning
   VIEW: 0.006, VIEW_PAUSED: 0.06,        // to another place on the screen
   MOVE: 0.6, MOVE_SEEN: 0.52, MOVE_FAR: 0.85,             // …to move to another line, to another place
   SEARCH_AT: 0.2,       // "somewhere else" this likely: search
@@ -127,7 +128,7 @@ export function lineWords(line, key, li) {
     const own = sound(t), say = (sung ? sung.split(/\s+/) : [t]).map(sound).filter(Boolean), end = /;$/.test(t) ? 2 : /[,.]$/.test(t) ? 1 : 0;
     say.forEach((s, i) => out.push({ s, key, li, tok, opt: !!sung && !own, brk: end === 2 && i === say.length - 1, hdr: !!line.hdr, u: 0.35 + 0.3 * (s.match(/[ਕ-ਹੜ]/g) || []).length + 0.22 * (s.match(/[ਾੀੂੇੈੋੌ]/g) || []).length + (i === say.length - 1 ? 0.2 * end : 0) }));
   });
-  if (out.length) { out[0].first = true; out[out.length - 1].u += 0.35; }
+  if (out.length) { out[0].first = true; if (/॥\s*[੦-੯]+\s*॥(\s*ਰਹਾਉ\s*॥)?\s*$/.test(line.text)) out[out.length - 1].ends = true; out[out.length - 1].u += 0.35; }
   return out;
 }
 
@@ -143,12 +144,14 @@ export class Follower {
   }
   setPhase(p) { if (p !== this.phase) { this.log("phase", { from: this.phase, to: p }); this.phase = p; this.d.onPhase && this.d.onPhase(p); } }
   async start() {
-    this.clear(); this.setPhase("search"); const gen = this.gen, n = this.d.near && this.d.near();
+    this.clear(); this.setPhase("search"); const gen = this.gen, p = this.stopped(), n = p && this.close(p, this.d.view && this.d.view()) ? p : this.d.near && this.d.near();
     if (n) await this.look(n.key, n.li, { page: true }).catch(() => {});      // the page in front of the reader is the likeliest place
     if (gen !== this.gen) return false;
     if (this.start0) this.weigh(); else this.join();                          // words may have come in meanwhile
     return true;
   }
+  /* is the stop still on the page, or all but? */
+  close(p, v) { if (!v) return true; const one = v.from.key === v.to.key, a = p.key === v.from.key && p.li >= v.from.li - 2, b = p.key === v.to.key && p.li <= v.to.li + 2; return one ? a && b : a || b; }
   stop() { this.clear(); this.setPhase("off"); }
 
   /* a stretch of text: from `back` lines before li, `ahead` words on. enough: with
@@ -165,7 +168,7 @@ export class Follower {
   }
   after(k) { const n = this.d.nextKey(k); return n ? { key: n, li: 0 } : null; }
   async look(key, li, { page = false, prior = 1, score = 0 } = {}) {
-    const gen = this.gen, s = await this.stretch(key, li, page ? 14 : 2, page ? 260 : FL.PLACE_AHEAD, 25);
+    const gen = this.gen, s = await this.stretch(key, li, page ? FL.BEHIND : 2, page ? 260 : FL.PLACE_AHEAD, 25);
     if (gen !== this.gen || !s.words.length || this.covers(key, li)) return false;
     this.segs.push({ ...s, prior, page, hit: li, hitKey: key, score, age: 0 }); return true;
   }
@@ -232,7 +235,7 @@ export class Follower {
     if (two && two.al) for (let i = 0; i < N; i++) { const a = two.al[i]; if (a < 1e-3) continue; let j = i + 1; while (j < S[i].seg.end && S[j].opt) j++; if (j >= S[i].seg.end) continue; const m = fits(alike(two.f + f, S[j].s)); if (m > 3) n[j] += a * FL.SPLIT * m / two.c; }
     const o = prev.out, each = (jump * sum + 0.06 * o) / Math.max(1, N); let c = 0;
     for (let i = 0; i < N; i++) { n[i] += each * E[id[i]]; c += n[i]; }
-    const V = this.seen(); if (V) { const q = (paused ? FL.VIEW_PAUSED : FL.VIEW) * sum / V.sum; for (let i = 0; i < N; i++) if (V.w[i]) { const x = q * V.w[i] * E[id[i]]; n[i] += x; c += x; } }
+    const V = this.phase !== "follow" && this.rest() || this.seen(); if (V) { const q = (paused ? FL.VIEW_PAUSED : FL.VIEW) * sum / V.sum; for (let i = 0; i < N; i++) if (V.w[i]) { const x = q * V.w[i] * E[id[i]]; n[i] += x; c += x; } }
     let out = o * 0.94 + sum * leave; c += out; if (!(c > 0)) c = 1e-300;
     for (let i = 0; i < N; i++) n[i] /= c;
     return { w: word, f, al: n, out: out / c, c, part };
@@ -269,15 +272,31 @@ export class Follower {
     const v = this.d.view && this.d.view(), S = this.S; if (!v || !S.length) return null;
     if (this.sight && this.sight.S === S && this.sight.k === v.from.key + v.from.li + v.to.key + v.to.li) return this.sight;
     const w = new Float64Array(S.length); let sum = 0;
-    for (const g of this.segs) { let on = false, last = false; for (let i = g.off; i < g.end; i++) { const x = S[i], end = x.key === v.to.key && x.li === v.to.li; if (last && !end) break; if (end) on = last = true; if (x.key === v.from.key && x.li >= v.from.li) on = true; if (on) sum += w[i] = (x.first ? 8 : S[i - 1] && S[i - 1].brk ? 3 : 1) * (g.page && g.hitKey === x.key ? Math.exp(-Math.min(8, Math.abs(x.li - g.hit)) / 8) : 0.6); } }
+    for (const g of this.segs) { let on = false, last = false; for (let i = g.off; i < g.end; i++) { const x = S[i], end = x.key === v.to.key && x.li === v.to.li; if (last && !end) break; if (end) on = last = true; if (x.key === v.from.key && x.li >= v.from.li) on = true; if (on) sum += w[i] = (g.page && g.hitKey === x.key ? Math.exp(-Math.min(8, Math.abs(x.li - g.hit)) / 8) : 0.6); } }
     return this.sight = { S, k: v.from.key + v.from.li + v.to.key + v.to.li, w, sum: sum || 1 };
+  }
+  /* where the reader stopped, and how likely each word is to be the last one said when they go on: the stop, then what follows it, then
+     the words before, then back to the beginning of the Paudi before. By words, whatever line they are in. null when the reader has
+     moved the page away from there: then what is on the screen comes first */
+  stopped() { return this.d.stopped ? this.d.stopped() : null; }
+  rest() {
+    const p = this.stopped(), v = this.d.view && this.d.view(), S = this.S; if (!p || !S.length) return null;
+    if (!this.close(p, v)) return null;
+    const k = p.key + p.li + "." + p.tok + (v ? v.from.key + v.from.li + v.to.li : ""); if (this.resting && this.resting.S === S && this.resting.k === k) return this.resting;
+    const N = FL.NEAR, V = this.seen(), w = new Float64Array(S.length); let sum = 0, at = null;
+    for (const g of this.segs) {
+      let s = -1; for (let i = g.off; i < g.end; i++) if (S[i].key === p.key && S[i].li === p.li && S[i].tok <= p.tok) s = i; if (s < 0) continue; if (!at) at = s;
+      let from = s, ends = 0; while (from > g.off && !(S[from - 1].ends && ++ends === 2)) from--;
+      for (let i = g.off; i < g.end; i++) { const d = i - s; let x = d >= 0 ? Math.exp(-d / N.on) : N.behind * Math.exp(d / N.back); if (x < 0.02) x = 0; if (V && V.w[i] && x < N.screen) x = N.screen; if (i >= from - 1 && d < 0 && x < N.stanza) x = N.stanza; if (d === 0) x *= N.stop; w[i] = x; sum += x; }
+    }
+    return this.resting = at == null ? null : { S, k, w, sum, at };
   }
   /* before anything is heard: the page in front of the reader, or somewhere else */
   fresh() {
     const al = new Float64Array(this.S.length), T = this.segs.reduce((a, g) => a + g.prior, 0) || 1, all = this.S.length ? this.seen() ? 0.75 : 0.5 : 0;
-    const V = this.seen();      // what is on the screen, its lines' beginnings above all
+    const V = this.rest() || this.seen();      // where they stopped, or what is on the screen
     this.segs.forEach(g => { const m = all * g.prior / T; let z = 0;
-      for (let i = g.off; i < g.end; i++) z += al[i] = V ? V.w[i] || 0.15 : 1; for (let i = g.off; i < g.end; i++) al[i] *= m / z; });
+      for (let i = g.off; i < g.end; i++) z += al[i] = V ? V.w[i] || (V.at == null ? 0.15 : 0.01) : 1; for (let i = g.off; i < g.end; i++) al[i] *= m / z; });
     return { al, out: 1 - all, c: 1 };
   }
   now() { return this.open[this.open.length - 1] || this.trail[this.trail.length - 1] || null; }
