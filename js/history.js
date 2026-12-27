@@ -15,13 +15,14 @@
    8.7): each session once, the one under way as it stands, merged by its id, so readings from
    several devices come together without duplicates or losses. */
 
-import { bus, ls, rlog, previewText } from "./util.js?v=t96";
-import { player } from "./audio.js?v=t96";
-import { peekItem, lineAt, nextKey } from "./data.js?v=t96";
-import { lineAtY, stream } from "./stream.js?v=t96";
-import { zone } from "./camera.js?v=t96";
-import { activeCtx, ctxForItem, paathById, favById, isReview } from "./store.js?v=t96";
-import { flog } from "./fmlog.js?v=t96";
+import { bus, ls, rlog, previewText } from "./util.js?v=t97";
+import { player } from "./audio.js?v=t97";
+import { peekItem, lineAt, nextKey } from "./data.js?v=t97";
+import { lineAtY, stream } from "./stream.js?v=t97";
+import { zone } from "./camera.js?v=t97";
+import { activeCtx, ctxForItem, paathById, favById, isReview } from "./store.js?v=t97";
+import { flog } from "./fmlog.js?v=t97";
+import { moveSession } from "./moved.js?v=t97";
 
 /* ---------- the rules (§14.2, §14.3, §14.4) ---------- */
 export const HIST = {
@@ -288,6 +289,7 @@ function liveRecord() {
   return keepable(s) ? s : null;
 }
 export function applyHistRecords(remote) {
+  Object.values(remote || {}).forEach(moveSession);  // §5.9 written by a device on an older build
   const mine = cur && remote[cur.id];
   if (mine) {                                        // our own session under way, come back: this device has the real one
     remote = { ...remote }; delete remote[cur.id];
@@ -307,6 +309,7 @@ if (!rec || !Array.isArray(rec.list)) rec = { list: [], cur: null };
 rec.list = rec.list.filter(s => s && s.id && s.start);
 rec.del = rec.del && typeof rec.del === "object" ? rec.del : {};
 let cur = rec.cur && rec.cur.id ? rec.cur : null;
+rec.list.forEach(moveSession); if (cur) moveSession(cur);      // §5.9
 if (cur) { cur.bud = cur.bud || 0; cur.how = cur.how || { audio: 0, follow: 0, hand: 0 }; cur.jl = cur.jl || []; }
 let saveT = 0;
 function persist() { clearTimeout(saveT); saveT = 0; rec.cur = cur; ls.set(KEY, rec); }

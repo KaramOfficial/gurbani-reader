@@ -10,19 +10,19 @@
    FOLLOWER says which). What only the new one needs is under "the new
    follower"; everything else serves both. */
 
-import { $, bus, rlog } from "./util.js?v=t96";
-import { BUILD, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t96";
-import { player } from "./audio.js?v=t96";
-import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t96";
-import { hasItem, lineEl, ensureItem, lineAtY } from "./stream.js?v=t96";
-import { follow as camFollow, trackerReset, stopGlide, softGlides } from "./camera.js?v=t96";
-import * as E from "./engine.js?v=t96";
-import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t96";
-import { FollowCore, textKey } from "./followcore.js?v=t96";
-import { Follower, Ear } from "./follower.js?v=t96";
-import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t96";
-import { activeCtx } from "./store.js?v=t96";
-import { flog } from "./fmlog.js?v=t96";
+import { $, bus, rlog } from "./util.js?v=t97";
+import { BUILD, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t97";
+import { player } from "./audio.js?v=t97";
+import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t97";
+import { hasItem, lineEl, ensureItem, lineAtY } from "./stream.js?v=t97";
+import { follow as camFollow, trackerReset, stopGlide, softGlides } from "./camera.js?v=t97";
+import * as E from "./engine.js?v=t97";
+import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t97";
+import { FollowCore, textKey } from "./followcore.js?v=t97";
+import { Follower, Ear } from "./follower.js?v=t97";
+import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t97";
+import { activeCtx } from "./store.js?v=t97";
+import { flog } from "./fmlog.js?v=t97";
 
 let SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 export const fmAvailable = !!SR;

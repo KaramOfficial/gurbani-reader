@@ -20,9 +20,10 @@
    minute of writes. Every change is also written to IndexedDB (committed per
    transaction); at boot the newer of the two (by revision) wins. */
 
-import { ls, rlog, bus, latinNum, paNum } from "./util.js?v=t96";
-import { FONT_SIZES, SPEEDS, SPEEDS_ADV, BANIS, baniById } from "./config.js?v=t96";
-import { parseTextId, workById } from "./texts.js?v=t96";
+import { ls, rlog, bus, latinNum, paNum } from "./util.js?v=t97";
+import { FONT_SIZES, SPEEDS, SPEEDS_ADV, BANIS, baniById } from "./config.js?v=t97";
+import { parseTextId, workById } from "./texts.js?v=t97";
+import { MOVED, textOf, shiftOf, shiftOfRange } from "./moved.js?v=t97";
 
 /* ---------- settings ---------- */
 /* §1.7 the Gurbani text's fonts: [id, name]. The Ek Type faces beyond
@@ -332,6 +333,35 @@ export function applyFavs(rec) {
   favs = { folders: clean };
   if (ctx.active.startsWith("fav:") && !keep.has(ctx.active.slice(4))) ctx.active = lastFreeCtx();
   ls.set("favs-v1", favs); saveCtx(); bus.emit("favs", null);
+  settleMoved();                                                    // §5.9 a device on an older build may have saved it
+}
+/* §5.9 places saved before a Bani was given its missing verses go back on their
+   pankti: the Bani's own place (and screen), and every saved range in a folder.
+   Once done on this device it is not looked at again on opening (nothing is
+   fetched), only when folders arrive by sync. */
+const MOVED_KEY = "moved-v1";
+export async function settleMoved(opening) {
+  const done = ls.get(MOVED_KEY, null) || {};
+  for (const [key, m] of Object.entries(MOVED)) {
+    if (opening && done[key] === m.by) continue;
+    const id = "bani:" + key.slice(2), parts = () => favs.folders.flatMap(f => f.items.filter(e => e.parts.some(p => p.key === key)));
+    if (!ctx.heads[id] && !parts().length) { done[key] = m.by; continue; }
+    let lines; try { lines = await textOf(key); } catch { continue; }          // no connection: the next opening does it
+    if (lines.length !== m.was + m.by) continue;                                // the browser still has the Bani as it was
+    let moved = 0;
+    const h = ctx.heads[id], d = h ? shiftOf(lines, m.by, h.idx, h.pv, h.start) : 0;
+    if (d) { h.idx += d; h.start = lines[h.idx].start; moved++; const v = ctx.views[id]; if (v && v.key === key) v.idx += d; }
+    let fav = 0;
+    parts().forEach(e => {
+      const p0 = e.parts.find(p => p.key === key), by = shiftOfRange(lines, m.by, p0.from, p0.to, e.pv);
+      if (by) { e.parts.forEach(p => { if (p.key === key) { p.from += by; p.to += by; } }); fav++; }
+    });
+    if (d) saveCtx();
+    if (fav) saveFavs();
+    done[key] = m.by;
+    if (moved + fav) rlog("info", "store.moved", { key, by: m.by, place: moved, saved: fav });
+  }
+  ls.set(MOVED_KEY, done);
 }
 
 /* ---------- contexts ---------- */
@@ -481,6 +511,6 @@ export const ready = idb().then(db => db && new Promise(res => {
   ls.set("paaths-v1", paaths); ls.set(CTX_KEY, ctx);
   try { localStorage.setItem("gurbani-reader:rev", String(rev)); } catch {}
   rlog("info", "store.recovered", { rev, active: ctx.active });
-}).catch(() => {});
+}).catch(() => {}).then(() => Promise.race([settleMoved(true).catch(() => {}), new Promise(r => setTimeout(r, 4000))]));   // §5.9, never holding the app up
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushPlace(); });
 window.addEventListener("pagehide", () => flushPlace());

@@ -19,14 +19,15 @@
         pause and hide push at once; one write in flight.
    §8.6 the SDK loads only for a device that signed in before, or on tap. */
 
-import { FIREBASE, BUILD } from "./config.js?v=t96";
-import { ls, bus, rlog, paNum, esc, cleanText } from "./util.js?v=t96";
-import { player } from "./audio.js?v=t96";
-import { itemPlace, getItem } from "./data.js?v=t96";
-import { getPaaths, applyPaathList, getHead, setHead, activeCtx, paathById, getFavs, applyFavs, favById, validCtxId } from "./store.js?v=t96";
-import * as E from "./engine.js?v=t96";
-import { showFloat } from "./ui.js?v=t96";
-import { histRecords, applyHistRecords } from "./history.js?v=t96";
+import { FIREBASE, BUILD } from "./config.js?v=t97";
+import { ls, bus, rlog, paNum, esc, cleanText } from "./util.js?v=t97";
+import { player } from "./audio.js?v=t97";
+import { itemPlace, getItem } from "./data.js?v=t97";
+import { getPaaths, applyPaathList, getHead, setHead, activeCtx, paathById, getFavs, applyFavs, favById, validCtxId } from "./store.js?v=t97";
+import * as E from "./engine.js?v=t97";
+import { showFloat } from "./ui.js?v=t97";
+import { MOVED, shiftOf } from "./moved.js?v=t97";
+import { histRecords, applyHistRecords } from "./history.js?v=t97";
 
 const META_KEY = "sync-v2";
 const meta = Object.assign({ cid: null, ownerUid: null, sent: {}, seen: {} }, ls.get(META_KEY, {}) || {});
@@ -186,7 +187,7 @@ function applyLast(data) {
     [["Go there", () => resumeAt(r.ctx, to, name)]], 20000, "place");
   // the record carries only the pankti's first words: the whole of it from its page
   const line = n.el.querySelector(".pl-line");
-  getItem(to.key).then(it => { const l = it.lines[to.idx]; if (l) line.textContent = cleanText(l.text); }).catch(() => {});
+  getItem(to.key).then(it => { if (MOVED[to.key]) to.idx += shiftOf(it.lines, MOVED[to.key].by, to.idx, r.glf.pv, r.glf.start); const l = it.lines[to.idx]; if (l) line.textContent = cleanText(l.text); }).catch(() => {});
   rlog("info", "sync.last.offer", { ctx: r.ctx, at: to.key + ":" + to.idx });
   return true;
 }
