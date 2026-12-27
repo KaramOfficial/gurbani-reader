@@ -263,7 +263,7 @@ export class Follower {
       const w = p.w, here = this.place, same = here && w.seg === here.seg, dl = same ? w.i - here.i : null;
       if (this.phase === "search") {
         const page = w.seg.page || here && w.key === here.key, enough = n >= 3 || n >= 2 && p.m > 0.985;
-        const tie = !page && n >= 7 && s.out < 0.08 && p.m > 0.45;                           // the same words in two places: show one, keep both
+        const tie = !page && n >= 11 && s.out < 0.08 && p.m > 0.45;                           // the same words in two places: show one, keep both
         if (enough && s.out < 0.12 && (p.m >= (page ? FL.FIND : FL.FIND_FAR) || tie)) { this.show(w, t, true); this.setPhase("follow"); this.log("lock", { at: this.name(w), sure: +p.m.toFixed(2), after: n, tie: tie || undefined }); }
       } else {
         let go = false;

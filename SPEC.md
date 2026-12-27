@@ -1226,7 +1226,7 @@ merged words included.
   the next words decide. The same pankti in the item being read is preferred
   to a copy elsewhere, as in 13.2.
 - **First shown** at a likelihood of 0.88 on the page, 0.93 elsewhere, from 3
-  words; two copies of the same words are shown after 7, both kept. It moves
+  words; two copies of the same words are shown after 11, both kept. It moves
   to another pankti at 0.6, to another place at 0.85, and a wobble of a word
   or two back is not shown.
 - **The reader's pace** is measured in what a word takes to say (its letters
@@ -1263,8 +1263,8 @@ highlight stands down while Follow me is on.
 audio (6): a new pankti glides into the band, a word on the next row glides
 the row up. Its glides are a spring (from t96): soft at both ends, about 0.6 s,
 the speed of one carried into the next. The light goes on under the reader's
-hand while the page waits. The head and History go by the word last heard,
-not by the light, which may be a word or two on. A place in the next item grows the stream (3.1); a place
+hand while the page waits. The head is the lit pankti; History goes by the
+word last heard, since the light may be a word or two on. A place in the next item grows the stream (3.1); a place
 anywhere else arrives like a search hit (7.6), as a jump Undo can walk back
 after Follow me stops, but **inside the reading it was started in** (from
 t48.3): an Ang stays in the Sehaj Paath (or Default) being read; a Bani

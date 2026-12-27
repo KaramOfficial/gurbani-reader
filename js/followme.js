@@ -10,19 +10,19 @@
    FOLLOWER says which). What only the new one needs is under "the new
    follower"; everything else serves both. */
 
-import { $, bus, rlog } from "./util.js?v=t97";
-import { BUILD, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t97";
-import { player } from "./audio.js?v=t97";
-import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t97";
-import { hasItem, lineEl, ensureItem, lineAtY } from "./stream.js?v=t97";
-import { follow as camFollow, trackerReset, stopGlide, softGlides } from "./camera.js?v=t97";
-import * as E from "./engine.js?v=t97";
-import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t97";
-import { FollowCore, textKey } from "./followcore.js?v=t97";
-import { Follower, Ear } from "./follower.js?v=t97";
-import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t97";
-import { activeCtx } from "./store.js?v=t97";
-import { flog } from "./fmlog.js?v=t97";
+import { $, bus, rlog } from "./util.js?v=t98";
+import { BUILD, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t98";
+import { player } from "./audio.js?v=t98";
+import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t98";
+import { hasItem, lineEl, ensureItem, lineAtY } from "./stream.js?v=t98";
+import { follow as camFollow, trackerReset, stopGlide, softGlides } from "./camera.js?v=t98";
+import * as E from "./engine.js?v=t98";
+import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t98";
+import { FollowCore, textKey } from "./followcore.js?v=t98";
+import { Follower, Ear } from "./follower.js?v=t98";
+import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t98";
+import { activeCtx } from "./store.js?v=t98";
+import { flog } from "./fmlog.js?v=t98";
 
 let SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 export const fmAvailable = !!SR;
@@ -288,12 +288,12 @@ function look(t) {
   showNew(p);
 }
 async function showNew(p) {
-  const h = p.heard, line = h.key + ":" + h.li, said = []; for (let i = 0; i < p.tok; i++) said.push(i);
+  const h = p.heard, line = p.key + ":" + p.li, said = []; for (let i = 0; i < p.tok; i++) said.push(i);
   bus.emit("fm:at", { key: h.key, idx: h.li });             // §14.3 the pankti heard, not the one the light has run on to
   if (line !== lastAt || p.moved) {
     if (p.moved) { lockAt = line; headOk = false; } else if (line !== lockAt && p.out < 0.3) headOk = true;
-    const moved = headOk && p.out < 0.3 && E.fmHead(h.key, h.li);
-    flog("place", { at: line, shown: shownAt, moved: p.moved || undefined, sure: +p.sure.toFixed(2), pace: +p.pace.toFixed(1), hand: handHeld() ? 1 : undefined, head: moved ? 1 : undefined });
+    const moved = headOk && p.out < 0.3 && E.fmHead(p.key, p.li);   // the lit line: what the page is centred on, so Recenter never shows for the word just gone
+    flog("place", { at: h.key + ":" + h.li, shown: shownAt, moved: p.moved || undefined, sure: +p.sure.toFixed(2), pace: +p.pace.toFixed(1), hand: handHeld() ? 1 : undefined, head: moved ? 1 : undefined });
     lastAt = line;
   }
   const q = pos = { key: p.key, li: p.li, tok: p.tok, said, arrive: p.moved, mode: "following", takes: Math.max(0.16, Math.min(1.3, p.takes)) };
