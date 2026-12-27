@@ -54,8 +54,19 @@ export function cases(per = 6, seed = 1) {
   add("Japji 8 to 15, slower, a live room", i => ({ plan: [{ key: "b:japji", li: 60, lines: 48 }], wps: i % 2 ? 1.7 : 2.6, read: { breath: [0.2, 0.9] }, listen: ROOM(i) }));
   /* …and stops half way for 12 s, every other time with other Gurbani in the room meanwhile, then reads on */
   add("Japji 8 to 19, very fast, with a stop", i => { const li = i % 4 < 2 ? 60 : 108, n = 20 + i % 5; return { plan: [{ key: "b:japji", li, lines: n }, { key: "b:japji", li: li + n, lines: 20, ev: "resume", pause: 12 }], wps: 5.05, read: { breath: [0, 0.06] }, listen: ROOM(i), bg: i % 2 ? (w, r) => { const e = w.findIndex(x => x.ev === "resume"); return w.slice(0, e).concat(other(r, w[e - 1].t1 + 1.2, 60).filter(x => x.t1 < w[e].t0 - 0.6), w.slice(e)); } : null }; });
+  /* …and stops for 2 to 6 s every few panktis, mid-pankti too, as a person does: very fast, ordinary, slow */
+  for (const [n, wps, br] of [["very fast", 5.05, [0, 0.06]], ["ordinary", 2.6, [0.1, 0.6]], ["slow", 1.6, [0.2, 0.9]]]) add("stops now and then, " + n, i => {
+    const k = i % 3 === 2 ? A(ang()) : "b:japji", r = rng(seed * 77 + i), plan = []; let li = k === "b:japji" ? 60 + Math.floor(r() * 60) : rl(k, 30), tok = 0;
+    for (let j = 0; j < 5; j++) { const lines = 4 + Math.floor(r() * 4), L = spoken(item(k).lines[li + lines - 1] || item(k).lines[0]).length, mid = r() < 0.6 && L > 3 ? 1 + Math.floor(r() * (L - 1)) : 0; plan.push({ key: k, li, tok, lines, until: mid || undefined, ...(j ? { ev: "resume", pause: 2 + r() * 4 } : {}) }); li += lines - (mid ? 1 : 0); tok = mid; }
+    return { plan, wps, read: { breath: br }, listen: { ...LIVE[(i >> 1) % 3], noise: 1.3 } }; });
+  /* from t105: the service as it was on his phone (live, in sim.mjs) */
+  const JAP = i => ({ key: "b:japji", li: [0, 60, 108, 30][i % 4] });
+  add("as on his phone, very fast", i => ({ plan: [{ ...JAP(i), lines: 50 }], wps: 4.4, read: { breath: [0, 0.3] }, listen: { live: 1, noise: 1.2 } }));
+  add("as on his phone, ordinary", i => { const k = i % 2 ? A(ang()) : "b:japji"; return { plan: [{ key: k, li: i % 2 ? rl(k, 24) : JAP(i).li, lines: 24 }], wps: 2.6, read: { breath: [0.1, 0.7] }, listen: { live: 1, noise: 1.2 } }; });
+  add("as on his phone, with stops", i => { const r = rng(seed * 91 + i), plan = []; let li = JAP(i).li; for (let j = 0; j < 5; j++) { const lines = 5 + Math.floor(r() * 5); plan.push({ key: "b:japji", li, lines, ev: j ? "resume" : undefined, pause: j ? between(r, 3, 12) : 0 }); li += lines; } return { plan, wps: i % 2 ? 4.4 : 2.8, read: { breath: [0, 0.3] }, listen: { live: 1, noise: 1.2 }, quiet: 12 }; });
   return out;
 }
+const between = (r, a, b) => a + (b - a) * r();
 /* where the texts themselves repeat: found, not written down */
 let REP = null;
 export function repeats() {

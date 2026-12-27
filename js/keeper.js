@@ -1,71 +1,67 @@
-/* Follow me's follower that keeps its place (§13.3, from t100). Pure, like
-   follower.js, which it is built on: the same file runs in the app and in the
-   replay (tools/followme/).
+/* Follow me's belief (§13.3, from t106). Pure, like follower.js, which it is
+   built on: the same file runs in the app and in the replay (tools/followme/).
 
-   Finding and keeping are two jobs. follower.js finds: every place is open and
-   the newest words decide. Once the reader has been followed for a while the
-   place is theirs, and this file keeps it:
+   Somebody reads a text that is known word for word. So there is one question,
+   which word have they said last, and are they reading, and one answer to it: a
+   likelihood for every word, twice, for a reader who is reading and for one
+   who is not. The light, the page, the pill and the offer are views of it.
 
-   - Two likelihoods for every word of the text: the reader has just said it, or
-     the reader waits there and what is heard is somebody else, or nothing that
-     can be told. So words that don't fit leave the place where it is.
-   - The place goes on by itself at the reader's pace. A result that comes late
-     is not a pause, and a pause changes nothing but to wait.
-   - Going on needs little. Going back, skipping or beginning elsewhere on the
-     page needs words that fit only there, more than one of them.
-   - After a pause the word they stopped at is the likeliest place, then what
-     follows it, then the words before, back to the Paudi before (rest() in
-     follower.js). By words: a line's beginning counts for nothing more.
+   - Only a heard word moves it, and every heard word in the same way. The
+     reader said the next word; or said it and it was heard wrong; or is not
+     reading, and it was somebody else; or began again somewhere, likeliest
+     where people do: near the place (rest() in follower.js), then on the
+     screen, then anywhere. Going on, a pause, a repeat, a skip and a start in
+     the middle of a pankti are that one step, not cases of it.
+   - A quiet moves nothing. It only makes it likelier that they have stopped, by
+     how far apart this reader's words have been coming (reading()): a gap
+     they often leave says nothing, one they never leave says all there is to
+     say, and a longer one no more.
+   - The light runs at their pace for as long as they are likely reading, and
+     never back for having run ahead.
    - It never leaves the text being read. When what is heard is clearly somewhere
-     else in Gurbani, that place is offered (onOffer) and the reader decides. */
+     else in Gurbani, that place is offered (onOffer) and the reader decides.
 
-import { Follower, FL, sound, alike, fits, weight } from "./follower.js?v=t105";
+   follower.js finds the first place; this file has it from then on. */
+
+import { Follower, FL, sound, alike, fits, weight } from "./follower.js?v=t106";
 
 export const KL = {
-  SETTLE: 4,            // words followed before the place is the reader's
-  STAY: [0.07, 0.24],   // a word that is not in the text, the reader still reading: for a reader heard well, and one of whom half the words come wrong
-  BACK: 0.02, ON: 0.010, FAR: 0.0012, SEEN: 0.006,       // while reading: back in the pankti or to the one before; to one of the next; anywhere in the text; on the screen
-  LED: [0.14, 0.05],    // …where the light has gone on to at their pace while nothing could be told; once waiting
-  WAIT: 0.03,           // …or they have stopped
-  WAITS: 0.90,          // still waiting at the next word heard
-  GO: [0.42, 0.10, 0.05], NEAR: 0.35, OPEN: 0.12, UNHEARD: [0.4, 0.18], ANY: 0.02,   // after waiting: the next words; a word near where they stopped (rest() in follower.js), or, the page moved away from there, on the screen; where they'd be by now had they read on unheard (…when nobody else was heard); anywhere in the text
-  LATE: 0.45,           // share of the steps that go by the time gone, when more was due than was heard
-  GOES: 0.4, GOES_SOON: 0.5, GOES_ON: 0.7, GOES_FAR: 0.85, GOES_LED: 0.62,                             // sure enough to go on; …after a quiet; …after words that were somebody else's; …over more than a few words; …to where the light is already
-  TURN_NEAR: 0.9,       // after a pause, somewhere near where they stopped: one sure word, or two less so
-  TURN_ON: 1.3, TURN: 1.65, TURN_FAR: 2.7, TURN_SEEN: 0.9,             // how sure, summed over the words heard there one after another, to skip ahead; to turn back or begin elsewhere on the screen; to go to a pankti that is not on it; to begin on a page the reader's hand has moved to
-  COAST: [1.5, 4.5],    // s the place goes on with nothing that fits, by how far apart this reader's words come
-  UNTOLD: [2.5, 9],     // …and how much longer when words come that can't be told: the reader, badly heard. By how many of theirs come wrong
-  LULL: [1.3, 1.4],     // a quiet this long, and this many times as long as this reader's words are apart, may be a pause
-  AFTER: [0.8, 3],      // …and after one, words that can't be told are more likely somebody else's: only this much longer
-  STOPS: 0.6, FIRM: 2,  // …and this likely waiting is enough to hold; until so many words are surely the reader's again
-  WALL: 2.5,            // with nothing heard there it stops at the end of the next pankti, or, for a fast reader, the first pankti's end this many s on
-  HOLD: 0.6,            // this likely waiting, or this long after the coast: waiting
-  HOLD_AFTER: 1.2,
-  REST: [5, 11],        // s with nothing at all heard before a light that ran on goes back to where they stopped, for a reader heard well and badly
-  LISTEN: 6,            // s of waiting before the pill says Listening again
-  ASK_AT: 4,            // words that don't fit before the rest of Gurbani is searched
+  SKIP: 0.4, SPREAD: 0.5,      // words passed unheard: how fast the next ones fall off in likelihood; and how much wider when time has gone by in which more were due
+  WRONG: [0.1, 0.5],           // a word heard wrong: at least, at most. Between them, this reader's own share
+  EXTRA: 0.03,                 // a word they didn't say
+  ELSE: 0.008,                 // while reading, that the next word is not the next one
+  STOP: 0.005,                 // …or that they have stopped without a quiet
+  LAST: 0.06,                  // that a word is the last before a quiet
+  OTHERS: 0.3,                 // …and that what is heard after one is somebody else
+  OLD: 0.3,                    // that the service was right before it took words back, not after, all else equal
+  START: 0.15,                 // not reading, that the next heard word is the reader's again
+  NEXT: 0.6, ANY: 0.04,        // …and then the one after their last; anywhere in the text. The rest: near, or on the screen
+  GO: 0.5, LEAVE: 0.98,        // how likely a place must be: to go on to it; to go anywhere else
+  SETTLE: 4,                   // words followed before the place is the reader's
+  ASK_AT: 4,                   // words that aren't the reader's before the rest of Gurbani is searched
   OFFER: 0.93, OFFER_WORDS: 7, OFFER_FOR: 3, OFFER_S: 14,        // sure enough to offer a place, after so many words, holding for so many; how long an offer stands with nothing more heard there
 };
 
 export class Keeper extends Follower {
-  clear() { super.clear(); this.kept = false; this.lull = false; this.good = 0; this.miss = 0.1; this.waiting = false; this.waitAt = 0; this.turn = null; this.gaps = []; this.gap = 0.8; this.odds = 0; this.away = null; this.offered(null); }
+  clear() { super.clear(); this.kept = false; this.good = 0; this.miss = 0.1; this.waiting = false; this.tail = null; this.gaps = []; this.gone = 0; this.on = 1; this.amiss = 0; this.odds = 0; this.away = null; this.offered(null); }
   stopped() { return this.kept && this.place ? this.place : super.stopped(); }
   offered(o) { const was = this.offer; this.offer = o; if ((was && was.at) !== (o && o.at)) { if (o) this.log("offer", { at: o.at, sure: o.sure }); else if (was) this.log("offer.gone", { at: was.at }); this.d.onOffer && this.d.onOffer(o); } }
-  stop() { super.stop(); }
 
-  /* the waiting likelihoods move with the text, as the reading ones do */
+  /* what stands now: after a word taken back, what stood when it was heard, as far as that still holds */
+  now() { return this.tail || super.now(); }
+  /* the likelihoods of a reader who is not reading move with the text, as the others do; so do the ones a word was weighed from */
   join() {
-    const old = this.at0 || [], S = [this.start0, ...(this.trail || []), ...(this.open || [])].filter(s => s && s.wait);
-    const kept = S.map(s => [s, this.segs.filter(g => old.includes(g)).map(g => [g, s.wait.slice(g.off + (g.cut || 0), g.off + g.lenWas)])]);
-    super.join();
-    for (const [s, parts] of kept) { s.wait = new Float64Array(this.S.length); for (const [g, a] of parts) s.wait.set(a.subarray(0, g.end - g.off), g.off); }
+    const old = this.at0 || [], own = [this.start0, ...(this.trail || []), ...(this.open || [])], all = new Set(own.concat(this.tail, (this.open || []).map(s => s.from)).filter(s => s && s.wait)), cut = (g, x) => x.slice(g.off + (g.cut || 0), g.off + g.lenWas);
+    const kept = [...all].map(s => [s, this.segs.filter(g => old.includes(g)).map(g => [g, cut(g, s.wait), own.includes(s) ? null : cut(g, s.al)])]);
+    super.join(); const put = (g, x) => x.subarray(0, g.end - g.off);
+    for (const [s, parts] of kept) { s.wait = new Float64Array(this.S.length); if (!own.includes(s)) s.al = new Float64Array(this.S.length); for (const [g, w, a] of parts) { s.wait.set(put(g, w), g.off); if (a) s.al.set(put(g, a), g.off); } }
   }
 
   /* ---------- from finding to keeping ---------- */
   settle(s) {
     this.kept = true; this.sawAt = null; const g = this.place.seg; this.segs = this.segs.filter(x => x === g); this.join();
     const own = x => { if (!x) return; let m = 0; for (const a of x.al) m += a; if (!(m > 1e-9)) { x.al[this.place.i] = 1; m = 1; } for (let i = 0; i < x.al.length; i++) x.al[i] /= m; x.out = 0; x.wait = x.wait || new Float64Array(x.al.length); };
-    [this.start0, ...this.trail, ...this.open].forEach(own); this.outside = 0; this.waiting = false; this.turn = null; if (this.trail.length > 3) this.miss = Math.min(0.5, this.trail.filter(x => x.c < 0.6).length / this.trail.length); this.log("kept", { at: this.name(this.place), miss: +this.miss.toFixed(2) });
+    this.open.forEach((x, i) => { x.from = this.open[i - 1] || this.trail[this.trail.length - 1] || this.start0; }); [this.start0, ...this.trail, ...this.open].forEach(own); this.outside = 0; this.on = 1; this.waiting = false; this.gone = 0; if (this.trail.length > 3) this.miss = this.trail.filter(x => x.c < 0.6).length / this.trail.length; this.log("kept", { at: this.name(this.place), miss: +this.miss.toFixed(2) });
   }
   decide(t, grew) {
     if (this.kept) return this.keep(t, grew);
@@ -77,142 +73,113 @@ export class Keeper extends Follower {
     if (this.place && (this.good >= KL.SETTLE && s.out < 0.1 || on)) this.settle(s);
   }
 
-  /* ---------- one heard word, once the place is the reader's ---------- */
+  /* ---------- one heard word ----------
+     quiet: how likely they had stopped before it; due: how many more words they had time for than were heard */
   step(prev, word, o = {}) {
     if (!this.kept) return super.step(prev, word, o);
-    const { part = false, two = null, late = 0, quiet = 0, unheard = 0 } = o, S = this.S, N = S.length, al = prev.al, wt = prev.wait, id = this.id, f = sound(word), E = this.fit(f, part), n = new Float64Array(N), h = new Float64Array(N);
-    const stop = Math.min(0.9, KL.WAIT + (quiet > 0 ? 0.85 * (1 - Math.exp(-quiet / 2.5)) : 0)), read = 1 - stop + KL.WAIT;
-    const due = Math.min(30, Math.round(late)), own = 1 - (due > 0 ? KL.LATE : 0);
-    const stay = o.stay || KL.STAY[0], pull = []; for (let d = 1, z = 0; d <= due + 3; d++) { pull[d] = Math.exp(-Math.abs(d - 1 - due) / (1.2 + due * 0.35)); z += pull[d]; if (d === due + 3) for (let q = 1; q <= d; q++) pull[q] *= KL.LATE / z; }
-    let A = 0, B = 0; const V = this.seen();
+    const { part = false, two = null, quiet = 0, due = 0, wrong = KL.WRONG[0] } = o, S = this.S, N = S.length, al = prev.al, wt = prev.wait, id = this.id, f = sound(word), E = this.fit(f, part), n = new Float64Array(N), h = new Float64Array(N);
+    const stop = 1 - (1 - KL.OTHERS * quiet) * (1 - KL.STOP), off = KL.ELSE + quiet * (1 - KL.NEXT), next = 1 - wrong - KL.EXTRA - off; let A = 0, B = 0;      // having stopped, they go on from there or begin elsewhere, as after somebody else
+    /* the word they may have said now, having said word i: the next one; or, when time has gone by, as far on as they read in it, or anywhere
+       between, for the service hears nothing for seconds together while they read on */
+    const ways = late => { const w = KL.SKIP + KL.SPREAD * late, p = [0]; let z = 0; for (let d = 1; d <= late + 6 * w + 1; d++) z += p[d] = Math.exp(-Math.abs(d - 1 - late) / w); return p.map(x => x / z); }, again = ways(1).slice(0, 7);
+    const on = ways(due); if (due && quiet) for (let d = 1, near = ways(0); d < on.length; d++) on[d] = on[d] * (1 - quiet) + quiet * ((near[d] || 0) + (d <= due + 1 ? 1 / (due + 1) : 0)) / 2;
+    const go = (i, a, p) => { const g = S[i].seg, end = g.end;
+      for (let j = i + 1, d = 0; j < end && d < p.length - 1; j++) {
+        const w = S[j]; if (w.opt) { if (d === 0) n[j] += a * 0.3 * E[id[j]]; continue; }
+        n[j] += a * p[++d] * E[id[j]];
+        if (d === 1) {
+          if (j + 1 < end && !S[j + 1].opt && a > 1e-3) { const m = fits(alike(f, S[j].s + S[j + 1].s)); if (m > 3) n[j + 1] += a * FL.MERGE * m; }      // two words heard as one
+          if (w.hdr && w.first) { let z = j; while (z < end && S[z].li === w.li && S[z].key === w.key) z++; if (z < end) n[z] += a * 0.12 * E[id[z]]; }      // a heading that is not read
+        }
+      }
+      if (S[i].opt) { let z = i; while (z > g.off && S[z - 1].opt && S[z - 1].tok === S[i].tok && S[z - 1].li === S[i].li) z--; n[z] += a * 0.25 * E[id[z]]; } };      // a refrain sung again
     for (let i = 0; i < N; i++) {
-      const g = S[i].seg, end = g.end, b = wt[i], a0 = al[i];
-      if (a0 > 1e-7) {
-        const a = a0 * read; A += a; n[i] += a * stay; h[i] += a0 * stop;
-        let d = 0; const reach = Math.max(FL.STEP.length - 1, due + 3);
-        for (let j = i + 1; j < end && d < reach; j++) {
-          const w = S[j]; if (w.opt) { if (d === 0) n[j] += a * 0.3 * E[id[j]]; continue; }
-          d++; const p = (FL.STEP[d] || 0) * own + (due > 0 && d <= due + 3 ? pull[d] : 0); if (p) n[j] += a * p * E[id[j]];
-          if (d === 1 && a > 1e-3 && j + 1 < end && !S[j + 1].opt) { const m = fits(alike(f, S[j].s + S[j + 1].s)); if (m > 3) n[j + 1] += a * FL.MERGE * m; }
-          if (w.hdr && d === 1 && w.first) { let z = j; while (z < end && S[z].li === w.li && S[z].key === w.key) z++; if (z < end) n[z] += a * 0.12 * E[id[z]]; }
-        }
-        if (S[i].opt) { let z = i; while (z > g.off && S[z - 1].opt && S[z - 1].tok === S[i].tok && S[z - 1].li === S[i].li) z--; n[z] += a * 0.25 * E[id[z]]; }
-        if (a > 1e-4) {
-          const ls = this.first[i], pl = ls > g.off ? this.first[ls - 1] : ls; let nx = i + 1, left = 0; while (nx < end && !S[nx].first && left < 3) { if (!S[nx].opt) left++; nx++; }
-          const over = left < 3 && i - ls >= 2; if (over && left && nx < end) n[nx] += a * FL.NEXT * E[id[nx]];
-          n[ls] += a * KL.BACK * (over ? 0.3 : 0.5) * E[id[ls]]; if (pl !== ls) n[pl] += a * KL.BACK * 0.2 * E[id[pl]];
-          for (let j = pl; j <= i; j++) n[j] += a * KL.BACK * 0.3 / (i - pl + 1) * E[id[j]];
-          let z = i + 1, m = 0; for (; z < end && m < 6; z++) if (S[z].first) { m++; n[z] += a * KL.ON / 6 * E[id[z]]; }
-        }
-      }
-      if (b > 1e-7) {
-        B += b; h[i] += b * KL.WAITS; const q = b * (1 - KL.WAITS); if (b < 1e-4) continue;
-        let d = 0; for (let j = i + 1; j < end && d < 3; j++) { if (S[j].opt) continue; n[j] += q * KL.GO[d++] * E[id[j]]; }
-        if (unheard > 3) { const m = Math.min(45, Math.round(unheard)); for (let j = i + 1, d = 0; j < end && d < m; j++) if (!S[j].opt) { d++; n[j] += q * (o.soon ? KL.UNHEARD[0] : KL.UNHEARD[1]) / m * E[id[j]]; } }
-      }
+      const a = al[i] * (1 - stop), b = wt[i] + al[i] * stop; A += a; B += b;
+      if (a > 1e-7) { go(i, a * next, on); n[i] += a * KL.EXTRA; for (let j = i + 1, d = 0; j < S[i].seg.end && d < on.length - 1; j++) if (!S[j].opt) n[j] += a * wrong * on[++d]; if (i + 1 >= S[i].seg.end) n[i] += a * wrong; }
+      if (b > 1e-7) { h[i] = b * (1 - KL.START); go(i, b * KL.START * KL.NEXT, again); }
     }
-    if (two && two.al) for (let i = 0; i < N; i++) { const a = two.al[i]; if (a < 1e-3) continue; let j = i + 1; while (j < S[i].seg.end && S[j].opt) j++; if (j >= S[i].seg.end) continue; const m = fits(alike(two.f + f, S[j].s)); if (m > 3) n[j] += a * FL.SPLIT * m / two.c; }
-    const q = B * (1 - KL.WAITS), each = (A * KL.FAR + q * KL.ANY) / Math.max(1, N), R = q > 1e-6 ? this.rest() : null, eye = V ? (A * KL.SEEN + (R ? 0 : q * KL.OPEN)) / V.sum : 0, by = R ? q * KL.NEAR / R.sum : 0; let c = 0;
-    for (let i = 0; i < N; i++) { n[i] += each * E[id[i]]; if (eye && V.w[i]) n[i] += eye * V.w[i] * E[id[i]]; if (by && R.w[i]) n[i] += by * R.w[i] * E[id[i]]; c += n[i] + h[i]; }
-    /* where the light has gone on to at the reader's pace with nothing told: as likely a place as any for them to be */
-    if (o.led) { const { u, w: wide, p } = o.led, g = this.place.seg; let z = 0; const G = []; for (let i = this.place.i; i < g.end && this.U[i] < u + 3 * wide; i++) { const x = (this.U[i] - u) / wide; if (x > -3 && !S[i].opt) { G.push([i, Math.exp(-x * x / 2)]); z += G[G.length - 1][1]; } } for (const [i, x] of G) { const y = (A + B) * p * x / z * E[id[i]]; n[i] += y; c += y; } }
-    if (!(c > 0)) c = 1e-300; let W = 0; for (let i = 0; i < N; i++) { n[i] /= c; h[i] /= c; W += h[i]; }
-    return { w: word, f, al: n, wait: h, out: W, c, part, e: E };
+    if (two && two.al) for (let i = 0; i < N; i++) { const a = two.al[i]; if (a < 1e-3) continue; let j = i + 1; while (j < S[i].seg.end && S[j].opt) j++; if (j >= S[i].seg.end) continue; const m = fits(alike(two.f + f, S[j].s)); if (m > 3) n[j] += a * FL.SPLIT * m / two.c; }      // one word heard as two
+    /* or they began somewhere else */
+    const R = this.rest() || this.seen(), els = A * off + B * KL.START * (1 - KL.NEXT), any = els * (R ? KL.ANY / (1 - KL.NEXT) : 1) / N, by = R ? els * (1 - KL.ANY / (1 - KL.NEXT)) / R.sum : 0; let c = 0, W = 0;
+    for (let i = 0; i < N; i++) { n[i] += (any + (by ? by * R.w[i] : 0)) * E[id[i]]; c += n[i] + h[i]; W += h[i]; }
+    if (!(c > 0)) c = 1e-300; for (let i = 0; i < N; i++) { n[i] /= c; h[i] /= c; }
+    return { w: word, f, al: n, wait: h, out: W / c, c, part };
   }
 
   hear(done, open, t = this.d.now()) {
     if (this.phase === "off") return;
-    const keep = x => sound(x), D = done.filter(keep), all = D.concat(open.filter(keep)), nd = D.length, more = all.length > this.open.length ? t - this.lastT : 0;
-    /* how far apart this reader's words come: a gap no longer than they are used to is only a late result */
-    if (more > 0.05 && more < 6) { this.gaps = this.gaps.concat(more).slice(-15); const q = this.gaps.slice().sort((x, y) => x - y); this.gap = Math.max(0.5, q[Math.floor(q.length * 0.85)]); }
-    if (!this.kept) { super.hear(done, open, t); return; }
-    if (all.length) this.measure(t, all.length);
+    const keep = x => sound(x), D = done.filter(keep), all = D.concat(open.filter(keep)), nd = D.length, gap = t - this.lastT;
+    if (!this.kept) { if (all.length > this.open.length) this.came(gap); super.hear(done, open, t); return; }
+    if (all.length) this.measure(t, all.length); this.run(t);
     let k = 0; while (k < all.length && k < this.open.length && this.open[k].w === all[k] && this.open[k].part === (k === all.length - 1 && k >= nd)) k++;
-    const grew = all.length > this.open.length, changed = k < all.length || k < this.open.length, gap = t - this.lastT, had = this.open.length;
-    if (grew && gap > Math.max(KL.LULL[0], this.gap * KL.LULL[1])) { this.lull = true; this.firm = 0; }
-    this.open.length = k;
+    const was = this.open.slice(), had = was.length, grew = all.length > had, changed = k < all.length || k < had, stood = this.now(), gone = was.slice(k); let from = k < had ? was[k].from || was[k - 1] || this.trail[this.trail.length - 1] || this.start0 : stood;
+    this.open.length = k; if (changed) this.tail = null;
     for (let i = k; i < all.length; i++) {
-      const pv = this.open[i - 1] || this.trail[this.trail.length - 1] || this.start0, pv2 = this.open[i - 2] || (i - 2 < 0 ? this.trail[this.trail.length - 2 + i] : null) || null, st = { part: i === all.length - 1 && i >= nd, stay: KL.STAY[0] + (KL.STAY[1] - KL.STAY[0]) * this.badly(), soon: this.odds < 2 };
-      if (i === had && grew) { const said = gap * this.pace / 1.5 - (all.length - had); st.late = this.waiting ? 0 : Math.max(0, Math.min(this.coast() * this.pace / 1.5, said)) + this.hole / 1.5; st.quiet = Math.max(0, gap - this.coast()); }
-      if (i === had && grew && this.head && t - this.obs.t > 1.8 && this.head.seg === this.place.seg) { this.run(t); st.led = { u: this.head.u - this.pace * this.late(), w: this.pace * (1 + 0.12 * Math.min(12, t - this.obs.t)), p: this.waiting ? KL.LED[1] : KL.LED[0] }; }
-      if (this.waiting) st.unheard = Math.min(14, t - this.obs.t) * this.pace / 1.5;
-      const s = this.step(pv, all[i], { ...st, two: pv2 && pv.f && !(st.late > 2) ? { al: pv2.al, f: pv.f, c: pv.c } : null }); s.opt = st; this.open.push(s);
+      const pv2 = this.open[i - 2] || (i - 2 < 0 ? this.trail[this.trail.length - 2 + i] : null) || null, b = i < had && was[i].opt || {};
+      const st = { part: i === all.length - 1 && i >= nd, wrong: Math.max(KL.WRONG[0], Math.min(KL.WRONG[1], this.miss)), quiet: b.quiet || 0, due: b.due || 0 };
+      if (i === had) { st.quiet = 1 - this.reading(gap); st.due = Math.min(60, Math.round(Math.max(0, gap * this.pace / 1.5 - (all.length - had)) + this.hole / 1.5)); }
+      const s = this.step(from, all[i], { ...st, two: pv2 && from.f && !(st.due > 2) ? { al: pv2.al, f: from.f, c: from.c } : null }); s.opt = st; s.from = from; this.open.push(from = s);
     }
-    if (grew) this.hole = 0;
-    /* how much of this reader comes wrong, settled words only, and none while somebody else is heard */
-    if (!this.waiting) for (const s of this.open.slice(0, nd)) this.miss = this.miss * 0.92 + (s.c < 0.6 ? 0.08 : 0);
-    if (nd) { this.trail.push(...this.open.splice(0, nd)); while (this.trail.length > FL.MEMORY) this.start0 = this.trail.shift(); }
-    if (all.length && (changed || grew)) { this.lastT = t; this.quiet = false; this.keep(t, grew); if (this.away) this.awayHears(D, open, t); }
+    /* the service wrote its guess again. The words it took back were heard, at their time; the ones it has now are a later opinion of the same
+       moment. So neither is thrown away: each counts by how well it fits the text from where it began */
+    if (gone.length > 1 || gone.length && k === all.length) {
+      const fit = q => q.reduce((a, s) => a * (s.lk || s.c), 1), a = KL.OLD * fit(gone), b = (1 - KL.OLD) * fit(this.open.slice(k)), w = a / (a + b), new1 = k < all.length, mix = (x, y) => x.map((v, i) => v * (1 - w) + y[i] * w), one = { ...from, al: mix(from.al, stood.al), wait: mix(from.wait, stood.wait), out: from.out * (1 - w) + stood.out * w };
+      if (new1) { one.lk = (a + b) / Math.max(1e-300, fit(this.open.slice(k, -1))); this.open[all.length - 1] = one; } else this.tail = { ...one, part: false };
+    }
+    if (grew) { this.hole = 0; this.came(gap); }
+    /* how much of this reader comes wrong: words that fit nowhere count as theirs once one that fits has followed */
+    for (const s of this.open.slice(0, nd)) { if (s.c < 0.6) this.amiss++; else if (s.out < 0.5) { for (; this.amiss > 0; this.amiss--) this.miss = this.miss * 0.92 + 0.08; this.miss *= 0.92; } }
+    if (nd) { this.trail.push(...this.open.splice(0, nd)); for (const s of this.trail) s.from = null; while (this.trail.length > FL.MEMORY) this.start0 = this.trail.shift(); }
+    if (k < all.length) { this.lastT = t; this.keep(t, grew); if (this.away) this.awayHears(D, open, t); }
     else if (this.away && (D.length || changed)) this.awayHears(D, open, t);
   }
-  /* 0 … 1: how badly this reader is heard */
-  badly() { return !this.kept ? 1 : Math.max(0, Math.min(1, (this.miss - 0.12) / 0.33)); }
-  coast() { return Math.max(KL.COAST[0], Math.min(KL.COAST[1], this.gap * 1.6, 6 / this.pace)); }        // and no more than about four words
+  /* s between this reader's words as they come. Real stops are few and stay among them: they are what a stop looks like */
+  came(gap) { if (gap > 0.05 && gap < 4) this.gaps = this.gaps.concat(gap).slice(-40); }
+  /* with nothing new heard for so long, are they still reading? As likely as this reader's words are later than that, against having said their last */
+  reading(quiet) { let z = 4 * Math.exp(-quiet / 0.4); for (const g of this.gaps) z += quiet <= g ? 1 : Math.exp((g - quiet) / 0.15); z /= this.gaps.length + 4; return z / (z + KL.LAST); }
 
-  /* ---------- where the reader is, or waits ---------- */
+  /* ---------- where the reader is ---------- */
   keep(t, grew) {
-    const s = this.now(); if (!s) return; const here = this.place, o = this.obs, al = s.al, N = al.length, g = here.seg;
-    const from = o.u - 1.5, to = o.u + this.pace * Math.min(this.waiting ? 14 : 8, Math.max(0, t - o.t)) + 3, led = this.head && this.head.seg === g ? this.head.u : -1e9, by = i => i >= g.off && i < g.end && Math.abs(this.U[i] - led) < this.pace * 3.5;
-    const due = i => { if (i < g.off || i >= g.end) return 0.3; const u = this.U[i + 1]; return u < from ? Math.max(FL.READ, 0.5 * Math.exp((u - from) / 3)) : u > to && !by(i) ? Math.max(0.15, Math.exp((to - u) / 4)) : 1; };
-    let best = -1, m = 0, run = 0, v = 0; for (let i = 0; i < N; i++) { run += al[i]; if (i >= 5) run -= al[i - 5]; if (run > 0.01) { const q = run * due(i); if (q > v) { v = q; m = run; best = i; } } }
+    const s = this.now(); if (!s) return; const here = this.place, al = s.al, N = al.length, led = this.head && this.head.seg === here.seg ? this.head.u : -1e9;
+    let best = -1, m = 0, run = 0; for (let i = 0; i < N; i++) { run += al[i]; if (i >= 5) run -= al[i - 5]; if (run > m) { m = run; best = i; } }
+    /* how likely they are reading on from here: no further than they can be by now */
+    const reading = not => { const p = this.place, reach = this.obs.u + this.pace * Math.min(12, t - this.obs.t) + 6; let x = 0; for (let i = Math.max(p.seg.off, p.i - 3); i < p.seg.end && this.U[i] < reach; i++) if (!(i > not - 5 && i <= not)) x += al[i]; return x; };
     this.outside = s.out; let w = null, go = false, far = false;
     if (best >= 0) {
-      let at = best; v = -1; for (let i = Math.max(0, best - 4); i <= best; i++) if (al[i] > v) { v = al[i]; at = i; } w = this.S[at];
-      const same = w.seg === here.seg, dl = same ? w.i - here.i : null, next = same && dl >= 0 && (dl <= 6 || this.U[at + 1] <= to || by(at));
-      const V = this.seen(), eye = V && V.w[at] > 0, off = !eye && !(same && Math.abs(w.li - here.li) <= 6 && w.key === here.key);
-      /* words that fit in one place, one after another, add up; words between them that fit nowhere take some of it away */
-      const T = this.turn, on = T && T.seg === w.seg && w.i - T.i >= -1 && w.i - T.i <= 8;
-      if (m > 0.5) { if (!on) this.turn = { seg: w.seg, i: w.i, m }; else if (grew && w.i > T.i) { T.m += m; T.i = w.i; } else T.m = Math.max(T.m, m); } else if (T && grew && m < 0.3 && (T.m -= 0.25) < 0.5) this.turn = null;
-      const sum = this.turn && m > 0.5 ? this.turn.m : 0;
-      if (next) {
-        const over = !same || w.li === here.li ? 0 : w.li - here.li;                          // panktis passed without a word of them
-        go = m > (over && by(at) ? KL.GOES_LED : over > 1 || over === 1 && s.part && weight(s.f) < 1.6 ? KL.GOES_FAR : this.waiting ? dl > 5 ? KL.GOES_FAR : this.odds >= 2 ? KL.GOES_ON : KL.GOES_SOON : KL.GOES) && !(this.waiting && s.part && weight(s.f) < 1.6) || sum >= KL.TURN_ON;
-      } else if (same && dl < 0 && dl >= -2 && w.li === here.li && w.key === here.key) { if (m > 0.5 && !this.waiting) this.mark(here, t); }     // a wobble: the place waits for it
-      else { const R = this.waiting ? this.rest() : null; go = far = sum >= (R && R.w[at] > 0 ? KL.TURN_NEAR : eye && !(V.w[here.i] > 0) ? KL.TURN_SEEN : off ? KL.TURN_FAR : dl > 0 ? KL.TURN_ON : KL.TURN) && m > 0.65; }
+      let at = best, v = -1; for (let i = Math.max(0, best - 4); i <= best; i++) if (al[i] > v) { v = al[i]; at = i; } w = this.S[at];
+      const same = w.seg === here.seg, dl = same ? w.i - here.i : -1e9, told = this.fit(s.f, s.part)[this.id[at]] > 1;
+      if (dl >= -2 && dl < 0 && w.li === here.li) { if (m > KL.GO) this.mark(here, t); }                          // the place waits for it
+      else { far = !(dl >= 0 && (dl <= 6 || this.U[at + 1] <= led + 3)); go = told && m > KL.GO && !(far && m < KL.LEAVE * (m + reading(best))); }      // …to anywhere else when it is not here that they are
     }
-    if (go) {
-      if (far || this.waiting) this.log(far ? "turn" : "on", { from: this.name(here), to: this.name(w), sure: +m.toFixed(2) });
-      const rested = this.waiting && this.head && this.head.seg === w.seg && !far; this.show(w, t, far);
-      if (rested && this.head.u - this.U[w.i + 1] > this.pace * 0.6) this.head.u = this.said(w) + this.pace * 0.3;      // it had gone on past where they stopped: begin again from the word heard
-      this.waiting = false; if (this.lull && grew && m > 0.7 && !s.part && ++this.firm >= KL.FIRM) this.lull = false; this.odds = 0; this.turn = null; if (this.phase !== "follow") this.setPhase("follow"); this.leaveAway();
-    } else if (grew) { if (s.out > 0.5) this.odds++; else if (s.out < 0.2) this.odds = 0; if (this.lull && s.out > KL.STOPS) this.wait(t); }
-    this.sure = m;
+    if (go) { if (far) this.log("turn", { from: this.name(here), to: this.name(w), sure: +m.toFixed(2) }); this.show(w, t, far); this.leaveAway(); this.odds = 0; }
+    else if (grew && s.out > 0.5) this.odds++;
+    this.waiting = s.out > 0.5; this.sure = m; this.on = reading();
     if (grew) this.log("word", { w: s.w, at: this.name(w), sure: +m.toFixed(2), wait: +s.out.toFixed(2), n: this.odds || undefined });
     if (this.odds >= KL.ASK_AT && !this.away) this.look2(t);
     this.tidy(t);
   }
-  wait(t) { if (this.waiting) return; this.waiting = true; this.waitAt = t; this.log("wait", { at: this.name(this.place) }); }
 
   /* ---------- the place on the reader's time ---------- */
+  mark(w, t) { super.mark(w, t); if (this.obs.t === t) this.gone = 0; }
+  /* the light goes on for as long as they are likelier reading than not: from what was heard, by how late it came and the time since. It hurries when it
+     is behind, eases when it is ahead, and never steps back */
   run(t) {
-    const h = this.head, o = this.obs; if (!h || !o) return; const dt = Math.max(0, Math.min(1, t - h.t)); h.t = t; const v = this.pace;
-    /* it goes on past the end of the pankti last heard, never past the end of the next with nothing heard there (the one after, for a reader heard badly) */
-    const bad = this.badly(), more = this.lull ? KL.AFTER : KL.UNTOLD, c = this.coast() * Math.min(1, 0.5 + this.long.t / 16), heard = Math.min(Math.max(o.t, this.waiting ? 0 : this.lastT), o.t + more[0] + (more[1] - more[0]) * bad), idle = t - heard;
-    const on = this.waiting ? 0 : idle <= c ? 1 : Math.exp((c - idle) / 0.4), gone = heard - o.t + (idle <= c ? Math.max(0, idle) : c + 0.4 * (1 - on));
-    let aim = o.u + v * (this.late() + gone), wall = Infinity;
-    for (const u of this.lineEnds(o.u + 0.01, aim)) if (u < aim) { aim = Math.max(u - 0.01, aim - v * this.breath); if (aim < u) { wall = u - 0.01; break; } }
-    const ends = this.lineEnds(o.u + 0.01, o.u + v * 12); const last = bad > 0.5 ? 2 : 1; const far = ends.findIndex((u, k) => k >= last && u >= o.u + v * Math.max(KL.WALL, this.lull ? 0 : heard - o.t + 0.5)); if (far >= 0) wall = Math.min(wall, ends[far] - 0.01);
-    const e = aim - h.u, was = h.u;
-    if (this.waiting && e > 0) ; else if (e > 0) h.u = Math.min(aim, h.u + v * dt * (1 + Math.min(3, e * 1.2))); else h.u += v * dt * on * Math.max(0, 1 + e * 0.8);
-    if (h.u > wall) h.u = Math.max(was, wall);
-    if (!this.waiting && idle > c + KL.HOLD_AFTER) this.wait(t);
-    /* nothing at all heard for so long: they have stopped. If the light has run on into a later pankti it goes back, once, to the word they will say next */
-    if (this.waiting && this.rested !== o && t - this.lastT > KL.REST[0] + (KL.REST[1] - KL.REST[0]) * bad) {
-      this.rested = o; let n = this.place.i + 1; const g = this.place.seg; while (n < g.end - 1 && this.S[n].opt) n++;
-      if (n < g.end && this.U[n] < h.u) { let i = n; while (i + 1 < g.end && this.U[i + 1] <= h.u) i++; if (this.S[i].li !== this.S[n].li || this.S[i].key !== this.S[n].key) { h.u = this.U[n]; this.log("rest", { at: this.name(this.S[n]) }); } }
-    }
+    const h = this.head, o = this.obs; if (!h || !o) return; if (!this.kept) return super.run(t);
+    const dt = Math.max(0, Math.min(1, t - h.t)), v = this.pace, q = this.on * this.reading(t - this.lastT), p = q > 0.5 ? 1 : 0; h.t = t; this.gone += dt * p;
+    let aim = o.u + v * (this.late() + this.gone);
+    for (const u of this.lineEnds(o.u + 0.01, aim)) if (u < aim) { aim = Math.max(u - 0.01, aim - v * this.breath); if (aim < u) break; }      // their breath at a pankti's end
+    const e = aim - h.u; h.u = e > 0 ? Math.min(aim, h.u + v * dt * (1 + Math.min(3, e * 1.2))) : h.u + v * dt * p * Math.max(0, 1 + e * 0.8);
   }
   at(t = this.d.now()) {
     if (!this.kept) { const p = super.at(t); if (p) { const g = this.place.seg; let i = this.place.i; while (i + 1 < g.end && !(this.S[i].key === p.key && this.S[i].li === p.li && this.S[i].tok === p.tok)) i++; p.part = this.into(i); } return p; } if (this.phase === "off" || !this.place || !this.head) return null;
     this.run(t); const g = this.place.seg; let i = this.place.i; const u = this.head.u + 1e-6; while (i + 1 < g.end && this.U[i + 1] <= u) i++; while (i > this.place.i && this.S[i].opt) i--;
     const w = this.S[i], moved = this.moved; this.moved = false;
-    return { key: w.key, li: w.li, tok: w.tok, part: this.into(i), sure: this.sure, out: this.waiting ? 1 : this.outside, moved, heard: this.place, pace: this.pace, takes: w.u / this.pace, waiting: this.waiting };
+    return { key: w.key, li: w.li, tok: w.tok, part: this.into(i), sure: this.sure, out: this.outside, moved, heard: this.place, pace: this.pace, takes: w.u / this.pace, waiting: this.waiting };
   }
   /* how much of word i is said */
   into(i) { const w = this.S[i], g = w.seg; return Math.max(0, Math.min(1, (this.head.u - (i > g.off ? this.U[i] : 0)) / w.u)); }
   tick(t = this.d.now()) {
     if (!this.kept) return super.tick(t);
-    if (this.waiting && t - this.waitAt > KL.LISTEN && this.phase === "follow") { this.quiet = true; this.log("quiet", { at: this.name(this.place) }); this.setPhase("search"); }
     if (this.offer && t - this.offer.t > KL.OFFER_S) { this.leaveAway(); this.odds = 0; }
     if (this.away) this.away.f.tick(t); this.sees();
   }
@@ -240,7 +207,7 @@ export class Keeper extends Follower {
     const seg = { ...s, prior: 1, page: true, hit: g0.li, hitKey: g0.key, score: 1, age: 0 }; this.away = null; this.offered(null);
     const open = this.open.map(x => x.w); this.segs = [seg]; this.trail = []; this.open = []; this.start0 = null; this.place = null; this.join();
     const w = this.S.find(x => x.key === p.key && x.li === p.li && x.tok === (p.tok || 0)) || this.S.find(x => x.key === p.key && x.li === p.li) || this.S[0], al = new Float64Array(this.S.length); al[w.i] = 1;
-    this.start0 = { al, wait: new Float64Array(al.length), out: 0, c: 1 }; this.obs = null; this.waiting = false; this.odds = 0; const t = this.d.now(); this.pace = f.pace; this.long = f.long; this.brief = f.brief;
-    this.open = open.map(x => ({ ...this.start0, w: x, f: sound(x), part: false, al: al.slice(), wait: new Float64Array(al.length), opt: {} })); this.lastT = t; this.show(w, t, true); this.setPhase("follow"); this.log("offer.taken", { at: this.name(w) }); return { key: w.key, li: w.li };
+    this.start0 = { al, wait: new Float64Array(al.length), out: 0, c: 1 }; this.obs = null; this.waiting = false; this.on = 1; this.odds = 0; const t = this.d.now(); this.pace = f.pace; this.long = f.long; this.brief = f.brief;
+    this.tail = null; this.open = open.map(x => ({ ...this.start0, from: this.start0, w: x, f: sound(x), part: false, al: al.slice(), wait: new Float64Array(al.length), opt: {} })); this.lastT = t; this.show(w, t, true); this.setPhase("follow"); this.log("offer.taken", { at: this.name(w) }); return { key: w.key, li: w.li };
   }
 }

@@ -83,8 +83,13 @@ function mishear(w, r, noise) {
           "phone" each pause ends the session; the mic takes a moment to come back
           "cum"   as phone, and every guess arrives as another "final" result holding all of it so far, confidence 0
                   (how Chrome on Android is widely reported to behave)
+   live: 1, as Chrome on Karam's phone sent his own reading on Dec 27, 2026: a phrase stays open for half a minute and more, over pauses; most words come
+          as their beginning first; every 9 s or so the last 2 to 6 words are taken back, half the time for good; every 14 s or so nothing is heard
+          for 1.5 to 6 s, and what was said then never comes
    conf: what a real final's confidence is (some browsers always say 0). stalls: how often a slow moment comes, up to `stall` s */
-export function listen(words, { r, noise = 1, style = "desk", drop = 0.045, wrong = 0.05, lag = 0.45, sessions = [55, 200], net = 0, conf = 0.85, stalls = 0.02, stall: slow = 1.6 }) {
+const N0 = w => w.length ? w[w.length - 1].t1 : 0;
+export function listen(words, { r, noise = 1, style = "desk", drop = 0.045, wrong = 0.05, lag = 0.45, sessions = [55, 200], net = 0, conf = 0.85, stalls = 0.02, stall: slow = 1.6, live = 0 }) {
+  const deaf = [], split = live ? 4 : 0.55; if (live) for (let d = between(r, 4, 20); d < (N0(words)); d += between(r, 8, 20)) deaf.push([d, d += 1.5 + 4.5 * r() * r()]);
   const ev = [], N = words.length, end = N ? words[N - 1].t1 + 3 : 0; let i = 0, t = 0.2;
   while (i < N) {
     const live = t; ev.push({ t: live, type: "start" });
@@ -92,25 +97,26 @@ export function listen(words, { r, noise = 1, style = "desk", drop = 0.045, wron
     const until = live + (net ? between(r, 12, 40) : between(r, sessions[0], sessions[1])); let results = [], idx = 0, over = false, last = live, err = null;
     while (i < N && words[i].t0 < live - 0.05) i++;                                  // said while the mic was down: lost
     while (i < N && !over) {
-      const cap = words[i].t0 + between(r, 7, 16), utt = [];
-      do { utt.push(words[i]); i++; } while (i < N && words[i].t0 - words[i - 1].t1 < 0.55 && words[i].t0 < cap && words[i].t0 < until);
+      const cap = words[i].t0 + (live ? between(r, 20, 45) : between(r, 7, 16)), utt = [];
+      do { utt.push(words[i]); i++; } while (i < N && words[i].t0 - words[i - 1].t1 < split && words[i].t0 < cap && words[i].t0 < until);
       if (i < N && words[i].t0 >= until) { over = true; err = net ? "network" : null; }
-      if (style !== "desk" && (i >= N || words[i].t0 - words[i - 1].t1 >= 0.55)) over = true;
+      if (style !== "desk" && (i >= N || words[i].t0 - words[i - 1].t1 >= split)) over = true;
       /* each heard piece: text, when it first shows, its first wrong guess and when that is put right */
       const bits = [];
       for (let k = 0; k < utt.length; k++) {
-        const u = utt[k]; if (r() < drop * noise) continue;
+        const u = utt[k]; if (r() < drop * noise || deaf.some(d => u.t1 > d[0] && u.t1 < d[1])) continue;
         let txt = r() < wrong * noise ? pick(r, MODERN) : mishear(u.w, r, noise), t1 = u.t1;
         if (k + 1 < utt.length && r() < 0.05) { k++; txt += mishear(utt[k].w, r, noise); t1 = utt[k].t1; }
         else if (txt.length >= 5 && r() < 0.05) { const c = 2 + Math.floor(r() * (txt.length - 3)); txt = txt.slice(0, c) + " " + txt.slice(c); }
         const show = t1 + Math.max(0.18, lag + 0.13 * norm(r)), g = r();
-        bits.push({ txt, show, first: g < 0.2 ? txt.slice(0, Math.max(1, Math.ceil(txt.length * 0.6))) : g < 0.33 ? mishear(u.w, r, noise * 3) : null, fix: show + between(r, 0.2, 0.75) });
+        bits.push({ txt, show, first: g < (live ? 0.6 : 0.2) ? txt.slice(0, Math.max(1, Math.ceil(txt.length * 0.6))) : g < (live ? 0.7 : 0.33) ? mishear(u.w, r, noise * 3) : null, fix: show + between(r, 0.2, 0.75) });
       }
       if (!bits.length) continue;
+      if (live) for (let k = 4 + Math.floor(20 * r()); k < bits.length; k += 8 + Math.floor(35 * r())) { const from = bits[k].show + between(r, 0.1, 0.6), to = r() < 0.5 ? 1e9 : from + between(r, 0.2, 1.8); for (let q = k - 1 - Math.floor(5 * r()); q <= k; q++) if (q >= 0) bits[q].off = [from, to]; }
       const lastSaid = utt[utt.length - 1].t1, fin = Math.max(bits[bits.length - 1].show, lastSaid + 0.3) + between(r, 0.15, 0.6);
       let g = Math.max(last, bits[0].show), prev = null, stall = 0;
       while (g < fin) {
-        const now = bits.filter(b => b.show <= g).map(b => b.first && b.fix > g ? b.first : b.txt).join(" ");
+        const now = bits.filter(b => b.show <= g && !(b.off && g >= b.off[0] && g < b.off[1])).map(b => b.first && b.fix > g ? b.first : b.txt).join(" ");
         if (now && now !== prev) {
           if (style === "cum") { results = results.concat([{ text: now, final: true, conf: 0 }]); ev.push({ t: g, type: "result", index: results.length - 1, results }); }
           else { results = results.slice(0, idx).concat([{ text: now, final: false, conf: 0 }]); ev.push({ t: g, type: "result", index: idx, results }); }
@@ -119,7 +125,7 @@ export function listen(words, { r, noise = 1, style = "desk", drop = 0.045, wron
         if (r() < stalls) stall = between(r, 0.5, slow);                                  // a slow moment on the connection
         g += between(r, 0.12, 0.34) + stall; stall = 0;
       }
-      const ft = Math.max(g, fin), full = bits.map(b => r() < 0.03 * noise ? mishear(b.txt, r, noise) : b.txt).join(" ");
+      const ft = Math.max(g, fin), full = bits.filter(b => !b.off || b.off[1] < 1e9).map(b => r() < 0.03 * noise ? mishear(b.txt, r, noise) : b.txt).join(" ");
       if (style === "cum") { results = results.concat([{ text: full, final: true, conf }]); ev.push({ t: ft, type: "result", index: results.length - 1, results }); }
       else { results = results.slice(0, idx).concat([{ text: full, final: true, conf }]); ev.push({ t: ft, type: "result", index: idx, results }); idx++; }
       last = ft + 0.01;

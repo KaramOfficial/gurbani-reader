@@ -11,21 +11,21 @@
    FOLLOWER says which). What only the new one needs is under "the new
    follower"; everything else serves both. */
 
-import { $, bus, rlog } from "./util.js?v=t105";
-import { BUILD, FOLLOWER, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t105";
-import { player } from "./audio.js?v=t105";
-import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t105";
-import { hasItem, lineEl, ensureItem, lineAtY, vh } from "./stream.js?v=t105";
-import { follow as camFollow, trackerReset, stopGlide, softGlides, steady, reduced } from "./camera.js?v=t105";
-import * as E from "./engine.js?v=t105";
-import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t105";
-import { FollowCore, textKey } from "./followcore.js?v=t105";
-import { Follower, Ear } from "./follower.js?v=t105";
-import { Keeper } from "./keeper.js?v=t105";
-import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t105";
-import { activeCtx } from "./store.js?v=t105";
-import { soundBegin, soundWord, soundEnd } from "./fmsound.js?v=t105";
-import { flog } from "./fmlog.js?v=t105";
+import { $, bus, rlog } from "./util.js?v=t106";
+import { BUILD, FOLLOWER, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t106";
+import { player } from "./audio.js?v=t106";
+import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t106";
+import { hasItem, lineEl, ensureItem, lineAtY, vh } from "./stream.js?v=t106";
+import { follow as camFollow, trackerReset, stopGlide, softGlides, steady, reduced } from "./camera.js?v=t106";
+import * as E from "./engine.js?v=t106";
+import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t106";
+import { FollowCore, textKey } from "./followcore.js?v=t106";
+import { Follower, Ear } from "./follower.js?v=t106";
+import { Keeper } from "./keeper.js?v=t106";
+import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t106";
+import { activeCtx } from "./store.js?v=t106";
+import { soundBegin, soundWord, soundEnd } from "./fmsound.js?v=t106";
+import { flog } from "./fmlog.js?v=t106";
 
 let SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 export const fmAvailable = !!SR;
@@ -300,7 +300,7 @@ function look(t) {
   frame = on && fol ? requestAnimationFrame(look) : 0; if (!frame || t - shownFrame < 30) return; shownFrame = t;
   if (playSince) return;
   const p = fol.at(); if (!p) return;
-  const unsure = phase !== "follow" || (KEEP ? p.waiting : p.out > 0.5); if (body.classList.contains("fm-unsure") !== unsure) body.classList.toggle("fm-unsure", unsure);
+  const unsure = phase !== "follow" || !KEEP && p.out > 0.5; if (body.classList.contains("fm-unsure") !== unsure) body.classList.toggle("fm-unsure", unsure);
   const at = p.key + ":" + p.li + "." + p.tok; const same = at === shownAt && !p.moved; shownAt = at; if (!same) showNew(p);
   if (KEEP && !reduced() && !opening && !handHeld()) steady(p.key, p.li, p.tok, p.part, p.moved);      // §13.6 the page at the reader's pace
 }

@@ -1258,45 +1258,55 @@ merged words included.
   the pace is known), slows and holds; after 5 s it rests on the next word to
   say. It steps back only when it is more than 1.4 s of reading ahead of what
   is heard.
-- **Then it keeps its place** (`js/keeper.js`, on from t101, built on the above).
-  Finding and keeping are two jobs. Once the reader has been followed for 4
-  sure words (or, badly heard, over two panktis) the place is theirs, and the
-  rules change:
-  - *Two likelihoods for each word*: the reader has just said it, or the reader
-    waits there and what is heard is somebody else or can't be told. Words that
-    don't fit leave the place where it is, instead of sending it to look.
-  - *A late result is not a pause.* How far apart this reader's words come is
-    learned; no gap makes going back or jumping likelier.
-  - *The pace carries it; what is heard confirms it.* With nothing that fits,
-    the light goes on at the reader's pace for 1.5 to 4.5 s (by that gap, and
-    no more than about four words); while words come that can't be told, 2.5 s
-    longer, up to 9 s for a reader of whom many words come wrong (that share is
-    learned too). It stops at the end of the pankti after the last one heard,
-    or, for a fast reader, at the first pankti's end 2.5 s on, and holds. Where
-    it has gone on to is itself a likely place, so one right word there is
-    enough to go on.
-  - *A pause is a quiet, then words that don't fit.* A gap of 1.3 s or more, and
-    1.4 times this reader's own, may be one. After it, words that can't be told
-    are taken for somebody else's: the light goes on only 0.8 s for them (3 s
-    for a reader heard badly) and holds as soon as waiting is likelier (0.6),
-    until two words are surely the reader's again.
-  - *Going on after a stop* (from t103). The word last heard is the likeliest,
-    then what follows it, falling to a third 30 words on; then the words before,
-    half as likely and falling to a third 14 back; then, a little, back to the
-    beginning of the Paudi before; then the rest of the screen. By words, never
-    by lines, and it only settles close calls: one sure word (0.9) near there is
-    enough to go to it. Of the refrains that come again and again it takes the
-    one at or just after the stop. The stop is kept when Follow me is closed and
-    opened again while the app is open. A page the reader has moved more than
-    two panktis off the stop, or another text, comes first instead. If the light
-    had run on into a later pankti and nothing at all is heard for 5 s (11 s for
-    a reader heard badly), it goes back once to the word after the stop.
-  - *Going on needs little, a turn needs more.* To go back, skip, or begin
-    elsewhere on the screen, words must fit there one after another, their
-    likelihoods adding up to 1.65 (back or elsewhere), 1.3 (ahead), 2.7 (not on
-    the screen). On a page the reader's hand has moved to, one sure word (0.9)
-    does. The light never steps back to put a small overrun right; it waits.
-  - *It never leaves the text being read by itself* (13.4).
+- **Then it keeps its place** (`js/keeper.js`, on from t101; from t106 as
+  below). Finding and keeping are two jobs. Once the reader has been followed
+  for 4 sure words (or, badly heard, over two panktis) the place is theirs, and
+  the design below has it from then on.
+
+**Keeping the place: the design** (from t106). *What it is for:* somebody reads
+or sings aloud and looks up now and then. The light should be on the word they
+are saying, stand when they stop, go on when they go on, never leave them and
+never go back unless they did, and the page should move calmly with them.
+*What there is to go by:* the text, known word for word and in order; the
+service's words, which come late, in pieces, some wrong, some taken back again,
+some never (on a phone it can hear nothing for 6 s while the reader reads on);
+this reader's own pace, the gaps they leave and how much of them is misheard;
+where they stopped last; what is on the screen; a tap.
+*The one question* is which word they said last, and whether they are reading.
+The one answer is a likelihood for every word of the text, twice: they are
+reading and have just said it; or they are not reading, it was their last, and
+what is heard is somebody else or nothing. The light, the page, the pill and
+the offer are only views of it. There are no modes and no cases:
+- *A heard word is the only thing that moves the likelihoods, and each does it
+  the same way.* The reader said the next word (or one a little on, when some
+  went unheard, as far as they could have read in the time); or said it and it
+  was heard wrong; or it was somebody else; or they began somewhere else. That
+  last is likeliest just after the stop, then a little before it, then the
+  Paudi before, then on the screen, then anywhere, always by words, never by
+  panktis. Going on, a pause, a repeat, a skip, a start in the middle of a
+  pankti and a refrain are all that one step. Repeats don't pull back because
+  going on explains them as well and was likelier; a true repeat is followed
+  when the words after it fit only there.
+- *Words the service takes back* were heard all the same. What stood before
+  and what its new words say are both kept, each by how well it fits the text,
+  so a rewritten ending no longer undoes the place.
+- *A quiet moves nothing.* It only makes it likelier that the reader has said
+  their last word, by how far apart this reader's words come. The light runs at
+  their pace while they are likelier reading than not, so it stops by itself
+  about two seconds after they do, and never steps back for having run a few
+  words on. A pause of 2 s or of two minutes leaves the same likelihoods and
+  the pill on Following.
+- *Going on needs to be likelier than not (0.5). A turn, anywhere else, needs
+  to be so much likelier than reading on from here (0.98) that it is hardly a
+  guess.* A turn is not counted as fast reading.
+- *It never leaves the text being read by itself* (13.4).
+It has 21 numbers set by hand (`KL`), where t103 had 51; pace, breath, gaps,
+lateness and the share misheard are measured from the reader.
+*What does not follow from it, and is not there:* a service that hears nothing
+while the reader reads on looks just like a reader who stopped, so the light
+waits and then catches up; only the sound itself could tell them apart (13.14
+records it to find out). The service's second guesses and the recitation's own
+word timings are not used either: nothing yet shows that they help.
 `config.js` `FOLLOWER` chooses: 3 is all of this; 2 is the follower alone, as
 from t96 to t100; 1 is the Cracker window of t44 to t95 (`js/followcore.js`,
 13.8). It is one number, and `?follower=1`, `2` or `3` tries another for one
@@ -1308,11 +1318,11 @@ else" stays likelier than any place for 6 words, the pill says Listening
 again and the light goes pale (13.5), but the text and the place are kept, so
 reading on is followed at the first word or two. A silence the mic was down in
 counts as words missed at the reader's pace, not as a skip. A search that
-takes over 8 s is given up. From t101, once the place is kept (13.3), a pause
-only waits: the light goes pale and stands where it is, and the pill says
-Listening again after 6 s of it. Reading on is followed from there, the
-pankti's start, the next one, or a line on the screen. What is heard meanwhile
-is not the reader until it fits the text here: **other Gurbani never moves the
+takes over 8 s is given up. From t106, once the place is kept (13.3), a pause
+changes nothing: the pill says Following, and the light stands where it is, not
+pale, for as long as it lasts. Reading on is followed from there, a little
+before or after, or a line on the screen. What is heard meanwhile is not the
+reader until it fits the text here: **other Gurbani never moves the
 place.** After 4 such words all of Gurbani is searched on the side by a second
 follower, and when that has a place surely (0.93, from 7 words, for 3 in a
 row) it is offered on the app's own place card (8.8): "You seem to be here",
@@ -1327,8 +1337,8 @@ and searched only after 8 words without progress or 24 with no new ground.)
 step back (quieter, their vishraam colours kept). One light goes with the
 voice (from t96): it fills the word being said from its start to its end, in
 the time this reader takes to say it, and leaves it slowly, so word after
-word reads as one movement. When the place is not sure it goes pale and
-stands still. Each word heard also beats the pill's dot at once, before there
+word reads as one movement. While the place is being looked for it goes pale
+and stands still. Each word heard also beats the pill's dot at once, before there
 is a place to show. No fill and no beat with reduced motion. The audio's own
 highlight stands down while Follow me is on.
 
@@ -1489,7 +1499,21 @@ are simulated** (`sim.mjs`): it says which follower is better on the same
 readings, not how either does with a person. A change to the follower ships
 only if no group gets worse, or the reason is written here. t101, by choice:
 it follows a true skip or repeat about a second later, because turning back
-needs clear words, and it offers another Ang instead of going to it. The self-check's "Watch Follow me with a made-up
+needs clear words, and it offers another Ang instead of going to it. From t106
+one card is the measure for every change: `card.mjs [readings] [seed]`, added up
+by `card.py`, says for each kind of reading how it does on the five goals (on
+the reader's pankti and how far behind; how it stops and goes on; steps back and
+turns; the page), `starts.mjs` how starts go, from a stop after 2 s to 2 minutes
+too, and `real.mjs <log> <truth>` the same for a real reading whose places are
+known. The simulated service can do what a real phone did in the first real log:
+long results, words sent in pieces and taken back, seconds with nothing heard.
+Seeds a change was tuned on are not used to judge it. t106 beside t103, on
+readings not seen before, steps back a minute: as on his phone .15 for 1.6, very
+fast .37 for 1.55, everyday .21 for .58, repeats and skips .45 for .61, others'
+Gurbani .25 for .48, badly heard .30 for .22. After a stop it stands in about 2 s
+for 3, but no sooner than t103 when other Gurbani follows the stop. The right
+pankti is within 2 in 100 of what it was in every kind. By choice, going back a
+few panktis after a stop is followed up to a second later in half the readings. The self-check's "Watch Follow me with a made-up
 reader" button plays one through the real page (`?selftest=fast`, `slow`,
 `phone`, `skip`, `far`, and from t100 `sung` and `other`).
 
