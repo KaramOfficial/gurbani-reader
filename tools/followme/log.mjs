@@ -1,4 +1,4 @@
-/* A real reading, from the app's own log (Menu > Follow me log > Copy, from t100), played to the followers again (SPEC 13.13).
+/* A real reading, from the app's own log (Menu > Follow me log > Send or Copy, from t100), played to the followers again (SPEC 13.13).
    node tools/followme/log.mjs <file with the log> [which: new,keep] [the nth start in the log, from 1; the last one if left out]   (GC, GS as in run.mjs)
    Prints what was heard and where each follower put the place. The words and their times are real; nothing says where the reader truly was. */
 import fs from "fs"; import { items } from "./data.mjs"; import { runNew, runKeep } from "./new.mjs";
@@ -8,7 +8,7 @@ const starts = all.map((x, i) => x.e === "start" ? i : -1).filter(i => i >= 0), 
 const t0 = all[at].t, part = []; for (let i = at; i < all.length && !(i > at && all[i].e === "start") && all[i].e !== "stop"; i++) part.push(all[i]);
 const ev = []; let res = []; for (const x of part) { const t = x.t - t0;
   if (x.e === "mic.on") { res = []; ev.push({ t, type: "start" }); } else if (x.e === "mic.off") ev.push({ t, type: "end" }); else if (x.e === "speech") ev.push({ t, type: "speech" });
-  else if (x.e === "res") { res = res.slice(0, Math.max(x.d.i, 0)); while (res.length < x.d.i) res.push({ text: "", final: true, conf: 0 }); res = res.concat([{ text: x.d.t, final: !!x.d.f, conf: x.d.c || 0 }]); ev.push({ t, type: "result", index: x.d.i, results: res }); } }
+  else if (x.e === "res") { if (x.d.k) x.d.t = res[x.d.i].text.split(/\s+/).slice(0, x.d.k).concat(x.d.t || []).join(" "); res = res.slice(0, Math.max(x.d.i, 0)); while (res.length < x.d.i) res.push({ text: "", final: true, conf: 0 }); res = res.concat([{ text: x.d.t, final: !!x.d.f, conf: x.d.c || 0 }]); ev.push({ t, type: "result", index: x.d.i, results: res }); } }
 if (!ev.some(e => e.type === "result")) { console.log("nothing heard in this reading, or the log is from before t100"); process.exit(1); }
 const near = all[at].d.near || { key: "b:japji", li: 0 }, end = ev[ev.length - 1].t + 4, rows = ev.filter(e => e.type === "result").map(e => [e.t, 0, "heard " + (e.results[e.index].final ? "" : "… ") + e.results[e.index].text]);
 const text = p => { const l = items[p.key] && items[p.key].lines[p.li]; return l ? l.text : ""; };

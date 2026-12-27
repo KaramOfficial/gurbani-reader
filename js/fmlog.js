@@ -5,12 +5,12 @@
    stretch where it fell behind can be looked at afterwards.
 
    Kept on this device only (in this browser's storage, the newest MAX
-   entries), never synced or sent anywhere. The Menu's Follow me log row
-   copies it as plain text, or clears it. Each entry also goes to the
-   browser console (§10). */
+   entries), never synced or sent anywhere by itself. The Menu's Follow me log
+   row hands the last day's readings over as a file, copies all of it as plain
+   text, or clears it. Each entry also goes to the browser console (§10). */
 
-import { ls, rlog } from "./util.js?v=t103";
-import { BUILD } from "./config.js?v=t103";
+import { ls, rlog } from "./util.js?v=t104";
+import { BUILD } from "./config.js?v=t104";
 
 const KEY = "fm-log-v1";
 export const FMLOG_MAX = 4000;
@@ -40,11 +40,25 @@ function stamp(t) {
   return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.${pad(d.getMilliseconds(), 3)}`;
 }
 function day(t) { const d = new Date(t); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
+/* the day Follow me was last on: every entry of it. For one reading at a time the log would have to know which one is meant */
+export function fmLogDay() {
+  let i = buf.length - 1; while (i > 0 && buf[i][1] !== "start") i--; if (i < 0) return { day: "", list: [] };
+  const dy = day(buf[i][0]); return { day: dy, list: buf.filter(e => day(e[0]) === dy) };
+}
+/* the last day as a text file. A guess holds the whole phrase so far: here only what it changed is written, its first k words being as they were */
+export function fmLogFile() {
+  const d = fmLogDay(), said = [], list = d.list.map(([t, ev, x]) => {
+    if (ev === "mic.on") said.length = 0; if (ev !== "res" || !x || typeof x.t !== "string") return [t, ev, x];
+    const w = x.t.split(/\s+/), p = said[x.i] || []; let k = 0; while (k < w.length && k < p.length && w[k] === p[k]) k++; said[x.i] = w; said.length = x.i + 1;
+    return [t, ev, k ? { ...x, k, t: w.slice(k).join(" ") } : x];
+  });
+  return new File([fmLogText(list)], `follow-me-log-${d.day}.txt`, { type: "text/plain" });
+}
 /* the log as plain text, oldest first, a date line wherever the day changes */
-export function fmLogText() {
-  const out = [`Gurbani reader ${BUILD} · Follow me log · ${buf.length} entries · ${navigator.userAgent}`];
+export function fmLogText(list = buf) {
+  const out = [`Gurbani reader ${BUILD} · Follow me log · ${list.length} entries · ${navigator.userAgent}`];
   let lastDay = "";
-  for (const [t, ev, d] of buf) {
+  for (const [t, ev, d] of list) {
     const dy = day(t);
     if (dy !== lastDay) { out.push("— " + dy + " —"); lastDay = dy; }
     let s = "";

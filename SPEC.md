@@ -1419,10 +1419,14 @@ meanwhile; each move of the head (13.6); and History's peeks, returns
 and moves (14.7) and its sessions opening and closing
 (kept or not, with reading time, Follow me time and panktis) or a sample it
 could not place (14.3). It is kept on this device only (`fm-log-v1`, the
-newest 4000 entries), never synced or sent; each entry also goes to the
-browser console (10). The Menu's **Follow me log** row (before Version,
-shown once there is a log) has **Copy** (the whole log as plain text, one
-line per entry with its time, to paste or share) and **Clear** (with Undo).
+newest 4000 entries), never synced or sent by itself; each entry also goes to
+the browser console (10). The Menu's **Follow me log** row (before Version,
+shown once there is a log) has **Send** (from t104: the day Follow me was last
+on, as a text file through the device's own share sheet, or saved to its
+downloads where a file can't be shared; the stored log is not touched),
+**Copy** (the whole log as plain text, one line per entry with its time) and
+**Clear** (with Undo). In the file a guess is written as what it changed:
+`k` words are as they were in the guess before it, `t` is the rest.
 This is not the general log viewer removed in 10.
 
 13.11 **Hear one word while following** (from t48.1). While Follow me is on,

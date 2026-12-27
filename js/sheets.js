@@ -1,23 +1,23 @@
 /* Surfaces (§7.3–7.6): Menu / Library / Search sheet, Go-to-Ang + Paath popups. */
 
-import { $, bus, esc, paNum, latinNum, rlog, cleanText } from "./util.js?v=t103";
-import { BANIS, ANG_MAX, ANG_MIN, BUILD } from "./config.js?v=t103";
-import { angKey, baniKey, textKey, textTitle, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t103";
-import { WORKS, SGGS_BANIS, workById } from "./texts.js?v=t103";
-import { player, usesMse } from "./audio.js?v=t103";
+import { $, bus, esc, paNum, latinNum, rlog, cleanText } from "./util.js?v=t104";
+import { BANIS, ANG_MAX, ANG_MIN, BUILD } from "./config.js?v=t104";
+import { angKey, baniKey, textKey, textTitle, parseKey, peekItem, getItem, itemPlace } from "./data.js?v=t104";
+import { WORKS, SGGS_BANIS, workById } from "./texts.js?v=t104";
+import { player, usesMse } from "./audio.js?v=t104";
 import {
   settings, setSetting, getPaaths, addPaath, renamePaath, activeCtx, getHead, headKey, lastFreeCtx, paathById,
-  getFavs, favById, addFolder, renameFolder, removeFolder, restoreFolder, removeFav, restoreFav, isReview, REVIEW, GUR_FONTS, GUR_FONTS_ADV, GUR_FONTS_ALL, GUR_ASCII, entryWords } from "./store.js?v=t103";
-import * as E from "./engine.js?v=t103";
-import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t103";
-import { openSearchPanel, closeSearchPanel } from "./search.js?v=t103";
-import { toAscii } from "./ascii.js?v=t103";
-import { installKind, promptInstall } from "./install.js?v=t103";
-import { SOURCES, DEFAULT_SOURCE, sourceOf, sourceName, sourceLine, sourceBadge } from "./sources.js?v=t103";
-import { openSurface, closeSurface } from "./nav.js?v=t103";
-import { renderHistory, fmtDur } from "./historyview.js?v=t103";
-import { sessions as histSessions, todayMs } from "./history.js?v=t103";
-import { fmLogText, fmLogSize, clearFmLog, restoreFmLog } from "./fmlog.js?v=t103";
+  getFavs, favById, addFolder, renameFolder, removeFolder, restoreFolder, removeFav, restoreFav, isReview, REVIEW, GUR_FONTS, GUR_FONTS_ADV, GUR_FONTS_ALL, GUR_ASCII, entryWords } from "./store.js?v=t104";
+import * as E from "./engine.js?v=t104";
+import { toast, stepFont, setLayoutChoice, sizeClass, currentLayout, paintIsland, hideCluster, showFloat } from "./ui.js?v=t104";
+import { openSearchPanel, closeSearchPanel } from "./search.js?v=t104";
+import { toAscii } from "./ascii.js?v=t104";
+import { installKind, promptInstall } from "./install.js?v=t104";
+import { SOURCES, DEFAULT_SOURCE, sourceOf, sourceName, sourceLine, sourceBadge } from "./sources.js?v=t104";
+import { openSurface, closeSurface } from "./nav.js?v=t104";
+import { renderHistory, fmtDur } from "./historyview.js?v=t104";
+import { sessions as histSessions, todayMs } from "./history.js?v=t104";
+import { fmLogText, fmLogFile, fmLogSize, clearFmLog, restoreFmLog } from "./fmlog.js?v=t104";
 
 const body = document.body;
 
@@ -191,9 +191,15 @@ function renderMenu(b) {
 
   const src = sourceRow(); if (src) b.appendChild(src);
 
-  // §13.10 the Follow me log: copy it as text to share, or clear it
+  // §13.10 the Follow me log: hand the last day's readings over as a file, copy it all as text, or clear it
   if (fmLogSize()) {
     const lg = h("span", { style: "display:flex;gap:4px" });
+    lg.appendChild(h("button", { class: "fbtn", on: { click: async () => {
+      const f = fmLogFile();
+      if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f] }); return; } catch (e) { if (e && e.name === "AbortError") return; } }
+      const a = h("a", { href: URL.createObjectURL(f), download: f.name }); document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      toast("Saved to your downloads as " + f.name);
+    } } }, "Send"));
     lg.appendChild(h("button", { class: "fbtn", on: { click: async () => {
       const txt = fmLogText();
       let ok = false;
