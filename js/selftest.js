@@ -3,25 +3,26 @@
    plays sound after a gesture) and measure what really comes out of the
    speaker path on this device. */
 
-import { getItem, angKey, baniKey, textKey, buildFav, nextKey, prevKey, parseKey, wordAt, nextLitWord, sungMark, timedWord } from "./data.js?v=t94";
-import { wordStop } from "./followme.js?v=t94";
-import { WORKS } from "./texts.js?v=t94";
-import { FollowCore, FM } from "./followcore.js?v=t94";
-import { favRange, app, handReading, userGesture, saveViewNow, evaluate, readingY, revealReading, paintReading } from "./engine.js?v=t94";
-import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t94";
-import { getPaaths, getHead, setHead, headKey, activeCtx, settings, flushPlace, favById, REVIEW, renameFolder, removeFolder, cleanFolder, entryWords, folderOrder, reviewGroup } from "./store.js?v=t94";
-import { switchLayers } from "./nav.js?v=t94";
-import { stream, paraBreaks, lineAtY, scrollToY, lineEl } from "./stream.js?v=t94";
-import { zone } from "./camera.js?v=t94";
-import { bus, nextTap, TAP_GAP, islandShown } from "./util.js?v=t94";
-import { FONT_SIZES, BUILD, BANIS, MEANING_BASE, baniById } from "./config.js?v=t94";
-import { SOURCES, sourceOf } from "./sources.js?v=t94";
-import { offerPlace, decide, otherIsLater, agoText, deviceName } from "./sync.js?v=t94";
-import { app as engApp, noteJumpFrom, keepWayBack, walking, canUndo } from "./engine.js?v=t94";
-import { activeCtx as actCtx } from "./store.js?v=t94";
-import { mergeHist, HSYNC, openSession as openS2 } from "./history.js?v=t94";
-import { HIST, openSession, credit, step, keepable, summary as histSummary, groupOf, angSpans, isFar, peekStart, peekStep, fromSplit, falseStart, restartAt } from "./history.js?v=t94";
-import { screenKeptOn, screenLockError, showFloat, hideFloat, floatTexts, STACK_MAX, stackDrop } from "./ui.js?v=t94";
+import { getItem, angKey, baniKey, textKey, buildFav, nextKey, prevKey, parseKey, wordAt, nextLitWord, sungMark, timedWord } from "./data.js?v=t95";
+import { wordStop, fmListenWith, start as fmStart, stop as fmStop, fmOn } from "./followme.js?v=t95";
+import { Follower, Ear, FL } from "./follower.js?v=t95";
+import { WORKS } from "./texts.js?v=t95";
+import { FollowCore, FM } from "./followcore.js?v=t95";
+import { favRange, app, handReading, userGesture, saveViewNow, evaluate, readingY, revealReading, paintReading } from "./engine.js?v=t95";
+import { decodeUrl, setElementRate, wavFromFloat, gridOf, snap, mseSource, usesMse, player } from "./audio.js?v=t95";
+import { getPaaths, getHead, setHead, headKey, activeCtx, settings, flushPlace, favById, REVIEW, renameFolder, removeFolder, cleanFolder, entryWords, folderOrder, reviewGroup } from "./store.js?v=t95";
+import { switchLayers } from "./nav.js?v=t95";
+import { stream, paraBreaks, lineAtY, scrollToY, lineEl } from "./stream.js?v=t95";
+import { zone } from "./camera.js?v=t95";
+import { bus, nextTap, TAP_GAP, islandShown } from "./util.js?v=t95";
+import { FONT_SIZES, BUILD, BANIS, MEANING_BASE, baniById } from "./config.js?v=t95";
+import { SOURCES, sourceOf } from "./sources.js?v=t95";
+import { offerPlace, decide, otherIsLater, agoText, deviceName } from "./sync.js?v=t95";
+import { app as engApp, noteJumpFrom, keepWayBack, walking, canUndo } from "./engine.js?v=t95";
+import { activeCtx as actCtx } from "./store.js?v=t95";
+import { mergeHist, HSYNC, openSession as openS2 } from "./history.js?v=t95";
+import { HIST, openSession, credit, step, keepable, summary as histSummary, groupOf, angSpans, isFar, peekStart, peekStep, fromSplit, falseStart, restartAt } from "./history.js?v=t95";
+import { screenKeptOn, screenLockError, showFloat, hideFloat, floatTexts, STACK_MAX, stackDrop } from "./ui.js?v=t95";
 
 export async function runSelfTest() {
   const out = [];
@@ -383,6 +384,25 @@ export async function runSelfTest() {
     assert(!document.getElementById("backBtn"), "the island still has a Back pill (removed in t48.3)");
     return "the stack walks back and never loops";
   });
+  await check("§13.3 the follower: from the page, mid-line, the same pankti twice, and back again", async () => {
+    let t = 0; const it = await getItem(angKey(2)), f = new Follower({ search: async () => [], getItem, nextKey, near: () => ({ key: "a:2", li: 20 }), now: () => t });
+    await f.start();
+    const words = (li, from = 0) => it.lines[li].text.replace(/[॥;,.੦-੯]/g, "").split(/\s+/).filter(Boolean).slice(from);
+    const say = ws => { for (let i = 1; i <= ws.length; i++) { t += 0.45; f.hear([], ws.slice(0, i)); } f.hear(ws, []); return f.at(); };
+    const at = n => it.lines.findIndex((l, i) => i > n && words(i).join(" ").startsWith("ਗੁਰਾ ਇਕ ਦੇਹਿ")), twin = at(-1), again = at(twin);
+    assert(twin > 0 && again > twin, "Ang 2's twin panktis were not found");
+    say(words(again - 2, 3)); say(words(again - 1));                       // begins mid-line
+    assert(f.phase === "follow" && f.place.li === again - 1, "a start mid-line was not found (" + f.phase + ", " + (f.place && f.place.li) + ")");
+    say(words(again)); assert(f.place.li === again, "the second of two same panktis was taken for the first (" + f.place.li + ")");
+    say(words(again + 1)); say(words(again)); assert(f.place.li === again, "a pankti said again was not followed back (" + f.place.li + ")");
+    t += FL.IDLE + 1; f.tick(); assert(f.phase === "search" && f.place, "the place was lost in a silence");
+    say(words(again + 1)); assert(f.phase === "follow" && f.place.li === again + 1, "reading on after a silence was not followed");
+    f.stop();
+    const e = new Ear(), R = (text, conf) => ({ text, final: true, conf });
+    e.take([R("ਗਾਵੈ", 0)], 0); let r = e.take([R("ਗਾਵੈ", 0), R("ਗਾਵੈ ਕੋ", 0)], 1); assert(r.done.length === 0 && r.open.join(" ") === "ਗਾਵੈ ਕੋ", "a phone's growing guesses were taken as new words");
+    r = e.take([R("ਗਾਵੈ", 0), R("ਗਾਵੈ ਕੋ", 0), R("ਗਾਵੈ ਕੋ ਵੇਖੈ", 0.9)], 2); assert(r.done.join(" ") === "ਗਾਵੈ ਕੋ ਵੇਖੈ" && !r.open.length, "the settled phrase was not taken once");
+    return "found from the page mid-line, second twin kept, back a pankti, on after a silence";
+  });
   await check("§13 Follow me finds a pankti and follows it", async () => {
     const b = document.querySelector("#island > #followBtn");
     assert(b, "the Follow me button is not on the island");
@@ -396,7 +416,8 @@ export async function runSelfTest() {
       search: async () => [{ key: "a:2", li, score: 0.9, text: it.lines[li].text }], onPos: p => { last = p; }, onPhase: () => {}, log: ev => logged.push(ev) });
     core.start();
     const say = async l => { for (const w of it.lines[l].text.split(/\s+/)) { t += 400; core.heard(w); await new Promise(r => setTimeout(r, 0)); } };
-    await say(li); await new Promise(r => setTimeout(r, 30));
+    await say(li);
+    for (let i = 0; i < 80 && core.phase !== "follow"; i++) await new Promise(r => setTimeout(r, 100));     // the lock waits for two more Angs to load
     assert(core.phase === "follow" && last && last.key === "a:2", "no lock on Ang 2 line " + li + " (" + core.phase + ")");
     await say(li + 1);
     assert(last.li >= li + 1, "did not follow to the next pankti (at " + last.li + ")");
@@ -509,7 +530,7 @@ export async function runSelfTest() {
     return "Ang 300 and Japji were peeks: one session, Ang 10 read 0–19, one jump noted; a 3-minute stay became its own session; a wrong first match was dropped and noted; a step back over an Ang's start is no jump";
   });
   await check("§7.14 Search by meaning: its index, tokenizer and pankti places", async () => {
-    const { makeTokenizer } = await import("./meaningmodel.js?v=t94");
+    const { makeTokenizer } = await import("./meaningmodel.js?v=t95");
     const get = (f, how) => fetch(MEANING_BASE + f, { cache: "no-cache" }).then(r => { assert(r.ok, f + " HTTP " + r.status); return r[how](); });
     const ix = await get("index.json", "json");
     assert(ix.vectors.rows >= ix.docs.n && ix.vectors.dim > 0 && ix.model.bytes > 1e6, "index sizes");
@@ -523,7 +544,7 @@ export async function runSelfTest() {
       const it = await getItem(k); assert(li >= 0 && li < it.lines.length, k + " has no line " + li);
     }
     let q = "";
-    const m = await import("./meaning.js?v=t94");
+    const m = await import("./meaning.js?v=t95");
     if (m.meaningAgreed()) {     // downloaded on this device: one real query (no new download)
       await m.loadMeaning();
       const res = await m.searchMeaning("air is the guru, water the father and the earth the great mother");
@@ -533,7 +554,7 @@ export async function runSelfTest() {
     return ix.docs.n + " panktis, " + Math.round((ix.model.bytes + ix.vectors.bytes) / 1e6) + " MB" + q;
   });
   await check("§12.7 a download is the clip cut from its mp3", async () => {
-    const { buildAudio } = await import("./download.js?v=t94");
+    const { buildAudio } = await import("./download.js?v=t95");
     const it = await getItem(angKey(225));
     const a = it.lines[3].start, b = it.lines[4].start;
     const s = it.segs[0], clip = { urls: s.urls, start: 0, dur: b - a, from: (s.from || 0) + a - s.start };
@@ -672,6 +693,16 @@ function listenTest(box) {
       try { const s = await run(); stop = s; setTimeout(() => { if (stop === s) { s(); stop = null; } }, 6000); }
       catch (e) { b.textContent = label + " — " + (e && e.message || e); }
       b.disabled = false;
+    };
+    wrap.appendChild(b);
+  }
+  { /* §13.14 the whole of Follow me on the page, with a made-up reader in place of the microphone */
+    const b = document.createElement("button"); b.id = "fmDemo"; b.textContent = "▶ Watch Follow me with a made-up reader";
+    b.onclick = async () => {
+      if (fmOn()) { fmStop("demo"); fmListenWith(null); return; }
+      const { reader } = await import("../tools/followme/demo.mjs?v=" + BUILD), a = lineAtY(readingY());
+      const items = {}; for (let k = a.key, i = 0; k && i < 3; k = nextKey(k), i++) items[k] = await getItem(k);
+      fmListenWith(reader(items, a.key, a.idx, new URLSearchParams(location.search).get("selftest"))); box.style.display = "none"; fmStart();
     };
     wrap.appendChild(b);
   }

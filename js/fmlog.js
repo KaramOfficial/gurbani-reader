@@ -9,8 +9,8 @@
    copies it as plain text, or clears it. Each entry also goes to the
    browser console (§10). */
 
-import { ls, rlog } from "./util.js?v=t94";
-import { BUILD } from "./config.js?v=t94";
+import { ls, rlog } from "./util.js?v=t95";
+import { BUILD } from "./config.js?v=t95";
 
 const KEY = "fm-log-v1";
 export const FMLOG_MAX = 4000;
@@ -18,7 +18,9 @@ let buf = ls.get(KEY, []);
 if (!Array.isArray(buf)) buf = [];
 let saveT = 0;
 function persist() { clearTimeout(saveT); saveT = 0; ls.set(KEY, buf); }
-function saveSoon() { if (!saveT) saveT = setTimeout(persist, 4000); }
+/* the whole log is written each time: wait for a moment the page is not busy */
+const quietly = window.requestIdleCallback ? f => window.requestIdleCallback(f, { timeout: 2000 }) : f => f();
+function saveSoon() { if (!saveT) saveT = setTimeout(() => quietly(persist), 4000); }
 
 /* one entry: [time ms, event, details] */
 export function flog(ev, d) {

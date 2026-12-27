@@ -10,9 +10,10 @@
    G2 shifts by one row when the spoken word's row reaches the section bottom;
    G0 (reset) places without a glide on loads. One glide at a time. */
 
-import { vh, scrollToY, lineHeightPx, lineEl, wordEl, lineTop, stream } from "./stream.js?v=t94";
-import { bus } from "./util.js?v=t94";
+import { vh, scrollToY, lineHeightPx, lineEl, wordEl, lineTop, stream } from "./stream.js?v=t95";
+import { bus } from "./util.js?v=t95";
 
+const calm = window.matchMedia ? matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
 let zoneCache = null;
 export function zone() {
   const w = window.innerWidth, h = vh(), lh = lineHeightPx();
@@ -33,13 +34,36 @@ export function zone() {
 
 /* ---------- glide engine ---------- */
 let glide = null;   // { target, raf, done }
-bus.on("stream:shift", dy => { if (glide) glide.target += dy; });
+bus.on("stream:shift", dy => { if (glide) { glide.target += dy; if (glide.y != null) glide.y += dy; } });
+/* §13.6 Follow me's glides: a spring that starts and stops softly and carries
+   its speed into the next one, so line after line is one movement. Off for
+   everything else. */
+let soft = false;
+export function softGlides(on) { soft = on; }
+const STIFF = 6.2;                               // settles in about 0.6 s
+function springTo(targetY, done) {
+  const v0 = glide && glide.y != null ? glide.v : 0; if (glide) { cancelAnimationFrame(glide.raf); glide = null; }
+  const g = { target: targetY, done, raf: 0, y: window.scrollY, v: v0 }; let last = performance.now();
+  const step = now => {
+    if (glide !== g) return;
+    let dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
+    if (Math.abs(window.scrollY - g.y) > 2) g.y = window.scrollY;             // something else moved the page
+    const x = g.y - g.target, e = Math.exp(-STIFF * dt), c = g.v + STIFF * x;  // critically damped: never past the target
+    g.y = g.target + (x + c * dt) * e; g.v = (g.v - STIFF * c * dt) * e;
+    if (Math.abs(g.y - g.target) < 0.6 && Math.abs(g.v) < 12) { scrollToY(g.target); glide = null; done && done(); return; }
+    stream.programmatic = now; window.scrollTo(0, g.y);
+    g.raf = requestAnimationFrame(step);
+  };
+  glide = g; g.raf = requestAnimationFrame(step);
+}
 export function isGliding() { return !!glide; }
 export function stopGlide() { if (glide) { cancelAnimationFrame(glide.raf); const d = glide.done; glide = null; d && d(); } }
 export function glideTo(targetY, done) {
-  stopGlide();
+  if (!soft) stopGlide();
   const maxY = Math.max(0, document.documentElement.scrollHeight - vh());
   targetY = Math.max(0, Math.min(maxY, Math.round(targetY)));
+  if (soft && Math.abs(targetY - window.scrollY) < 1.5 * vh() && !calm.matches) return springTo(targetY, done);
+  if (soft) { stopGlide(); if (calm.matches) { scrollToY(targetY); done && done(); return; } }
   if (Math.abs(targetY - window.scrollY) < 1) { done && done(); return; }
   let last = performance.now();
   const g = { target: targetY, done, raf: 0 };

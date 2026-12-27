@@ -673,6 +673,19 @@
   .line.fm-line{background:var(--line-hl)}
   .fm-said{opacity:.42;transition:opacity .3s}
   .w.fm-next{background:var(--accent-soft);box-shadow:0 0 0 3px var(--accent-soft)}
+  /* §13.5 from t95: one light that goes with the voice. It fills each word from
+     its start to its end in the time this reader takes to say it (--fm-t), and
+     leaves it slowly, so word after word reads as one movement. When Follow me
+     is not sure of the place it stays, paler, and moves nothing. */
+  .w.fm-now,.p.fm-now{border-radius:6px;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 9%,transparent);
+    background:linear-gradient(var(--accent-soft),var(--accent-soft)) 0 0/100% 100% no-repeat color-mix(in srgb,var(--accent) 9%,transparent);
+    animation:fmFill var(--fm-t,.4s) linear}
+  @keyframes fmFill{from{background-size:0% 100%}to{background-size:100% 100%}}
+  .fm-line .w{transition:background-color .3s,box-shadow .3s,color .18s,opacity .5s}
+  body.fm-unsure .fm-now{background:color-mix(in srgb,var(--accent) 7%,transparent);box-shadow:none;animation:none}
+  body.fm-unsure .fm-said{opacity:.7}
+  body.fm-playing .fm-now{background:none;box-shadow:none;animation:none}
+  @media (prefers-reduced-motion:reduce){.w.fm-now,.p.fm-now{animation:none}}
   /* §13.11 the word tapped to hear, while it plays (the said-word fade lifts for it) */
   .w.fm-tap{opacity:1;background:var(--accent-soft);color:var(--accent-strong);box-shadow:0 0 0 3px var(--accent-soft)}
 

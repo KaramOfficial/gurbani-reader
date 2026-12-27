@@ -19,14 +19,14 @@
         pause and hide push at once; one write in flight.
    §8.6 the SDK loads only for a device that signed in before, or on tap. */
 
-import { FIREBASE, BUILD } from "./config.js?v=t94";
-import { ls, bus, rlog, paNum, esc, cleanText } from "./util.js?v=t94";
-import { player } from "./audio.js?v=t94";
-import { itemPlace, getItem } from "./data.js?v=t94";
-import { getPaaths, applyPaathList, getHead, setHead, activeCtx, paathById, getFavs, applyFavs, favById, validCtxId } from "./store.js?v=t94";
-import * as E from "./engine.js?v=t94";
-import { showFloat } from "./ui.js?v=t94";
-import { histRecords, applyHistRecords } from "./history.js?v=t94";
+import { FIREBASE, BUILD } from "./config.js?v=t95";
+import { ls, bus, rlog, paNum, esc, cleanText } from "./util.js?v=t95";
+import { player } from "./audio.js?v=t95";
+import { itemPlace, getItem } from "./data.js?v=t95";
+import { getPaaths, applyPaathList, getHead, setHead, activeCtx, paathById, getFavs, applyFavs, favById, validCtxId } from "./store.js?v=t95";
+import * as E from "./engine.js?v=t95";
+import { showFloat } from "./ui.js?v=t95";
+import { histRecords, applyHistRecords } from "./history.js?v=t95";
 
 const META_KEY = "sync-v2";
 const meta = Object.assign({ cid: null, ownerUid: null, sent: {}, seen: {} }, ls.get(META_KEY, {}) || {});
