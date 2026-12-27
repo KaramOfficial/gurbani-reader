@@ -27,9 +27,10 @@ export function spoken(line) {
   return out;
 }
 /* plan: [{ key, li, tok?, words?, lines?, pause? }] stretches read one after another.
-   → [{ key, li, tok, w, t0, t1, ev? }], ev names what the reader just did */
-export function readAloud(plan, items, { wps = 2.2, r, headers = 0.85, jitter = 0.2 }) {
-  const out = []; let t = 1;
+   → [{ key, li, tok, w, t0, t1, ev? }], ev names what the reader just did.
+   breath: the seconds of quiet at a line's end. speed: word number → how much faster than wps. */
+export function readAloud(plan, items, { wps: base = 2.2, r, headers = 0.85, jitter = 0.2, breath = null, speed = null }) {
+  const out = []; let t = 1, wps = base;
   const syl = w => 0.6 + (w.match(/[ਾੀੇੈੋੌੂਆਈਏਐਓਔਊ]/g) || []).length * 0.55 + (w.match(/[ਕ-ੜਅੳੲੴ]/g) || []).length * 0.35;
   for (const st of plan) {
     t += st.pause || 0;
@@ -40,6 +41,7 @@ export function readAloud(plan, items, { wps = 2.2, r, headers = 0.85, jitter = 
       ws.forEach((x, i) => {
         if (first && st.tok && i < st.tok) return;
         if (n >= (st.words || 1e9) || st.until && lines === st.lines - 1 && i >= st.until) return;
+        if (speed) wps = base * speed(out.length);
         const d = 0.5 * syl(x.w) / 1.9 + 0.5 * Math.min(2.2, x.ref) / 0.95;
         const dur = Math.max(0.11, 0.8 / wps * d * Math.exp(jitter * norm(r)));
         out.push({ key: st.key, li, tok: x.tok, w: x.w, t0: t, t1: t + dur, ev: first ? st.ev || null : null });
@@ -47,7 +49,7 @@ export function readAloud(plan, items, { wps = 2.2, r, headers = 0.85, jitter = 
         if (x.brk) t += between(r, 0.02, 0.22) * x.brk * Math.min(1.4, 2.2 / wps);
         if (r() < 0.03) t += between(r, 0.2, 0.5);
       });
-      if (ws.length) t += between(r, 0.12, 0.65) * Math.min(1.5, 2.2 / wps);
+      if (ws.length) t += breath ? between(r, breath[0], breath[1]) : between(r, 0.12, 0.65) * Math.min(1.5, 2.2 / wps);
       li++; lines++;
     }
   }
@@ -78,8 +80,9 @@ function mishear(w, r, noise) {
    style: "desk"  one long session, a changing guess, then a final with a confidence
           "phone" each pause ends the session; the mic takes a moment to come back
           "cum"   as phone, and every guess arrives as another "final" result holding all of it so far, confidence 0
-                  (how Chrome on Android is widely reported to behave) */
-export function listen(words, { r, noise = 1, style = "desk", drop = 0.045, wrong = 0.05, lag = 0.45, sessions = [55, 200], net = 0 }) {
+                  (how Chrome on Android is widely reported to behave)
+   conf: what a real final's confidence is (some browsers always say 0). stalls: how often a slow moment comes, up to `stall` s */
+export function listen(words, { r, noise = 1, style = "desk", drop = 0.045, wrong = 0.05, lag = 0.45, sessions = [55, 200], net = 0, conf = 0.85, stalls = 0.02, stall: slow = 1.6 }) {
   const ev = [], N = words.length, end = N ? words[N - 1].t1 + 3 : 0; let i = 0, t = 0.2;
   while (i < N) {
     const live = t; ev.push({ t: live, type: "start" });
@@ -111,12 +114,12 @@ export function listen(words, { r, noise = 1, style = "desk", drop = 0.045, wron
           else { results = results.slice(0, idx).concat([{ text: now, final: false, conf: 0 }]); ev.push({ t: g, type: "result", index: idx, results }); }
           prev = now;
         }
-        if (r() < 0.02) stall = between(r, 0.5, 1.6);                                  // a slow moment on the connection
+        if (r() < stalls) stall = between(r, 0.5, slow);                                  // a slow moment on the connection
         g += between(r, 0.12, 0.34) + stall; stall = 0;
       }
       const ft = Math.max(g, fin), full = bits.map(b => r() < 0.03 * noise ? mishear(b.txt, r, noise) : b.txt).join(" ");
-      if (style === "cum") { results = results.concat([{ text: full, final: true, conf: 0.85 }]); ev.push({ t: ft, type: "result", index: results.length - 1, results }); }
-      else { results = results.slice(0, idx).concat([{ text: full, final: true, conf: 0.85 }]); ev.push({ t: ft, type: "result", index: idx, results }); idx++; }
+      if (style === "cum") { results = results.concat([{ text: full, final: true, conf }]); ev.push({ t: ft, type: "result", index: results.length - 1, results }); }
+      else { results = results.slice(0, idx).concat([{ text: full, final: true, conf }]); ev.push({ t: ft, type: "result", index: idx, results }); idx++; }
       last = ft + 0.01;
       if (over) break;
     }
@@ -144,13 +147,15 @@ export function score(words, shown) {
     lags.push(lag);
   }
   /* ten looks a second while the reader reads */
-  let looks = 0, right = 0, near = 0, wrongRun = 0, stuck = 0, jumps = 0, cand = null, lastSpot = null, lastP = null, k = 0, idle = 0;
+  let old = 0, ahead = 0, still = 0, held = 0, heldAt = null, over = 0, looks = 0, right = 0, near = 0, wrongRun = 0, stuck = 0, jumps = 0, cand = null, lastSpot = null, lastP = null, k = 0, idle = 0;
   const t0 = find == null ? Infinity : words[0].t0 + find;
   for (let t = t0; t < words[n - 1].t1; t += 0.1) {
     while (k + 1 < n && words[k + 1].t0 <= t) k++;
-    if (t > words[k].t1 + 1.2) { idle++; continue; }                               // the reader is silent
-    looks++; const p = at(t), ok = p && speak(p, words[k]);
-    if (ok) { right++; wrongRun = 0; if (Math.abs(p.tok - words[k].tok) <= 1) near++; } else { wrongRun += 0.1; stuck = Math.max(stuck, wrongRun); }
+    if (t > words[k].t1 + 1.2) { idle++; held = 0; const p = at(t); if (p && p.key === words[k].key) { let j = k; while (j + 1 < n && !speak(words[j], p) && j < k + 30) j++; while (j + 1 < n && speak(words[j], p) && words[j].tok < p.tok) j++; if (speak(words[j], p)) over = Math.max(over, j - k - 1); } continue; }                               // the reader is silent
+    looks++; const p = at(t), nw = t > words[k].t1 && k + 1 < n && !words[k + 1].ev ? words[k + 1] : null, on = p && speak(p, words[k]) ? words[k] : p && nw && speak(p, nw) ? nw : null, ok = !!on;      // between two lines, the one about to be said is right too
+    if (ok) { right++; wrongRun = 0; if (Math.abs(p.tok - on.tok) <= 1) near++; } else { wrongRun += 0.1; stuck = Math.max(stuck, wrongRun); }
+    if (p && !ok && p.key === words[k].key) { if (p.li < words[k].li) old++; else ahead++; }
+    const h = p && p.key + p.li + "." + p.tok; held = h === heldAt ? held + 0.1 : 0; heldAt = h; still = Math.max(still, held);
     /* a wrong jump: the place goes, not to the line after, to a line the reader is nowhere near */
     const spot = p && p.key + ":" + p.li;
     if (p && spot !== lastSpot) { const next = lastP && lastP.key === p.key && p.li - lastP.li >= 0 && p.li - lastP.li <= 1 || lastP && lastP.key !== p.key && p.li === 0; cand = !next && !words.slice(Math.max(0, k - 14), k + 15).some(w => speak(w, p)) ? t : null; lastSpot = spot; lastP = p; }
@@ -159,5 +164,5 @@ export function score(words, shown) {
   /* finding the reader again after what they did */
   const back = [];
   words.forEach((w, k) => { if (!w.ev || k === 0) return; let ok = null; for (let t = w.t0; t < w.t0 + 25; t += 0.1) { let j = k; while (j + 1 < n && words[j + 1].t0 <= t) j++; const p = at(t); if (p && speak(p, words[j])) { if (ok == null) ok = t; if (t - ok >= 1) break; } else ok = null; } back.push({ ev: w.ev, s: ok == null ? 25 : ok - w.t0 }); });
-  return { find, lags, looks, right, near, stuck, jumps, back };
+  return { old, ahead, still, over, find, lags, looks, right, near, stuck, jumps, back };
 }

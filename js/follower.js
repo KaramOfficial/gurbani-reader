@@ -22,7 +22,8 @@ export const FL = {
   STEP: [0, 0.80, 0.055, 0.02, 0.01, 0.006, 0.004],   // on by 1 word, 2 (one dropped), …
   EXTRA: 0.07,          // a word that is not in the text: stay
   MERGE: 0.03, SPLIT: 0.03,
-  BACK: 0.06,          // back inside the line or to the one before
+  BACK: 0.05,           // back inside the line or to the one before
+  NEXT: 0.07,           // a line all but said: on to the next one, its last words not heard. Going back to its start is a tenth as likely as from the middle
   ON: 0.012,            // on to the start of one of the next lines
   JUMP: 0.0015,         // anywhere in the text being looked at
   OUT: 0.004,           // somewhere else entirely
@@ -31,13 +32,18 @@ export const FL = {
   PLACE_AHEAD: 60,      // …of a place that is only a candidate
   MEMORY: 14,           // heard words kept to weigh a new place with
   FIND: 0.88, FIND_FAR: 0.93,            // sure enough to show a first place
-  MOVE: 0.6, MOVE_FAR: 0.85,             // …to move to another line, to another place
+  SEEN: [0.5, 0.5, 0.55],                  // …on the screen, after 1, 2, 3 words, when no other place is half as likely: a quick guess the next words put right
+  VIEW: 0.006, VIEW_PAUSED: 0.06,        // to another place on the screen
+  MOVE: 0.6, MOVE_SEEN: 0.52, MOVE_FAR: 0.85,             // …to move to another line, to another place
   SEARCH_AT: 0.2,       // "somewhere else" this likely: search
   QUERY_MIN: 3, QUERY_MAX: 9,
   IDLE: 20,             // s of quiet before the pill says Listening again
   LATE: 0.6,            // s a word takes to arrive, until measured
-  LEAD: 2,              // words the shown place may run past the last one heard, beyond what lateness explains
-  REST: 1.4,            // s with nothing new before the place waits on the next word
+  COAST: 2,             // s the place goes on at the reader's pace with nothing heard; then it slows and holds
+  REST: 5,              // s with nothing heard before the place goes to the next word to be said
+  READ: 0.12, AGAIN: 0.08,               // what is already read, against what is due; a finished line said again
+  OVERRUN: 1.4,         // s of reading the place may be ahead of what is heard before it goes back to it
+  CHANGE: 0.2, CHANGE_FOR: 1.6,          // the pace changes when the last seconds differ this much (log), for this long
   PACE: 2.2,            // words a second, until the reader's own is known
 };
 
@@ -82,15 +88,25 @@ const starts = (long, short) => { if (long.length < short.length) return false; 
 export class Ear {
   constructor() { this.reset(); }
   reset() { this.res = []; this.base = 0; }              // a new listening session
+  /* the same words again: the service saying more of what it said, or the reader singing the pankti a second time?
+     A longer guess comes at once; a second singing takes time to say, and starts from its first word */
+  said(p, r) {
+    const gap = r.t0 - p.t, n = p.w.length, m = r.w.length;
+    if (n < 3) return gap > 1.5;
+    if (m <= n - 2 || m <= n / 2) return gap > 0.25;      // far shorter: a new beginning
+    return m <= n + 1 && gap > Math.max(1.2, 0.22 * m);    // as long, and late enough to have been said again
+  }
   /* → { done: words settled now, open: words still open } */
-  take(results, index) {
-    for (let i = index; i < results.length; i++) { const r = results[i]; this.res[i] = { w: String(r.text || "").split(/\s+/).filter(Boolean), final: !!r.final, sure: !!r.final && r.conf > 0 }; }
+  take(results, index, t = 0) {
+    for (let i = index; i < results.length; i++) { const r = results[i]; const old = this.res[i], w = String(r.text || "").split(/\s+/).filter(Boolean);
+      this.res[i] = { w, final: !!r.final, sure: !!r.final && r.conf > 0, t, t0: old && old.t0 != null ? old.t0 : t, again: old ? old.again : null }; }
     this.res.length = results.length;
     const units = [];
     for (let i = this.base; i < this.res.length; i++) {
       const r = this.res[i]; if (!r || !r.w.length) continue;
       const p = units[units.length - 1];
-      if (p && !p.sure && (starts(r.w, p.w) || r.w.length < p.w.length && r.final && starts(p.w, r.w))) units[units.length - 1] = { ...r, at: i, w: r.w.length >= p.w.length ? r.w : p.w }; else units.push({ ...r, at: i });
+      if (p && r.again == null) r.again = this.said(p, r);
+      if (p && !p.sure && !r.again && (starts(r.w, p.w) || r.w.length < p.w.length && r.final && starts(p.w, r.w))) units[units.length - 1] = { ...r, t0: p.t0, at: i, w: r.w.length >= p.w.length ? r.w : p.w }; else units.push({ ...r, at: i });
     }
     const done = []; let k = 0;
     while (k < units.length && (units[k].sure || k < units.length - 1 && units[k].final)) { done.push(...units[k].w); this.base = units[k].at + 1; k++; }
@@ -109,7 +125,7 @@ export function lineWords(line, key, li) {
     let sung = null;
     if (wp < T.length && bareTok(t) === bareTok(T[wp].word)) sung = T[wp++].sung || null;
     const own = sound(t), say = (sung ? sung.split(/\s+/) : [t]).map(sound).filter(Boolean), end = /;$/.test(t) ? 2 : /[,.]$/.test(t) ? 1 : 0;
-    say.forEach((s, i) => out.push({ s, key, li, tok, opt: !!sung && !own, hdr: !!line.hdr, u: 0.35 + 0.3 * (s.match(/[ਕ-ਹੜ]/g) || []).length + 0.22 * (s.match(/[ਾੀੂੇੈੋੌ]/g) || []).length + (i === say.length - 1 ? 0.2 * end : 0) }));
+    say.forEach((s, i) => out.push({ s, key, li, tok, opt: !!sung && !own, brk: end === 2 && i === say.length - 1, hdr: !!line.hdr, u: 0.35 + 0.3 * (s.match(/[ਕ-ਹੜ]/g) || []).length + 0.22 * (s.match(/[ਾੀੂੇੈੋੌ]/g) || []).length + (i === say.length - 1 ? 0.2 * end : 0) }));
   });
   if (out.length) { out[0].first = true; out[out.length - 1].u += 0.35; }
   return out;
@@ -117,13 +133,13 @@ export function lineWords(line, key, li) {
 
 export class Follower {
   /* d: { search(text) → Promise<[{ key, li, score, text }]>, getItem(key) → Promise<item>, nextKey(key),
-          near() → { key, li } | null, now() → seconds, onPhase(phase), log(event, details) } */
+          near() → { key, li } | null, view() → { from: { key, li }, to: { key, li } } | null (what is on the screen), now() → seconds, onPhase(phase), log(event, details) } */
   constructor(d) { this.d = d; this.log = d.log || (() => {}); this.phase = "off"; this.clear(); }
   clear() {
     this.gen = (this.gen || 0) + 1; this.segs = []; this.join();
     this.trail = []; this.open = []; this.start0 = null; this.place = null; this.sure = 0;
-    this.searching = false; this.sinceQuery = 0; this.lastT = -1e9; this.hole = 0; this.outside = 1; this.wander = 0;
-    this.obs = null; this.pace = FL.PACE; this.head = null; this.filling = false; this.quiet = false;
+    this.searching = false; this.looking = false; this.sawAt = null; this.sinceQuery = 0; this.lastT = -1e9; this.hole = 0; this.outside = 1; this.wander = 0;
+    this.obs = null; this.pace = FL.PACE; this.long = { u: FL.PACE * 1.5, t: 1.5 }; this.brief = { u: FL.PACE * 1.5, t: 1.5 }; this.odd = 0; this.setBack = 0; this.breaths = [0.2, 0.2]; this.breath = 0.2; this.head = null; this.filling = false; this.quiet = false;
   }
   setPhase(p) { if (p !== this.phase) { this.log("phase", { from: this.phase, to: p }); this.phase = p; this.d.onPhase && this.d.onPhase(p); } }
   async start() {
@@ -176,10 +192,10 @@ export class Follower {
   fit(f, part) {
     const k = f + (part ? "…" : ""); let e = this.heardCache.get(k);
     if (!e) {
-      const V = this.vocab; e = new Float64Array(V.length); let same = 0;
+      const V = this.vocab, tell = Math.min(1, 0.45 + weight(f) / 4); e = new Float64Array(V.length); let same = 0;      // a word of one letter tells little
       for (let v = 0; v < V.length; v++) { const a = alike(f, V[v], part); e[v] = fits(a); if (a > 0.8) same += this.cnt[v]; }
       const common = Math.min(1, 0.006 / Math.max(1e-6, same / Math.max(400, this.S.length)));       // a word that is everywhere tells less
-      for (let v = 0; v < V.length; v++) if (e[v] > 1) e[v] = Math.max(1, e[v] * common);
+      for (let v = 0; v < V.length; v++) if (e[v] > 1) e[v] = Math.max(1, Math.pow(e[v], tell) * common);
       this.heardCache.set(k, e); if (this.heardCache.size > 60) this.heardCache.delete(this.heardCache.keys().next().value);
     }
     return e;
@@ -205,14 +221,18 @@ export class Follower {
       if (S[i].opt) { let z = i; while (z > g.off && S[z - 1].opt && S[z - 1].tok === S[i].tok && S[z - 1].li === S[i].li) z--; n[z] += a * 0.25 * E[id[z]]; }      // a refrain sung again
       if (a > 1e-4) {
         const ls = this.first[i], pl = ls > g.off ? this.first[ls - 1] : ls; const len = i - pl + 1;
-        n[ls] += a * back * 0.4 * E[id[ls]]; if (pl !== ls) n[pl] += a * back * 0.15 * E[id[pl]];
-        for (let j = pl; j <= i; j++) n[j] += a * back * 0.45 / len * E[id[j]];
+        let nx = i + 1, left = 0; while (nx < end && !S[nx].first && left < 3) { if (!S[nx].opt) left++; nx++; }
+        const over = left < 3 && i - ls >= 2;                                                  // this line is all but said
+        if (over && left && nx < end) n[nx] += a * FL.NEXT * E[id[nx]];
+        n[ls] += a * back * (over ? FL.AGAIN : 0.4) * E[id[ls]]; if (pl !== ls) n[pl] += a * back * (over ? 0.08 : 0.15) * E[id[pl]];
+        for (let j = pl; j <= i; j++) n[j] += a * back * (over ? 0.15 : 0.45) / len * E[id[j]];
         let z = i + 1, m = 0; for (; z < end && m < 6; z++) if (S[z].first) { m++; n[z] += a * on / 6 * E[id[z]]; }
       }
     }
     if (two && two.al) for (let i = 0; i < N; i++) { const a = two.al[i]; if (a < 1e-3) continue; let j = i + 1; while (j < S[i].seg.end && S[j].opt) j++; if (j >= S[i].seg.end) continue; const m = fits(alike(two.f + f, S[j].s)); if (m > 3) n[j] += a * FL.SPLIT * m / two.c; }
     const o = prev.out, each = (jump * sum + 0.06 * o) / Math.max(1, N); let c = 0;
     for (let i = 0; i < N; i++) { n[i] += each * E[id[i]]; c += n[i]; }
+    const V = this.seen(); if (V) { const q = (paused ? FL.VIEW_PAUSED : FL.VIEW) * sum / V.sum; for (let i = 0; i < N; i++) if (V.w[i]) { const x = q * V.w[i] * E[id[i]]; n[i] += x; c += x; } }
     let out = o * 0.94 + sum * leave; c += out; if (!(c > 0)) c = 1e-300;
     for (let i = 0; i < N; i++) n[i] /= c;
     return { w: word, f, al: n, out: out / c, c, part };
@@ -238,10 +258,26 @@ export class Follower {
     if (nd) { this.trail.push(...this.open.splice(0, nd)); this.hole = 0; while (this.trail.length > FL.MEMORY) this.start0 = this.trail.shift(); }
     if (all.length && (changed || grew)) { if (grew || changed) this.lastT = t; if (grew) this.sinceQuery += 1; this.quiet = false; this.decide(t, grew); }
   }
+  /* the page was moved to a text not being looked at: it joins, so a reader who begins there is found from the screen */
+  async sees() {
+    const v = this.d.view && this.d.view(), k = v && v.from.key + ":" + v.from.li; if (!v || this.looking || this.covers(v.from.key, v.from.li) || this.sawAt === k) return;
+    this.looking = true; this.sawAt = k; const gen = this.gen, on = await this.look(v.from.key, v.from.li, { page: true, prior: 0.2 }).catch(() => false);
+    if (gen !== this.gen) return; this.looking = false; if (on) { if (this.start0) this.weigh(); else this.join(); this.log("screen", { at: k }); }
+  }
+  /* the words on the screen, each with how likely a reader is to begin there: { w, sum } or null */
+  seen() {
+    const v = this.d.view && this.d.view(), S = this.S; if (!v || !S.length) return null;
+    if (this.sight && this.sight.S === S && this.sight.k === v.from.key + v.from.li + v.to.key + v.to.li) return this.sight;
+    const w = new Float64Array(S.length); let sum = 0;
+    for (const g of this.segs) { let on = false, last = false; for (let i = g.off; i < g.end; i++) { const x = S[i], end = x.key === v.to.key && x.li === v.to.li; if (last && !end) break; if (end) on = last = true; if (x.key === v.from.key && x.li >= v.from.li) on = true; if (on) sum += w[i] = (x.first ? 8 : S[i - 1] && S[i - 1].brk ? 3 : 1) * (g.page && g.hitKey === x.key ? Math.exp(-Math.min(8, Math.abs(x.li - g.hit)) / 8) : 0.6); } }
+    return this.sight = { S, k: v.from.key + v.from.li + v.to.key + v.to.li, w, sum: sum || 1 };
+  }
   /* before anything is heard: the page in front of the reader, or somewhere else */
   fresh() {
-    const al = new Float64Array(this.S.length), T = this.segs.reduce((a, g) => a + g.prior, 0) || 1, all = this.S.length ? 0.5 : 0;
-    this.segs.forEach(g => { const m = all * g.prior / T; for (let i = g.off; i < g.end; i++) al[i] = m / (g.end - g.off); });
+    const al = new Float64Array(this.S.length), T = this.segs.reduce((a, g) => a + g.prior, 0) || 1, all = this.S.length ? this.seen() ? 0.75 : 0.5 : 0;
+    const V = this.seen();      // what is on the screen, its lines' beginnings above all
+    this.segs.forEach(g => { const m = all * g.prior / T; let z = 0;
+      for (let i = g.off; i < g.end; i++) z += al[i] = V ? V.w[i] || 0.15 : 1; for (let i = g.off; i < g.end; i++) al[i] *= m / z; });
     return { al, out: 1 - all, c: 1 };
   }
   now() { return this.open[this.open.length - 1] || this.trail[this.trail.length - 1] || null; }
@@ -249,34 +285,46 @@ export class Follower {
   lost(sec) { if (this.phase === "follow" && sec > 0.05) this.hole = Math.max(this.hole, sec * this.pace); }
 
   /* where the likelihoods are gathered */
-  peak(s) {
-    const al = s.al, N = al.length; let best = -1, m = 0, run = 0;
-    for (let i = 0; i < N; i++) { run += al[i]; if (i >= 5) run -= al[i - 5]; if (run > m) { m = run; best = i; } }
+  peak(s, t) {
+    const al = s.al, N = al.length, o = this.obs, g = this.phase === "follow" && this.fixed > 3 && this.place && o && this.place.seg;
+    /* where the reader can be by now at their pace. It only chooses between places the words leave open: of two copies of a pankti, the one ahead */
+    const from = o ? o.u - 1.5 : 0, to = o ? o.u + this.pace * Math.min(12, Math.max(0, t - o.t)) + 3 : 0;
+    const due = i => { if (!g) return 1; if (i < g.off || i >= g.end) return 0.3; const u = this.U[i + 1]; return u < from ? Math.max(FL.READ, 0.5 * Math.exp((u - from) / 3)) : u > to ? Math.max(0.15, Math.exp((to - u) / 4)) : 1; };
+    let best = -1, m = 0, run = 0, v = 0;
+    for (let i = 0; i < N; i++) { run += al[i]; if (i >= 5) run -= al[i - 5]; if (run > 0.01) { const q = run * due(i); if (q > v) { v = q; m = run; best = i; } } }
     if (best < 0) return null;
-    let at = best, v = -1; for (let i = Math.max(0, best - 4); i <= best; i++) if (al[i] > v) { v = al[i]; at = i; }
-    return { i: at, m, w: this.S[at] };
+    let two = 0; run = 0; if (this.phase === "search") for (let i = 0; i < N; i++) { run += al[i]; if (i >= 5) run -= al[i - 5]; if ((i < best - 7 || i > best + 7) && run > two) two = run; }
+    let at = best; v = -1; for (let i = Math.max(0, best - 4); i <= best; i++) if (al[i] > v) { v = al[i]; at = i; }
+    return { i: at, m, two, w: this.S[at], due: !!g && at >= g.off && at < g.end && this.U[at + 1] >= from && this.U[at + 1] <= to };
+  }
+  /* how likely it is that the reader is at the end of these three words, in any of their copies */
+  copies(s, i) {
+    const id = this.id, al = s.al, N = al.length; let m = 0, till = -1;
+    for (let j = 2; j < N; j++) if (id[j] === id[i] && id[j - 1] === id[i - 1] && id[j - 2] === id[i - 2]) for (let z = Math.max(till + 1, j - 3); z <= Math.min(N - 1, j + 1); z++) { m += al[z]; till = z; }
+    return m;
   }
   decide(t, grew) {
-    const s = this.now(); if (!s) return; const p = this.peak(s), n = this.trail.length + this.open.length;
+    const s = this.now(); if (!s) return; const p = this.peak(s, t), n = this.trail.length + this.open.length;
     this.outside = s.out; s.ours = this.phase === "follow" && !s.part && !!p && s.out < 0.05 && p.m > 0.8;
     if (p) {
       const w = p.w, here = this.place, same = here && w.seg === here.seg, dl = same ? w.i - here.i : null;
       if (this.phase === "search") {
-        const page = w.seg.page || here && w.key === here.key, enough = n >= 3 || n >= 2 && p.m > 0.985;
-        const tie = !page && n >= 11 && s.out < 0.08 && p.m > 0.45;                           // the same words in two places: show one, keep both
-        if (enough && s.out < 0.12 && (p.m >= (page ? FL.FIND : FL.FIND_FAR) || tie)) { this.show(w, t, true); this.setPhase("follow"); this.log("lock", { at: this.name(w), sure: +p.m.toFixed(2), after: n, tie: tie || undefined }); }
+        const page = w.seg.page || here && w.key === here.key, seen = this.seen(), look = seen && seen.w[p.i] > 0 && p.m > 2 * p.two && (n > 1 || !s.part || weight(s.f) >= 1.6), enough = n >= 3 || n >= 2 && p.m > 0.985 || look;
+        const tie = !page && n >= 11 && s.out < 0.08 && p.m > 0.45                           // the same words in two places: show one, keep both
+          || page && n >= 3 && p.m > 0.35 && p.i > 1 && this.copies(s, p.i) >= FL.FIND;
+        if (enough && s.out < (look ? 0.2 : 0.12) && (p.m >= (look ? FL.SEEN[Math.min(n, 3) - 1] : page ? FL.FIND : FL.FIND_FAR) || tie)) { this.fixed = 0; this.show(w, t, true); this.setPhase("follow"); this.log("lock", { at: this.name(w), sure: +p.m.toFixed(2), after: n, tie: tie || undefined }); }
       } else {
         let go = false;
-        if (same && dl >= 0 && dl <= 10) go = p.m > 0.35 * (1 - s.out);
+        if (same && dl >= 0 && (dl <= 10 || p.due)) go = p.m > 0.3 * (1 - s.out);
         else if (same && dl < 0 && dl >= -2) go = false;                                     // a wobble: the place waits, it never steps back for it
-        else if (same && Math.abs(dl) < 90) go = p.m > FL.MOVE;
+        else if (same && Math.abs(dl) < 90) go = p.m > (this.seen() && this.seen().w[p.i] ? FL.MOVE_SEEN : FL.MOVE);
         else go = p.m > FL.MOVE_FAR;
-        if (go) { if (!(same && dl >= 0 && dl <= 10)) this.log("move", { from: this.name(here), to: this.name(w), sure: +p.m.toFixed(2) }); this.show(w, t, !same || dl < 0 || dl > 10); }
+        if (go) { if (!(same && dl >= 0 && dl <= 10)) this.log("move", { from: this.name(here), to: this.name(w), sure: +p.m.toFixed(2) }); this.show(w, t, !same || dl < 0 || dl > 10 && !p.due); }
         else if (same && dl < 0 && dl >= -2) this.mark(here, t);
         this.wander = go || same && Math.abs(dl) <= 10 ? 0 : this.wander + (grew ? 1 : 0);
         if (s.out > 0.75) { if (++this.wander > 5) this.setPhase("search"); }
       }
-      this.sure = p.m;
+      this.sure = p.m; if (grew) this.fixed = (this.fixed || 0) + 1;
     }
     if (grew) this.log("word", { w: s.w, at: p ? this.name(p.w) : null, sure: p ? +p.m.toFixed(2) : 0, out: +s.out.toFixed(2), n });
     if (s.out > FL.SEARCH_AT || this.phase === "search") this.query();
@@ -297,7 +345,7 @@ export class Follower {
     const near = this.d.near && this.d.near(), top = res.length ? res[0].score : 0, take = [];
     const home = near && res.length ? await this.d.getItem(near.key).catch(() => null) : null; if (gen !== this.gen) return;
     for (let r of res) {
-      if (home && r.key !== near.key) { const li = twin(home, r.text, near.li); if (li >= 0) r = { ...r, key: near.key, li }; }      // §13.2 the same pankti in what is being read: that one
+      if (home && r.key !== near.key) { const li = twin(home, r.text, this.dueLine(near)); if (li >= 0) r = { ...r, key: near.key, li }; }      // §13.2 the same pankti in what is being read: that one
       if (r.score < Math.max(0.2, top - 0.22) || take.length >= 8) break; if (!this.covers(r.key, r.li) && !take.some(x => x.key === r.key && Math.abs(x.li - r.li) < 4)) take.push(r); }
     this.log("search", { q, s: +(this.d.now() - t0).toFixed(2), err, top: res.slice(0, 3).map(r => r.key + ":" + r.li + " " + r.score.toFixed(2)), looked: take.length });
     if (!take.length) return;
@@ -305,6 +353,8 @@ export class Follower {
     for (const r of take) { const d = apart(near && near.key, r.key); if (await this.look(r.key, r.li, { prior: (d === 0 ? 8 : d <= 5 ? 3 : 1) * Math.exp(6 * (r.score - top)), score: r.score })) any = true; if (gen !== this.gen) return; }
     if (any) this.weigh();
   }
+  /* the line the reader is due on: the one shown, or the next once it is all but said */
+  dueLine(n) { const p = this.place, g = p && p.seg; if (!p || p.key !== n.key || p.li !== n.li) return n.li; let i = p.i + 1, left = 0; while (i < g.end && !this.S[i].first) { left++; i++; } return left < 3 && i < g.end && this.S[i].key === p.key ? this.S[i].li : p.li; }
   /* new stretches are in: take the last words again over all of them */
   weigh() {
     const fresh = this.segs.filter(g => !this.at0.includes(g)); this.join(); if (!this.start0) return;
@@ -347,10 +397,17 @@ export class Follower {
     this.run(t);
     const du = u - o.u, dt = t - o.t;
     if (du > 0 && dt > 0.02) {
-      /* the pace: over the last few seconds, a quiet longer than the words need left out */
-      const need = du / this.pace, used = Math.min(dt, need + 0.5 + 0.25 * need);
-      this.sumU = (this.sumU == null ? FL.PACE * 1.5 : this.sumU) * Math.exp(-used / 6) + du; this.sumT = (this.sumT == null ? 1.5 : this.sumT) * Math.exp(-used / 6) + used;
-      this.pace = Math.max(0.6, Math.min(7, this.sumU / this.sumT)); this.obs = { t, u };
+      /* the pace: a quiet longer than the words need is left out. It is kept once known; the last few seconds
+         change it only when they have said something else for a while, not at one late or missing word */
+      const need = du / this.pace, ends = this.lineEnds(o.u, u).length, extra = dt - need;
+      if (ends === 1 && dt < 6) { this.breaths = this.breaths.concat(Math.max(0, Math.min(1.5, extra))).slice(-9); const b = this.breaths.slice().sort((x, y) => x - y); this.breath = b[b.length >> 1]; }      // the quiet this reader leaves at a line's end
+      const spent = Math.max(Math.min(dt, 0.6 * need), dt - ends * this.breath), used = Math.min(spent, need + 0.5 + 0.25 * need), L = this.long, B = this.brief;
+      const k = Math.exp(-used / 18), q = Math.exp(-used / 4);
+      L.u = L.u * k + du; L.t = L.t * k + used; B.u = B.u * q + du; B.t = B.t * q + used;
+      const v = Math.max(0.6, Math.min(7, L.u / L.t)), now = Math.max(0.6, Math.min(7, B.u / B.t)), way = Math.log(now / v);
+      this.odd = Math.abs(way) > FL.CHANGE && way * (this.odd || way) > 0 ? (this.odd || 0) + Math.sign(way) * used : 0;
+      if (Math.abs(this.odd) > FL.CHANGE_FOR) { L.t = Math.min(L.t, 5); L.u = now * L.t; this.odd = 0; this.pace = now; this.log("pace", { from: +v.toFixed(2), to: +now.toFixed(2) }); } else this.pace = v;
+      this.obs = { t, u };
     } else if (du > 0) this.obs = { t: o.t, u };
     else this.obs = { t: o.t, u: Math.max(u, o.u - 1) };
   }
@@ -362,18 +419,27 @@ export class Follower {
     this.lateness = (l[l.length >> 1] * l.length + FL.LATE * 4) / (l.length + 4); this.log("late", { this: +L.toFixed(2), now: +this.lateness.toFixed(2) });
   }
   late() { return this.lateness || FL.LATE; }
-  /* the head runs on at the reader's pace, never far past what was heard, and waits instead of stepping back */
+  /* the ends of lines between two points of the text being read */
+  lineEnds(a, b) { const g = this.place && this.place.seg, out = []; if (!g) return out; for (let i = this.place.i; i > g.off && this.U[i] > a; i--) if (this.S[i].first) out.unshift(this.U[i]); for (let i = this.place.i + 1; i < g.end && this.U[i] <= b; i++) if (this.S[i].first) out.push(this.U[i]); return out.filter(u => u > a + 1e-6 && u <= b); }
+  /* the head goes on at the reader's pace, over line ends too, and what is heard only corrects it: it hurries when it is
+     behind, eases when it is ahead, and never steps back. With nothing heard it goes on for COAST, then slows and holds */
   run(t) {
     const h = this.head, o = this.obs; if (!h || !o) return;
-    const dt = Math.max(0, Math.min(1, t - h.t)); h.t = t; const v = this.pace, to = o.u + v * this.late(), cap = to + FL.LEAD, sure = this.outside < 0.4 ? 1 : 0;
-    const aim = Math.min(cap, to + v * (t - o.t));
-    if (h.u < aim) h.u = Math.min(aim, h.u + v * dt * (1 + Math.min(3, (aim - h.u) * 1.2)) * sure);
+    const dt = Math.max(0, Math.min(1, t - h.t)); h.t = t; const v = this.pace;
+    const heard = Math.min(Math.max(o.t, this.outside < 0.6 ? this.lastT : 0), o.t + 3), idle = t - heard, c = FL.COAST * Math.min(1, 0.5 + this.long.t / 16);       // words we could not place are still a reader reading
+    const on = idle <= c ? 1 : Math.exp((c - idle) / 0.4), gone = heard - o.t + (idle <= c ? Math.max(0, idle) : c + 0.4 * (1 - on));
+    let aim = o.u + v * (this.late() + gone), wall = Infinity;
+    for (const u of this.lineEnds(o.u + 0.01, aim)) if (u < aim) { aim = Math.max(u - 0.01, aim - v * this.breath); if (aim < u) { wall = u - 0.01; break; } }      // their breath at a line's end
+    const e = aim - h.u, was = h.u;
+    if (e > 0) h.u = Math.min(aim, h.u + v * dt * (1 + Math.min(3, e * 1.2))); else h.u += v * dt * on * Math.max(0, 1 + e * 0.8);
+    if (h.u > wall) h.u = Math.max(was, wall);
+    if (e < -FL.OVERRUN * v && o.t > (this.setBack || 0)) { h.u = aim; this.setBack = t; }
   }
   /* what to show at t (once the reader has been quiet a while, the word they will say next, no further): { key, li, tok, said: [toks], sure, moved } or null */
   at(t = this.d.now()) {
     if (this.phase === "off" || !this.place || !this.head) return null;
     this.run(t); const g = this.place.seg; let i = this.place.i; const u = this.head.u + 1e-6;
-    const rest = t - this.obs.t > FL.REST + this.late(), last = this.now(), next = this.place.i + (last && last.part ? 0 : 1);
+    const rest = t - Math.max(this.obs.t, this.lastT) > FL.REST, last = this.now(), next = this.place.i + (last && last.part ? 0 : 1);
     while (i + 1 < g.end && this.U[i + 1] <= u && !(rest && i >= next)) i++;
     if (rest && this.head.u > this.U[i + 1]) this.head.u = this.U[i];
     while (i > this.place.i && this.S[i].opt) i--;                       // unwritten words are shown only when heard
@@ -383,11 +449,12 @@ export class Follower {
   /* once a second or so */
   tick(t = this.d.now()) {
     if (this.phase === "follow" && t - this.lastT > FL.IDLE && !this.quiet) { this.quiet = true; this.log("quiet", { at: this.name(this.place) }); this.setPhase("search"); }
+    this.sees();
   }
 }
 export const textKey = t => String(t || "").replace(/[\s;,.॥।੦-੯]+/g, "");
-/* the line of an item that holds this text, nearest li, or -1 */
-export function twin(item, text, li = 0) { const want = textKey(text); let best = -1; if (want) item.lines.forEach((l, i) => { if ((l.tk || (l.tk = textKey(l.text))) === want && (best < 0 || Math.abs(i - li) < Math.abs(best - li))) best = i; }); return best; }
+/* the line of an item that holds this text, nearest li (one ahead before one already read), or -1 */
+export function twin(item, text, li = 0) { const want = textKey(text), far = i => i >= li ? i - li : 3 * (li - i); let best = -1; if (want) item.lines.forEach((l, i) => { if ((l.tk || (l.tk = textKey(l.text))) === want && (best < 0 || far(i) < far(best))) best = i; }); return best; }
 /* how far a place is from what is on the page: the same item 0, then Angs apart */
 export function apart(a, b) {
   if (!a || a === b) return a ? 0 : 1000;

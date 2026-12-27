@@ -9,6 +9,8 @@ const line = ([start, end, text, ws]) => ({ text, start, end, words: ws.map(time
 const cache = new Map(), CHAIN = ["japji", "jaap", "tav", "chaupai", "anand", "sukhmani"];
 export function item(key) {
   if (cache.has(key)) return cache.get(key);
+  /* x:<ang> is made up: that Ang with its fifth line written three times running (the texts hold one such line) */
+  if (key[0] === "x") { const b = item("a:" + key.slice(2)); const it = { key, lines: [...b.lines.slice(0, 5), b.lines[4], ...b.lines.slice(4)].map(l => ({ ...l })) }; cache.set(key, it); return it; }
   const f = `${GC}/reader-v6fast/${key[0] === "a" ? "ang" : "bani"}/${key.slice(2)}.json`; let it = null;
   if (fs.existsSync(f)) { const j = JSON.parse(fs.readFileSync(f, "utf8")); it = { key, lines: j.l ? j.l.map(line) : j.g.flatMap(g => g[1].map(line)) }; }
   cache.set(key, it); return it;

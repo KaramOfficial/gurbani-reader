@@ -19,15 +19,15 @@
         pause and hide push at once; one write in flight.
    §8.6 the SDK loads only for a device that signed in before, or on tap. */
 
-import { FIREBASE, BUILD } from "./config.js?v=t98";
-import { ls, bus, rlog, paNum, esc, cleanText } from "./util.js?v=t98";
-import { player } from "./audio.js?v=t98";
-import { itemPlace, getItem } from "./data.js?v=t98";
-import { getPaaths, applyPaathList, getHead, setHead, activeCtx, paathById, getFavs, applyFavs, favById, validCtxId } from "./store.js?v=t98";
-import * as E from "./engine.js?v=t98";
-import { showFloat } from "./ui.js?v=t98";
-import { MOVED, shiftOf } from "./moved.js?v=t98";
-import { histRecords, applyHistRecords } from "./history.js?v=t98";
+import { FIREBASE, BUILD } from "./config.js?v=t99";
+import { ls, bus, rlog, paNum, esc, cleanText } from "./util.js?v=t99";
+import { player } from "./audio.js?v=t99";
+import { itemPlace, getItem } from "./data.js?v=t99";
+import { getPaaths, applyPaathList, getHead, setHead, activeCtx, paathById, getFavs, applyFavs, favById, validCtxId } from "./store.js?v=t99";
+import * as E from "./engine.js?v=t99";
+import { showFloat } from "./ui.js?v=t99";
+import { MOVED, shiftOf } from "./moved.js?v=t99";
+import { histRecords, applyHistRecords } from "./history.js?v=t99";
 
 const META_KEY = "sync-v2";
 const meta = Object.assign({ cid: null, ownerUid: null, sent: {}, seen: {} }, ls.get(META_KEY, {}) || {});

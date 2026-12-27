@@ -10,19 +10,19 @@
    FOLLOWER says which). What only the new one needs is under "the new
    follower"; everything else serves both. */
 
-import { $, bus, rlog } from "./util.js?v=t98";
-import { BUILD, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t98";
-import { player } from "./audio.js?v=t98";
-import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t98";
-import { hasItem, lineEl, ensureItem, lineAtY } from "./stream.js?v=t98";
-import { follow as camFollow, trackerReset, stopGlide, softGlides } from "./camera.js?v=t98";
-import * as E from "./engine.js?v=t98";
-import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t98";
-import { FollowCore, textKey } from "./followcore.js?v=t98";
-import { Follower, Ear } from "./follower.js?v=t98";
-import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t98";
-import { activeCtx } from "./store.js?v=t98";
-import { flog } from "./fmlog.js?v=t98";
+import { $, bus, rlog } from "./util.js?v=t99";
+import { BUILD, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t99";
+import { player } from "./audio.js?v=t99";
+import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t99";
+import { hasItem, lineEl, ensureItem, lineAtY, vh } from "./stream.js?v=t99";
+import { follow as camFollow, trackerReset, stopGlide, softGlides } from "./camera.js?v=t99";
+import * as E from "./engine.js?v=t99";
+import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t99";
+import { FollowCore, textKey } from "./followcore.js?v=t99";
+import { Follower, Ear } from "./follower.js?v=t99";
+import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t99";
+import { activeCtx } from "./store.js?v=t99";
+import { flog } from "./fmlog.js?v=t99";
 
 let SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 export const fmAvailable = !!SR;
@@ -249,11 +249,18 @@ function nearPlace() {
   if (pos) return { key: pos.key, li: pos.li };
   const a = lineAtY(E.readingY()); return a ? { key: a.key, li: a.idx } : null;
 }
+/* §13.2 the first and last lines on the screen: where a reader most likely begins */
+let viewAt = 0, viewIs = null;
+function viewNow() {
+  const n = performance.now(); if (viewIs && n - viewAt < 250) return viewIs; viewAt = n;
+  const a = lineAtY(70), b = lineAtY(vh() - 110); return viewIs = a && b ? { from: { key: a.key, li: a.idx }, to: { key: b.key, li: b.idx } } : null;
+}
 async function startNew() {
+  viewIs = null;
   playMs = 0; playSince = 0; muted = 0; shownAt = "";
   ear = new Ear(); softGlides(true); trackerReset();
   const away = openSearch(new URL(SEARCH_BASE, location.href).href, BUILD); if (!away) warmSearch();
-  const f = fol = new Follower({ search: t => searchAway(t, searchPlaces), getItem: k => getItem(k).catch(() => null), nextKey, near: nearPlace, now: nowS, onPhase: p => { if (p === "off") return; setPhase(p); if (p === "search") bus.emit("fm:at", null); }, log: flog });
+  const f = fol = new Follower({ search: t => searchAway(t, searchPlaces), getItem: k => getItem(k).catch(() => null), nextKey, near: nearPlace, view: viewNow, now: nowS, onPhase: p => { if (p === "off") return; setPhase(p); if (p === "search") bus.emit("fm:at", null); }, log: flog });
   flog("start", { near: nearPlace(), view: E.viewedItemKey(), online: navigator.onLine, build: BUILD, follower: 2, thread: away });
   startRecog();
   tickT = setInterval(() => { if (fol) fol.tick(); watchMic(); renewMic(); }, 1000);
@@ -265,7 +272,7 @@ function newSession(downMs) { ear.reset(); muted = 0; if (nowS() - fol.lastT < d
 function hearNew(ev) {
   const res = new Array(ev.results.length);
   for (let i = ev.resultIndex; i < ev.results.length; i++) { const x = ev.results[i], t = x[0].transcript.trim(); res[i] = { text: t, final: x.isFinal, conf: x[0].confidence }; if (x.isFinal && t) flog("heard", { t, c: +(x[0].confidence || 0).toFixed(2), i }); }
-  let { done, open } = ear.take(res, ev.resultIndex);
+  let { done, open } = ear.take(res, ev.resultIndex, nowS());
   // §13.7, §13.11 the app's own voice is not the reader: those words are left out, now and when they settle
   if (playSince || Date.now() < hushUntil) { muted = open.length; return; }
   if (muted) { const d = Math.min(muted, done.length); done = done.slice(d); muted -= d; open = open.slice(Math.min(muted, open.length)); if (!open.length && !done.length) return; }

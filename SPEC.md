@@ -1204,8 +1204,19 @@ dropped ਿ or ੁ are near; a word that is everywhere tells little), split and
 merged words included.
 - **Close matches.** Panktis that share most of their words are told apart by
   where the reader has been and by the first word that differs, not by a
-  score over the last few words. The same pankti twice is the one the reader
-  has come to.
+  score over the last few words.
+- **Panktis that repeat** (from t99). Moving on needs no proof; going back
+  does. Of the places the words leave open, the one the reader is due at by
+  now, at their pace, is taken; what is already read counts an eighth of it.
+  Once a pankti is all but said (at most 2 words left), the next one is likely
+  even when the last words were not heard, and its own start far less than
+  from its middle. A reader who does go back is followed at the first words
+  that fit only there. A phrase the service sends again is taken as sung again
+  when it comes late enough to have been said twice, or starts over.
+- **What is on the screen** (from t99) is looked at first: a pankti's first
+  word there is the likeliest place to begin, then a word after a vishraam,
+  then any, nearer the reading height likelier. A page scrolled to another Ang
+  joins the text looked at within a second.
 - **Mid-line.** Every word is as good a place to begin as a pankti's first,
   so a start in the middle of a line, first or after a pause, is no special
   case.
@@ -1225,17 +1236,26 @@ merged words included.
   weighed again over all of it. So nothing is dropped to look elsewhere, and
   the next words decide. The same pankti in the item being read is preferred
   to a copy elsewhere, as in 13.2.
-- **First shown** at a likelihood of 0.88 on the page, 0.93 elsewhere, from 3
-  words; two copies of the same words are shown after 11, both kept. It moves
-  to another pankti at 0.6, to another place at 0.85, and a wobble of a word
+- **First shown.** On the screen: at the first word heard, when it is likely
+  (0.5) and no other place there is half as likely, a quick guess that the next
+  words put right. Else at 0.88 on the page and 0.93 elsewhere, from 3 words;
+  two copies of the same words are shown after 3 on the page and 11 elsewhere,
+  both kept. It moves on at 0.3 where the reader is due, to another pankti at
+  0.6 (0.52 on the screen), to another place at 0.85, and a wobble of a word
   or two back is not shown.
-- **The reader's pace** is measured in what a word takes to say (its letters
-  and long vowels, a little more at a vishraam and a pankti's end), over the
-  last few seconds, pauses left out. Every word arrives late, so the place
-  shown runs on from the last one heard at that pace: by the lateness (0.6 s,
-  then measured each time the mic hears a voice begin) and at most 2 more
-  words. It waits rather than steps back; after 1.4 s with nothing new it
-  rests on the next word to say.
+- **The reader's pace leads** (from t99). It is measured in what a word takes
+  to say (its letters and long vowels, a little more at a vishraam and a
+  pankti's end) over about 18 s, and then kept. It changes only when the last
+  4 s or so say a pace a fifth faster or slower for 1.6 s of reading, never at
+  one late or missing word. The quiet this reader leaves at a pankti's end is
+  learned apart from it.
+- **The place shown goes on at that pace by itself**, over panktis' ends too,
+  ahead of the last word heard by the lateness (0.6 s, then measured each time
+  the mic hears a voice begin). Words heard only correct it: it hurries when
+  behind, eases when ahead. With nothing heard it goes on for 2 s (1 s until
+  the pace is known), slows and holds; after 5 s it rests on the next word to
+  say. It steps back only when it is more than 1.4 s of reading ahead of what
+  is heard.
 `config.js` `FOLLOWER` chooses: 2 is this; 1 is the Cracker window of t44 to
 t95 (`js/followcore.js`, 13.8), one number away, and `?follower=1` or `2`
 tries the other for one visit. An app on this engine (11.6) keeps the Cracker
@@ -1381,11 +1401,13 @@ on without it never stalls.
 13.13 **The replay** (`tools/followme/`, from t95). `node
 tools/followme/run.mjs [readings] [seed]`, with `GC` and `GS` naming checkouts
 of gurbani-checker and gurbani-voice-search, runs both followers over the same
-made-up readings in 16 groups (slow to fast, badly heard, phones, poor
+made-up readings in 26 groups (slow to fast, badly heard, phones, poor
 connection, skips, repeats, jumps, close matches, mid-line starts, pauses,
-Nitnem) and prints the time to find the place, how far behind it runs, the
+Nitnem; from t99 the texts' own repeats, found in the data, steady and
+changing speed, late results, real stops) and prints the time to find the place, how far behind it runs, the
 share of time on the right pankti and word, the longest time off it, wrong
-jumps and the time to find it again. **The readers and the speech service in it
+jumps and the time to find it again. `starts.mjs` measures how soon the line
+lights from the reader's first word, beside the service's own delay. **The readers and the speech service in it
 are simulated** (`sim.mjs`): it says which follower is better on the same
 readings, not how either does with a person. A change to the follower ships
 only if no group gets worse. The self-check's "Watch Follow me with a made-up
