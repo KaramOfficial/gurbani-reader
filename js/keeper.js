@@ -16,7 +16,7 @@
    - It never leaves the text being read. When what is heard is clearly somewhere
      else in Gurbani, that place is offered (onOffer) and the reader decides. */
 
-import { Follower, FL, sound, alike, fits, weight } from "./follower.js?v=t100";
+import { Follower, FL, sound, alike, fits, weight } from "./follower.js?v=t101";
 
 export const KL = {
   SETTLE: 4,            // words followed before the place is the reader's

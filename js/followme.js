@@ -11,20 +11,20 @@
    FOLLOWER says which). What only the new one needs is under "the new
    follower"; everything else serves both. */
 
-import { $, bus, rlog } from "./util.js?v=t100";
-import { BUILD, FOLLOWER, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t100";
-import { player } from "./audio.js?v=t100";
-import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t100";
-import { hasItem, lineEl, ensureItem, lineAtY, vh } from "./stream.js?v=t100";
-import { follow as camFollow, trackerReset, stopGlide, softGlides, steady, reduced } from "./camera.js?v=t100";
-import * as E from "./engine.js?v=t100";
-import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t100";
-import { FollowCore, textKey } from "./followcore.js?v=t100";
-import { Follower, Ear } from "./follower.js?v=t100";
-import { Keeper } from "./keeper.js?v=t100";
-import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t100";
-import { activeCtx } from "./store.js?v=t100";
-import { flog } from "./fmlog.js?v=t100";
+import { $, bus, rlog } from "./util.js?v=t101";
+import { BUILD, FOLLOWER, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t101";
+import { player } from "./audio.js?v=t101";
+import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t101";
+import { hasItem, lineEl, ensureItem, lineAtY, vh } from "./stream.js?v=t101";
+import { follow as camFollow, trackerReset, stopGlide, softGlides, steady, reduced } from "./camera.js?v=t101";
+import * as E from "./engine.js?v=t101";
+import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t101";
+import { FollowCore, textKey } from "./followcore.js?v=t101";
+import { Follower, Ear } from "./follower.js?v=t101";
+import { Keeper } from "./keeper.js?v=t101";
+import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t101";
+import { activeCtx } from "./store.js?v=t101";
+import { flog } from "./fmlog.js?v=t101";
 
 let SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 export const fmAvailable = !!SR;

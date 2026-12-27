@@ -1256,7 +1256,7 @@ merged words included.
   the pace is known), slows and holds; after 5 s it rests on the next word to
   say. It steps back only when it is more than 1.4 s of reading ahead of what
   is heard.
-- **Then it keeps its place** (`js/keeper.js`, from t100, built on the above).
+- **Then it keeps its place** (`js/keeper.js`, on from t101, built on the above).
   Finding and keeping are two jobs. Once the reader has been followed for 4
   sure words (or, badly heard, over two panktis) the place is theirs, and the
   rules change:
@@ -1279,7 +1279,7 @@ merged words included.
     does. The light never steps back to put a small overrun right; it waits.
   - *It never leaves the text being read by itself* (13.4).
 `config.js` `FOLLOWER` chooses: 3 is all of this; 2 is the follower alone, as
-from t96 to t99; 1 is the Cracker window of t44 to t95 (`js/followcore.js`,
+from t96 to t100; 1 is the Cracker window of t44 to t95 (`js/followcore.js`,
 13.8). It is one number, and `?follower=1`, `2` or `3` tries another for one
 visit. An app on this engine (11.6) keeps the Cracker
 window.
@@ -1289,7 +1289,7 @@ else" stays likelier than any place for 6 words, the pill says Listening
 again and the light goes pale (13.5), but the text and the place are kept, so
 reading on is followed at the first word or two. A silence the mic was down in
 counts as words missed at the reader's pace, not as a skip. A search that
-takes over 8 s is given up. From t100, once the place is kept (13.3), a pause
+takes over 8 s is given up. From t101, once the place is kept (13.3), a pause
 only waits: the light goes pale and stands where it is, and the pill says
 Listening again after 6 s of it. Reading on is followed from there, the
 pankti's start, the next one, or a line on the screen. What is heard meanwhile
@@ -1316,7 +1316,7 @@ highlight stands down while Follow me is on.
 13.6 **The page.** The camera follows Follow me's place as it follows the
 audio (6): a new pankti glides into the band, a word on the next row glides
 the row up. Its glides are a spring (from t96): soft at both ends, about 0.6 s,
-the speed of one carried into the next. **From t100 the page goes at the
+the speed of one carried into the next. **From t101 the page goes at the
 reader's pace**: the point of the text being said stays at one height of the
 screen (just under the band's top), so each row takes as long to pass as it
 takes to say, slow singing included, with no step from pankti to pankti; a
@@ -1449,7 +1449,7 @@ Nitnem; from t99 the texts' own repeats, found in the data, steady and
 changing speed, late results, real stops) and prints the time to find the place, how far behind it runs, the
 share of time on the right pankti and word, the longest time off it, wrong
 jumps and the time to find it again. `starts.mjs` measures how soon the line
-lights from the reader's first word, beside the service's own delay. From t100
+lights from the reader's first word, beside the service's own delay. From t101
 six more groups: slow with long breaths in a noisy room, sung slowly and heard
 in patches, other voices between the words, other Gurbani in a pause or after
 the reader stops, and a plain stop; and four more columns: steps back the
@@ -1459,7 +1459,7 @@ while the reader was silent, and places offered. It runs followers 2 and 3
 the Follow me log (13.10), to both. **The readers and the speech service in it
 are simulated** (`sim.mjs`): it says which follower is better on the same
 readings, not how either does with a person. A change to the follower ships
-only if no group gets worse, or the reason is written here. t100, by choice:
+only if no group gets worse, or the reason is written here. t101, by choice:
 it follows a true skip or repeat about a second later, because turning back
 needs clear words, and it offers another Ang instead of going to it. The self-check's "Watch Follow me with a made-up
 reader" button plays one through the real page (`?selftest=fast`, `slow`,
