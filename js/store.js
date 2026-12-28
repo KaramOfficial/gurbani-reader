@@ -20,10 +20,10 @@
    minute of writes. Every change is also written to IndexedDB (committed per
    transaction); at boot the newer of the two (by revision) wins. */
 
-import { ls, rlog, bus, latinNum, paNum } from "./util.js?v=t106";
-import { FONT_SIZES, SPEEDS, SPEEDS_ADV, BANIS, baniById } from "./config.js?v=t106";
-import { parseTextId, workById } from "./texts.js?v=t106";
-import { MOVED, textOf, shiftOf, shiftOfRange } from "./moved.js?v=t106";
+import { ls, rlog, bus, latinNum, paNum } from "./util.js?v=t107";
+import { FONT_SIZES, SPEEDS, SPEEDS_ADV, BANIS, baniById } from "./config.js?v=t107";
+import { parseTextId, workById } from "./texts.js?v=t107";
+import { MOVED, textOf, shiftOf, shiftOfRange } from "./moved.js?v=t107";
 
 /* ---------- settings ---------- */
 /* §1.7 the Gurbani text's fonts: [id, name]. The Ek Type faces beyond
@@ -344,7 +344,7 @@ export async function settleMoved(opening) {
   const done = ls.get(MOVED_KEY, null) || {};
   for (const [key, m] of Object.entries(MOVED)) {
     if (opening && done[key] === m.by) continue;
-    const id = "bani:" + key.slice(2), parts = () => favs.folders.flatMap(f => f.items.filter(e => e.parts.some(p => p.key === key)));
+    const id = ctxForItem(key), parts = () => favs.folders.flatMap(f => f.items.filter(e => e.parts.some(p => p.key === key)));
     if (!ctx.heads[id] && !parts().length) { done[key] = m.by; continue; }
     let lines; try { lines = await textOf(key); } catch { continue; }          // no connection: the next opening does it
     if (lines.length !== m.was + m.by) continue;                                // the browser still has the Bani as it was

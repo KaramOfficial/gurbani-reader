@@ -15,7 +15,7 @@ import sqlite3, json, os, re, sys, collections
 
 db, repo = sys.argv[1], sys.argv[2]
 c = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
-CHK = "/home/claude/karamofficial/gurbani-checker/reader"
+CHK = os.environ.get("CHK", "/home/claude/karamofficial/gurbani-checker/reader")
 
 def latn(js): return json.loads(js).get("Latn", "")
 rows = c.execute("""select s.source_id, s.id, s.name, g.id, l.id, a.data, a.additional
@@ -27,10 +27,18 @@ for src, sid, sname, gid, lid, text, add in rows:
     add = json.loads(add or "{}")
     by[src].append(dict(sec=sid, secname=latn(sname), g=gid, id=lid, t=re.sub(r"\s+", " ", text).strip(), page=add.get("page")))
 
+norm = lambda t: re.sub(r"[^ਅ-ਹਾ-੍ਖ਼-ਫ਼ੰ-ੵ]", "", t)
+
+# Ardas: Shabad OS's section begins after its opening, which it holds only where that opening is from, the first pauri of
+# Vaar Sri Bhagauti Ji Ki in Dasam Granth (its four headings and six panktis). They are taken from there letter for letter;
+# only the pauri's number goes, as Ardas is printed without it. 28 Dec 2026, SPEC 2.5
+opening = [x for x in by["SDGR"] if x["secname"] == "Vaar Sri Bhagauti Ji Ki"][:10]
+assert norm(opening[4]["t"]).startswith("ਪ੍ਰਿਥਮ") and opening[9]["t"].endswith("॥੧॥") and by["ARDS"][0]["t"].startswith("ਦਸਵਾਂ"), "Ardas's opening is not where it was"
+by["ARDS"] = [{**by["ARDS"][0], "id": x["id"], "g": x["g"], "t": re.sub(r"॥੧॥$", "॥", x["t"])} for x in opening] + by["ARDS"]
+
 bani_lines = collections.defaultdict(set)
 for b, l in c.execute("select bani_id, line_id from bani_lines"): bani_lines[b].add(l)
 
-norm = lambda t: re.sub(r"[^ਅ-ਹਾ-੍ਖ਼-ਫ਼ੰ-ੵ]", "", t)
 def gursevak(bid):
     j = json.load(open(f"{CHK}/bani/{bid}.json"))
     return {norm(r[2]) for _, ls in j["g"] for r in ls}

@@ -260,6 +260,11 @@ pankti) so Follow-along, the camera and History work, but Play says
 "There's no recording of this text yet, so it's here to read." They can't be
 saved to favourites or Review yet. Search covers them once its index is
 rebuilt from this catalog (7.14). Self-check 2.5.
+*ਅਰਦਾਸ opens with ਵਾਰ ਸ੍ਰੀ ਭਗਉਤੀ ਜੀ ਕੀ's first pauri* (from t107): Shabad OS's
+own Ardas section begins after it, so `convert.py` puts its four headings and
+six panktis (ੴ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫ਼ਤਹ ॥ to ਸਭ ਥਾਈਂ ਹੋਇ ਸਹਾਇ ॥) before it, letter
+for letter from the same database's Dasam Granth (page 119, which keeps
+them), without the pauri's number ॥੧॥, as Ardas is printed.
 
 ## 3. The stream
 
@@ -459,7 +464,7 @@ stopping Follow me starts lit, until the next scroll. It is repainted only
 when the head, the mode, the stream or that touch changes it; no
 IntersectionObserver, nothing per frame.
 
-5.9 **Verses added to a Bani never move a saved place** (from t97). A saved
+5.9 **Verses added to a Bani or a text never move a saved place** (from t97; ਅਰਦਾਸ in t107). A saved
 place is a pankti's number, so when missing text is added at a Bani's start,
 places saved before it go on by as many panktis (`js/moved.js`, `MOVED`): the
 Bani's own place, folders and Review, History's sessions, and a place offered

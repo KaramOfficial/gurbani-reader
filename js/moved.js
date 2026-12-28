@@ -1,4 +1,4 @@
-/* §5.9 Verses added to a Bani never move a saved place off its pankti.
+/* §5.9 Verses added to a Bani or a text never move a saved place off its pankti.
 
    A saved place is a pankti's number in its Bani. When missing text is added
    at a Bani's start every later number grows, so places saved before then are
@@ -7,20 +7,24 @@
    (its words, or the pankti count a History session kept), never at a flag, so
    a place is moved once, whichever device or build it comes from. */
 
-import { baniById, baniDataUrl } from "./config.js?v=t106";
-import { previewText } from "./util.js?v=t106";
+import { baniById, baniDataUrl } from "./config.js?v=t107";
+import { textDataUrl } from "./texts.js?v=t107";
+import { previewText } from "./util.js?v=t107";
 
 export const MOVED = {
   "b:sohila": { by: 6, was: 80 },       // 27 Dec 2026: the two saloks before ਗੁਰ ਕਾ ਸਬਦੁ ਰਖਵਾਰੇ
   "b:sukhmani": { by: 11, was: 2027 },  // 27 Dec 2026: the opening ਗੁਰਦੇਵ salok
+  "t:ardas:1": { by: 10, was: 17 },     // 28 Dec 2026: ਅਰਦਾਸ's opening, the first pauri of ਵਾਰ ਸ੍ਰੀ ਭਗਉਤੀ ਜੀ ਕੀ
 };
 
-/* the Bani's panktis now, [{ text, start }]: only fetched when a saved place needs them */
+/* its panktis now, [{ text, start }]: only fetched when a saved place needs them
+   (a text has no recording: its panktis start 4 s apart, as data.js lays them) */
 const texts = {};
 export function textOf(key) {
-  return texts[key] || (texts[key] = fetch(baniDataUrl(baniById(key.slice(2))))
+  const bani = key.startsWith("b:");
+  return texts[key] || (texts[key] = fetch(bani ? baniDataUrl(baniById(key.slice(2))) : textDataUrl(...key.slice(2).split(":")))
     .then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
-    .then(j => j.g.flatMap(g => g[1].map(l => ({ text: l[2], start: l[0] }))))
+    .then(j => bani ? j.g.flatMap(g => g[1].map(l => ({ text: l[2], start: l[0] }))) : j.l.map((text, i) => ({ text, start: i * 4 })))
     .catch(e => { delete texts[key]; throw e; }));
 }
 
