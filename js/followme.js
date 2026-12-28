@@ -11,21 +11,21 @@
    FOLLOWER says which). What only the new one needs is under "the new
    follower"; everything else serves both. */
 
-import { $, bus, rlog } from "./util.js?v=t111";
-import { BUILD, FOLLOWER, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t111";
-import { player } from "./audio.js?v=t111";
-import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t111";
-import { hasItem, lineEl, ensureItem, lineAtY, vh } from "./stream.js?v=t111";
-import { follow as camFollow, trackerReset, stopGlide, softGlides, steady, reduced, zone } from "./camera.js?v=t111";
-import * as E from "./engine.js?v=t111";
-import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t111";
-import { FollowCore, textKey } from "./followcore.js?v=t111";
-import { Follower, Ear } from "./follower.js?v=t111";
-import { Keeper, Stayer } from "./keeper.js?v=t111";
-import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t111";
-import { activeCtx } from "./store.js?v=t111";
-import { soundBegin, soundWord, soundEnd } from "./fmsound.js?v=t111";
-import { flog } from "./fmlog.js?v=t111";
+import { $, bus, rlog } from "./util.js?v=t112";
+import { BUILD, FOLLOWER, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t112";
+import { player } from "./audio.js?v=t112";
+import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t112";
+import { hasItem, lineEl, ensureItem, lineAtY, vh } from "./stream.js?v=t112";
+import { follow as camFollow, trackerReset, stopGlide, softGlides, steady, reduced, zone } from "./camera.js?v=t112";
+import * as E from "./engine.js?v=t112";
+import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t112";
+import { FollowCore, textKey } from "./followcore.js?v=t112";
+import { Follower, Ear } from "./follower.js?v=t112";
+import { Keeper, Stayer } from "./keeper.js?v=t112";
+import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t112";
+import { activeCtx } from "./store.js?v=t112";
+import { soundBegin, soundWord, soundEnd } from "./fmsound.js?v=t112";
+import { flog } from "./fmlog.js?v=t112";
 
 let SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 export const fmAvailable = !!SR;
@@ -159,16 +159,17 @@ function watchMic() {
 }
 /* §13.9 the speech service ends a session after about five minutes wherever the
    reader is: end it ourselves a little sooner, in a breath, so no words are lost */
-const RENEW_MS = 240000, BREATH_MS = 900;
+const RENEW_MS = 240000, BREATH_MS = 900, REST_MS = 2600, RENEW_BY = 40000;      // from t112, follower 4: at a rest of theirs, the longer the sooner it is, for a second of nothing comes in the middle of reading too
 function renewMic() {
-  if (!on || !live || !recog || playSince || Date.now() - (recog.__on || Date.now()) < RENEW_MS || Date.now() - heardAt < BREATH_MS) return;
+  if (!on || !live || !recog || playSince || Date.now() - (recog.__on || Date.now()) < RENEW_MS || Date.now() - heardAt < (AWAY ? Math.max(BREATH_MS, REST_MS - (REST_MS - BREATH_MS) * (Date.now() - recog.__on - RENEW_MS) / RENEW_BY) : BREATH_MS)) return;
   flog("mic.renew", {}); const r = recog; r.__on = Date.now(); try { r.stop(); } catch {}
 }
 /* the follower's clock: wall time minus the time the mic was down and the
    time the app's own audio played (13.7) */
 function listenNow() { const n = Date.now(); return n - downMs - (downSince ? n - downSince : 0) - playMs - (playSince ? n - playSince : 0); }
-function micDown() { if (!downSince) downSince = Date.now(); live = false; }
-function micUp() { if (downSince) { downMs += Date.now() - downSince; downSince = 0; } live = true; paintBtn(); }
+function micDown() { if (!downSince) downSince = Date.now(); live = false; ears(false); }
+const ears = (v, failed) => { if (fol && fol.ears) fol.ears(v, nowS(), failed); };      // follower 4 (13.3): a time nobody listened is not the reader's pause
+function micUp() { if (downSince) { downMs += Date.now() - downSince; downSince = 0; } live = true; ears(true); paintBtn(); }
 function startRecog() {
   fails = 0; downMs = 0; downSince = Date.now(); playMs = 0; playSince = 0;
   openRecog();
@@ -194,7 +195,7 @@ function openRecog() {
   r.onerror = ev => {
     if (recog !== r) return;
     if (FATAL[ev.error]) { flog("mic.error", { err: ev.error, fatal: 1 }); bus.emit("toast", FATAL[ev.error]); stop("mic:" + ev.error); return; }
-    if (ev.error !== "no-speech" && ev.error !== "aborted") fails++;   // silence is not a failure
+    if (ev.error !== "no-speech" && ev.error !== "aborted") fails++, ears(false, true);   // silence is not a failure
     flog("mic.error", { err: ev.error, fails });
   };
   r.onend = () => { if (recog === r) { if (fol) settle(); flog("mic.off", { liveMs: Date.now() - (r.__t || Date.now()) }); micDown(); reopen(); } };
@@ -249,6 +250,7 @@ function hear(w) {
    which are still a guess) to the Follower, all of them at once; a frame
    loop asks it where the reader is now and shows that. */
 const KEEP = NEW && FOLLOWER >= 3, AWAY = NEW && FOLLOWER > 3;      // AWAY (from t110): a hand that scrolls takes the page until it is given back, and a tapped word is the reader's place
+const lulls = [];                         // what this reader's silences have been, for as long as the app is open (13.3)
 let ear = null, muted = 0, openN = 0, frame = 0, hereAt = "", shownAt = "", shownFrame = 0;
 const nowS = () => { const n = Date.now(); return (n - playMs - (playSince ? n - playSince : 0)) / 1000; };
 function nearPlace() {
@@ -266,7 +268,7 @@ async function startNew() {
   playMs = 0; playSince = 0; muted = openN = 0; hereAt = ""; shownAt = "";
   ear = new Ear(); softGlides(true); trackerReset();
   const away = openSearch(new URL(SEARCH_BASE, location.href).href, BUILD); if (!away) warmSearch();
-  const f = fol = new (KEEP ? FOLLOWER > 3 ? Stayer : Keeper : Follower)({ onOffer: offerPlace, search: t => searchAway(t, searchPlaces), getItem: k => getItem(k).catch(() => null), nextKey, near: nearPlace, view: viewNow, stopped: () => stoppedAt, now: nowS, onPhase: p => { if (p === "off") return; setPhase(p); if (p === "search") bus.emit("fm:at", null); }, log: flog });
+  const f = fol = new (KEEP ? FOLLOWER > 3 ? Stayer : Keeper : Follower)({ lulls, onOffer: offerPlace, search: t => searchAway(t, searchPlaces), getItem: k => getItem(k).catch(() => null), nextKey, near: nearPlace, view: viewNow, stopped: () => stoppedAt, now: nowS, onPhase: p => { if (p === "off") return; setPhase(p); if (p === "search") bus.emit("fm:at", null); }, log: flog });
   flog("start", { near: nearPlace(), view: E.viewedItemKey(), online: navigator.onLine, build: BUILD, follower: FOLLOWER, thread: away });
   startRecog();
   tickT = setInterval(() => { if (fol) fol.tick(); watchMic(); renewMic(); }, 1000);

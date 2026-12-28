@@ -9,7 +9,7 @@ export function reading(file, nth) {
   const starts = all.map((x, i) => x.e === "start" ? i : -1).filter(i => i >= 0), at = starts[nth ? nth - 1 : starts.length - 1]; if (at == null) { throw new Error("no start of Follow me in this log"); }
   const t0 = all[at].t, part = []; for (let i = at; i < all.length && !(i > at && all[i].e === "start") && all[i].e !== "stop"; i++) part.push(all[i]);
   const ev = []; let res = []; for (const x of part) { const t = x.t - t0;
-    if (x.e === "mic.on") { res = []; ev.push({ t, type: "start" }); } else if (x.e === "mic.off") ev.push({ t, type: "end" }); else if (x.e === "speech") ev.push({ t, type: "speech" });
+    if (x.e === "mic.on") { res = []; ev.push({ t, type: "start" }); } else if (x.e === "mic.off") ev.push({ t, type: "end" }); else if (x.e === "mic.error") { if (x.d && !/no-speech|aborted/.test(x.d.err)) ev.push({ t, type: "error" }); } else if (x.e === "speech") ev.push({ t, type: "speech" });
     else if (x.e === "res") { if (x.d.k) x.d.t = res[x.d.i].text.split(/\s+/).slice(0, x.d.k).concat(x.d.t || []).join(" "); res = res.slice(0, Math.max(x.d.i, 0)); while (res.length < x.d.i) res.push({ text: "", final: true, conf: 0 }); res = res.concat([{ text: x.d.t, final: !!x.d.f, conf: x.d.c || 0 }]); ev.push({ t, type: "result", index: x.d.i, results: res }); } }
   if (!ev.some(e => e.type === "result")) { throw new Error("nothing heard in this reading, or the log is from before t100"); }
   return { ev, near: all[at].d.near || { key: "b:japji", li: 0 }, end: ev[ev.length - 1].t + 4 };

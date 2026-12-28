@@ -1308,9 +1308,9 @@ the offer are only views of it. There are no modes and no cases:
 It has 21 numbers set by hand (`KL`), where t103 had 51; pace, breath, gaps,
 lateness and the share misheard are measured from the reader.
 *What does not follow from it, and is not there:* a service that hears nothing
-while the reader reads on looks just like a reader who stopped, so the light
-waits and then catches up; only the sound itself could tell them apart (13.14
-records it to find out). The service's second guesses and the recitation's own
+while the reader reads on looks just like a reader who stopped; only the sound
+itself could tell them apart (13.14 records it to find out). In follower 3 the
+light then waits and catches up; follower 4 goes by what this reader does (above). The service's second guesses and the recitation's own
 word timings are not used either: nothing yet shows that they help.
 **What a move costs** (`Stayer` in `js/keeper.js`, from t108: follower 4, ReadGurbani's; the reader itself stays on 3).
 Karam, Dec 28: "it never jumps ahead or back without asking only when super
@@ -1366,6 +1366,35 @@ words a place needs grow with how far it is from where the reader can be.*
   early 11%, now 7%; and in Karam's two logs of Dec 28 two panktis past the last
   one heard 14% and 8% of the time, now 7% and 3%. The price is that a new pankti lights
   some 0.2 s later at that pace; very fast reading is followed as before.
+- *A time with no word placed* (from t112; Karam, Dec 28, after fifteen Angs:
+  "getting stuck and then jumping 2-3 lines forward, but getting stuck even though
+  you already know the pace"). The service hears nothing for seconds, or hears
+  what fits nowhere, and he reads on; or he has stopped. While it lasts the two
+  look alike: in his logs of Dec 28 half and half that morning, nearly all read
+  on in his fast Anand Sahib, nearly all stops in a slow reading. So it is not
+  called a stop. How likely he is reading still is told by **what such times
+  have been with this reader**: when words come again, on at his pace or near
+  where he stopped, it is known which this one was, and the last 24 are kept for as
+  long as the app is open (before any, two to one and a half that he reads on). The
+  light goes on at his pace times that likelihood, words that fit nowhere
+  included, fading after 3.5 s, or a fifth more than the longest they have read
+  on through, 8 s at most, so that it stands some two panktis on. Three
+  things follow. (1) *A mic that was closed* (`ears()`: our own renewal, the
+  service's errors, and a second until words can come again) says nothing of the
+  reader: he reads on, six to one, and only part of that time counts towards the
+  fading. (2) *Words that come again up to six panktis on are run to*, in some
+  1.2 s, and the page and what is dimmed go with the light; until t111 the light
+  was on the new word at once. A place further off is still a jump. (3) Our own
+  renewal waits for a rest of 2.6 s at first, less the later it gets (0.9 s after
+  40 s more), as a second of nothing comes in the middle of reading too.
+  Measured (`tools/followme/stuck.mjs`, against t111): his fast reading, more than
+  five words behind him 80 s of 8.5 minutes before, 33 s now, most of it on the
+  run; the light eight words on within 0.8 s 31 times, up to 40 words, now 9 times,
+  up to a dozen. That morning's silences, laid on the real text: 6.7 words behind when
+  words came again, now 2.7; leaps 12, now 1. The price: in a stop the light is
+  some two words further on (half: 5 words past the last one heard, it was 3), and
+  a pankti read again after a pause is found a few words later now and then. The slow
+  reading is as it was.
 `node tools/followme/check.mjs` holds these, in a few seconds.
 `config.js` `FOLLOWER` chooses: 4 is all of this; 3 is it without "What a move costs"; 2 is the follower alone, as
 from t96 to t100; 1 is the Cracker window of t44 to t95 (`js/followcore.js`,
@@ -1476,7 +1505,8 @@ toward the 20 s quiet that drops the window (13.4). A mic that has been
 live for 40 s with nothing coming back is restarted the same way, since the
 service can keep a session open and stop sending. The service also ends every
 session at about five minutes; from t96 one older than four is renewed in the
-first breath of 0.9 s, so no words fall in the gap. Some phones play their
+first breath of 0.9 s, so no words fall in the gap (follower 4, from t112: at a longer
+rest first, 13.3). Some phones play their
 own short sound each time the mic starts; the app cannot silence it.
 
 13.10 **The Follow me log** (from t48.1). Follow me keeps a detailed record

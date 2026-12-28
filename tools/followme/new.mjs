@@ -11,18 +11,20 @@ export const runKeep = (ev, end, near, _, see) => run(Keeper, ev, end, near, see
 export const runStay = (ev, end, near, _, see) => run(Stayer, ev, end, near, see);         // follower 4, from t108
 class Fixed extends Keeper {} Fixed.prototype.join = Stayer.prototype.join;      // follower 3 with the light's place kept as the text moves on, and nothing else of 4
 export const runFixed = (ev, end, near, _, see) => run(Fixed, ev, end, near, see), WAYS = { new: runNew, keep: runKeep, fixed: runFixed, stay: runStay };
+const LULLS = [];      // what the reader's silences have been, kept from one start to the next as the app keeps it
 async function run(Which, ev, end, near, see) {
   let T = 0, stopped = null; const shown = [], due = []; let last = ""; shown.offers = [];
-  const f = new Which({ onOffer: o => { if (o) shown.offers.push({ t: T, at: o.at }); }, search: q => new Promise(r => due.push({ at: T + SLOW, r, q })), getItem: async k => items[k], nextKey, view: () => { const N = near.next; if (N && T >= N.t && !(f.place && f.place.key === N.key)) return { from: { key: N.key, li: N.from }, to: { key: N.key, li: N.to } }; const p = f.place || near, a = near.from != null && (!f.place || f.place.key === near.key && f.place.li >= near.from && f.place.li <= near.to) ? near.from : Math.max(0, p.li - 5); return { from: { key: p.key, li: a }, to: { key: p.key, li: a + 13 } }; }, stopped: () => stopped, near: () => f.place ? { key: f.place.key, li: f.place.li } : near, now: () => T, log: process.env.LOG ? (e, d) => console.log(T.toFixed(2), e, JSON.stringify(d)) : null }), ear = new Ear();
+  const f = new Which({ lulls: process.env.ALONE ? null : LULLS, onOffer: o => { if (o) shown.offers.push({ t: T, at: o.at }); }, search: q => new Promise(r => due.push({ at: T + SLOW, r, q })), getItem: async k => items[k], nextKey, view: () => { const N = near.next; if (N && T >= N.t && !(f.place && f.place.key === N.key)) return { from: { key: N.key, li: N.from }, to: { key: N.key, li: N.to } }; const p = f.place || near, a = near.from != null && (!f.place || f.place.key === near.key && f.place.li >= near.from && f.place.li <= near.to) ? near.from : Math.max(0, p.li - 5); return { from: { key: p.key, li: a }, to: { key: p.key, li: a + 13 } }; }, stopped: () => stopped, near: () => f.place ? { key: f.place.key, li: f.place.li } : near, now: () => T, log: process.env.LOG ? (e, d) => console.log(T.toFixed(2), e, JSON.stringify(d)) : null }), ear = new Ear();
   const breathe = () => new Promise(r => setImmediate(r)); await f.start(); let down = null, tick = 0;
   const look = () => { const p = f.phase === "off" ? null : f.at(T), k = p ? p.key + p.li + "." + p.tok : ""; if (k !== last) { last = k; shown.push(p ? { t: T, key: p.key, li: p.li, tok: p.tok } : { t: T, key: null }); } };
   const until = async t => { while (T + 0.05 < t) { T += 0.05; for (const d of due.filter(d => d.at <= T)) { due.splice(due.indexOf(d), 1); d.r(search(d.q)); await breathe(); await breathe(); await breathe(); } if (T - tick > 1) { tick = T; f.tick(T); } look(); } T = t; };
   for (const e of ev) {
     if (near.reopen && e.t > near.reopen) { await until(near.reopen); near = { ...near, reopen: 0 }; if (f.kept) stopped = { key: f.place.key, li: f.place.li, tok: f.place.tok }; f.stop(); look(); ear.reset(); await f.start(); await breathe(); down = null; }      // Follow me closed, and opened again
     await until(e.t); const a = performance.now();
-    if (e.type === "start") { ear.reset(); if (down != null && f.lastT > down - 1.5) f.lost(T - down); down = null; }
+    if (e.type === "start") { if (f.ears) f.ears(true, T); ear.reset(); if (down != null && f.lastT > down - 1.5) f.lost(T - down); down = null; }
     if (e.type === "speech") f.speech(T);
-    if (e.type === "end") { const o = f.open.map(s => s.w); if (o.length) f.hear(o, [], T); down = T; }
+    if (e.type === "error" && f.ears) f.ears(false, T, true);
+    if (e.type === "end") { const o = f.open.map(s => s.w); if (o.length) f.hear(o, [], T); down = T; if (f.ears) f.ears(false, T); }
     if (e.type === "result") { const { done, open } = ear.take(e.results, e.index, T); f.hear(done, open, T); }
     const ms = performance.now() - a; spent.ms += ms; spent.n++; spent.max = Math.max(spent.max, ms); await breathe(); look(); if (see) see(T, f);
   }

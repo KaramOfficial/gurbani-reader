@@ -1,0 +1,28 @@
+/* Stuck, then a leap (13.3): in a real log, where the reader was is told by the words before and after a time with none. Come again as far on as their
+   pace takes them, they had read on; come again near where they stopped, they had stopped. Against that, each follower's light: how long it was more than
+   five words behind a reader who read on, how often it then ran on by eight words or more within 0.8 s, and how far past a reader who had stopped it went.
+   node tools/followme/stuck.mjs <log> [ways] [from start] [to start]   LIST=1 names each. (GC, GS as in run.mjs) */
+import fs from "fs"; import { reading } from "./log.mjs"; import { WAYS } from "./new.mjs"; import { items } from "./data.mjs";
+const [, , file, ways = "stay", a = 1, b = 99] = process.argv, n = fs.readFileSync(file, "utf8").split("\n").filter(l => /^\S+ start /.test(l)).length, base = {};
+const ix = p => { const B = base[p.key] = base[p.key] || (() => { let n = 0; return items[p.key].lines.map(l => { const k = n; n += l.text.split(/\s+/).filter(x => /[ਅ-ੴ]/.test(x)).length; return k; }); })(), L = items[p.key].lines[p.li].text.split(/\s+/).slice(0, p.tok + 1); return B[p.li] + L.filter(x => /[ਅ-ੴ]/.test(x)).length - 1; };
+const q = (A, p) => { A = A.slice().sort((x, y) => x - y); return A.length ? A[Math.min(A.length - 1, Math.floor(p * A.length))].toFixed(1) : "-"; };
+/* the reader's own path: each word placed for sure, and what lay between two of them */
+const TRUE = process.env.TRUTH ? (await import(process.env.TRUTH)).WAYS : WAYS;      // whose word it is where they were: another build's, to compare two
+export async function path(R) {
+  const H = []; await TRUE.stay(R.ev, R.end, R.near, null, (t, f) => { if (!f.kept || !f.place || f.waiting || f.sure < 0.8 || f.obs.t !== t) return; const h = { t, key: f.place.key, i: ix(f.place), li: f.place.li, tok: f.place.tok, pace: f.pace / 1.5 }, p = H.at(-1); if (p && p.key === h.key && h.i <= p.i) { while (H.length && H.at(-1).key === h.key && H.at(-1).i > h.i) H.pop(); if (H.length && H.at(-1).key === h.key && H.at(-1).i === h.i) return; } H.push(h); });
+  const S = []; for (let j = 1; j < H.length; j++) { const p = H[j - 1], h = H[j], dt = h.t - p.t, w = h.key === p.key ? h.i - p.i : 0; const ev = R.ev.filter(e => e.type === "result" && e.t >= p.t - 0.01 && e.t <= h.t + 0.01).map(e => e.t), hush = Math.max(...ev.map((t, z) => z ? t - ev[z - 1] : 0)), mic = R.ev.some(e => (e.type === "end" || e.type === "start") && e.t > p.t - 0.5 && e.t < h.t);
+    S.push({ p, h, dt, w, hush, mic, on: h.key !== p.key || w / dt >= 0.55 * p.pace }); }
+  const at = t => { const s = S.find(s => t < s.h.t && t >= s.p.t); if (!s || s.h.key !== s.p.key) return null; if (s.dt < 1.2 || s.on) return { key: s.p.key, i: s.p.i + s.w * (t - s.p.t) / s.dt, s }; return { key: s.p.key, i: Math.max(s.p.i, s.h.i - (s.h.t - t) * s.p.pace), s }; };
+  return { H, S, at };
+}
+if (process.argv[1].endsWith("stuck.mjs")) for (const way of ways.split(",")) {
+  let time = 0, behind = 0, ahead = 0; const leaps = [], stuck = [], past = [], far = [];
+  for (let i = +a; i <= Math.min(n, +b); i++) { let R; try { R = reading(file, i); } catch { continue; } if (typeof R.near === "string") continue; const P = await path(R); if (P.H.length < 10) continue; const sh = await WAYS[way](R.ev, R.end, R.near); let k = 0, run = null; const tr = [];
+    for (let t = P.H[0].t; t < P.H.at(-1).t; t += 0.05) { while (k + 1 < sh.length && sh[k + 1].t <= t) k++; const x = P.at(t), y = sh[k]; if (!x || !y || y.key !== x.key) { run = null; tr.length = 0; continue; } const L = ix(y), d = L - x.i; time += 0.05; tr.push(L); if (tr.length > 16) tr.shift();
+      if (d < -5) { behind += 0.05; run = run || { t, i, at: y.li, s: x.s, most: 0 }; run.most = Math.min(run.most, d); } else if (run) { if (t - run.t > 0.4) stuck.push({ ...run, for: t - run.t }); run = null; } if (d > 5) ahead += 0.05;
+      if (L - tr[0] >= 8 && !(leaps.length && leaps.at(-1).i === i && t - leaps.at(-1).t < 1.5)) leaps.push({ t, i, by: L - tr[0], li: y.li }); }
+    for (const s of P.S) { if (s.on || s.dt < 1.8) continue; const y = sh.filter(x => x.t <= s.h.t - 0.05).at(-1); if (y && y.key === s.p.key) { past.push(ix(y) - s.p.i); if (process.env.PAST) console.log(`  stop start ${i} ${s.p.t.toFixed(1)}s at ${s.p.li}.${s.p.tok} for ${s.dt.toFixed(1)}s, came again at ${s.h.li}.${s.h.tok}: the light was at ${y.li}.${y.tok}, ${ix(y) - s.p.i} on`); } }
+    if (process.env.GAPS) for (const s of P.S) if (s.dt > 1.5 && s.h.key === s.p.key) far.push(s), console.log(`gap start ${i} ${s.p.t.toFixed(1)}s ${s.p.key}:${s.p.li}.${s.p.tok} → ${s.h.li}.${s.h.tok} dt ${s.dt.toFixed(1)} words ${s.w} = ${(s.w / s.dt / s.p.pace).toFixed(2)} of pace ${s.p.pace.toFixed(1)} hush ${s.hush.toFixed(1)}${s.mic ? " MIC" : ""} ${s.on ? "on" : "STOP"}`); }
+  if (process.env.LIST) { stuck.forEach(s => console.log(`  stuck start ${s.i} ${s.t.toFixed(1)}s for ${s.for.toFixed(1)}s, ${(-s.most).toFixed(0)} words behind, at ${s.s.p.key}:${s.at}  (no words ${s.s.dt.toFixed(1)}s, nothing sent ${s.s.hush.toFixed(1)}s${s.s.mic ? ", mic" : ""})`)); leaps.forEach(s => console.log(`  leap start ${s.i} ${s.t.toFixed(1)}s by ${s.by} words to ${s.li}`)); }
+  console.log(`== ${way}: ${(time / 60).toFixed(1)} min. Stuck ${stuck.length} times, ${behind.toFixed(1)} s (${(100 * behind / time).toFixed(1)}%); leaps of 8 words ${leaps.length}; ahead by over 5 words ${ahead.toFixed(1)} s (${(100 * ahead / time).toFixed(1)}%); stops of 1.8 s and more ${past.length}, light past the last word by half ${q(past, .5)}, 9 in 10 ${q(past, .9)}, most ${q(past, 1)}`);
+}
