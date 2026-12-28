@@ -11,21 +11,21 @@
    FOLLOWER says which). What only the new one needs is under "the new
    follower"; everything else serves both. */
 
-import { $, bus, rlog } from "./util.js?v=t114";
-import { BUILD, FOLLOWER, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t114";
-import { player } from "./audio.js?v=t114";
-import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t114";
-import { hasItem, lineEl, ensureItem, lineAtY, vh } from "./stream.js?v=t114";
-import { follow as camFollow, trackerReset, stopGlide, softGlides, steady, reduced, zone } from "./camera.js?v=t114";
-import * as E from "./engine.js?v=t114";
-import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t114";
-import { FollowCore, textKey } from "./followcore.js?v=t114";
-import { Follower, Ear } from "./follower.js?v=t114";
-import { Keeper, Stayer } from "./keeper.js?v=t114";
-import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t114";
-import { activeCtx } from "./store.js?v=t114";
-import { soundBegin, soundWord, soundEnd } from "./fmsound.js?v=t114";
-import { flog } from "./fmlog.js?v=t114";
+import { $, bus, rlog } from "./util.js?v=t115";
+import { BUILD, FOLLOWER, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t115";
+import { player } from "./audio.js?v=t115";
+import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t115";
+import { hasItem, lineEl, ensureItem, lineAtY, vh } from "./stream.js?v=t115";
+import { follow as camFollow, trackerReset, stopGlide, softGlides, steady, lowered, reduced, zone } from "./camera.js?v=t115";
+import * as E from "./engine.js?v=t115";
+import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t115";
+import { FollowCore, textKey } from "./followcore.js?v=t115";
+import { Follower, Ear } from "./follower.js?v=t115";
+import { Keeper, Stayer } from "./keeper.js?v=t115";
+import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t115";
+import { activeCtx } from "./store.js?v=t115";
+import { soundBegin, soundWord, soundEnd } from "./fmsound.js?v=t115";
+import { flog } from "./fmlog.js?v=t115";
 
 let SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 export const fmAvailable = !!SR;
@@ -307,7 +307,7 @@ function look(t) {
   if (AWAY && p.heard) { const h = p.heard.key + ":" + p.heard.li; if (h !== hereAt) { hereAt = h; bus.emit("fm:at", { key: p.heard.key, idx: p.heard.li }); } }      // §13.5 the pankti last heard, at once: what is dimmed goes by it
   const at = p.key + ":" + p.li + "." + p.tok; const same = at === shownAt && !p.moved; shownAt = at; if (!same) showNew(p);
   if (handOff && !handDown && Date.now() >= handUntil && inBand()) fmBack();      // the light is where the page would hold it: nothing to go back to
-  if (KEEP && !reduced() && !opening && !handHeld()) steady(p.key, p.li, p.tok, p.part, p.moved);      // §13.6 the page at the reader's pace
+  if (KEEP && !reduced() && !opening && !handHeld()) steady(p.key, p.li, p.tok, p.part, p.moved, AWAY ? p.heard : null);      // §13.6 the page at the reader's pace
 }
 async function showNew(p) {
   const h = p.heard, line = p.key + ":" + p.li, said = []; for (let i = 0; i < p.tok; i++) said.push(i);
@@ -407,7 +407,7 @@ bus.on("fm:hold", v => { if (parked === !!v) return; parked = !!v; if (parked) {
    nudge of less than a row, or a scroll before there is a light takes nothing */
 let handOff = false, base = null;
 const light = () => painted.next || painted.line;
-function inBand() { const el = light(); if (!el || !el.isConnected) return false; const z = zone(), t = el.getBoundingClientRect().top; return t > z.top - 0.9 * z.lh && t < z.top + 2.4 * z.lh; }
+function inBand() { const el = light(); if (!el || !el.isConnected) return false; const z = zone(), t = el.getBoundingClientRect().top; return t > z.top - 0.9 * z.lh && t < z.top + 2.4 * z.lh + lowered(); }
 function handStart() { const el = painted.line; base = AWAY && on && !playSince && !handOff && el && el.isConnected ? { el, top: el.getBoundingClientRect().top } : null; }
 function handMoves() { if (!base || handOff || !on || playSince || !handDown && Date.now() >= handUntil) return; if (base.el.isConnected && Math.abs(base.el.getBoundingClientRect().top - base.top) < zone().lh) return; if (!inBand()) handAway(true); }
 function handAway(v) { if (handOff === v) return; handOff = v; base = null; flog(v ? "hand.off" : "hand.back", {}); bus.emit("fm:hand", v); }

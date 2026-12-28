@@ -10,8 +10,8 @@
    G2 shifts by one row when the spoken word's row reaches the section bottom;
    G0 (reset) places without a glide on loads. One glide at a time. */
 
-import { vh, scrollToY, lineHeightPx, lineEl, wordEl, lineTop, stream } from "./stream.js?v=t114";
-import { bus } from "./util.js?v=t114";
+import { vh, scrollToY, lineHeightPx, lineEl, wordEl, lineTop, stream } from "./stream.js?v=t115";
+import { bus } from "./util.js?v=t115";
 
 const calm = window.matchMedia ? matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
 let zoneCache = null;
@@ -75,17 +75,27 @@ function rowsOf(el, key, idx) {
   for (let i = 0; i + 1 < out.length; i++) out[i].next = out[i + 1].y;
   out.el = el; out.w = window.innerWidth; out.at = n; return rows = out;
 }
-/* tok: the word being said; part: how much of it is said, 0 … 1; moved: the place was put somewhere else */
-export function steady(key, idx, tok, part, moved) {
+/* The pankti the last word was heard in may be left for the next one only once a word of that is heard, and it isn't dimmed until then (13.5). A
+   title's air or an Ang's separator after it is as high as three or four rows, and the page, going on at the reader's pace, took it off the
+   top. So the page goes only as far as keeps its beginning on the screen, with a little room over it, unless that would hold the word
+   being said low on the screen: then this gives way, and the page goes on. Let go, it glides there no faster than it goes with the voice. */
+const ROOM = 0.3, LOW = 0.6; let less = 0, lessAt = -1e9;      // room over it, in the band's height from the top; how low the word may stand, in screens
+export const lowered = () => less;                             // how much lower than its usual height the word stands for that
+function seen(y, r, stay, now) {
+  const el = stay && lineEl(stay.key, stay.li), top = el ? lineTop(el) + window.scrollY - ROOM * zone().top : y;
+  const to = Math.min(y, Math.max(top, r.y - LOW * vh())); less = y - to; if (less > 1) lessAt = now; return Math.max(0, to);
+}
+/* tok: the word being said; part: how much of it is said, 0 … 1; moved: the place was put somewhere else; stay: the pankti that isn't read to its end yet, as far as anyone heard */
+export function steady(key, idx, tok, part, moved, stay = null) {
   const el = lineEl(key, idx); if (!el) return false; const R = rowsOf(el, key, idx); if (!R.length) return false;
   const r = R.find(x => tok <= x.to) || R[R.length - 1], a = r.at[tok] || [r.x0, r.x0], w = Math.max(1, r.x1 - r.x0), f = Math.max(0, Math.min(1, (a[0] + (a[1] - a[0]) * part - r.x0) / w));
-  const lh = lineHeightPx(), max = Math.max(0, document.documentElement.scrollHeight - vh()), y = Math.max(0, Math.min(max, r.y + f * (r.next - r.y) - zone().top - 0.8 * lh)), now = window.scrollY, dy = y - now;
+  const t0 = performance.now(), lh = lineHeightPx(), max = Math.max(0, document.documentElement.scrollHeight - vh()), y = seen(Math.max(0, Math.min(max, r.y + f * (r.next - r.y) - zone().top - 0.8 * lh)), r, stay, t0), now = window.scrollY, dy = y - now, far = dy > 2.5 * lh && t0 - lessAt > 2000;
   const g = glide && glide.steady ? glide : null;
   if (Math.abs(dy) > 1.5 * vh()) { if (!glide) glideTo(y); return true; }
   if (glide && !g) return true;                                              // another glide is on its way: this one takes over from where it ends
-  if (g) { if (moved) g.back = dy < 0; if (dy >= 0 || dy < -1.7 * lh || g.back) { g.target = y; if (dy >= 0) g.back = false; } else g.target = Math.max(g.y, y); if (moved || dy > 2.5 * lh || dy < -1.7 * lh) g.k = TO; return true; }
+  if (g) { if (moved) g.back = dy < 0; if (dy >= 0 || dy < -1.7 * lh || g.back) { g.target = y; if (dy >= 0) g.back = false; } else g.target = Math.max(g.y, y); if (moved || far || dy < -1.7 * lh) g.k = TO; return true; }
   if (Math.abs(dy) < 0.5 || dy < 0 && dy > -1.7 * lh && !moved) return true;
-  const n = { steady: true, target: y, y: now, v: 0, k: moved || dy > 2.5 * lh || dy < 0 ? TO : GO, back: dy < 0, raf: 0 }; let last = performance.now();
+  const n = { steady: true, target: y, y: now, v: 0, k: moved || far || dy < 0 ? TO : GO, back: dy < 0, raf: 0 }; let last = performance.now();
   const step = t => {
     if (glide !== n) return; const dt = Math.min(0.05, Math.max(0, (t - last) / 1000)); last = t; if (Math.abs(window.scrollY - n.y) > 2) n.y = window.scrollY;
     const x = n.y - n.target, e = Math.exp(-n.k * dt), c = n.v + n.k * x; n.y = n.target + (x + c * dt) * e; n.v = (n.v - n.k * c * dt) * e;

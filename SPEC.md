@@ -1440,6 +1440,16 @@ screen (just under the band's top), so each row takes as long to pass as it
 takes to say, slow singing included, with no step from pankti to pankti; a
 turn or a place taken glides there a little faster. It never scrolls back for
 less than about two rows, it waits. Reduced motion keeps the step by pankti.
+**The pankti not read to its end yet stays on the screen** (follower 4, from t115; Karam,
+Dec 28: "the last pankti that has not even been dimmed yet ... scrolls too close to
+the top, or scrolls out as well"). A title's air or an Ang's separator is as high
+as three or four rows, and going over it at the reader's pace took the pankti
+before it off the top. So the page goes on only as far as keeps the beginning of the pankti last
+heard (13.5) in view, a third of the band's height from the top, unless the word being said would
+stand lower than six tenths of the screen: then the page goes on. Let go, it
+glides on no faster than it goes with the voice. Over an Ang's end that pankti was off the
+screen for 4 to 10 looks in a hundred, now in none, and the page's quickest
+move there is a third of what it was.
 In follower 4 (from t110) a hand that scrolls takes the page (Karam,
 Dec 28: "as soon as you touch the screen it should snap out of auto scroll with
 recenter"): following and its light go on, `fm:hand` says so, and the page
