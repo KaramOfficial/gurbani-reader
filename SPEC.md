@@ -1312,10 +1312,44 @@ while the reader reads on looks just like a reader who stopped, so the light
 waits and then catches up; only the sound itself could tell them apart (13.14
 records it to find out). The service's second guesses and the recitation's own
 word timings are not used either: nothing yet shows that they help.
-`config.js` `FOLLOWER` chooses: 3 is all of this; 2 is the follower alone, as
+**What a move costs** (`Stayer` in `js/keeper.js`, from t108: follower 4, ReadGurbani's; the reader itself stays on 3).
+Karam, Dec 28: "it never jumps ahead or back without asking only when super
+confident. Once it's following, just keep following", "without making it too
+rigid", "not just jumping further but jumping back as well". The belief is the
+same. What changes is what it takes for the light to be somewhere else: *the
+words a place needs grow with how far it is from where the reader can be.*
+- Where they can be is their last known place and as far on as their pace takes
+  them in the time since, up to 20 s of it: time passing is a reason to be
+  ahead, never to be back. Two words heard there are enough, one for every three
+  panktis passed when that is more; the light then runs there, it does not jump.
+- Beyond that, ahead or back, each eight of the pace's units (some five words of
+  the text) cost one more word heard there one after another, back at least four,
+  up to twelve in two panktis or more, and it must be all but certain (0.98).
+  Words that fit here too are no evidence for there, so panktis that open or
+  close alike, and a phrase that comes twice in one pankti, cost nothing and
+  move nothing. So the pankti just read, said again, is followed after some six
+  words, five panktis off after some ten, and far off in the text after some twenty.
+- From six words, such a place is offered (`fm:offer` with `here`), and the light
+  stays. Reading on here takes the offer away.
+- A page the reader has moved there by hand is their word: four words are enough.
+- Another Ang or Bani is never gone to, only offered, as in 13.4, unless they
+  open it themselves or read into it.
+- *Quiet* is only what the service leaves quite empty. While it still sends
+  anything, its own words written again or taken back too, it hears a voice. In
+  Karam's reading of Dec 28 the words stopped for over 1.2 s 97 times, for up to
+  10 s while he read on; in about four of five he had read on at his pace, and
+  those are caught up with; every real stop of over two seconds had a second and
+  more of nothing at all.
+- *The text let go.* As the place nears the end of the text held, more is added
+  and what was read is let go. The light's own measure begins at the first word
+  held, and until t108 it was not moved with it: the light was suddenly as far
+  ahead as what was let go was long, once out of Anand Sahib into Sukhmani
+  Sahib. In follower 4 it moves with it. **Follower 3 still has this fault.**
+`node tools/followme/check.mjs` holds these, in a few seconds.
+`config.js` `FOLLOWER` chooses: 4 is all of this; 3 is it without "What a move costs"; 2 is the follower alone, as
 from t96 to t100; 1 is the Cracker window of t44 to t95 (`js/followcore.js`,
-13.8). It is one number, and `?follower=1`, `2` or `3` tries another for one
-visit. An app on this engine (11.6) keeps the Cracker
+13.8). It is one number, and `?follower=1`, `2`, `3` or `4` tries another
+for one visit. An app on this engine (11.6) keeps the Cracker
 window.
 
 13.4 **Losing and finding again.** After 20 s of quiet, or when "somewhere
@@ -1520,9 +1554,21 @@ for 3, but no sooner than t103 when other Gurbani follows the stop. The right
 pankti is within 2 in 100 of what it was in every kind. By choice, going back a
 few panktis after a stop is followed up to a second later in half the readings. The self-check's "Watch Follow me with a made-up
 reader" button plays one through the real page (`?selftest=fast`, `slow`,
-`phone`, `skip`, `far`, and from t100 `sung` and `other`).
+`phone`, `skip`, `far`, and from t100 `sung` and `other`). From t108 the card also counts leaps (more than 3
+panktis at once by itself) and those to where the reader was not, and has
+readings of some minutes, 6 to 11 s with nothing heard while the reader reads
+on, and the same Bani heard from further on; `turns.mjs` says how many words a
+true turn takes, near and far, and counts steps back on panktis with like
+phrases; `leaps.mjs <log>` and `gaps.mjs <log>` list every leap, step back and
+gap of a real reading. t108 beside t106 on readings not seen before: leaps to
+where the reader was not .00 a minute in every kind (.17 in readings of some
+minutes, .28 where nothing is heard for long), steps back .00 to .35 for .11 to
+.47; on the right pankti 94% for 69% in readings of some minutes, within 2 in
+100 in the other kinds, but 77% for 83% where the reader repeats and skips: by
+choice, a turn there costs more words. In Karam's reading of Dec 28 (12 starts):
+two panktis or more at once 11 for 28, to another text 0 for 2, steps back 1 for
+21.
 
----
 
 13.14 **The reader's voice beside the words** (`js/fmsound.js`, from t105).
 The Menu's **Record my next Follow me** (above the Follow me log row; Off

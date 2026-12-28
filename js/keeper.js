@@ -23,7 +23,7 @@
 
    follower.js finds the first place; this file has it from then on. */
 
-import { Follower, FL, sound, alike, fits, weight } from "./follower.js?v=t107";
+import { Follower, FL, sound, alike, fits, weight } from "./follower.js?v=t108";
 
 export const KL = {
   SKIP: 0.4, SPREAD: 0.5,      // words passed unheard: how fast the next ones fall off in likelihood; and how much wider when time has gone by in which more were due
@@ -117,7 +117,7 @@ export class Keeper extends Follower {
     for (let i = k; i < all.length; i++) {
       const pv2 = this.open[i - 2] || (i - 2 < 0 ? this.trail[this.trail.length - 2 + i] : null) || null, b = i < had && was[i].opt || {};
       const st = { part: i === all.length - 1 && i >= nd, wrong: Math.max(KL.WRONG[0], Math.min(KL.WRONG[1], this.miss)), quiet: b.quiet || 0, due: b.due || 0 };
-      if (i === had) { st.quiet = 1 - this.reading(gap); st.due = Math.min(60, Math.round(Math.max(0, gap * this.pace / 1.5 - (all.length - had)) + this.hole / 1.5)); }
+      if (i === had) { st.quiet = 1 - this.reading(this.hushed(gap)); st.due = Math.min(60, Math.round(Math.max(0, gap * this.pace / 1.5 - (all.length - had)) + this.hole / 1.5)); }
       const s = this.step(from, all[i], { ...st, two: pv2 && from.f && !(st.due > 2) ? { al: pv2.al, f: from.f, c: from.c } : null }); s.opt = st; s.from = from; this.open.push(from = s);
     }
     /* the service wrote its guess again. The words it took back were heard, at their time; the ones it has now are a later opinion of the same
@@ -133,6 +133,7 @@ export class Keeper extends Follower {
     if (k < all.length) { this.lastT = t; this.keep(t, grew); if (this.away) this.awayHears(D, open, t); }
     else if (this.away && (D.length || changed)) this.awayHears(D, open, t);
   }
+  hushed(gap) { return gap; }
   /* s between this reader's words as they come. Real stops are few and stay among them: they are what a stop looks like */
   came(gap) { if (gap > 0.05 && gap < 4) this.gaps = this.gaps.concat(gap).slice(-40); }
   /* with nothing new heard for so long, are they still reading? As likely as this reader's words are later than that, against having said their last */
@@ -165,7 +166,7 @@ export class Keeper extends Follower {
      is behind, eases when it is ahead, and never steps back */
   run(t) {
     const h = this.head, o = this.obs; if (!h || !o) return; if (!this.kept) return super.run(t);
-    const dt = Math.max(0, Math.min(1, t - h.t)), v = this.pace, q = this.on * this.reading(t - this.lastT), p = q > 0.5 ? 1 : 0; h.t = t; this.gone += dt * p;
+    const dt = Math.max(0, Math.min(1, t - h.t)), v = this.pace, q = this.on * this.reading(this.hushed(t - this.lastT, t)), p = q > 0.5 ? 1 : 0; h.t = t; this.gone += dt * p;
     let aim = o.u + v * (this.late() + this.gone);
     for (const u of this.lineEnds(o.u + 0.01, aim)) if (u < aim) { aim = Math.max(u - 0.01, aim - v * this.breath); if (aim < u) break; }      // their breath at a pankti's end
     const e = aim - h.u; h.u = e > 0 ? Math.min(aim, h.u + v * dt * (1 + Math.min(3, e * 1.2))) : h.u + v * dt * p * Math.max(0, 1 + e * 0.8);
@@ -186,8 +187,9 @@ export class Keeper extends Follower {
   query() { if (!this.kept) return super.query(); }
 
   /* ---------- somewhere else: found on the side, and only offered ---------- */
+  around() { return null; }
   look2(t) {
-    const f = new Follower({ ...this.d, near: () => null, view: null, stopped: null, onPhase: null, log: (e, d) => { if (e === "lock" || e === "search") this.log("away." + e, d); } }); f.clear(); f.phase = "search"; f.start0 = f.fresh(); f.lastT = t;
+    const f = new Follower({ ...this.d, near: () => this.around(), view: null, stopped: null, onPhase: null, log: (e, d) => { if (e === "lock" || e === "search") this.log("away." + e, d); } }); f.clear(); f.phase = "search"; f.start0 = f.fresh(); f.lastT = t;
     this.away = { f, n: 0, t0: t }; const all = this.trail.slice(-KL.ASK_AT).map(s => s.w); f.hear(all, this.open.map(s => s.w), t); this.judge(t);
   }
   awayHears(done, open, t) { const a = this.away; if (!a) return; a.n++; a.f.hear(done, open, t); this.judge(t); }
@@ -209,5 +211,86 @@ export class Keeper extends Follower {
     const w = this.S.find(x => x.key === p.key && x.li === p.li && x.tok === (p.tok || 0)) || this.S.find(x => x.key === p.key && x.li === p.li) || this.S[0], al = new Float64Array(this.S.length); al[w.i] = 1;
     this.start0 = { al, wait: new Float64Array(al.length), out: 0, c: 1 }; this.obs = null; this.waiting = false; this.on = 1; this.odds = 0; const t = this.d.now(); this.pace = f.pace; this.long = f.long; this.brief = f.brief;
     this.tail = null; this.open = open.map(x => ({ ...this.start0, from: this.start0, w: x, f: sound(x), part: false, al: al.slice(), wait: new Float64Array(al.length), opt: {} })); this.lastT = t; this.show(w, t, true); this.setPhase("follow"); this.log("offer.taken", { at: this.name(w) }); return { key: w.key, li: w.li };
+  }
+}
+
+/* ---------- following on (§13.3, from t108) ----------
+   The same belief, with another answer to one question: what does it take for the light to be somewhere else? In Keeper two or three words
+   that fit a far place better were enough, and Gurbani says the same few words in many places. Here a place costs what it takes to get
+   there. Reading on is free. A few panktis on, when the reader's pace and the time passed explain it (the service heard nothing for a while),
+   cost a word heard there for every three panktis passed. Anywhere else, ahead or back, costs the reader's own word: it is offered, the light stands
+   where it was, and going on from there is followed as after any pause. Only two things count as their word: they moved the page there
+   and read there, or they have read on there for panktis together with nothing of it fitting here. */
+export const SL = {
+  SURE: 0.8,            // how likely the place must be to catch up to it
+  GAP: 1.2, KNOWN: 3,   // after s with nothing heard, words that fit before the place is known again. Till then they may be as far on as the time since it was last known allows
+  WORDS: 2, BACK: 4, PER: 3,       // words heard there, at least: ahead, and back, where the same few words are oftenest; one for every PER panktis passed when that is more
+  ROOM: 1.3, SLACK: 4, LONG: 20,      // how much faster than their pace they may have read what was not heard; and a word or two more; s of it at most
+  ASK: 6,               // words heard at a place their pace doesn't explain, before it is offered
+  PAGE: 4,              // …before it is theirs, when they moved the page there
+PAY: 6,               // …and for what their pace doesn't explain, ahead or back: a word heard there for each so much of it, some five words of the text
+  OWN: 12, OWN_LINES: 2,      // …and anywhere in the text without being asked: so many words and panktis, one after another
+};
+export class Stayer extends Keeper {
+  clear() { super.clear(); this.there = null; this.came1 = 1; this.known = null; this.sent = -1e9; this.hush = 0; }
+  hear(done, open, t = this.d.now()) {
+    const n = done.concat(open).filter(x => sound(x)).length - this.open.length; this.came1 = Math.max(1, n);      // several words can come at once
+    if (n > 0 && t - this.lastT > SL.GAP && this.there) this.there.k = 0;
+    this.hush = Math.max(this.hush, t - this.sent); super.hear(done, open, t); this.sent = t; if (n > 0) this.hush = 0;
+  }
+  /* the service hears a voice for as long as it sends anything at all, its own words written again or taken back too: only what it leaves quite empty
+     is a quiet. (In Karam's log of Dec 28 every stop had one; two gaps in five had none, and he was reading on in all of those) */
+  hushed(gap, t) { return Math.min(gap, t == null ? this.hush : Math.max(0, t - this.sent)); }
+  /* the text looked at moves on now and then, and what was read long ago is let go: the light's own measure begins later then, and what was
+     measured by the old one moves with it. (Until t108 it didn't: after a few minutes the light was suddenly as far ahead as what was let go was long) */
+  join() {
+    const p = this.place, u = p && this.U && this.S[p.i] === p ? this.U[p.i + 1] : null; super.join(); const q = this.place;
+    if (u != null && q) { const d = this.U[q.i + 1] - u; if (d) for (const x of [this.obs, this.head]) if (x) x.u += d; }
+    for (const k of ["there", "known"]) if (this[k] && this.S[this[k].w.i] !== this[k].w) this[k] = null; if (this.there && this.S[this.there.from.i] !== this.there.from) this.there.from = this.there.w;
+  }
+  /* panktis from word a to word b */
+  lines(a, b) { let n = 0; for (let i = Math.min(a, b) + 1; i <= Math.max(a, b); i++) if (this.S[i].first) n++; return n; }
+  keep(t, grew) {
+    const s = this.now(); if (!s) return; const here = this.place, al = s.al, N = al.length, led = this.head && this.head.seg === here.seg ? this.head.u : -1e9;
+    let best = -1, m = 0, run = 0; for (let i = 0; i < N; i++) { run += al[i]; if (i >= 5) run -= al[i - 5]; if (run > m) { m = run; best = i; } }
+    this.outside = s.out; let w = null, how = "";
+    if (best >= 0) {
+      let at = best, v = -1; for (let i = Math.max(0, best - 4); i <= best; i++) if (al[i] > v) { v = al[i]; at = i; } w = this.S[at];
+      const told = this.fit(s.f, s.part)[this.id[at]] > 1, h = this.there, d = h && h.w.seg === w.seg ? w.i - h.w.i : 99;
+      /* the words heard there one after another, away from the light: n; and since the last quiet: k */
+      const add = told ? 1 : 0, more = grew && told ? Math.min(this.came1, Math.max(0, d)) : 0;
+      if (d >= -2 && d <= 6 + 2 * this.came1) { h.w = w; h.n += more; h.k += more; } else this.there = { w, from: w, n: add, k: add };
+      const r = this.there, dl = w.i - here.i, u = this.U[w.i + 1], k = this.known || (this.known = { w: here, t: this.obs.t }), reach = this.said(k.w) + SL.ROOM * this.pace * Math.min(SL.LONG, t - k.t) + SL.SLACK;
+      if (w.seg !== here.seg) { if (told && m > KL.LEAVE && r.n >= SL.PAGE && this.turned(w)) how = "theirs"; }                    // another text is only ever theirs to open
+      else if (dl <= 0 && dl >= -2 && w.li === here.li && w.key === here.key) { if (m > KL.GO) this.mark(here, t); }             // the place waits for it
+      else if (dl > 0 && (dl <= 6 || u <= led + 3)) { if (told && m > KL.GO) how = "on"; }
+      else if (told) {
+        /* what their pace and the time explain is near; the rest is far, and back is always the rest */
+        const rest = dl > 0 ? Math.max(0, u - reach) : this.said(here) - u, cost = Math.min(SL.OWN, Math.max(dl > 0 ? SL.WORDS : SL.BACK, this.lines(here.i, w.i) / SL.PER, rest / SL.PAY));
+        if (m > (rest ? KL.LEAVE : SL.SURE)) how = r.n >= cost && (cost < SL.OWN || this.lines(r.from.i, w.i) >= SL.OWN_LINES) ? rest ? "theirs" : "caught up" : rest && r.n >= SL.PAGE && this.turned(w) ? "theirs" : rest && r.n >= SL.ASK ? "ask" : "";
+      }
+    }
+    if (how && how !== "ask") { if (this.there.k >= SL.KNOWN) this.known = { w, t }; Object.assign(this.there, { n: 0, from: w }); }
+    if (how === "on") this.show(w, t, false);
+    else if (how === "caught up") { this.log("caught", { from: this.name(here), to: this.name(w), sure: +m.toFixed(2), n: this.there.n }); this.place = w; this.obs = { t, u: this.said(w) }; this.gone = 0; }      // the light runs there, quicker than they read, and the page with it
+    else if (how === "theirs") { this.log("turn", { from: this.name(here), to: this.name(w), sure: +m.toFixed(2), n: this.there.n }); this.show(w, t, true); }
+    if (how && how !== "ask") { this.leaveAway(); this.odds = 0; }
+    else if (how === "ask") { this.offered({ key: w.key, li: w.li, tok: w.tok, at: w.key + ":" + w.li, sure: +m.toFixed(2), t, here: true }); this.odds = 0; }
+    else if (grew && s.out > 0.5) this.odds++;
+    this.waiting = s.out > 0.5; this.sure = m; this.on = this.onward(al, t);
+    if (grew) this.log("word", { w: s.w, at: this.name(w), sure: +m.toFixed(2), wait: +s.out.toFixed(2), n: this.odds || undefined, there: this.there ? this.there.n : undefined });
+    if (this.odds >= KL.ASK_AT && !this.away) this.look2(t);
+    this.tidy(t);
+  }
+  /* how likely they are reading on from here */
+  onward(al, t) { const p = this.place, reach = this.obs.u + this.pace * Math.min(12, t - this.obs.t) + 6; let x = 0; for (let i = Math.max(p.seg.off, p.i - 3); i < p.seg.end && this.U[i] < reach; i++) x += al[i]; return x; }
+  /* a place found on the side is the one in what is being read, when the same pankti is there too */
+  around() { return this.place && { key: this.place.key, li: this.place.li }; }
+  /* they moved the page: the light's pankti is off the screen, and this one is on it */
+  turned(w) { const v = this.d.view && this.d.view(), V = this.seen(); return !!v && !!V && V.w[w.i] > 0 && !(V.w[this.place.i] > 0); }
+  tick(t = this.d.now()) { if (this.kept && this.offer && this.offer.here && t - this.offer.t > KL.OFFER_S) this.offered(null); super.tick(t); }
+  async take() {
+    const o = this.offer; if (!o || !o.here) return super.take(); const h = this.there, w = h && h.w.key === o.key && Math.abs(h.w.li - o.li) < 3 ? h.w : this.S.find(x => x.key === o.key && x.li === o.li && x.tok === o.tok); this.offered(null); if (!w) return null;
+    const t = this.d.now(); this.show(w, t, true); this.known = { w, t }; this.odds = 0; this.on = 1; this.log("offer.taken", { at: this.name(w) }); return { key: w.key, li: w.li };
   }
 }

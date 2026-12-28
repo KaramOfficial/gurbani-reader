@@ -6,26 +6,26 @@
 
    This file is the page side: the microphone, the screen and the island.
    The follower itself knows nothing of the page: keeper.js from t100, which
-   keeps its place; follower.js, t96 to t99, which it is built on (NEW below:
+   keeps its place (its Stayer, from t108, is ReadGurbani's); follower.js, t96 to t99, which it is built on (NEW below:
    either); or followcore.js, the Cracker window they replaced (config.js
    FOLLOWER says which). What only the new one needs is under "the new
    follower"; everything else serves both. */
 
-import { $, bus, rlog } from "./util.js?v=t107";
-import { BUILD, FOLLOWER, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t107";
-import { player } from "./audio.js?v=t107";
-import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t107";
-import { hasItem, lineEl, ensureItem, lineAtY, vh } from "./stream.js?v=t107";
-import { follow as camFollow, trackerReset, stopGlide, softGlides, steady, reduced } from "./camera.js?v=t107";
-import * as E from "./engine.js?v=t107";
-import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t107";
-import { FollowCore, textKey } from "./followcore.js?v=t107";
-import { Follower, Ear } from "./follower.js?v=t107";
-import { Keeper } from "./keeper.js?v=t107";
-import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t107";
-import { activeCtx } from "./store.js?v=t107";
-import { soundBegin, soundWord, soundEnd } from "./fmsound.js?v=t107";
-import { flog } from "./fmlog.js?v=t107";
+import { $, bus, rlog } from "./util.js?v=t108";
+import { BUILD, FOLLOWER, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t108";
+import { player } from "./audio.js?v=t108";
+import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t108";
+import { hasItem, lineEl, ensureItem, lineAtY, vh } from "./stream.js?v=t108";
+import { follow as camFollow, trackerReset, stopGlide, softGlides, steady, reduced } from "./camera.js?v=t108";
+import * as E from "./engine.js?v=t108";
+import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t108";
+import { FollowCore, textKey } from "./followcore.js?v=t108";
+import { Follower, Ear } from "./follower.js?v=t108";
+import { Keeper, Stayer } from "./keeper.js?v=t108";
+import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t108";
+import { activeCtx } from "./store.js?v=t108";
+import { soundBegin, soundWord, soundEnd } from "./fmsound.js?v=t108";
+import { flog } from "./fmlog.js?v=t108";
 
 let SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 export const fmAvailable = !!SR;
@@ -248,7 +248,7 @@ function hear(w) {
    The speech service's results go through the Ear (which words are settled,
    which are still a guess) to the Follower, all of them at once; a frame
    loop asks it where the reader is now and shows that. */
-const KEEP = NEW && FOLLOWER === 3;
+const KEEP = NEW && FOLLOWER >= 3;
 let ear = null, muted = 0, frame = 0, shownAt = "", shownFrame = 0;
 const nowS = () => { const n = Date.now(); return (n - playMs - (playSince ? n - playSince : 0)) / 1000; };
 function nearPlace() {
@@ -266,7 +266,7 @@ async function startNew() {
   playMs = 0; playSince = 0; muted = 0; shownAt = "";
   ear = new Ear(); softGlides(true); trackerReset();
   const away = openSearch(new URL(SEARCH_BASE, location.href).href, BUILD); if (!away) warmSearch();
-  const f = fol = new (KEEP ? Keeper : Follower)({ onOffer: offerPlace, search: t => searchAway(t, searchPlaces), getItem: k => getItem(k).catch(() => null), nextKey, near: nearPlace, view: viewNow, stopped: () => stoppedAt, now: nowS, onPhase: p => { if (p === "off") return; setPhase(p); if (p === "search") bus.emit("fm:at", null); }, log: flog });
+  const f = fol = new (KEEP ? FOLLOWER > 3 ? Stayer : Keeper : Follower)({ onOffer: offerPlace, search: t => searchAway(t, searchPlaces), getItem: k => getItem(k).catch(() => null), nextKey, near: nearPlace, view: viewNow, stopped: () => stoppedAt, now: nowS, onPhase: p => { if (p === "off") return; setPhase(p); if (p === "search") bus.emit("fm:at", null); }, log: flog });
   flog("start", { near: nearPlace(), view: E.viewedItemKey(), online: navigator.onLine, build: BUILD, follower: FOLLOWER, thread: away });
   startRecog();
   tickT = setInterval(() => { if (fol) fol.tick(); watchMic(); renewMic(); }, 1000);
@@ -287,7 +287,7 @@ function hearNew(ev) {
   const was = fol.lastT; fol.hear(done, open); if (fol.lastT !== was) beat();
 }
 /* §13.4 heard clearly somewhere else while the reader's place waits: ui.js offers it on the app's place card; never taken without a tap */
-const offerPlace = o => bus.emit("fm:offer", o ? { key: o.key, li: o.li, take: () => { if (fol) { flog("offer.tap", { at: o.at }); fol.take(); } } } : null);
+const offerPlace = o => bus.emit("fm:offer", o ? { key: o.key, li: o.li, here: !!o.here, take: () => { if (fol) { flog("offer.tap", { at: o.at }); fol.take(); } } } : null);
 /* a guess with nothing more to come is as settled as it will be */
 function settle() { if (fol && fol.open.length) fol.hear(fol.open.map(s => s.w), []); }
 /* each word heard shows at once as a beat of the pill's dot, before there is a place to show */

@@ -1,6 +1,6 @@
 /* Static facts: data locations, Bani names (source-exact), ladders. */
 
-export const BUILD = "t107";
+export const BUILD = "t108";
 
 /* local development serves a checkout of the Checker repo at /_gc */
 export const DATA_BASE = location.hostname === "localhost" ? "/_gc" : "https://karamofficial.github.io/gurbani-checker";
@@ -13,7 +13,7 @@ export const MEANING_BASE = "meaning/";
    Cracker window (js/followcore.js), as it was to t95. This one number turns
    it back. Only the reader itself has the new ones: an app that runs on this
    engine (§11.6, ReadGurbani) keeps the Cracker window. */
-export const FOLLOWER = +new URLSearchParams(location.search).get("follower") || 3;   // ?follower=1, 2 or 3 tries another for one visit
+export const FOLLOWER = +new URLSearchParams(location.search).get("follower") || 3;   // ?follower=1, 2, 3 or 4 tries another for one visit; 4 (t108) is what ReadGurbani follows with
 export const NEW_FOLLOW = FOLLOWER >= 2 && (location.hostname === "localhost" || /^\/gurbani-reader(\/|$)/.test(location.pathname));
 
 export const ANG_MIN = 1;

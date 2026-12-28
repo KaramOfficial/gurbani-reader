@@ -1,7 +1,7 @@
 /* How soon the line lights: from the first word the reader says of what is on the page to that line shown and kept (SPEC 13.13).
    node tools/followme/starts.mjs [readings per kind] [seed] [kind filter]   (GC, GS as in run.mjs). Simulated readings (sim.mjs).
    service: when the speech service first sends anything of it, which no follower can beat; two: when it has sent two words */
-import { rng, readAloud, listen, spoken } from "./sim.mjs"; import { items, item } from "./data.mjs"; import { repeats } from "./cases.mjs"; import { runNew, runKeep } from "./new.mjs"; const follow = process.env.WAYS === "new" ? runNew : runKeep;
+import { rng, readAloud, listen, spoken } from "./sim.mjs"; import { items, item } from "./data.mjs"; import { repeats } from "./cases.mjs"; import { WAYS } from "./new.mjs"; const follow = WAYS[process.env.WAYS || "stay"];
 const per = +process.argv[2] || 12, seed = +process.argv[3] || 1, only = process.argv[4], R = rng(seed * 104729), VIEW = 14;
 const some = a => a[Math.floor(R() * a.length)], int = (a, b) => a + Math.floor(R() * (b - a + 1)), n = (k, li) => spoken(item(k).lines[li] || {}).length;
 const at = (back = 3, tok = 0) => { for (;;) { const key = "a:" + int(3, 1420), L = item(key).lines.length, top = int(0, Math.max(0, L - VIEW - 8)), li = top + int(0, VIEW - 1); if (li + 9 < L && li >= back && n(key, li) >= 4 + tok) return { key, top, li }; } };

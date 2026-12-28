@@ -1,7 +1,7 @@
 /* A real reading, from the app's own log (Menu > Follow me log > Send or Copy, from t100), played to the followers again (SPEC 13.13).
-   node tools/followme/log.mjs <file with the log> [which: new,keep] [the nth start in the log, from 1; the last one if left out]   (GC, GS as in run.mjs)
+   node tools/followme/log.mjs <file with the log> [which: new,keep,stay] [the nth start in the log, from 1; the last one if left out]   (GC, GS as in run.mjs)
    Prints what was heard and where each follower put the place. The words and their times are real; nothing says where the reader truly was. */
-import fs from "fs"; import { items } from "./data.mjs"; import { runNew, runKeep } from "./new.mjs";
+import fs from "fs"; import { items } from "./data.mjs"; import { WAYS } from "./new.mjs";
 /* the log's nth start, as the speech service's events */
 export function reading(file, nth) {
   const L = fs.readFileSync(file, "utf8").split("\n"), all = [];
@@ -15,9 +15,9 @@ export function reading(file, nth) {
   return { ev, near: all[at].d.near || { key: "b:japji", li: 0 }, end: ev[ev.length - 1].t + 4 };
 }
 if (process.argv[1] && process.argv[1].endsWith("log.mjs")) {
-const [, , file, ways = "new,keep", nth] = process.argv, { ev, near, end } = reading(file, nth), rows = ev.filter(e => e.type === "result").map(e => [e.t, 0, "heard " + (e.results[e.index].final ? "" : "… ") + e.results[e.index].text]);
+const [, , file, ways = "keep,stay", nth] = process.argv, { ev, near, end } = reading(file, nth), rows = ev.filter(e => e.type === "result").map(e => [e.t, 0, "heard " + (e.results[e.index].final ? "" : "… ") + e.results[e.index].text]);
 const text = p => { const l = items[p.key] && items[p.key].lines[p.li]; return l ? l.text : ""; };
-for (const w of ways.split(",")) { const sh = await (w === "new" ? runNew : runKeep)(ev, end, near); let p = null, back = 0, away = 0;
+for (const w of ways.split(",")) { const sh = await WAYS[w](ev, end, near); let p = null, back = 0, away = 0;
   for (const s of sh) { if (!s.key || p && p.key === s.key && p.li === s.li) continue; if (p && p.key === s.key && s.li < p.li) back++; if (p && p.key !== s.key) away++; rows.push([s.t, 1, w.padEnd(5) + s.key + ":" + s.li + "  " + text(s)]); p = s; }
   sh.offers.forEach(o => rows.push([o.t, 1, w.padEnd(5) + "offers " + o.at])); console.log(w, "panktis shown", rows.filter(r => r[2].startsWith(w.padEnd(5)) && !/offers/.test(r[2])).length, "steps back", back, "to another text", away); }
 rows.sort((a, b) => a[0] - b[0] || a[1] - b[1]).forEach(r => console.log(r[0].toFixed(2).padStart(7), r[2]));

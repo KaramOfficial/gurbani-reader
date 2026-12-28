@@ -86,10 +86,11 @@ function mishear(w, r, noise) {
    live: 1, as Chrome on Karam's phone sent his own reading on Dec 27, 2026: a phrase stays open for half a minute and more, over pauses; most words come
           as their beginning first; every 9 s or so the last 2 to 6 words are taken back, half the time for good; every 14 s or so nothing is heard
           for 1.5 to 6 s, and what was said then never comes
+   deaf: with live, the s nothing is heard for each time, [6, 11] as the longest in his log
    conf: what a real final's confidence is (some browsers always say 0). stalls: how often a slow moment comes, up to `stall` s */
 const N0 = w => w.length ? w[w.length - 1].t1 : 0;
-export function listen(words, { r, noise = 1, style = "desk", drop = 0.045, wrong = 0.05, lag = 0.45, sessions = [55, 200], net = 0, conf = 0.85, stalls = 0.02, stall: slow = 1.6, live = 0 }) {
-  const deaf = [], split = live ? 4 : 0.55; if (live) for (let d = between(r, 4, 20); d < (N0(words)); d += between(r, 8, 20)) deaf.push([d, d += 1.5 + 4.5 * r() * r()]);
+export function listen(words, { r, noise = 1, style = "desk", drop = 0.045, wrong = 0.05, lag = 0.45, sessions = [55, 200], net = 0, conf = 0.85, stalls = 0.02, stall: slow = 1.6, live = 0, deaf: hush = null }) {
+  const deaf = [], split = live ? 4 : 0.55; if (live) for (let d = between(r, 4, 20); d < (N0(words)); d += between(r, 8, 20)) deaf.push([d, d += hush ? between(r, hush[0], hush[1]) : 1.5 + 4.5 * r() * r()]);
   const ev = [], N = words.length, end = N ? words[N - 1].t1 + 3 : 0; let i = 0, t = 0.2;
   while (i < N) {
     const live = t; ev.push({ t: live, type: "start" });
