@@ -11,21 +11,21 @@
    FOLLOWER says which). What only the new one needs is under "the new
    follower"; everything else serves both. */
 
-import { $, bus, rlog } from "./util.js?v=t110";
-import { BUILD, FOLLOWER, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t110";
-import { player } from "./audio.js?v=t110";
-import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t110";
-import { hasItem, lineEl, ensureItem, lineAtY, vh } from "./stream.js?v=t110";
-import { follow as camFollow, trackerReset, stopGlide, softGlides, steady, reduced } from "./camera.js?v=t110";
-import * as E from "./engine.js?v=t110";
-import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t110";
-import { FollowCore, textKey } from "./followcore.js?v=t110";
-import { Follower, Ear } from "./follower.js?v=t110";
-import { Keeper, Stayer } from "./keeper.js?v=t110";
-import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t110";
-import { activeCtx } from "./store.js?v=t110";
-import { soundBegin, soundWord, soundEnd } from "./fmsound.js?v=t110";
-import { flog } from "./fmlog.js?v=t110";
+import { $, bus, rlog } from "./util.js?v=t111";
+import { BUILD, FOLLOWER, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t111";
+import { player } from "./audio.js?v=t111";
+import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t111";
+import { hasItem, lineEl, ensureItem, lineAtY, vh } from "./stream.js?v=t111";
+import { follow as camFollow, trackerReset, stopGlide, softGlides, steady, reduced, zone } from "./camera.js?v=t111";
+import * as E from "./engine.js?v=t111";
+import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t111";
+import { FollowCore, textKey } from "./followcore.js?v=t111";
+import { Follower, Ear } from "./follower.js?v=t111";
+import { Keeper, Stayer } from "./keeper.js?v=t111";
+import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t111";
+import { activeCtx } from "./store.js?v=t111";
+import { soundBegin, soundWord, soundEnd } from "./fmsound.js?v=t111";
+import { flog } from "./fmlog.js?v=t111";
 
 let SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 export const fmAvailable = !!SR;
@@ -304,6 +304,7 @@ function look(t) {
   const unsure = phase !== "follow" || !KEEP && p.out > 0.5; if (body.classList.contains("fm-unsure") !== unsure) body.classList.toggle("fm-unsure", unsure);
   if (AWAY && p.heard) { const h = p.heard.key + ":" + p.heard.li; if (h !== hereAt) { hereAt = h; bus.emit("fm:at", { key: p.heard.key, idx: p.heard.li }); } }      // §13.5 the pankti last heard, at once: what is dimmed goes by it
   const at = p.key + ":" + p.li + "." + p.tok; const same = at === shownAt && !p.moved; shownAt = at; if (!same) showNew(p);
+  if (handOff && !handDown && Date.now() >= handUntil && inBand()) fmBack();      // the light is where the page would hold it: nothing to go back to
   if (KEEP && !reduced() && !opening && !handHeld()) steady(p.key, p.li, p.tok, p.part, p.moved);      // §13.6 the page at the reader's pace
 }
 async function showNew(p) {
@@ -395,10 +396,16 @@ bus.on("stream:changed", () => { if (on && pos && painted.line && !painted.line.
    the camera holds; once still for HOLD_MS it follows again, from wherever
    the voice is by then */
 function handHeld() { return handDown || handOff || Date.now() < handUntil; }
-/* from t110 (follower 4): a hand that scrolls takes the page for good. Following goes on and keeps its place; the page comes back when it is asked
-   to (fmBack: Recenter, §6.3), when they tap a word, or when they are heard reading where they went. A tap, or a finger that only rests, takes nothing */
-let handOff = false, handY = null; const HAND_PX = 8;
-function handAway(v) { if (handOff === v) return; handOff = v; flog(v ? "hand.off" : "hand.back", {}); bus.emit("fm:hand", v); }
+/* from t110 (follower 4): a hand that scrolls the light out of the reading band takes the page. Following goes on and keeps its place; the page comes
+   back when it is asked to (fmBack: Recenter, §6.3), when they tap a word, when they are heard reading where they went, or when the light is in the
+   band again. From t111 it is the page that is looked at, not the finger: a thumb that slips, a swipe over the bars or from the screen's edge, a
+   nudge of less than a row, or a scroll before there is a light takes nothing */
+let handOff = false, base = null;
+const light = () => painted.next || painted.line;
+function inBand() { const el = light(); if (!el || !el.isConnected) return false; const z = zone(), t = el.getBoundingClientRect().top; return t > z.top - 0.9 * z.lh && t < z.top + 2.4 * z.lh; }
+function handStart() { const el = painted.line; base = AWAY && on && !playSince && !handOff && el && el.isConnected ? { el, top: el.getBoundingClientRect().top } : null; }
+function handMoves() { if (!base || handOff || !on || playSince || !handDown && Date.now() >= handUntil) return; if (base.el.isConnected && Math.abs(base.el.getBoundingClientRect().top - base.top) < zone().lh) return; if (!inBand()) handAway(true); }
+function handAway(v) { if (handOff === v) return; handOff = v; base = null; flog(v ? "hand.off" : "hand.back", {}); bus.emit("fm:hand", v); }
 const onScreen = el => { if (!el || !el.isConnected) return false; const r = el.getBoundingClientRect(); return r.bottom > 60 && r.top < vh() - 100; };
 export const fmTakes = AWAY;
 export function fmBack() {
@@ -412,11 +419,11 @@ function touched() {
   clearTimeout(touched.t);
   touched.t = setTimeout(() => { if (on && !handHeld()) flog("hand.free", { follows: heldPos ? heldPos.key + ":" + heldPos.li : null }); if (on && !handHeld() && heldPos) { const p = heldPos; heldPos = null; if (p === pos) place(p); } }, HOLD_MS + 30);
 }
-window.addEventListener("touchstart", e => { handDown = true; handY = e.touches && e.touches.length === 1 ? e.touches[0].clientY : null; touched(); }, { passive: true });
+window.addEventListener("touchstart", e => { handDown = true; touched(); if (e.touches && e.touches.length === 1) handStart(); else base = null; }, { passive: true });
 ["touchend", "touchcancel"].forEach(ev => window.addEventListener(ev, e => { if (!e.touches.length) { handDown = false; touched(); } }, { passive: true }));
-const inUi = e => !!(e.target.closest && e.target.closest("#island, #sheet, #popup, #way, #screens, #scrim, #count, #fdList"));
-window.addEventListener("touchmove", e => { if (!(e.target.closest && e.target.closest("#island, #sheet, #popup"))) touched(); if (AWAY && on && !playSince && handY != null && e.touches.length === 1 && Math.abs(e.touches[0].clientY - handY) > HAND_PX && !inUi(e)) handAway(true); }, { passive: true });
-window.addEventListener("wheel", e => { if (!(e.target.closest && e.target.closest("#sheet, #popup"))) touched(); if (AWAY && on && !playSince && e.deltaY && !e.ctrlKey && !inUi(e)) handAway(true); }, { passive: true });
+window.addEventListener("touchmove", e => { if (!(e.target.closest && e.target.closest("#island, #sheet, #popup"))) touched(); }, { passive: true });
+window.addEventListener("wheel", e => { if (!(e.target.closest && e.target.closest("#sheet, #popup"))) { if (!handHeld()) handStart(); touched(); } }, { passive: true });
+window.addEventListener("scroll", handMoves, { passive: true });
 
 /* ---------- the island button ---------- */
 function paintBtn() {

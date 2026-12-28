@@ -1411,12 +1411,17 @@ screen (just under the band's top), so each row takes as long to pass as it
 takes to say, slow singing included, with no step from pankti to pankti; a
 turn or a place taken glides there a little faster. It never scrolls back for
 less than about two rows, it waits. Reduced motion keeps the step by pankti.
-In follower 4 (from t110) a hand that scrolls takes the page for good (Karam,
+In follower 4 (from t110) a hand that scrolls takes the page (Karam,
 Dec 28: "as soon as you touch the screen it should snap out of auto scroll with
 recenter"): following and its light go on, `fm:hand` says so, and the page
 comes back on Recenter (`fmBack`), on a tapped word, or once they are heard
-reading where they went. A tap, or a finger that moves less than 8 px, takes
-nothing. The light goes on under the reader's
+reading where they went. **What counts is the page, not the finger** (from t111;
+Karam, Dec 28: "as long as I don't touch and manually scroll away, like recenter
+doesn't make any sense"): the page is taken only when the hand has moved it by a
+row or more and the light is out of the reading band, and it is given back when
+the light is in the band again. A finger that slips or rests, a nudge, a swipe
+over the bars or in from the screen's edge, a scroll before there is a light:
+nothing, the page waits its 1.2 s and goes on. The light goes on under the reader's
 hand while the page waits. The head is the lit pankti; History goes by the
 word last heard, since the light may be a word or two on. A place in the next item grows the stream (3.1); a place
 anywhere else arrives like a search hit (7.6), as a jump Undo can walk back
