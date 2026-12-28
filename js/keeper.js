@@ -23,7 +23,7 @@
 
    follower.js finds the first place; this file has it from then on. */
 
-import { Follower, FL, sound, alike, fits, weight } from "./follower.js?v=t108";
+import { Follower, FL, sound, alike, fits, weight } from "./follower.js?v=t109";
 
 export const KL = {
   SKIP: 0.4, SPREAD: 0.5,      // words passed unheard: how fast the next ones fall off in likelihood; and how much wider when time has gone by in which more were due
@@ -228,7 +228,7 @@ export const SL = {
   ROOM: 1.3, SLACK: 4, LONG: 20,      // how much faster than their pace they may have read what was not heard; and a word or two more; s of it at most
   ASK: 6,               // words heard at a place their pace doesn't explain, before it is offered
   PAGE: 4,              // …before it is theirs, when they moved the page there
-PAY: 6,               // …and for what their pace doesn't explain, ahead or back: a word heard there for each so much of it, some five words of the text
+PAY: 8,               // …and for what their pace doesn't explain, ahead or back: a word heard there for each so much of it, some five words of the text
   OWN: 12, OWN_LINES: 2,      // …and anywhere in the text without being asked: so many words and panktis, one after another
 };
 export class Stayer extends Keeper {

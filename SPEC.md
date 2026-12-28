@@ -1564,8 +1564,9 @@ gap of a real reading. t108 beside t106 on readings not seen before: leaps to
 where the reader was not .00 a minute in every kind (.17 in readings of some
 minutes, .28 where nothing is heard for long), steps back .00 to .35 for .11 to
 .47; on the right pankti 94% for 69% in readings of some minutes, within 2 in
-100 in the other kinds, but 77% for 83% where the reader repeats and skips: by
-choice, a turn there costs more words. In Karam's reading of Dec 28 (12 starts):
+100 in the other kinds, but 78% for 83% where the reader repeats and skips: by
+choice, a turn there costs more words. Panktis with like
+phrases, read straight: .07 steps back a minute for .25. In Karam's reading of Dec 28 (12 starts):
 two panktis or more at once 11 for 28, to another text 0 for 2, steps back 1 for
 21.
 
