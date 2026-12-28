@@ -11,21 +11,21 @@
    FOLLOWER says which). What only the new one needs is under "the new
    follower"; everything else serves both. */
 
-import { $, bus, rlog } from "./util.js?v=t112";
-import { BUILD, FOLLOWER, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t112";
-import { player } from "./audio.js?v=t112";
-import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t112";
-import { hasItem, lineEl, ensureItem, lineAtY, vh } from "./stream.js?v=t112";
-import { follow as camFollow, trackerReset, stopGlide, softGlides, steady, reduced, zone } from "./camera.js?v=t112";
-import * as E from "./engine.js?v=t112";
-import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t112";
-import { FollowCore, textKey } from "./followcore.js?v=t112";
-import { Follower, Ear } from "./follower.js?v=t112";
-import { Keeper, Stayer } from "./keeper.js?v=t112";
-import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t112";
-import { activeCtx } from "./store.js?v=t112";
-import { soundBegin, soundWord, soundEnd } from "./fmsound.js?v=t112";
-import { flog } from "./fmlog.js?v=t112";
+import { $, bus, rlog } from "./util.js?v=t113";
+import { BUILD, FOLLOWER, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t113";
+import { player } from "./audio.js?v=t113";
+import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t113";
+import { hasItem, lineEl, ensureItem, lineAtY, vh } from "./stream.js?v=t113";
+import { follow as camFollow, trackerReset, stopGlide, softGlides, steady, reduced, zone } from "./camera.js?v=t113";
+import * as E from "./engine.js?v=t113";
+import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t113";
+import { FollowCore, textKey } from "./followcore.js?v=t113";
+import { Follower, Ear } from "./follower.js?v=t113";
+import { Keeper, Stayer } from "./keeper.js?v=t113";
+import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t113";
+import { activeCtx } from "./store.js?v=t113";
+import { soundBegin, soundWord, soundEnd } from "./fmsound.js?v=t113";
+import { flog } from "./fmlog.js?v=t113";
 
 let SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 export const fmAvailable = !!SR;
@@ -397,7 +397,10 @@ bus.on("stream:changed", () => { if (on && pos && painted.line && !painted.line.
 /* §13.6 the reader's hand: while a finger is on the page or it is moving,
    the camera holds; once still for HOLD_MS it follows again, from wherever
    the voice is by then */
-function handHeld() { return handDown || handOff || Date.now() < handUntil; }
+function handHeld() { return handDown || handOff || parked || Date.now() < handUntil; }
+/* something lies over the page (an app's sheet, from t113: `fm:hold`): following goes on, the page waits as it does for a hand, and glides to the place when it is seen again */
+let parked = false;
+bus.on("fm:hold", v => { if (parked === !!v) return; parked = !!v; if (parked) { if (on) stopGlide(); } else if (on && !handHeld() && heldPos) { const p = heldPos; heldPos = null; if (p === pos) place(p); } });
 /* from t110 (follower 4): a hand that scrolls the light out of the reading band takes the page. Following goes on and keeps its place; the page comes
    back when it is asked to (fmBack: Recenter, §6.3), when they tap a word, when they are heard reading where they went, or when the light is in the
    band again. From t111 it is the page that is looked at, not the finger: a thumb that slips, a swipe over the bars or from the screen's edge, a

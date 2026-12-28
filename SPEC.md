@@ -1460,7 +1460,9 @@ opens as that Bani; from a Bani, a folder or a text, an Ang opens in Default,
 never in a Paath, whose place a misheard line must not move. So History
 (14) records the Paath or the Nitnem, not Default. The reader's hand holds the camera while a finger is
 on the page or it is moving; once still for 1.2 s it follows the voice
-again (when there is a newer place to go to). The screen's place is saved
+again (when there is a newer place to go to). An app that lays a sheet over the page says so (`fm:hold`,
+from t113; this one doesn't): following goes on, the page waits as for a hand, and
+glides to the place when it is uncovered. The screen's place is saved
 as a view (5.4). **The active line follows the voice** (from t48.2): once
 Follow me has followed the reader through one pankti past where it locked,
 the head (5.2) moves to each pankti it hears next, as it does when playback
