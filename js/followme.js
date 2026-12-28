@@ -11,21 +11,21 @@
    FOLLOWER says which). What only the new one needs is under "the new
    follower"; everything else serves both. */
 
-import { $, bus, rlog } from "./util.js?v=t109";
-import { BUILD, FOLLOWER, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t109";
-import { player } from "./audio.js?v=t109";
-import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t109";
-import { hasItem, lineEl, ensureItem, lineAtY, vh } from "./stream.js?v=t109";
-import { follow as camFollow, trackerReset, stopGlide, softGlides, steady, reduced } from "./camera.js?v=t109";
-import * as E from "./engine.js?v=t109";
-import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t109";
-import { FollowCore, textKey } from "./followcore.js?v=t109";
-import { Follower, Ear } from "./follower.js?v=t109";
-import { Keeper, Stayer } from "./keeper.js?v=t109";
-import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t109";
-import { activeCtx } from "./store.js?v=t109";
-import { soundBegin, soundWord, soundEnd } from "./fmsound.js?v=t109";
-import { flog } from "./fmlog.js?v=t109";
+import { $, bus, rlog } from "./util.js?v=t110";
+import { BUILD, FOLLOWER, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t110";
+import { player } from "./audio.js?v=t110";
+import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t110";
+import { hasItem, lineEl, ensureItem, lineAtY, vh } from "./stream.js?v=t110";
+import { follow as camFollow, trackerReset, stopGlide, softGlides, steady, reduced } from "./camera.js?v=t110";
+import * as E from "./engine.js?v=t110";
+import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t110";
+import { FollowCore, textKey } from "./followcore.js?v=t110";
+import { Follower, Ear } from "./follower.js?v=t110";
+import { Keeper, Stayer } from "./keeper.js?v=t110";
+import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t110";
+import { activeCtx } from "./store.js?v=t110";
+import { soundBegin, soundWord, soundEnd } from "./fmsound.js?v=t110";
+import { flog } from "./fmlog.js?v=t110";
 
 let SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 export const fmAvailable = !!SR;
@@ -248,8 +248,8 @@ function hear(w) {
    The speech service's results go through the Ear (which words are settled,
    which are still a guess) to the Follower, all of them at once; a frame
    loop asks it where the reader is now and shows that. */
-const KEEP = NEW && FOLLOWER >= 3;
-let ear = null, muted = 0, frame = 0, shownAt = "", shownFrame = 0;
+const KEEP = NEW && FOLLOWER >= 3, AWAY = NEW && FOLLOWER > 3;      // AWAY (from t110): a hand that scrolls takes the page until it is given back, and a tapped word is the reader's place
+let ear = null, muted = 0, openN = 0, frame = 0, hereAt = "", shownAt = "", shownFrame = 0;
 const nowS = () => { const n = Date.now(); return (n - playMs - (playSince ? n - playSince : 0)) / 1000; };
 function nearPlace() {
   if (pos) return { key: pos.key, li: pos.li };
@@ -263,7 +263,7 @@ function viewNow() {
 }
 async function startNew() {
   viewIs = null;
-  playMs = 0; playSince = 0; muted = 0; shownAt = "";
+  playMs = 0; playSince = 0; muted = openN = 0; hereAt = ""; shownAt = "";
   ear = new Ear(); softGlides(true); trackerReset();
   const away = openSearch(new URL(SEARCH_BASE, location.href).href, BUILD); if (!away) warmSearch();
   const f = fol = new (KEEP ? FOLLOWER > 3 ? Stayer : Keeper : Follower)({ onOffer: offerPlace, search: t => searchAway(t, searchPlaces), getItem: k => getItem(k).catch(() => null), nextKey, near: nearPlace, view: viewNow, stopped: () => stoppedAt, now: nowS, onPhase: p => { if (p === "off") return; setPhase(p); if (p === "search") bus.emit("fm:at", null); }, log: flog });
@@ -276,11 +276,12 @@ async function startNew() {
 /* §13.3 where the reader was when Follow me was closed: opened again, it begins from there (while the app is open) */
 let stoppedAt = null;
 function stopNew() { if (fol.kept && fol.place) stoppedAt = { key: fol.place.key, li: fol.place.li, tok: fol.place.tok }; fol.stop(); fol = null; ear = null; cancelAnimationFrame(frame); frame = 0; softGlides(false); stopGlide(); restSearch(); body.classList.remove("fm-unsure"); }
-function newSession(downMs) { ear.reset(); muted = 0; if (nowS() - fol.lastT < downMs / 1000 + 1.5) fol.lost(downMs / 1000); }
+function newSession(downMs) { ear.reset(); muted = openN = 0; if (nowS() - fol.lastT < downMs / 1000 + 1.5) fol.lost(downMs / 1000); }
 function hearNew(ev) {
   const res = new Array(ev.results.length);
   for (let i = ev.resultIndex; i < ev.results.length; i++) { const x = ev.results[i], t = x[0].transcript.trim(); res[i] = { text: t, final: x.isFinal, conf: x[0].confidence }; if (t) flog("res", { i, t, f: x.isFinal ? 1 : undefined, c: x[0].confidence ? +x[0].confidence.toFixed(2) : undefined }); }      // §13.10 all of it, so a reading can be played to the follower again
   let { done, open } = ear.take(res, ev.resultIndex, nowS());
+  openN = open.length;
   // §13.7, §13.11 the app's own voice is not the reader: those words are left out, now and when they settle
   if (playSince || Date.now() < hushUntil) { muted = open.length; return; }
   if (muted) { const d = Math.min(muted, done.length); done = done.slice(d); muted -= d; open = open.slice(Math.min(muted, open.length)); if (!open.length && !done.length) return; }
@@ -301,6 +302,7 @@ function look(t) {
   if (playSince) return;
   const p = fol.at(); if (!p) return;
   const unsure = phase !== "follow" || !KEEP && p.out > 0.5; if (body.classList.contains("fm-unsure") !== unsure) body.classList.toggle("fm-unsure", unsure);
+  if (AWAY && p.heard) { const h = p.heard.key + ":" + p.heard.li; if (h !== hereAt) { hereAt = h; bus.emit("fm:at", { key: p.heard.key, idx: p.heard.li }); } }      // §13.5 the pankti last heard, at once: what is dimmed goes by it
   const at = p.key + ":" + p.li + "." + p.tok; const same = at === shownAt && !p.moved; shownAt = at; if (!same) showNew(p);
   if (KEEP && !reduced() && !opening && !handHeld()) steady(p.key, p.li, p.tok, p.part, p.moved);      // §13.6 the page at the reader's pace
 }
@@ -314,6 +316,7 @@ async function showNew(p) {
     lastAt = line;
   }
   const q = pos = { key: p.key, li: p.li, tok: p.tok, said, arrive: p.moved, mode: "following", takes: Math.max(0.16, Math.min(1.3, p.takes)) };
+  if (p.moved && handOff && !onScreen(painted.line) && onScreen(lineEl(p.key, p.li))) handAway(false);      // they read on where they went: the page is with them again
   if (handHeld()) { heldPos = q; paint(q); return; }         // the light goes on under the reader's hand; only the page waits
   await place(q);
 }
@@ -391,7 +394,17 @@ bus.on("stream:changed", () => { if (on && pos && painted.line && !painted.line.
 /* §13.6 the reader's hand: while a finger is on the page or it is moving,
    the camera holds; once still for HOLD_MS it follows again, from wherever
    the voice is by then */
-function handHeld() { return handDown || Date.now() < handUntil; }
+function handHeld() { return handDown || handOff || Date.now() < handUntil; }
+/* from t110 (follower 4): a hand that scrolls takes the page for good. Following goes on and keeps its place; the page comes back when it is asked
+   to (fmBack: Recenter, §6.3), when they tap a word, or when they are heard reading where they went. A tap, or a finger that only rests, takes nothing */
+let handOff = false, handY = null; const HAND_PX = 8;
+function handAway(v) { if (handOff === v) return; handOff = v; flog(v ? "hand.off" : "hand.back", {}); bus.emit("fm:hand", v); }
+const onScreen = el => { if (!el || !el.isConnected) return false; const r = el.getBoundingClientRect(); return r.bottom > 60 && r.top < vh() - 100; };
+export const fmTakes = AWAY;
+export function fmBack() {
+  handAway(false); handUntil = 0; clearTimeout(touched.t); const p = heldPos || pos; heldPos = null; if (!on || !p) return false;
+  E.fmHead(p.key, p.li); place(p); return true;
+}
 function touched() {
   if (!on) return;
   if (!handHeld()) flog("hand.hold", {});
@@ -399,10 +412,11 @@ function touched() {
   clearTimeout(touched.t);
   touched.t = setTimeout(() => { if (on && !handHeld()) flog("hand.free", { follows: heldPos ? heldPos.key + ":" + heldPos.li : null }); if (on && !handHeld() && heldPos) { const p = heldPos; heldPos = null; if (p === pos) place(p); } }, HOLD_MS + 30);
 }
-window.addEventListener("touchstart", () => { handDown = true; touched(); }, { passive: true });
+window.addEventListener("touchstart", e => { handDown = true; handY = e.touches && e.touches.length === 1 ? e.touches[0].clientY : null; touched(); }, { passive: true });
 ["touchend", "touchcancel"].forEach(ev => window.addEventListener(ev, e => { if (!e.touches.length) { handDown = false; touched(); } }, { passive: true }));
-window.addEventListener("touchmove", e => { if (!(e.target.closest && e.target.closest("#island, #sheet, #popup"))) touched(); }, { passive: true });
-window.addEventListener("wheel", e => { if (!(e.target.closest && e.target.closest("#sheet, #popup"))) touched(); }, { passive: true });
+const inUi = e => !!(e.target.closest && e.target.closest("#island, #sheet, #popup, #way, #screens, #scrim, #count, #fdList"));
+window.addEventListener("touchmove", e => { if (!(e.target.closest && e.target.closest("#island, #sheet, #popup"))) touched(); if (AWAY && on && !playSince && handY != null && e.touches.length === 1 && Math.abs(e.touches[0].clientY - handY) > HAND_PX && !inUi(e)) handAway(true); }, { passive: true });
+window.addEventListener("wheel", e => { if (!(e.target.closest && e.target.closest("#sheet, #popup"))) touched(); if (AWAY && on && !playSince && e.deltaY && !e.ctrlKey && !inUi(e)) handAway(true); }, { passive: true });
 
 /* ---------- the island button ---------- */
 function paintBtn() {
@@ -474,6 +488,13 @@ function bufferOf(url) {
   while (decoded.size > 2) decoded.delete(decoded.keys().next().value);
   return p;
 }
+/* from t110 (follower 4): the tapped word is where the reader is, and following goes on from it. What the service still sends of before is let go,
+   and so is the word the app says now */
+async function putPlace(key, li, wi) {
+  const tok = [...tokEls(key, li)].findIndex(s => s.dataset.w === String(wi)); if (tok < 0) return;
+  hushUntil = Math.max(hushUntil, Date.now() + HUSH_AFTER); muted = openN; const f = fol;
+  if (await f.put(key, li, tok) && f === fol) { handAway(false); E.fmHead(key, li); }
+}
 export function stopWord() { endClip(); }
 function endClip() {
   if (clip) { const c = clip; clip = null; try { c.onended = null; c.stop(); } catch {} }
@@ -482,6 +503,7 @@ function endClip() {
 /* §13.11 one word alone, while following; §7.2 also while reading by hand (free) */
 export async function sayWord(key, li, wi, el, { free = false } = {}) {
   if (!on && !free) return;
+  if (AWAY && on && fol) putPlace(key, li, wi);
   const item = peekItem(key) || await getItem(key).catch(() => null);
   const line = item && item.lines[li], w = line && line.words && line.words[wi];
   if (!item || item.kind === "text" || !w || !item.segs || !item.segs.length) { bus.emit("toast", "This has no audio to play."); flog("tap.noAudio", { at: key + ":" + li + "." + wi }); return; }
@@ -513,6 +535,6 @@ export async function sayWord(key, li, wi, el, { free = false } = {}) {
   clip = src;
   src.start(t0, from, len);
 }
-bus.on("fm", f => { if (!f || !f.on) { endClip(); hushUntil = 0; } });
+bus.on("fm", f => { if (!f || !f.on) { endClip(); hushUntil = 0; handAway(false); } });
 
 export const fmOn = () => on;

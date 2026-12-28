@@ -1328,7 +1328,7 @@ words a place needs grow with how far it is from where the reader can be.*
   Words that fit here too are no evidence for there, so panktis that open or
   close alike, and a phrase that comes twice in one pankti, cost nothing and
   move nothing. So the pankti just read, said again, is followed after some six
-  words, five panktis off after some ten, and far off in the text after some twenty.
+  words (four from t110), five panktis off after some ten, and far off in the text after some twenty.
 - From six words, such a place is offered (`fm:offer` with `here`), and the light
   stays. Reading on here takes the offer away.
 - A page the reader has moved there by hand is their word: four words are enough.
@@ -1345,6 +1345,27 @@ words a place needs grow with how far it is from where the reader can be.*
   held, and until t108 it was not moved with it: the light was suddenly as far
   ahead as what was let go was long, once out of Anand Sahib into Sukhmani
   Sahib. In follower 4 it moves with it. **Follower 3 still has this fault.**
+- *A pankti said again* (from t110; Karam, Dec 28: "it's hard to even switch back
+  one line immediately above even when the lines are not duplicates … extra
+  caution for duplicate yes but otherwise you should be more flexible"). That a
+  reader goes back to this pankti, or one of the two above, is part of the
+  belief (0.04 a word, most of it on their first words). And of the four words a
+  place back costs, up to two are saved by words that fit nowhere from here on:
+  those tell the two places apart. Not by a word the service took back in the last
+  6 s and sent again. The pankti just read, said again, is then followed after
+  some four words, two of them heard; one that shares its words with what comes
+  next still takes some eight.
+- *The light* (from t110; "it's usually seeking too far", "don't want to break on
+  super fast readings"). Where they would be, reading on without a stop, is what
+  following is judged by, as before. The light that is shown goes with it, held
+  0.4 of a word back, and slower as a silence grows, by how likely it still is
+  that they read on (to the power 1.5). All of that up to 4 words a second, less
+  from there, none from 5.5: a fast reader's words go missing oftener, and a
+  pankti is over in a second. `tools/followme/lead.mjs`: two words and more ahead
+  of the voice 14% of an everyday reading before, 8% now; in the next pankti too
+  early 11%, now 7%; and in Karam's two logs of Dec 28 two panktis past the last
+  one heard 14% and 8% of the time, now 7% and 3%. The price is that a new pankti lights
+  some 0.2 s later at that pace; very fast reading is followed as before.
 `node tools/followme/check.mjs` holds these, in a few seconds.
 `config.js` `FOLLOWER` chooses: 4 is all of this; 3 is it without "What a move costs"; 2 is the follower alone, as
 from t96 to t100; 1 is the Cracker window of t44 to t95 (`js/followcore.js`,
@@ -1390,7 +1411,12 @@ screen (just under the band's top), so each row takes as long to pass as it
 takes to say, slow singing included, with no step from pankti to pankti; a
 turn or a place taken glides there a little faster. It never scrolls back for
 less than about two rows, it waits. Reduced motion keeps the step by pankti.
-The light goes on under the reader's
+In follower 4 (from t110) a hand that scrolls takes the page for good (Karam,
+Dec 28: "as soon as you touch the screen it should snap out of auto scroll with
+recenter"): following and its light go on, `fm:hand` says so, and the page
+comes back on Recenter (`fmBack`), on a tapped word, or once they are heard
+reading where they went. A tap, or a finger that moves less than 8 px, takes
+nothing. The light goes on under the reader's
 hand while the page waits. The head is the lit pankti; History goes by the
 word last heard, since the light may be a word or two on. A place in the next item grows the stream (3.1); a place
 anywhere else arrives like a search hit (7.6), as a jump Undo can walk back
@@ -1497,6 +1523,12 @@ the same word tap works while reading by hand without Follow me (7.2). Words the
 the app's voice, not the reader's, and are not followed. A text with no
 audio says so. The first tap in an Ang loads and decodes that
 Ang's mp3 (the newest two are kept), so it can take a moment.
+In follower 4 (from t110) the tapped word is also where the reader is, as if it
+was the last word they said: the light goes to it at once and stands there, and
+following goes on from it, or from the word itself said again. What the service
+still sends of before the tap, and the word the app says, count for nothing.
+`fm:at` (the pankti last heard) is sent as soon as it changes, not with the
+light's next word: an app that dims what was read dims by it.
 
 13.12 **What is sung where it is not written** (from t63). The reader's
 data carries a word's sung form where it differs from what is written (2.1:
