@@ -3,17 +3,17 @@
    What was heard is never displayed. A hit opens the pankti as a free
    reading detour — no Sehaj Paath is ever disturbed. */
 
-import { SEARCH_BASE, BUILD, baniById } from "./config.js?v=t115";
-import { esc, paNum, cleanText, rlog, debounce, bus, ls } from "./util.js?v=t115";
-import { angKey, baniKey } from "./data.js?v=t115";
-import * as E from "./engine.js?v=t115";
+import { SEARCH_BASE, BUILD, baniById } from "./config.js?v=t116";
+import { esc, paNum, cleanText, rlog, debounce, bus, ls } from "./util.js?v=t116";
+import { angKey, baniKey } from "./data.js?v=t116";
+import * as E from "./engine.js?v=t116";
 
 let matcher = null, panktis = [], shardRanges = [], shardLoaded = {}, shardPromises = {}, initPromise = null;
 let ui = null;   // { input, mic, status, results, modes, foot }
 /* §7.14 the panel's two kinds of search: "words" (Pankti Search, this file) or "meaning" (meaning.js) */
 let mode = ls.get("search-mode-v1", "words") === "meaning" ? "meaning" : "words";
 let meaningMod = null;
-const loadMeaningMod = () => meaningMod ? Promise.resolve(meaningMod) : import("./meaning.js?v=t115").then(m => (meaningMod = m));
+const loadMeaningMod = () => meaningMod ? Promise.resolve(meaningMod) : import("./meaning.js?v=t116").then(m => (meaningMod = m));
 let seq = 0;
 
 function setStatus(m) { if (ui) ui.status.textContent = m || ""; }
@@ -29,7 +29,14 @@ function loadVendor() {
     .catch(e => { vendorPromise = null; throw e; });
   return vendorPromise;
 }
+/* An app on this engine (11.6) may search on a thread of its own: { ready(say): Promise, find(text, n): Promise<{ raw, rows, len }> }, the same
+   matcher over the same index. The rest of Search is as it is. Where that fails, and here, the search is this file's own */
+let away = null;
+export function searchWith(engine) { away = engine; }
+const gone = e => { away = null; rlog("warn", "search.away", String(e && e.message)); };
+async function findAway(text, n) { const r = await away.find(text, n); r.rows.forEach(p => { panktis[p.id] = p; }); return r; }
 function ensureIndex() {
+  if (away) return away.ready(setStatus).then(() => true, e => { gone(e); return ensureIndex(); });
   if (matcher) return Promise.resolve(true);
   if (initPromise) return initPromise;
   setStatus("Loading search…");
@@ -90,7 +97,7 @@ function render(groups, folded) {
     b.innerHTML = `<span class="sh-text">${esc(cleanText(p.t))}</span><span class="sh-meta">${esc(locLabel(r) + (others.length ? " · also in " + others.join(", ") : ""))}</span>`;
     b.onclick = () => {
       rlog("info", "search.open", { ang: r.ang, bani: r.bani, line: r.line });
-      import("./sheets.js?v=t115").then(m => m.closeSheet());
+      import("./sheets.js?v=t116").then(m => m.closeSheet());
       if (r.bani) E.openTarget(baniKey(r.bani), r.line);
       else E.openTarget(angKey(r.ang), r.line);
     };
@@ -104,6 +111,11 @@ async function runSearch(text) {
   const my = ++seq;
   if (!text) { ui && (ui.results.innerHTML = ""); setStatus(matcher ? "Type a few words, or tap the mic and recite." : ""); return; }
   if (!(await ensureIndex()) || my !== seq) return;
+  if (away) {
+    let r; try { r = await findAway(text, 30); } catch (e) { gone(e); return my === seq ? runSearch(text) : undefined; }
+    if (my !== seq || !ui) return;
+    const groups = groupResults(r.raw); render(groups, r.len); return groups.length ? groups[0].best.score : 0;
+  }
   setStatus("Searching…");
   const PM = window.PanktiMatcher;
   const heard = PM.foldHeard(text);
@@ -165,7 +177,7 @@ async function runMeaning(text) {
   try { res = await m.searchMeaning(text); } catch (e) { rlog("error", "meaning.run", String(e && e.message)); if (my === seq && ui) setStatus("Search failed — try again."); return; }
   if (!res || my !== seq || !ui || mode !== "meaning") return;
   setStatus(res.length ? "Closest in meaning:" : "Nothing found — try saying it another way.");
-  m.renderMeaning(res, ui, () => import("./sheets.js?v=t115").then(s => s.closeSheet()));
+  m.renderMeaning(res, ui, () => import("./sheets.js?v=t116").then(s => s.closeSheet()));
 }
 function setMode(next) {
   if (!ui || next === mode) return;
@@ -193,6 +205,7 @@ export async function searchPlaces(text, n = 30) {
   text = (text || "").trim();
   if (!text) return [];
   if (!(await ensureIndex())) throw new Error("search index");
+  if (away) try { return placesOf((await findAway(text, n)).raw); } catch (e) { gone(e); return searchPlaces(text, n); }
   const PM = window.PanktiMatcher;
   let cand = [];
   try { cand = matcher.candidates(PM.foldHeard(text)); } catch {}
@@ -204,6 +217,9 @@ export async function searchPlaces(text, n = 30) {
   if (matcher._skel && loadedNew) matcher._skel = null;
   let raw = [];
   try { raw = matcher.search(text, n).filter(r => panktis[r.id]); } catch (e) { rlog("error", "fm.search", String(e && e.message)); }
+  return placesOf(raw);
+}
+function placesOf(raw) {
   return raw.filter(r => (r.bani || r.src !== "D" && r.ang != null) && r.line != null)   // Dasam outside a reader Bani has no place here
     .map(r => ({ key: r.bani ? baniKey(r.bani) : angKey(r.ang), li: r.line, score: r.score, text: r.text || (panktis[r.id] || {}).t || "" }));
 }

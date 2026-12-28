@@ -989,6 +989,8 @@ touches this app's. What it leans on: the exports of the other modules, and
 the names the engine asks of those four files. After renaming or removing an
 export, `node readgurbani/tools/check-engine.mjs <this checkout>` in that
 repo names what it would miss.
+Its Search runs on a thread of its own (`searchWith` in `search.js`, from t116),
+the same matcher over the same index with the same answers; nothing here calls that.
 
 ## 12. Favourites
 
