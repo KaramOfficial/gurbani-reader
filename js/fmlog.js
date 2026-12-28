@@ -9,11 +9,11 @@
    row hands the last day's readings over as a file, copies all of it as plain
    text, or clears it. Each entry also goes to the browser console (§10). */
 
-import { ls, rlog } from "./util.js?v=t113";
-import { BUILD } from "./config.js?v=t113";
+import { ls, rlog } from "./util.js?v=t114";
+import { BUILD } from "./config.js?v=t114";
 
 const KEY = "fm-log-v1";
-export const FMLOG_MAX = 12000;            // about half an hour of Follow me
+export const FMLOG_MAX = 40000, LETTERS = 3e6;      // over an hour of Follow me; and no more than so many letters, some half of what a site may keep here: the reader's places are kept there too
 let buf = ls.get(KEY, []);
 if (!Array.isArray(buf)) buf = [];
 let saveT = 0;
@@ -22,17 +22,29 @@ function persist() { clearTimeout(saveT); saveT = 0; ls.set(KEY, buf); }
 const quietly = window.requestIdleCallback ? f => window.requestIdleCallback(f, { timeout: 2000 }) : f => f();
 function saveSoon() { if (!saveT) saveT = setTimeout(() => quietly(persist), buf.length > 4000 ? 15000 : 4000); }
 
+/* A guess (`res`) holds the whole phrase so far, some thousand letters by its end, and comes several times a second. Kept is only what it
+   changed (from t114): its first k words are as they were in the guess before it. said: that guess, for each of the mic's phrases */
+const said = [];
+function shorter(ev, d, said) {
+  if (ev === "mic.on") said.length = 0; if (ev !== "res" || !d || typeof d.t !== "string") return d;
+  const w = d.k ? (said[d.i] || []).slice(0, d.k).concat(d.t ? d.t.split(/\s+/) : []) : d.t.split(/\s+/), p = said[d.i] || []; let k = 0; while (k < w.length && k < p.length && w[k] === p[k]) k++;
+  said[d.i] = w; said.length = d.i + 1; return d.k || !k ? d : { ...d, k, t: w.slice(k).join(" ") };
+}
+/* the oldest go, some at a time, and with them the guesses that were short for one that went */
+function drop(n) { let cut = false; buf = buf.slice(n).filter(([, ev, x]) => { if (cut || ev !== "res") return true; cut = !x.k; return cut; }); }
+const weigh = ([, , x]) => 60 + (x && x.t ? String(x.t).length : 0); let letters = -1;      // about: an entry's own, and a guess's
 /* one entry: [time ms, event, details] */
 export function flog(ev, d) {
-  buf.push([Date.now(), ev, d === undefined ? null : d]);
-  if (buf.length > FMLOG_MAX) buf.splice(0, buf.length - FMLOG_MAX);
+  if (letters < 0) { const was = []; buf = buf.map(([t, ev, x]) => [t, ev, shorter(ev, x, was)]); letters = buf.reduce((n, e) => n + weigh(e), 0); }      // what was kept before t114, once
+  buf.push([Date.now(), ev, d === undefined ? null : shorter(ev, d, said)]);
+  letters += weigh(buf[buf.length - 1]); if (buf.length > FMLOG_MAX || letters > LETTERS) { drop(1000); letters = buf.reduce((n, e) => n + weigh(e), 0); }
   rlog("info", "fm." + ev, d);
   saveSoon();
 }
 export const fmLogSize = () => buf.length;
 export const fmLogLast = () => buf.length ? buf[buf.length - 1][0] : 0;
-export function clearFmLog() { const old = buf; buf = []; persist(); return old; }
-export function restoreFmLog(old) { if (Array.isArray(old)) { buf = old.concat(buf).slice(-FMLOG_MAX); persist(); } }
+export function clearFmLog() { const old = buf; buf = []; said.length = 0; letters = -1; persist(); return old; }
+export function restoreFmLog(old) { if (Array.isArray(old)) { buf = old.concat(buf); if (buf.length > FMLOG_MAX) drop(buf.length - FMLOG_MAX); letters = -1; persist(); } }
 
 const pad = (n, w = 2) => String(n).padStart(w, "0");
 function stamp(t) {
@@ -45,13 +57,9 @@ export function fmLogDay() {
   let i = buf.length - 1; while (i > 0 && buf[i][1] !== "start") i--; if (i < 0) return { day: "", list: [] };
   const dy = day(buf[i][0]); return { day: dy, list: buf.filter(e => day(e[0]) === dy) };
 }
-/* the last day as a text file. A guess holds the whole phrase so far: here only what it changed is written, its first k words being as they were */
+/* the last day as a text file; what was kept before t114 is made short here */
 export function fmLogFile() {
-  const d = fmLogDay(), said = [], list = d.list.map(([t, ev, x]) => {
-    if (ev === "mic.on") said.length = 0; if (ev !== "res" || !x || typeof x.t !== "string") return [t, ev, x];
-    const w = x.t.split(/\s+/), p = said[x.i] || []; let k = 0; while (k < w.length && k < p.length && w[k] === p[k]) k++; said[x.i] = w; said.length = x.i + 1;
-    return [t, ev, k ? { ...x, k, t: w.slice(k).join(" ") } : x];
-  });
+  const d = fmLogDay(), said = [], list = d.list.map(([t, ev, x]) => [t, ev, shorter(ev, x, said)]);
   return new File([fmLogText(list)], `follow-me-log-${d.day}.txt`, { type: "text/plain" });
 }
 /* the log as plain text, oldest first, a date line wherever the day changes */

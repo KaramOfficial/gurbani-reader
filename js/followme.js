@@ -11,21 +11,21 @@
    FOLLOWER says which). What only the new one needs is under "the new
    follower"; everything else serves both. */
 
-import { $, bus, rlog } from "./util.js?v=t113";
-import { BUILD, FOLLOWER, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t113";
-import { player } from "./audio.js?v=t113";
-import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t113";
-import { hasItem, lineEl, ensureItem, lineAtY, vh } from "./stream.js?v=t113";
-import { follow as camFollow, trackerReset, stopGlide, softGlides, steady, reduced, zone } from "./camera.js?v=t113";
-import * as E from "./engine.js?v=t113";
-import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t113";
-import { FollowCore, textKey } from "./followcore.js?v=t113";
-import { Follower, Ear } from "./follower.js?v=t113";
-import { Keeper, Stayer } from "./keeper.js?v=t113";
-import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t113";
-import { activeCtx } from "./store.js?v=t113";
-import { soundBegin, soundWord, soundEnd } from "./fmsound.js?v=t113";
-import { flog } from "./fmlog.js?v=t113";
+import { $, bus, rlog } from "./util.js?v=t114";
+import { BUILD, FOLLOWER, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t114";
+import { player } from "./audio.js?v=t114";
+import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t114";
+import { hasItem, lineEl, ensureItem, lineAtY, vh } from "./stream.js?v=t114";
+import { follow as camFollow, trackerReset, stopGlide, softGlides, steady, reduced, zone } from "./camera.js?v=t114";
+import * as E from "./engine.js?v=t114";
+import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t114";
+import { FollowCore, textKey } from "./followcore.js?v=t114";
+import { Follower, Ear } from "./follower.js?v=t114";
+import { Keeper, Stayer } from "./keeper.js?v=t114";
+import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t114";
+import { activeCtx } from "./store.js?v=t114";
+import { soundBegin, soundWord, soundEnd } from "./fmsound.js?v=t114";
+import { flog } from "./fmlog.js?v=t114";
 
 let SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 export const fmAvailable = !!SR;
