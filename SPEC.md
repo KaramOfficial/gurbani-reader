@@ -1400,6 +1400,26 @@ words a place needs grow with how far it is from where the reader can be.*
   some two words further on (half: 5 words past the last one heard, it was 3), and
   a pankti read again after a pause is found a few words later now and then. The slow
   reading is as it was.
+**The same pankti in several places** (from t119, follower 4). Karam, Dec 29,
+from a page far above, said the pankti Japji Sahib has four times and was taken
+to the last: "at any point it should look forward and land on the first match";
+"I don't want to break anything already but ... sometimes I want to use it for
+matching up to where I am". Four places alike were each a quarter likely, so none
+was shown, until one word said to somebody sounded like the pauri after the
+fourth. Now places whose whole pankti is the same count as one when it is asked
+whether the words are known (0.88 on the page, 0.93 elsewhere), and the one taken
+is the first from where the page is, or the last before it when none is ahead;
+within five Angs, or in the same Bani. It is a guess, and only while nothing but
+those words has been heard: they are held as one, 0.98 here, 0.02 at each of the
+others. The next words then settle it as ever, ahead or back; only one word alone
+does not take the light from one of them to another. One that is on the screen
+already is left to the screen, and panktis that only open or close alike are told
+apart by their next words, as before. In Karam's logs of Dec 28 and 29 (all 65
+starts of the last one) nothing else moves. `catch.mjs` measures it: the page
+begun far from what is said, words in one place and in several, a few panktis on,
+or talk after one. A pankti and then talk: the right place shown first 37 of 48
+times for 19 of 48; read on from the second ahead, it is found as before, with
+about a second longer on the first.
 **A Bani read again and again** (from t117). In an app where a Bani goes on
 into itself, round after round (ReadGurbani's daily goal; never here), the
 text looked at holds the same words more than once near its end. Karam, Dec

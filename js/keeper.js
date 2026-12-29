@@ -23,7 +23,7 @@
 
    follower.js finds the first place; this file has it from then on. */
 
-import { Follower, FL, sound, alike, fits, weight } from "./follower.js?v=t118";
+import { Follower, FL, sound, alike, fits, weight, apart } from "./follower.js?v=t119";
 
 export const KL = {
   SKIP: 0.4, SPREAD: 0.5,      // words passed unheard: how fast the next ones fall off in likelihood; and how much wider when time has gone by in which more were due
@@ -242,10 +242,11 @@ export const SL = {
   DEAF: 6, WAKE: 1.2, SHUT: 0.6,      // …when nobody was listening: read on, so many to one; the s until words come again once the mic is open; and how much of such a time counts towards the fading
   END: 0.6,             // the breath the light leaves at a pankti's end: longer than so many of theirs
   NEAR: 6, RUN: 1.2, CATCH: [1.5, 0.8],      // words that come again up to so many panktis on are run to, in some s; and any other small way behind is made up at most so much quicker than they read, sooner the further
+  ALIKE: 0.04, OTHER: 0.02,      // (from t119) places the words fit alike: each at least so much as the likeliest (less, and what was said before them tells them apart); and what each of the others keeps once one is taken
   OWN: 12, OWN_LINES: 2,      // …and anywhere in the text without being asked: so many words and panktis, one after another
 };
 export class Stayer extends Keeper {
-  clear() { super.clear(); this.took = []; this.still = false; this.there = null; this.came1 = 1; this.known = null; this.sent = -1e9; this.hush = 0; this.lulls = this.d.lulls || []; this.shut = null; this.woke = -1e9; this.deaf = 0; this.runs = this.told = false; this.rush = 0; }
+  clear() { super.clear(); this.guess = null; this.took = []; this.still = false; this.there = null; this.came1 = 1; this.known = null; this.sent = -1e9; this.hush = 0; this.lulls = this.d.lulls || []; this.shut = null; this.woke = -1e9; this.deaf = 0; this.runs = this.told = false; this.rush = 0; }
   hear(done, open, t = this.d.now()) {
     const now = done.concat(open).filter(x => sound(x)), n = now.length - this.open.length; let k = 0; while (k < now.length && k < this.open.length && this.open[k].w === now[k]) k++;
     this.took = this.took.filter(x => t - x.t < SL.AGAIN).concat(this.open.slice(k).map(x => ({ t, f: x.f }))); this.came1 = Math.max(1, n);      // several words can come at once
@@ -297,7 +298,40 @@ export class Stayer extends Keeper {
     }
   }
   nearest(l) { const p = this.place ? this.place.i : 0; let b = l[0]; for (const i of l) if (Math.abs(i - p) < Math.abs(b - p)) b = i; return b; }
-  step(prev, word, o) { const s = super.step(prev, word, o); if (this.same) for (const l of this.same) { const b = this.nearest(l); for (const al of [s.al, s.wait]) if (al) for (const i of l) if (i !== b) { al[b] += al[i]; al[i] = 0; } } return s; }
+  /* words that fit several places alike, and all but surely one of them (from t119; Karam, Dec 29: "at any point it should look forward and land on the first match"): the first from
+     where the page is on (the pankti just above it too), or the last before it. It is a guess, and only among those places: until something is said that is not in all of them they are held as one, nearly all
+     of it here, a little there, and then the words go on as ever, ahead or back. One word alone does not take the light from one to another: it can be heard wrong, or be said to somebody */
+  decide(t, grew) {
+    if (!this.kept && this.phase === "search") this.pick();
+    const was = this.place; super.decide(t, grew); const g = this.guess; if (!g) return;
+    if (this.kept || this.phase !== "follow") { this.guess = null; return; }
+    const s = this.now(), p = s && this.peak(s, t), at = this.place, far = (a, b) => a.seg !== b.seg || Math.abs(a.i - b.i) > 10; if (!p) return;
+    if (this.alikes().here.has(p.w) || far(p.w, at)) this.good = 0; if (this.good >= 2 || was && far(was, at)) g.over = true;      // two words followed past them, or gone on to another: it is settled
+  }
+  picked(p) { return !!this.guess && !!p && this.alikes().here.has(p.w); }
+  early(w) { return !!this.guess && this.alikes().ends.has(w); }
+  /* a word's whole pankti, and which of its words it is: two that are alike are the same pankti written twice. One that only opens or closes like another is told by its next words, as ever */
+  line(i) { const S = this.S, x = S[i], on = y => y && y.seg === x.seg && y.key === x.key && y.li === x.li; let a = i, b = i; while (on(S[a - 1])) a--; while (on(S[b + 1])) b++; return b - a < 2 ? null : S.slice(a, b + 1).map(y => y.s).join(" ") + "|" + (i - a); }
+  pick() {
+    this.guess = null; const s = this.now(), n = this.trail.length + this.open.length; if (!s || n < 3 || s.out >= 0.12) return; const p = this.peak(s, this.lastT), S = this.S, al = s.al, line = p && this.line(p.i); if (!line) return;
+    const near = this.stopped() || this.d.near && this.d.near(); if (!near) return; let sum = 0;
+    const at = new Map(); for (const i of this.holding(line, near.key)) { let m = 0; for (let z = Math.max(0, i - 3); z <= Math.min(S.length - 1, i + 1); z++) m += al[z]; sum += m; const k = S[i].key + ":" + S[i].li, l = at.get(k); if (!l || m > l.m) at.set(k, { w: S[i], m }); }
+    if (sum < (p.w.seg.page ? FL.FIND : FL.FIND_FAR)) return; const top = Math.max(0, ...[...at.values()].map(x => x.m)), L = [...at.values()].filter(x => x.m > SL.ALIKE * top).map(x => x.w); if (L.length < 2) return;
+    const on = w => { const d = (w.key === near.key ? 0 : (+w.key.slice(2) - +near.key.slice(2)) * 1e4) + w.li - near.li; return d >= -1 ? d : 1e7 - d; }; L.sort((a, b) => on(a) - on(b)); const v = this.d.view && this.d.view(); if (v && L.some(w => !(w.key === v.from.key && w.li < v.from.li || w.key === v.to.key && w.li > v.to.li || w.key !== v.from.key && w.key !== v.to.key))) return;      // one is on the screen: there the screen itself says which
+    this.guess = { w: L[0], line, near: near.key }; for (const x of [...this.trail, ...this.open]) this.hold(x); this.log("alike", { at: this.name(L[0]), of: L.length });
+  }
+  holding(line, near) { const S = this.S, w = line.slice(0, line.lastIndexOf("|")).split(" ")[+line.slice(line.lastIndexOf("|") + 1)], L = []; for (let i = 0; i < S.length; i++) if (S[i].s === w && apart(near, S[i].key) <= 5 && this.line(i) === line) L.push(i); return L; }
+  /* here: the words of the one taken that the others have too; pairs: [a word of another, the same word here]; ends: the first word after them in another; twice: [i, i] of a word that two stretches
+     the search found both hold, the second in the one the light is in */
+  alikes() {
+    const g = this.guess, S = this.S, own = this.place && this.phase === "follow" ? this.place.seg : g.w.seg; if (g.S === S && g.own === own) return g; Object.assign(g, { S, own, here: new Set(), pairs: [], ends: new Set(), twice: [] });
+    const k = w => w.key + ":" + w.li + "." + w.tok + w.s, at = new Map(); for (const w of S) if (w.seg === own) at.set(k(w), w.i); for (const w of S) if (w.seg !== own) { const i = at.get(k(w)); if (i != null) g.twice.push([w.i, i]); }
+    const b = at.get(k(g.w)); if (b == null) return g;
+    for (const a of this.holding(g.line, g.near)) { if (k(S[a]) === k(S[b])) continue; let z = 0; for (; a - z >= S[a].seg.off && b - z >= own.off && S[a - z].s === S[b - z].s; z++) { g.pairs.push([a - z, b - z]); g.here.add(S[b - z]); } for (z = 1; a + z < S[a].seg.end && b + z < own.end && S[a + z].s === S[b + z].s; z++) { g.pairs.push([a + z, b + z]); g.here.add(S[b + z]); } if (a + z < S[a].seg.end) g.ends.add(S[a + z]); }
+    return g;
+  }
+  hold(s) { const g = this.alikes(), al = s.al; for (const [a, b] of g.twice) { al[b] += al[a]; al[a] = 0; } if (!g.over) for (const [a, b] of g.pairs) { const m = al[a] + al[b]; al[a] = m * SL.OTHER; al[b] = m * (1 - SL.OTHER); } }
+  step(prev, word, o) { const s = super.step(prev, word, o); if (this.guess && !this.kept) this.hold(s); if (this.same) for (const l of this.same) { const b = this.nearest(l); for (const al of [s.al, s.wait]) if (al) for (const i of l) if (i !== b) { al[b] += al[i]; al[i] = 0; } } return s; }
   seen() {
     const v = this.same && this.d.view && this.d.view(); if (!v || v.from.key !== v.to.key) return super.seen(); const S = this.S, w = new Float64Array(S.length), { li: a } = v.from, { li: b } = v.to; let sum = 0;
     const on = x => x.key === v.to.key && (a <= b ? x.li >= a && x.li <= b : x.li >= a || x.li <= b), hold = new Set(); for (const l of this.same) if (on(S[l[0]])) { const n = this.nearest(l); for (const i of l) if (i !== n) hold.add(i); }

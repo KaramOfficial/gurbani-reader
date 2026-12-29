@@ -48,7 +48,7 @@ let id = seed * 1e6;
 for (const kind in KINDS) {
   const OK = [], NEED = [], AFTER = [], S = [], V = [], W = [], Z = []; for (let i = 0; i < per; i++) {
     const c = KINDS[kind](i), sd = ++id; if (only && !new RegExp(only).test(kind)) continue;
-    const words = readAloud(c.plan, items, { wps: [2.4, 1.7, 3.3][i % 3], r: rng(sd), breath: [0.3, 1] }), all = c.other ? overheard(words, rng(sd + 5)) : words, { ev, end } = listen(all, { r: rng(sd + 17), style: ["desk", "phone", "cum"][(i >> 1) % 3] });
+    if (process.env.NTH && +process.env.NTH !== i) continue; const words = readAloud(c.plan, items, { wps: [2.4, 1.7, 3.3][i % 3], r: rng(sd), breath: [0.3, 1] }), all = c.other ? overheard(words, rng(sd + 5)) : words, { ev, end } = listen(all, { r: rng(sd + 17), style: ["desk", "phone", "cum"][(i >> 1) % 3] });
     const near = { key: c.x.key, li: c.x.li, from: c.x.top, to: c.x.top + VIEW - 1 }, k = Math.max(0, words.findIndex(w => w.ev === "on")); if (c.y) near.next = { t: words[k].t0 - 2, key: c.y.key, from: c.y.top, to: c.y.top + VIEW - 1 };
     if (c.again) near.reopen = words[k].t0 - 1.5; const shown = await follow(ev, end, near, words);
     const t0 = words[k].t0, on = t => { let p = null; for (const s of shown) { if (s.t > t) break; p = s; } return p && p.key ? p : null; };

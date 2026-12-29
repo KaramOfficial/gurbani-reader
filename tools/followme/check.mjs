@@ -2,8 +2,8 @@
 import { item, nextKey } from "./data.mjs"; import fs from "fs";
 const VER = /BUILD = "([^"]+)"/.exec(fs.readFileSync(new URL("../../js/config.js", import.meta.url), "utf8"))[1], { Stayer, Keeper } = await import("../../js/keeper.js?v=" + VER);
 let bad = 0; const ok = (n, x, more = "") => { console.log((x ? "ok   " : "FAIL ") + n + (x ? "" : " -> " + more)); if (!x) bad++; }, words = (k, li, from = 0, to) => item(k).lines[li].text.replace(/[॥;,.੦-੯]/g, "").split(/\s+/).filter(Boolean).slice(from, to);
-async function at(key, li, Which = Stayer, view = null, after = nextKey) {
-  let t = 0, offer = null, seen = []; const f = new Which({ search: async () => [], getItem: async k => item(k), nextKey: after, near: () => ({ key, li }), view: () => view, now: () => t, onOffer: o => { offer = o; } }); await f.start();
+async function at(key, li, Which = Stayer, view = null, after = nextKey, search = async () => []) {
+  let t = 0, offer = null, seen = []; const f = new Which({ search, getItem: async k => item(k), nextKey: after, near: () => ({ key, li }), view: () => view, now: () => t, onOffer: o => { offer = o; } }); await f.start();
   const look = () => { const p = f.at(); if (p) { const l = seen.at(-1); if (!l || l.key !== p.key || l.li !== p.li || l.tok !== p.tok) seen.push({ t, key: p.key, li: p.li, tok: p.tok }); } return p; }, wait = async s => { for (let i = 0; i < s * 20; i++) { t += 0.05; look(); if (i % 20 === 0) f.tick(); } await new Promise(r => setImmediate(r)); };
   const say = async (ws, each = 0.4) => { for (let i = 1; i <= ws.length; i++) { await wait(each); f.hear([], ws.slice(0, i)); look(); } f.hear(ws, []); await new Promise(r => setImmediate(r)); return look(); };
   return { f, say, wait, seen, get offer() { return offer; }, view: v => { view = v; }, steps: () => { let b = 0, two = 0; for (let i = 1; i < seen.length; i++) { const a = seen[i - 1], c = seen[i]; if (a.key !== c.key) { two++; continue; } if (c.li < a.li || c.li === a.li && c.tok < a.tok) b++; if (Math.abs(c.li - a.li) > 1) two++; } return { back: b, two }; } };
@@ -48,4 +48,11 @@ for (const [k, from, n] of [["b:japji", 270, 180], ["b:sohila", 0, 170], ["b:tav
 }
 { const k = "b:japji", N = item(k).lines.length, a = await at(k, N - 8, Stayer, null, () => k); for (let li = N - 8; li < N; li++) await a.say(words(k, li), 0.35); for (const li of [0, 1]) await a.say(words(k, li), 0.35); const at1 = a.f.place.li, i1 = a.f.place.i; for (const li of [N - 1]) await a.say(words(k, li), 0.35);
   ok("over the end into the next round, and back to the last pankti: both followed", at1 <= 1 && a.f.place.li === N - 1 && a.f.place.i < i1, JSON.stringify([at1, a.f.place.li, i1, a.f.place.i])); }
+/* Karam, Dec 29: the pankti Japji Sahib says four times, begun with the page far from it: "at any point it should look forward and land on the first match". From before them, between them and after them; the
+   next words say if it was another; and one word that is none of it (his "ਇਸ", heard as ਆਸਣੁ's beginning, took the light to the last of the four) moves nothing */
+{ const k = "b:japji", four = [293, 298, 304, 310], W = words(k, 293), hits = async () => four.map(li => ({ key: k, li, score: 0.8, text: item(k).lines[li].text })), begin = li => at(k, li, Stayer, { from: { key: k, li: Math.max(0, li - 4) }, to: { key: k, li: li + 9 } }, nextKey, hits);
+  for (const [near, want] of [[10, 293], [200, 293], [270, 293], [320, 310], [370, 310]]) { const a = await begin(near); await a.say(W); ok(`said four times, begun with the page at ${near}: the one at ${want}`, a.f.place && a.f.place.li === want, a.f.place && a.f.place.li); }
+  { const a = await begin(12); await a.say(W); await a.say(["ਇਸ"]); const one = a.f.place.li; await a.say(["ਕਰਕੇ", "ਖੁਸ਼"]); ok("  then talk: it stays", one <= 294 && a.f.place.li <= 295, one + " " + a.f.place.li); }
+  for (const li of [299, 305, 311]) { const a = await begin(12); await a.say(W); const w = words(k, li); await a.say(w.slice(0, 3)); ok(`  and on with ${li}: there within three words`, a.f.place.li === li, a.f.place.li); await a.say(w.slice(3)); await a.say(words(k, li + 1)); ok("  …and followed", a.f.place.li === li + 1, a.f.place.li); }
+  { const a = await begin(12); await a.say(W); for (const li of [294, 295, 296, 297, 298, 299]) await a.say(words(k, li)); ok("  and on from the first, over the second: with them all the way", a.f.place.li === 299 && a.steps().two <= 1, a.f.place.li + JSON.stringify(a.steps())); } }
 console.log(bad ? bad + " BAD" : "ALL OK"); process.exit(bad ? 1 : 0);

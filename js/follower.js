@@ -322,6 +322,8 @@ export class Follower {
     for (let j = 2; j < N; j++) if (id[j] === id[i] && id[j - 1] === id[i - 1] && id[j - 2] === id[i - 2]) for (let z = Math.max(till + 1, j - 3); z <= Math.min(N - 1, j + 1); z++) { m += al[z]; till = z; }
     return m;
   }
+  picked() { return false; }
+  early() { return false; }
   decide(t, grew) {
     const s = this.now(); if (!s) return; const p = this.peak(s, t), n = this.trail.length + this.open.length;
     this.outside = s.out; s.ours = this.phase === "follow" && !s.part && !!p && s.out < 0.05 && p.m > 0.8;
@@ -330,7 +332,7 @@ export class Follower {
       if (this.phase === "search") {
         const page = w.seg.page || here && w.key === here.key, seen = this.seen(), look = seen && seen.w[p.i] > 0 && p.m > 2 * p.two && (n > 1 || !s.part || weight(s.f) >= 1.6), enough = n >= 3 || n >= 2 && p.m > 0.985 || look;
         const tie = !page && n >= 11 && s.out < 0.08 && p.m > 0.45                           // the same words in two places: show one, keep both
-          || page && n >= 3 && p.m > 0.35 && p.i > 1 && this.copies(s, p.i) >= FL.FIND;
+          || page && n >= 3 && p.m > 0.35 && p.i > 1 && this.copies(s, p.i) >= FL.FIND || this.picked(p);
         if (enough && s.out < (look ? 0.2 : 0.12) && (p.m >= (look ? FL.SEEN[Math.min(n, 3) - 1] : page ? FL.FIND : FL.FIND_FAR) || tie)) { this.fixed = 0; this.show(w, t, true); this.setPhase("follow"); this.log("lock", { at: this.name(w), sure: +p.m.toFixed(2), after: n, tie: tie || undefined }); }
       } else {
         let go = false;
@@ -338,6 +340,7 @@ export class Follower {
         else if (same && dl < 0 && dl >= -2) go = false;                                     // a wobble: the place waits, it never steps back for it
         else if (same && Math.abs(dl) < 90) go = p.m > (this.seen() && this.seen().w[p.i] ? FL.MOVE_SEEN : FL.MOVE);
         else go = p.m > FL.MOVE_FAR;
+        if (go && !(same && dl >= 0 && dl <= 10) && this.early(w)) go = false;
         if (go) { if (!(same && dl >= 0 && dl <= 10)) this.log("move", { from: this.name(here), to: this.name(w), sure: +p.m.toFixed(2) }); this.show(w, t, !same || dl < 0 || dl > 10 && !p.due); }
         else if (same && dl < 0 && dl >= -2) this.mark(here, t);
         this.wander = go || same && Math.abs(dl) <= 10 ? 0 : this.wander + (grew ? 1 : 0);
