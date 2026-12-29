@@ -23,7 +23,7 @@
 
    follower.js finds the first place; this file has it from then on. */
 
-import { Follower, FL, sound, alike, fits, weight, apart } from "./follower.js?v=t119";
+import { Follower, FL, sound, alike, fits, weight, apart } from "./follower.js?v=t120";
 
 export const KL = {
   SKIP: 0.4, SPREAD: 0.5,      // words passed unheard: how fast the next ones fall off in likelihood; and how much wider when time has gone by in which more were due
@@ -239,6 +239,7 @@ export const SL = {
   REREAD: 0.04,               // while reading, that the next word is one of this pankti or the two above again
   HOLD: 0.4, EASE: 1.5, CALM: [4, 5.5],      // the light is held so many words back, and runs slower the less sure it is that they read on: all of it up to the first pace (words a second), none from the second on
   READ_ON: [2, 1.5], LIKE: 0.8, KEPT: 24, FADE: [3.5, 1.2, 8, 2],      // (from t112) a time with no word placed: how often they read on through it against having stopped, before this reader has shown which; which of theirs count, the ones at least so much of it long; how many are kept; and when it fades: after so many s, or that much more than the longest they read on through, up to so many; and by how many s
+  FLOW: [4, 4.8], ON: 12, FAR: 20, TAIL: 0.6,      // (from t120) …in full flow, all of it from the second pace (words a second) on: read on, so many to READ_ON's second; for some so many words, and then it fades quicker, in so many s
   DEAF: 6, WAKE: 1.2, SHUT: 0.6,      // …when nobody was listening: read on, so many to one; the s until words come again once the mic is open; and how much of such a time counts towards the fading
   END: 0.6,             // the breath the light leaves at a pankti's end: longer than so many of theirs
   NEAR: 6, RUN: 1.2, CATCH: [1.5, 0.8],      // words that come again up to so many panktis on are run to, in some s; and any other small way behind is made up at most so much quicker than they read, sooner the further
@@ -269,9 +270,12 @@ export class Stayer extends Keeper {
     if (dt > 1 && !this.told) { this.lulls.push({ s: dt, on: du / dt > 0.55 * this.pace }); if (this.lulls.length > SL.KEPT) this.lulls.shift(); } this.told = false;
   }
   mark(w, t) { this.lull(w, t); super.mark(w, t); }
+  /* reading in full flow, 0 to 1. A slow reader's silence is a pause; a fast reader's is nearly always words the service missed (his logs of Dec 28 and 29:
+     of the times over 4 s without a word he read on through 30 of 33 at such a pace, and through none of 24 when slow) */
+  flow() { return this.kept ? Math.max(0, Math.min(1, (this.pace - SL.FLOW[0]) / (SL.FLOW[1] - SL.FLOW[0]))) : 0; }
   missed(t) {
-    const shut = this.shut != null || t < this.woke, s = Math.max(0, t - this.obs.t - (1 - SL.SHUT) * Math.max(0, this.deaf + (this.shut != null ? t - this.shut : 0))); let a = SL.READ_ON[0], b = SL.READ_ON[1]; let long = SL.FADE[0]; for (const l of this.lulls) { if (l.s >= SL.LIKE * s) l.on ? a++ : b++; if (l.on) long = Math.max(long, Math.min(SL.FADE[2], SL.FADE[1] * l.s)); }
-    return Math.max(a / b, shut ? SL.DEAF : 0) * Math.exp(-Math.max(0, s - long) / SL.FADE[3]);
+    const shut = this.shut != null || t < this.woke, s = Math.max(0, t - this.obs.t - (1 - SL.SHUT) * Math.max(0, this.deaf + (this.shut != null ? t - this.shut : 0))); const f = this.flow(); let a = SL.READ_ON[0] + f * (SL.ON - SL.READ_ON[0]), b = SL.READ_ON[1], long = SL.FADE[0] + f * Math.max(0, SL.FAR / this.pace - SL.FADE[0]); for (const l of this.lulls) { if (l.s >= SL.LIKE * s) l.on ? a++ : b++; if (l.on) long = Math.max(long, Math.min(SL.FADE[2], SL.FADE[1] * l.s)); }
+    return Math.max(a / b, shut ? SL.DEAF : 0) * Math.exp(-Math.max(0, s - long) / (SL.FADE[3] + f * (SL.TAIL - SL.FADE[3])));
   }
   /* are they still reading, with nothing placed since the last word that was */
   going(t) { const m = this.missed(t), k = this.either(this.reading(this.hushed(t - this.lastT, t)), m); return this.on * k + (1 - this.on) * m / (1 + m); }

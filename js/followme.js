@@ -11,21 +11,21 @@
    FOLLOWER says which). What only the new one needs is under "the new
    follower"; everything else serves both. */
 
-import { $, bus, rlog } from "./util.js?v=t119";
-import { BUILD, FOLLOWER, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t119";
-import { player } from "./audio.js?v=t119";
-import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t119";
-import { hasItem, lineEl, ensureItem, lineAtY, vh } from "./stream.js?v=t119";
-import { follow as camFollow, trackerReset, stopGlide, softGlides, steady, lowered, reduced, zone } from "./camera.js?v=t119";
-import * as E from "./engine.js?v=t119";
-import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t119";
-import { FollowCore, textKey } from "./followcore.js?v=t119";
-import { Follower, Ear } from "./follower.js?v=t119";
-import { Keeper, Stayer } from "./keeper.js?v=t119";
-import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t119";
-import { activeCtx } from "./store.js?v=t119";
-import { soundBegin, soundWord, soundEnd } from "./fmsound.js?v=t119";
-import { flog } from "./fmlog.js?v=t119";
+import { $, bus, rlog } from "./util.js?v=t120";
+import { BUILD, FOLLOWER, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t120";
+import { player } from "./audio.js?v=t120";
+import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t120";
+import { hasItem, lineEl, ensureItem, lineAtY, vh } from "./stream.js?v=t120";
+import { follow as camFollow, trackerReset, stopGlide, softGlides, steady, lowered, reduced, zone } from "./camera.js?v=t120";
+import * as E from "./engine.js?v=t120";
+import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t120";
+import { FollowCore, textKey } from "./followcore.js?v=t120";
+import { Follower, Ear } from "./follower.js?v=t120";
+import { Keeper, Stayer } from "./keeper.js?v=t120";
+import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t120";
+import { activeCtx } from "./store.js?v=t120";
+import { soundBegin, soundWord, soundEnd } from "./fmsound.js?v=t120";
+import { flog } from "./fmlog.js?v=t120";
 
 let SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 export const fmAvailable = !!SR;
@@ -148,9 +148,15 @@ const FATAL = { "not-allowed": "The microphone is blocked for this site — allo
   "language-not-supported": "This browser can't listen in Punjabi — try Chrome." };
 let fails = 0, retryT = 0, live = false, downMs = 0, downSince = 0, heardAt = 0, playMs = 0, playSince = 0;
 const MUTE_MS = 40000;                     // a live mic with no result this long may have gone deaf: restart it
+const WAKE_MS = 3500, WAKE_AGE = 15000;      // from t120, follower 4: in full flow a silence is nearly always the service's, so its mic starts anew this soon; once for each silence, and never one just started
+let woken = false;
 /* §13.9 now and then the speech service keeps the session open but stops
    sending anything: restart a mic that has been live and silent this long */
 function watchMic() {
+  if (AWAY && on && live && recog && !playSince && fol && fol.flow && fol.flow() > 0.25) {
+    const n = Date.now(), quiet = n - heardAt;
+    if (!woken && quiet >= WAKE_MS && n - (recog.__on || n) >= WAKE_AGE) { woken = true; flog("mic.wake", { silentMs: quiet }); heardAt = n; const r = recog; try { r.abort ? r.abort() : r.stop(); } catch {} return; }
+  }
   if (on && live && recog && Date.now() - heardAt > MUTE_MS) {
     flog("mic.mute", { silentMs: Date.now() - heardAt });
     const r = recog; heardAt = Date.now();
@@ -185,7 +191,7 @@ function openRecog() {
   if (fol) for (const e of ["soundstart", "speechend", "soundend"]) r["on" + e] = () => { if (recog === r) flog("ear", { e }); };      // logged only, to learn whether they tell a pause
   r.onresult = ev => {
     if (recog !== r) return;
-    heardAt = Date.now();
+    heardAt = Date.now(); woken = false;
     if (fol) { for (let i = ev.resultIndex; i < ev.results.length; i++) if (ev.results[i][0].transcript.trim()) fails = 0; soundWord(); hearNew(ev); return; }
     for (let i = ev.resultIndex; i < ev.results.length; i++) {
       const tr = ev.results[i][0].transcript.trim();

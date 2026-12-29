@@ -1400,6 +1400,22 @@ words a place needs grow with how far it is from where the reader can be.*
   some two words further on (half: 5 words past the last one heard, it was 3), and
   a pankti read again after a pause is found a few words later now and then. The slow
   reading is as it was.
+- *In full flow* (from t120; Karam, Dec 29: "it's not keeping up with my pace",
+  "stuttery scroll", "design should be resilient"). In fast Japji Sahib the
+  service sent nothing for 5 to 11 s at a time while he read on; the light went at
+  some half his pace, stood, and ran. **His pace says what a silence is.** Of the
+  times over 4 s without a word he read on through 30 of 33 at four words a second
+  and more, and through none of 24 under three. So from 4
+  words a second, and wholly from 4.8, such a time is taken as read on through,
+  eight to one: the light keeps its pace for some twenty words, and then stands
+  sooner than it did (`flow()`). Under 4 nothing is different. And a mic that has
+  sent nothing for 3.5 s in full flow is started anew then (`mic.wake`, 13.9), not
+  after 40 s; if the fresh one hears nothing either, he has stopped, and the
+  light stands by then. Measured on his logs to Dec 29, 49 minutes: more than
+  five words behind him 42 s, it was 63; at a stop the light stands where it
+  stood; readings under 4 words a second, 32 minutes of them, are the same to the
+  hundredth of a second. What waking the mic gains no replay can tell: only his
+  phone (`mic.wake` in the log, and how soon words come after it).
 **The same pankti in several places** (from t119, follower 4). Karam, Dec 29,
 from a page far above, said the pankti Japji Sahib has four times and was taken
 to the last: "at any point it should look forward and land on the first match";
@@ -1550,7 +1566,9 @@ retrying. After 14 failed restarts in a row with no word heard in between
 (about a minute and a half of trying), Follow me stops with a notice. The time the mic is down does not count
 toward the 20 s quiet that drops the window (13.4). A mic that has been
 live for 40 s with nothing coming back is restarted the same way, since the
-service can keep a session open and stop sending. The service also ends every
+service can keep a session open and stop sending. From t120 (follower 4) that is
+3.5 s while they read in full flow (13.3), once for each silence, and never
+a session younger than 15 s. The service also ends every
 session at about five minutes; from t96 one older than four is renewed in the
 first breath of 0.9 s, so no words fall in the gap (follower 4, from t112: at a longer
 rest first, 13.3). Some phones play their
