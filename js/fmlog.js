@@ -9,8 +9,8 @@
    row hands the last day's readings over as a file, copies all of it as plain
    text, or clears it. Each entry also goes to the browser console (§10). */
 
-import { ls, rlog } from "./util.js?v=t117";
-import { BUILD } from "./config.js?v=t117";
+import { ls, rlog } from "./util.js?v=t118";
+import { BUILD } from "./config.js?v=t118";
 
 const KEY = "fm-log-v1";
 export const FMLOG_MAX = 40000, LETTERS = 3e6;      // over an hour of Follow me; and no more than so many letters, some half of what a site may keep here: the reader's places are kept there too

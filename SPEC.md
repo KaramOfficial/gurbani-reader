@@ -991,6 +991,9 @@ export, `node readgurbani/tools/check-engine.mjs <this checkout>` in that
 repo names what it would miss.
 Its Search runs on a thread of its own (`searchWith` in `search.js`, from t116),
 the same matcher over the same index with the same answers; nothing here calls that.
+Its Search listens by itself too (`searchHeard`, `showFound`, from t118), with
+Follow me's ear (13.3, `Ear`): the search and the list are this app's, and the
+mic here (7.6) is as it was.
 
 ## 12. Favourites
 

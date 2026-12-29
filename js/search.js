@@ -3,17 +3,17 @@
    What was heard is never displayed. A hit opens the pankti as a free
    reading detour — no Sehaj Paath is ever disturbed. */
 
-import { SEARCH_BASE, BUILD, baniById } from "./config.js?v=t117";
-import { esc, paNum, cleanText, rlog, debounce, bus, ls } from "./util.js?v=t117";
-import { angKey, baniKey } from "./data.js?v=t117";
-import * as E from "./engine.js?v=t117";
+import { SEARCH_BASE, BUILD, baniById } from "./config.js?v=t118";
+import { esc, paNum, cleanText, rlog, debounce, bus, ls } from "./util.js?v=t118";
+import { angKey, baniKey } from "./data.js?v=t118";
+import * as E from "./engine.js?v=t118";
 
 let matcher = null, panktis = [], shardRanges = [], shardLoaded = {}, shardPromises = {}, initPromise = null;
 let ui = null;   // { input, mic, status, results, modes, foot }
 /* §7.14 the panel's two kinds of search: "words" (Pankti Search, this file) or "meaning" (meaning.js) */
 let mode = ls.get("search-mode-v1", "words") === "meaning" ? "meaning" : "words";
 let meaningMod = null;
-const loadMeaningMod = () => meaningMod ? Promise.resolve(meaningMod) : import("./meaning.js?v=t117").then(m => (meaningMod = m));
+const loadMeaningMod = () => meaningMod ? Promise.resolve(meaningMod) : import("./meaning.js?v=t118").then(m => (meaningMod = m));
 let seq = 0;
 
 function setStatus(m) { if (ui) ui.status.textContent = m || ""; }
@@ -97,7 +97,7 @@ function render(groups, folded) {
     b.innerHTML = `<span class="sh-text">${esc(cleanText(p.t))}</span><span class="sh-meta">${esc(locLabel(r) + (others.length ? " · also in " + others.join(", ") : ""))}</span>`;
     b.onclick = () => {
       rlog("info", "search.open", { ang: r.ang, bani: r.bani, line: r.line });
-      import("./sheets.js?v=t117").then(m => m.closeSheet());
+      import("./sheets.js?v=t118").then(m => m.closeSheet());
       if (r.bani) E.openTarget(baniKey(r.bani), r.line);
       else E.openTarget(angKey(r.ang), r.line);
     };
@@ -105,16 +105,16 @@ function render(groups, folded) {
   });
 }
 
-async function runSearch(text) {
+async function runSearch(text, show = render) {
   if (mode === "meaning") return runMeaning(text);
   text = (text || "").trim();
   const my = ++seq;
   if (!text) { ui && (ui.results.innerHTML = ""); setStatus(matcher ? "Type a few words, or tap the mic and recite." : ""); return; }
   if (!(await ensureIndex()) || my !== seq) return;
   if (away) {
-    let r; try { r = await findAway(text, 30); } catch (e) { gone(e); return my === seq ? runSearch(text) : undefined; }
+    let r; try { r = await findAway(text, 30); } catch (e) { gone(e); return my === seq ? runSearch(text, show) : undefined; }
     if (my !== seq || !ui) return;
-    const groups = groupResults(r.raw); render(groups, r.len); return groups.length ? groups[0].best.score : 0;
+    const groups = groupResults(r.raw); show(groups, r.len); return groups.length ? groups[0].best.score : 0;
   }
   setStatus("Searching…");
   const PM = window.PanktiMatcher;
@@ -135,11 +135,11 @@ async function runSearch(text) {
   try { raw = matcher.search(text, 30).filter(r => panktis[r.id]); } catch (e) { rlog("error", "search.run", String(e && e.message)); }
   if (my !== seq || !ui) return;
   const groups = groupResults(raw);
-  render(groups, heard.join("").length);
+  show(groups, heard.join("").length);
   return groups.length ? groups[0].best.score : 0;
 }
-const debounced = debounce(runSearch, 260);
-const debouncedMeaning = debounce(runSearch, 700);   // each meaning query is a model run: wait for a pause
+const debounced = debounce(t => runSearch(t), 260);
+const debouncedMeaning = debounce(t => runSearch(t), 700);   // each meaning query is a model run: wait for a pause
 
 /* §7.14 Search by meaning */
 const MEANING_HINT = "Describe the pankti in English, in your own words.";
@@ -177,7 +177,7 @@ async function runMeaning(text) {
   try { res = await m.searchMeaning(text); } catch (e) { rlog("error", "meaning.run", String(e && e.message)); if (my === seq && ui) setStatus("Search failed — try again."); return; }
   if (!res || my !== seq || !ui || mode !== "meaning") return;
   setStatus(res.length ? "Closest in meaning:" : "Nothing found — try saying it another way.");
-  m.renderMeaning(res, ui, () => import("./sheets.js?v=t117").then(s => s.closeSheet()));
+  m.renderMeaning(res, ui, () => import("./sheets.js?v=t118").then(s => s.closeSheet()));
 }
 function setMode(next) {
   if (!ui || next === mode) return;
@@ -223,6 +223,10 @@ function placesOf(raw) {
   return raw.filter(r => (r.bani || r.src !== "D" && r.ang != null) && r.line != null)   // Dasam outside a reader Bani has no place here
     .map(r => ({ key: r.bani ? baniKey(r.bani) : angKey(r.ang), li: r.line, score: r.score, text: r.text || (panktis[r.id] || {}).t || "" }));
 }
+/* An app on this engine (11.6) may do the listening itself: what was heard so far is searched as what is typed is, and the groups go to `show(groups, len)`,
+   which draws them with `showFound` when it likes. → the first one's score. Nothing here calls these */
+export const searchHeard = (text, show) => runSearch(text, show);
+export function showFound(groups, len) { if (ui) render(groups, len); }
 export function searchMicStop() { stopMic(); }
 export function warmSearch() { return ensureIndex(); }
 
@@ -242,7 +246,7 @@ function micOff(msg) {
   if (msg != null) setStatus(msg);
 }
 function stopMic() { if (listening) micOff(); }
-const MIC_FATAL = { "not-allowed": "Microphone permission was denied — allow the mic, or type the line.",
+export const MIC_FATAL = { "not-allowed": "Microphone permission was denied — allow the mic, or type the line.",
   "service-not-allowed": "Microphone permission was denied — allow the mic, or type the line.",
   "audio-capture": "No microphone found — type the line instead.",
   "language-not-supported": "This browser can't listen in Punjabi — type the line instead." };
