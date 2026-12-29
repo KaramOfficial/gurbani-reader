@@ -11,21 +11,21 @@
    FOLLOWER says which). What only the new one needs is under "the new
    follower"; everything else serves both. */
 
-import { $, bus, rlog } from "./util.js?v=t121";
-import { BUILD, FOLLOWER, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t121";
-import { player } from "./audio.js?v=t121";
-import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t121";
-import { hasItem, lineEl, ensureItem, lineAtY, vh } from "./stream.js?v=t121";
-import { follow as camFollow, trackerReset, stopGlide, softGlides, steady, lowered, reduced, zone } from "./camera.js?v=t121";
-import * as E from "./engine.js?v=t121";
-import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t121";
-import { FollowCore, textKey } from "./followcore.js?v=t121";
-import { Follower, Ear } from "./follower.js?v=t121";
-import { Keeper, Stayer } from "./keeper.js?v=t121";
-import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t121";
-import { activeCtx } from "./store.js?v=t121";
-import { soundBegin, soundWord, soundEnd } from "./fmsound.js?v=t121";
-import { flog } from "./fmlog.js?v=t121";
+import { $, bus, rlog } from "./util.js?v=t122";
+import { BUILD, FOLLOWER, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t122";
+import { player } from "./audio.js?v=t122";
+import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t122";
+import { hasItem, lineEl, ensureItem, lineAtY, vh } from "./stream.js?v=t122";
+import { follow as camFollow, trackerReset, stopGlide, softGlides, steady, lowered, reduced, zone } from "./camera.js?v=t122";
+import * as E from "./engine.js?v=t122";
+import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t122";
+import { FollowCore, textKey } from "./followcore.js?v=t122";
+import { Follower, Ear } from "./follower.js?v=t122";
+import { Keeper, Stayer } from "./keeper.js?v=t122";
+import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t122";
+import { activeCtx } from "./store.js?v=t122";
+import { soundBegin, soundWord, soundEnd } from "./fmsound.js?v=t122";
+import { flog } from "./fmlog.js?v=t122";
 
 let SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 export const fmAvailable = !!SR;
@@ -311,7 +311,7 @@ function look(t) {
   const p = fol.at(); if (!p) return;
   const unsure = phase !== "follow" || !KEEP && p.out > 0.5; if (body.classList.contains("fm-unsure") !== unsure) body.classList.toggle("fm-unsure", unsure);
   if (AWAY && p.heard) { const h = p.heard.key + ":" + p.heard.li; if (h !== hereAt) { hereAt = h; bus.emit("fm:at", { key: p.heard.key, idx: p.heard.li }); } }      // §13.5 the pankti last heard, at once: what is dimmed goes by it
-  const at = p.key + ":" + p.li + "." + p.tok; const same = at === shownAt && !p.moved; shownAt = at; if (!same) showNew(p);
+  const at = p.key + ":" + p.li + "." + p.tok; const same = at === shownAt && !p.moved; shownAt = at; if (!same) showNew(p); if (AWAY) wordLight(p);
   if (handOff && !handDown && Date.now() >= handUntil && inBand()) fmBack();      // the light is where the page would hold it: nothing to go back to
   if (KEEP && !reduced() && !opening && !handHeld()) steady(p.key, p.li, p.tok, p.part, p.moved, AWAY ? p.heard : null);      // §13.6 the page at the reader's pace
 }
@@ -389,12 +389,19 @@ function paint(p) {
   nowSaid.forEach(s => s.classList.add("fm-said"));
   painted.said = nowSaid;
   const nx = p.tok >= 0 ? toks[p.tok] || null : null, lit = NEW ? "fm-now" : "fm-next";
-  if (painted.next !== nx) { painted.next && painted.next.classList.remove(lit); if (nx) { if (NEW) nx.style.setProperty("--fm-t", (p.takes || 0.4).toFixed(2) + "s"); nx.classList.add(lit); } painted.next = nx; }
+  if (AWAY) painted.next = nx;      // where the light is, for the page: the word lit goes by what was heard (wordLight)
+  else if (painted.next !== nx) { painted.next && painted.next.classList.remove(lit); if (nx) { if (NEW) nx.style.setProperty("--fm-t", (p.takes || 0.4).toFixed(2) + "s"); nx.classList.add(lit); } painted.next = nx; }
+}
+/* §13.5 the word lit goes by what was heard (from t122, follower 4), and waits with the reader; the light that goes on at their pace moves the page */
+let wordAt = "", wordEl = null;
+function wordLight(p) {
+  const w = p.word || p, k = w.key + ":" + w.li + "." + w.tok; if (k === wordAt && wordEl && wordEl.isConnected) return; const el = tokEls(w.key, w.li)[w.tok] || null; wordAt = k; if (el === wordEl) return;
+  if (wordEl) wordEl.classList.remove("fm-now"); if (wordEl = el) { el.style.setProperty("--fm-t", Math.max(0.16, Math.min(1.3, (p.word ? w.u / p.pace : p.takes) || 0.4)).toFixed(2) + "s"); el.classList.add("fm-now"); }
 }
 function clearPaint() {
   painted.line && painted.line.classList.remove("fm-line");
   painted.said.forEach(s => s.classList.remove("fm-said"));
-  painted.next && painted.next.classList.remove("fm-next", "fm-now");
+  painted.next && painted.next.classList.remove("fm-next", "fm-now"); if (wordEl) { wordEl.classList.remove("fm-now"); wordEl = null; }
   painted = { line: null, said: [], next: null };
 }
 /* a re-rendered stream (layout, font, a prepend's re-render) drops the classes: paint again */

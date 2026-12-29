@@ -1486,7 +1486,17 @@ and searched only after 8 words without progress or 24 with no new ground.)
 step back (quieter, their vishraam colours kept). One light goes with the
 voice (from t96): it fills the word being said from its start to its end, in
 the time this reader takes to say it, and leaves it slowly, so word after
-word reads as one movement. While the place is being looked for it goes pale
+word reads as one movement. **It goes by what was heard** (from t122, follower
+4; Karam, Dec 29: "they don't know when to stop, when to pause"; "is it possible
+to have multiple heads, like one being confirmed, one leading"): there are two
+places, as there were for the dimming. The one that leads (13.3) goes on at the
+reader's pace and moves the page. The word lit is the last one heard and what the
+service is late by, and one word more, until the next is due; there it
+waits with the reader. It passes quickly over words that were missed, never stands
+before the leading one and never goes back. One number more beside the light, no
+search, no timer. In made-up readings with known times it stands two words past a
+stop (ordinary pace; five before) and is one or two behind the voice while it reads
+(none before). While the place is being looked for it goes pale
 and stands still. Each word heard also beats the pill's dot at once, before there
 is a place to show. No fill and no beat with reduced motion. The audio's own
 highlight stands down while Follow me is on.
