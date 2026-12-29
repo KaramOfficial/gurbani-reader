@@ -1397,6 +1397,16 @@ words a place needs grow with how far it is from where the reader can be.*
   some two words further on (half: 5 words past the last one heard, it was 3), and
   a pankti read again after a pause is found a few words later now and then. The slow
   reading is as it was.
+**A Bani read again and again** (from t117). In an app where a Bani goes on
+into itself, round after round (ReadGurbani's daily goal; never here), the
+text looked at holds the same words more than once near its end. Karam, Dec
+28, 8:12 PM: the page stood for 23 s near Japji Sahib's end while every word
+was heard, for the next round's same words had their share of each, and a
+clear run of them was never sure enough to follow. The copies of a word are
+one place: what speaks for it counts at the copy nearest to where the reader
+was, so which round it is comes from where they were, never from what was
+heard. Played again, his log stands nowhere, and what is read in a text that
+doesn't repeat is followed exactly as before.
 `node tools/followme/check.mjs` holds these, in a few seconds.
 `config.js` `FOLLOWER` chooses: 4 is all of this; 3 is it without "What a move costs"; 2 is the follower alone, as
 from t96 to t100; 1 is the Cracker window of t44 to t95 (`js/followcore.js`,

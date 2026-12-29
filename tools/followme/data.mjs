@@ -16,7 +16,8 @@ export function item(key) {
   cache.set(key, it); return it;
 }
 export const items = new Proxy({}, { get: (_, k) => item(k) });
-export const nextKey = k => k[0] === "a" ? (+k.slice(2) < 1430 ? "a:" + (+k.slice(2) + 1) : null) : CHAIN[CHAIN.indexOf(k.slice(2)) + 1] && CHAIN.includes(k.slice(2)) ? "b:" + CHAIN[CHAIN.indexOf(k.slice(2)) + 1] : null;
+/* LOOP=b:japji: that Bani goes on into itself, as a daily goal in ReadGurbani does */
+export const nextKey = k => (process.env.LOOP || "").split(",").includes(k) ? k : k[0] === "a" ? (+k.slice(2) < 1430 ? "a:" + (+k.slice(2) + 1) : null) : CHAIN[CHAIN.indexOf(k.slice(2)) + 1] && CHAIN.includes(k.slice(2)) ? "b:" + CHAIN[CHAIN.indexOf(k.slice(2)) + 1] : null;
 const req = createRequire(import.meta.url);
 const MEMO = process.env.MEMO && process.env.MEMO + "-" + process.pid; let m = null; const memo = new Map();
 if (process.env.MEMO) for (const f of fs.readdirSync(path.dirname(process.env.MEMO))) if (f.startsWith(path.basename(process.env.MEMO))) for (const l of fs.readFileSync(path.join(path.dirname(process.env.MEMO), f), "utf8").split("\n")) if (l) { const [k, v] = JSON.parse(l); memo.set(k, v); }     // searches already done by an earlier run

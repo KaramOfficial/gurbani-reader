@@ -23,7 +23,7 @@
 
    follower.js finds the first place; this file has it from then on. */
 
-import { Follower, FL, sound, alike, fits, weight } from "./follower.js?v=t116";
+import { Follower, FL, sound, alike, fits, weight } from "./follower.js?v=t117";
 
 export const KL = {
   SKIP: 0.4, SPREAD: 0.5,      // words passed unheard: how fast the next ones fall off in likelihood; and how much wider when time has gone by in which more were due
@@ -282,7 +282,26 @@ export class Stayer extends Keeper {
   join() {
     const p = this.place, u = p && this.U && this.S[p.i] === p ? this.U[p.i + 1] : null; super.join(); const q = this.place;
     if (u != null && q) { const d = this.U[q.i + 1] - u; if (d) for (const x of [this.obs, this.head, this.lamp]) if (x) x.u += d; }
+    this.rounds();
     for (const k of ["there", "known"]) if (this[k] && this.S[this[k].w.i] !== this[k].w) this[k] = null; if (this.there && this.S[this.there.from.i] !== this.there.from) this.there.from = this.there.w;
+  }
+  /* a Bani read again and again goes on into itself, and the text looked at then holds the same words more than once. They are one place: which round it
+     is comes from where the reader was, never from what was heard, so what speaks for a word counts at its nearest copy. (Until t117 the next round took
+     its share of every word, and a clear run of them was never sure enough to follow) */
+  rounds() {
+    this.same = null; const S = this.S;
+    for (const g of this.segs) {
+      let again = false; for (let i = g.off + 1; i < g.end && !again; i++) again = S[i].key === S[i - 1].key ? S[i].li < S[i - 1].li : S[i].key === S[g.off].key; if (!again) continue;
+      const at = new Map(); for (let i = g.off, z = i; i < g.end; i++) { if (i > g.off && (S[i].li !== S[i - 1].li || S[i].key !== S[i - 1].key)) z = i; const k = S[i].key + ":" + S[i].li + "." + (i - z), l = at.get(k); if (l) l.push(i); else at.set(k, [i]); }
+      for (const l of at.values()) if (l.length > 1) (this.same = this.same || []).push(l);
+    }
+  }
+  nearest(l) { const p = this.place ? this.place.i : 0; let b = l[0]; for (const i of l) if (Math.abs(i - p) < Math.abs(b - p)) b = i; return b; }
+  step(prev, word, o) { const s = super.step(prev, word, o); if (this.same) for (const l of this.same) { const b = this.nearest(l); for (const al of [s.al, s.wait]) if (al) for (const i of l) if (i !== b) { al[b] += al[i]; al[i] = 0; } } return s; }
+  seen() {
+    const v = this.same && this.d.view && this.d.view(); if (!v || v.from.key !== v.to.key) return super.seen(); const S = this.S, w = new Float64Array(S.length), { li: a } = v.from, { li: b } = v.to; let sum = 0;
+    const on = x => x.key === v.to.key && (a <= b ? x.li >= a && x.li <= b : x.li >= a || x.li <= b), hold = new Set(); for (const l of this.same) if (on(S[l[0]])) { const n = this.nearest(l); for (const i of l) if (i !== n) hold.add(i); }
+    for (let i = 0; i < S.length; i++) if (on(S[i]) && !hold.has(i)) sum += w[i] = 0.6; return { S, w, sum: sum || 1 };
   }
   /* panktis from word a to word b */
   lines(a, b) { let n = 0; for (let i = Math.min(a, b) + 1; i <= Math.max(a, b); i++) if (this.S[i].first) n++; return n; }

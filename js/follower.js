@@ -157,12 +157,12 @@ export class Follower {
   /* a stretch of text: from `back` lines before li, `ahead` words on. enough: with
      this many words, stop at the item's end instead of waiting for the next one */
   async stretch(key, li, back, ahead, enough = Infinity) {
-    const words = []; let k = key, it = await this.d.getItem(k), l = Math.max(0, li - back), n = 0;
+    const words = []; let k = key, it = await this.d.getItem(k), l = Math.max(0, li - back), n = 0, over = false;      // over: into the next one, which can be the same Bani again (a round)
     while (it) {
-      for (; l < it.lines.length; l++) { const w = lineWords(it.lines[l], k, l); words.push(...w); if (k !== key || l >= li) n += w.length; if (n >= ahead) return { words, next: l + 1 < it.lines.length ? { key: k, li: l + 1 } : this.after(k) }; }
+      for (; l < it.lines.length; l++) { const w = lineWords(it.lines[l], k, l); words.push(...w); if (over || l >= li) n += w.length; if (n >= ahead) return { words, next: l + 1 < it.lines.length ? { key: k, li: l + 1 } : this.after(k) }; }
       const a = this.after(k); if (!a || n >= enough) return { words, next: a };
       const ni = await this.d.getItem(a.key).catch(() => null); if (!ni) return { words, next: a };
-      k = a.key; it = ni; l = 0;
+      k = a.key; it = ni; l = 0; over = true;
     }
     return { words, next: null };
   }
