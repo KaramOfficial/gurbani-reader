@@ -15,11 +15,11 @@
      scrollTo during a fling fights the fling and the text jumps. Append
      only adds below and runs at once. */
 
-import { getItem, peekItem, nextKey, prevKey, parseKey, itemPlace, sungMark, emptyMark, FOOT } from "./data.js?v=t128";
-import { esc, paNum, rlog, bus, cleanText } from "./util.js?v=t128";
-import { toAscii } from "./ascii.js?v=t128";
-import { settings, isReview, GUR_ASCII } from "./store.js?v=t128";
-import { sourceBadge } from "./sources.js?v=t128";
+import { getItem, peekItem, nextKey, prevKey, parseKey, itemPlace, sungMark, emptyMark, FOOT } from "./data.js?v=t129";
+import { esc, paNum, rlog, bus, cleanText } from "./util.js?v=t129";
+import { toAscii } from "./ascii.js?v=t129";
+import { settings, isReview, GUR_ASCII } from "./store.js?v=t129";
+import { sourceBadge } from "./sources.js?v=t129";
 
 const MAX_ITEMS = 7;             // §3.3
 const LOAD_AHEAD_SCREENS = 2;    // append/prepend when this close to an edge
@@ -34,6 +34,7 @@ export const stream = {
   layout: "lines",       // lines | para | print
   ended: { head: false, tail: false },
   only: null,            // [{ key, from, to }]: these lines alone are the page, and all the text there is (13.3, from t125; ReadGurbani's Shabad view)
+  pins: null,            // [{ key, idx }], by hand (13.3)
   programmatic: 0,       // timestamp of our last scrollTo, so scroll handlers can tell
 };
 /* what comes after an item, and before it, on this page */

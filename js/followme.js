@@ -11,21 +11,21 @@
    FOLLOWER says which). What only the new one needs is under "the new
    follower"; everything else serves both. */
 
-import { $, bus, rlog } from "./util.js?v=t128";
-import { BUILD, FOLLOWER, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t128";
-import { player } from "./audio.js?v=t128";
-import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t128";
-import { hasItem, lineEl, ensureItem, lineAtY, vh, stream, nextIn } from "./stream.js?v=t128";
-import { follow as camFollow, trackerReset, stopGlide, softGlides, steady, lowered, reduced, zone } from "./camera.js?v=t128";
-import * as E from "./engine.js?v=t128";
-import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t128";
-import { FollowCore, textKey } from "./followcore.js?v=t128";
-import { Follower, Ear } from "./follower.js?v=t128";
-import { Keeper, Stayer } from "./keeper.js?v=t128";
-import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t128";
-import { activeCtx } from "./store.js?v=t128";
-import { soundBegin, soundWord, soundEnd } from "./fmsound.js?v=t128";
-import { flog } from "./fmlog.js?v=t128";
+import { $, bus, rlog } from "./util.js?v=t129";
+import { BUILD, FOLLOWER, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t129";
+import { player } from "./audio.js?v=t129";
+import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t129";
+import { hasItem, lineEl, ensureItem, lineAtY, vh, stream, nextIn } from "./stream.js?v=t129";
+import { follow as camFollow, trackerReset, stopGlide, softGlides, steady, lowered, reduced, zone } from "./camera.js?v=t129";
+import * as E from "./engine.js?v=t129";
+import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t129";
+import { FollowCore, textKey } from "./followcore.js?v=t129";
+import { Follower, Ear } from "./follower.js?v=t129";
+import { Keeper, Stayer } from "./keeper.js?v=t129";
+import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t129";
+import { activeCtx } from "./store.js?v=t129";
+import { soundBegin, soundWord, soundEnd } from "./fmsound.js?v=t129";
+import { flog } from "./fmlog.js?v=t129";
 
 let SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 export const fmAvailable = !!SR;
@@ -335,11 +335,20 @@ function look(t) {
    both are held, and when the second joins the page stays where it is */
 let held = null, last = null, refAt = "", refSaid = "";
 function comesBack(p) {
+  if (stream.pins && stream.only) { pinned(p, stream.pins); return; } if (byHand) unheld();
   const R = fol.refrain ? fol.refrain() : null, k = R ? R.k : "", M = R && R.mate, on = (x, a) => !!x && !!a && x.key === a.key && x.li === a.li, by = a => on(p, a) && on(p.heard || p, a); if (k !== refAt) { refAt = k; last = null; }
   const now = by(R) ? R : by(M) ? M : null; if (R && !now) last = { key: p.key, li: p.li, tok: p.tok, part: p.part, stay: p.heard }; held = now ? last : null;
   const say = last ? k + "+" + (M ? M.k : "") + (now ? " " + now.k : "") : ""; if (say !== refSaid) { refSaid = say; bus.emit("fm:refrain", say ? { key: R.key, idx: R.li, on: !!now, with: M ? { key: M.key, idx: M.li } : null, at: now ? { key: now.key, idx: now.li } : null } : null); }
 }
-function unheld() { held = last = null; refAt = ""; if (refSaid) { refSaid = ""; bus.emit("fm:refrain", null); } }
+/* …and those pinned by hand (from t129; §13.3, §13.6): none is found beside them. The page waits till another is heard, unless the pinned one is come to in the text's own order */
+let byHand = false;
+function pinned(p, P) {
+  if (!byHand) { unheld(); byHand = true; } const h = p.heard || p, lit = P.find(x => x.key === p.key && x.idx === p.li) || null, said = P.find(x => x.key === h.key && x.idx === h.li) || null, now = said && (said === lit || held) ? said : null;
+  const next = now && last && (last.key === now.key ? now.idx - last.li >= 0 && now.idx - last.li < 3 : nextIn(last.key) === now.key && now.idx < 2);
+  if (!now || next || !last) { if (!lit || next) last = { key: p.key, li: p.li, tok: p.tok, part: p.part, stay: p.heard }; held = null; } else held = last;
+  const say = "hand" + (now ? " " + now.key + ":" + now.idx + (held ? "+" : "") : ""); if (say !== refSaid) { refSaid = say; bus.emit("fm:refrain", { hand: true, on: !!held, at: now }); }
+}
+function unheld() { byHand = false; held = last = null; refAt = ""; if (refSaid) { refSaid = ""; bus.emit("fm:refrain", null); } }
 async function showNew(p) {
   const h = p.heard, line = p.key + ":" + p.li, said = []; for (let i = 0; i < p.tok; i++) said.push(i);
   bus.emit("fm:at", { key: h.key, idx: h.li, held: held ? 1 : undefined });             // §14.3 the pankti heard, not the one the light has run on to

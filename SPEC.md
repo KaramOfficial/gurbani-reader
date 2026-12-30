@@ -1467,6 +1467,11 @@ words a place needs grow with how far it is from where the reader can be.*
   Where another becomes the refrain midway the pin follows from the second or third time. His logs: 134 readings of Paath and
   hukams, never one; his two Shabads sung, one each, and it stays. Every place in all of them is
   the same as before to the hundredth of a second.
+- *Pinned by hand* (`stream.pins`, from t129; Karam, Dec 30: "someone inside shabad mode can pin
+  a pankti"). The app may say which one or two panktis of the Shabad on the page (`stream.only`)
+  are held. While it does, those are and none is found beside them, in Paath too. What the
+  follower hears, finds and counts is untouched; only the page goes by it (13.6). `fm:refrain`
+  is then {hand, on, at}: `at` the pinned one being sung, or null, `on` that the page waits.
 - *Jaap in the middle of it* (`js/jaap.js`, `aside()`, from t128; Karam, Dec 30: "there are other
   types of Jaap as well which show up sometimes during Kirtan": Waheguru; Dhann Guru Dhann Guru
   Pyaare; Dhann Dhann Baba Ajit Singh Ji). While a Shabad is sung, the newest words may be of no
@@ -1613,6 +1618,8 @@ before it while the refrain is sung: the light goes to it, wherever it stands, t
 (below) and Recenter go by the pankti the page waits at, and the next one sung is followed
 from there. The app that shows this follower keeps the refrain in sight (`fm:refrain`).
 The first time it is come back to the page goes there, as to any pankti.
+For one pinned by hand (13.3) the same, from the first time; but come to in the text's own order,
+from one of the two panktis before it, it is read like any other and the page goes with it.
 In follower 4 (from t110) a hand that scrolls takes the page (Karam,
 Dec 28: "as soon as you touch the screen it should snap out of auto scroll with
 recenter"): following and its light go on, `fm:hand` says so, and the page
