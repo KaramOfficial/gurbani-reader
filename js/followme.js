@@ -11,21 +11,21 @@
    FOLLOWER says which). What only the new one needs is under "the new
    follower"; everything else serves both. */
 
-import { $, bus, rlog } from "./util.js?v=t126";
-import { BUILD, FOLLOWER, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t126";
-import { player } from "./audio.js?v=t126";
-import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t126";
-import { hasItem, lineEl, ensureItem, lineAtY, vh, stream, nextIn } from "./stream.js?v=t126";
-import { follow as camFollow, trackerReset, stopGlide, softGlides, steady, lowered, reduced, zone } from "./camera.js?v=t126";
-import * as E from "./engine.js?v=t126";
-import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t126";
-import { FollowCore, textKey } from "./followcore.js?v=t126";
-import { Follower, Ear } from "./follower.js?v=t126";
-import { Keeper, Stayer } from "./keeper.js?v=t126";
-import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t126";
-import { activeCtx } from "./store.js?v=t126";
-import { soundBegin, soundWord, soundEnd } from "./fmsound.js?v=t126";
-import { flog } from "./fmlog.js?v=t126";
+import { $, bus, rlog } from "./util.js?v=t127";
+import { BUILD, FOLLOWER, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t127";
+import { player } from "./audio.js?v=t127";
+import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t127";
+import { hasItem, lineEl, ensureItem, lineAtY, vh, stream, nextIn } from "./stream.js?v=t127";
+import { follow as camFollow, trackerReset, stopGlide, softGlides, steady, lowered, reduced, zone } from "./camera.js?v=t127";
+import * as E from "./engine.js?v=t127";
+import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t127";
+import { FollowCore, textKey } from "./followcore.js?v=t127";
+import { Follower, Ear } from "./follower.js?v=t127";
+import { Keeper, Stayer } from "./keeper.js?v=t127";
+import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t127";
+import { activeCtx } from "./store.js?v=t127";
+import { soundBegin, soundWord, soundEnd } from "./fmsound.js?v=t127";
+import { flog } from "./fmlog.js?v=t127";
 
 let SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 export const fmAvailable = !!SR;
@@ -331,12 +331,13 @@ function look(t) {
   else if (KEEP && !reduced() && !opening && !handHeld()) steady(p.key, p.li, p.tok, p.part, p.moved, AWAY ? p.heard : null);      // §13.6 the page at the reader's pace
 }
 /* Kirtan (from t126; §13.3, §13.6): the pankti they come back to is held. Left for another and come back to, it is lit where it stands, the app shows it over the page (`fm:refrain`), and the page
-   itself waits at the pankti sung before it (`held`). The first time they come back the page goes there, as ever: it is held from when they leave it again */
+   itself waits at the pankti sung before it (`held`). The first time they come back the page goes there, as ever: it is held from when they leave it again. A refrain of two panktis (from t127) is one refrain:
+   both are held, and when the second joins the page stays where it is */
 let held = null, last = null, refAt = "", refSaid = "";
 function comesBack(p) {
-  const R = fol.refrain ? fol.refrain() : null, k = R ? R.k : "", at = x => !!x && x.key === R.key && x.li === R.li, is = !!R && at(p) && at(p.heard || p); if (k !== refAt) { refAt = k; last = null; }
-  if (R && !is) last = { key: p.key, li: p.li, tok: p.tok, part: p.part, stay: p.heard }; held = is ? last : null;
-  const say = last ? k + (is ? " on" : "") : ""; if (say !== refSaid) { refSaid = say; bus.emit("fm:refrain", say ? { key: R.key, idx: R.li, on: is } : null); }
+  const R = fol.refrain ? fol.refrain() : null, k = R ? R.k : "", M = R && R.mate, on = (x, a) => !!x && !!a && x.key === a.key && x.li === a.li, by = a => on(p, a) && on(p.heard || p, a); if (k !== refAt) { refAt = k; last = null; }
+  const now = by(R) ? R : by(M) ? M : null; if (R && !now) last = { key: p.key, li: p.li, tok: p.tok, part: p.part, stay: p.heard }; held = now ? last : null;
+  const say = last ? k + "+" + (M ? M.k : "") + (now ? " " + now.k : "") : ""; if (say !== refSaid) { refSaid = say; bus.emit("fm:refrain", say ? { key: R.key, idx: R.li, on: !!now, with: M ? { key: M.key, idx: M.li } : null, at: now ? { key: now.key, idx: now.li } : null } : null); }
 }
 function unheld() { held = last = null; refAt = ""; if (refSaid) { refSaid = ""; bus.emit("fm:refrain", null); } }
 async function showNew(p) {

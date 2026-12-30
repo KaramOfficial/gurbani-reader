@@ -23,7 +23,7 @@
 
    follower.js finds the first place; this file has it from then on. */
 
-import { Follower, FL, sound, alike, fits, weight, apart, lineWords } from "./follower.js?v=t126";
+import { Follower, FL, sound, alike, fits, weight, apart, lineWords } from "./follower.js?v=t127";
 
 export const KL = {
   SKIP: 0.4, SPREAD: 0.5,      // words passed unheard: how fast the next ones fall off in likelihood; and how much wider when time has gone by in which more were due
@@ -253,7 +253,7 @@ export const SL = {
   SHABAD: 40,                 // panktis of a Shabad to look at each way, when no heading ends it sooner
 };
 export class Stayer extends Keeper {
-  clear() { super.clear(); this.guess = null; this.took = []; this.still = false; this.there = null; this.came1 = 1; this.known = null; this.sent = -1e9; this.hush = 0; this.lulls = this.d.lulls || []; this.shut = null; this.woke = -1e9; this.deaf = 0; this.runs = this.told = false; this.rush = 0; this.sung = Math.min(SL.STAYS, Math.max(SL.SUNG, this.lulls.sung || 0)); this.turn = null; this.beyond = 0; this.visited = this.lastSung = null; this.backs = new Map(); this.held = null; }
+  clear() { super.clear(); this.guess = null; this.took = []; this.still = false; this.there = null; this.came1 = 1; this.known = null; this.sent = -1e9; this.hush = 0; this.lulls = this.d.lulls || []; this.shut = null; this.woke = -1e9; this.deaf = 0; this.runs = this.told = false; this.rush = 0; this.sung = Math.min(SL.STAYS, Math.max(SL.SUNG, this.lulls.sung || 0)); this.turn = null; this.beyond = 0; this.visited = this.lastSung = null; this.backs = new Map(); this.held = this.mate = null; this.sungs = []; }
   hear(done, open, t = this.d.now()) {
     const now = done.concat(open).filter(x => sound(x)), n = now.length - this.open.length; let k = 0; while (k < now.length && k < this.open.length && this.open[k].w === now[k]) k++;
     this.took = this.took.filter(x => t - x.t < SL.AGAIN).concat(this.open.slice(k).map(x => ({ t, f: x.f }))); this.came1 = Math.max(1, n);      // several words can come at once
@@ -365,13 +365,27 @@ export class Stayer extends Keeper {
   sings() { return this.kept && this.sung > 0.5; }
   /* the pankti they come back to (from t126; Karam, Dec 30: "it will never be two, right? For one shabd, right?"). What each pankti of the Shabad has of that fades a little with every
      other one sung, and one come back to gains 1; the first one sung begins with 1, for Kirtan opens with its refrain. The one clearly ahead of all others is held, till another is ahead of it by more than a time come
-     back to: no two ever are, and two sung together don't take turns */
+     back to, so two sung together don't take turns. Those two are held both (`mate`, below) */
   comes(w, told, m, from) {
-    const p = this.place, k = p.key + ":" + p.li, B = this.backs; let v = this.visited; if (this.lastSung == null) { this.lastSung = from.key + ":" + from.li; B.set(this.lastSung, 1); } if (!v || v.k !== k) v = this.visited = { k, n: 0, w: null };
-    if (!told || m < SL.SURE || w.key !== p.key || w.li !== p.li || w === v.w) return; v.w = w; if (++v.n !== SL.WORDS || this.lastSung === k) return; this.lastSung = k;
+    const p = this.place, k = p.key + ":" + p.li, B = this.backs; let v = this.visited; if (this.lastSung == null) { this.lastSung = from.key + ":" + from.li; B.set(this.lastSung, 1); this.sungs = [this.lastSung]; } if (!v || v.k !== k) v = this.visited = { k, n: 0, w: null };
+    if (!told || m < SL.SURE || w.key !== p.key || w.li !== p.li || w === v.w) return; v.w = w; if (++v.n !== SL.WORDS || this.lastSung === k) return; this.lastSung = k; this.sungs.push(k); if (this.sungs.length > 40) this.sungs.shift(); this.counts(k, p); this.pairs();
+  }
+  counts(k, p) {
+    const B = this.backs;
     const g = this.shabad(p.i), of = new Set(), S = this.S, one = this.alone(); if (!one) for (let i = g.a; i < g.b; i++) of.add(S[i].key + ":" + S[i].li); for (const [x, n] of B) if (one || of.has(x)) B.set(x, n * SL.GIVES); else B.delete(x);
-    const n = (B.has(k) ? B.get(k) + 1 : B.size ? 0 : 1); B.set(k, n); if (this.held && !B.has(this.held.k)) this.held = null; if (this.held && this.held.k === k || n < 1) return; if (this.held) { if (n <= B.get(this.held.k) + 1) return; } else for (const [x, z] of B) if (x !== k && n < z + SL.AHEAD) return;
-    this.held = { k, key: p.key, li: p.li }; this.log("refrain", { at: k, n: +n.toFixed(2) });
+    const n = (B.has(k) ? B.get(k) + 1 : B.size ? 0 : 1); B.set(k, n); if (this.held && !B.has(this.held.k)) { this.held = this.mate = null; this.sungs = [k]; } if (this.held && (this.held.k === k || this.mate === k) || n < 1) return; if (this.held) { if (n <= B.get(this.held.k) + 1) return; } else for (const [x, z] of B) if (x !== k && n < z + SL.AHEAD) return;
+    this.held = { k, key: p.key, li: p.li }; this.mate = null; this.log("refrain", { at: k, n: +n.toFixed(2) });
+  }
+  /* a refrain of two (from t127; Karam, Dec 30: "Pinning two when needed is a good idea"): the pankti sung with the one held, time after time and the same one first, when they come back from different ones. A time is all that is sung of the
+     two with nothing else between. With it two of the last three times, it is held too; two times without it, and it is let go. Verses sung twice over with the refrain between come back from the same one, and a verse's own pankti stands now after it, now before: no pair */
+  pairs() {
+    const H = this.held, was = this.mate; if (!H) { this.mate = null; return; } const L = this.sungs, of = new Set(L); of.delete(H.k); let best = null, top = 0;
+    for (const x of of) {
+      const T = []; let q = null; for (let i = 0; i < L.length; i++) { const k = L[i]; if (k !== H.k && k !== x) q = null; else if (!q) T.push(q = { from: L[i - 1] || null, first: k, h: k !== x, two: false }); else { q.h = true; q.two = true; } }
+      const R = T.filter(t => t.h && !(t === q && !t.two)), last = R.slice(-3).filter(t => t.two), one = L => new Set(L.map(t => t.first)).size === 1;      // the time under way counts once both are sung in it
+      if (was === x) { if (R.slice(-2).some(t => t.two)) { best = x; break; } } else if (!was && last.length > Math.max(1, top) && one(last) && new Set(R.filter(t => t.two && t.from).map(t => t.from)).size > 1) { best = x; top = last.length; }
+    }
+    if (best !== was) { this.mate = best; const i = best ? best.lastIndexOf(":") : 0; this.held = { ...H, mate: best ? { k: best, key: best.slice(0, i), li: +best.slice(i + 1) } : null }; this.log("refrain", { at: H.k, with: best || "none" }); }
   }
   refrain() { return this.held && this.sings() ? this.held : null; }
   /* the Shabad word i is in: from its heading to the next one */

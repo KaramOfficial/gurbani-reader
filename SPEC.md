@@ -1449,6 +1449,14 @@ words a place needs grow with how far it is from where the reader can be.*
   with its refrain. One is held once it has 1 and is 0.5 ahead of every other; another
   takes its place only when it is ahead of it by more than a time come back to, so two
   panktis sung together don't take turns. Two words surely heard in a pankti make it sung.
+  *A refrain of two* (from t127; Karam, Dec 30: "Pinning two when needed is a good idea"):
+  the pankti sung with the held one is held with it (`mate`). All that is sung of the two
+  with nothing else between is one time come back. Sung in two of the last three, the same
+  one of them first, and come back to from different panktis, the two are the refrain; two
+  times without it, and it is let go. So a verse sung twice over with the refrain between,
+  or a verse's pankti that stands now after the refrain and now before it, makes no pair.
+  Never three. For the page the two are one: on either it waits, and when the second joins
+  it stays where it is. `fm:refrain` then has `with`, and `at`, the one being sung.
   Read on, or in another Shabad, none is held. It has no say in the place. Left once
   since it is held, the pankti is where the *page* no longer goes (13.6): `fm:refrain`
   {key, idx, on} tells the app, null that there is none, and `fm:at` then carries `held`.
