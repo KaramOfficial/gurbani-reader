@@ -11,21 +11,21 @@
    FOLLOWER says which). What only the new one needs is under "the new
    follower"; everything else serves both. */
 
-import { $, bus, rlog } from "./util.js?v=t125";
-import { BUILD, FOLLOWER, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t125";
-import { player } from "./audio.js?v=t125";
-import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t125";
-import { hasItem, lineEl, ensureItem, lineAtY, vh, stream, nextIn } from "./stream.js?v=t125";
-import { follow as camFollow, trackerReset, stopGlide, softGlides, steady, lowered, reduced, zone } from "./camera.js?v=t125";
-import * as E from "./engine.js?v=t125";
-import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t125";
-import { FollowCore, textKey } from "./followcore.js?v=t125";
-import { Follower, Ear } from "./follower.js?v=t125";
-import { Keeper, Stayer } from "./keeper.js?v=t125";
-import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t125";
-import { activeCtx } from "./store.js?v=t125";
-import { soundBegin, soundWord, soundEnd } from "./fmsound.js?v=t125";
-import { flog } from "./fmlog.js?v=t125";
+import { $, bus, rlog } from "./util.js?v=t126";
+import { BUILD, FOLLOWER, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t126";
+import { player } from "./audio.js?v=t126";
+import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t126";
+import { hasItem, lineEl, ensureItem, lineAtY, vh, stream, nextIn } from "./stream.js?v=t126";
+import { follow as camFollow, trackerReset, stopGlide, softGlides, steady, lowered, reduced, zone } from "./camera.js?v=t126";
+import * as E from "./engine.js?v=t126";
+import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t126";
+import { FollowCore, textKey } from "./followcore.js?v=t126";
+import { Follower, Ear } from "./follower.js?v=t126";
+import { Keeper, Stayer } from "./keeper.js?v=t126";
+import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t126";
+import { activeCtx } from "./store.js?v=t126";
+import { soundBegin, soundWord, soundEnd } from "./fmsound.js?v=t126";
+import { flog } from "./fmlog.js?v=t126";
 
 let SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 export const fmAvailable = !!SR;
@@ -280,7 +280,7 @@ const alone = () => { const P = AWAY && stream.only; return P ? { parts: P, key:
 bus.on("fm:text", ready => {
   if (!AWAY || !on || !fol) return; flog("text", { ready: ready ? 1 : 0, of: stream.only ? stream.only[0].key + ":" + stream.only[0].from : "all" });
   if (ready) { muted = openN; fol.start(); return; }
-  if (fol.kept && fol.place) stoppedAt = { key: fol.place.key, li: fol.place.li, tok: fol.place.tok }; fol.stop(); offerPlace(null); clearPaint(); pos = heldPos = lastAt = null; hereAt = shownAt = ""; viewIs = null; handAway(false); stopGlide(); setPhase("search"); bus.emit("fm:at", null);
+  if (fol.kept && fol.place) stoppedAt = { key: fol.place.key, li: fol.place.li, tok: fol.place.tok }; fol.stop(); offerPlace(null); clearPaint(); pos = heldPos = lastAt = null; unheld(); hereAt = shownAt = ""; viewIs = null; handAway(false); stopGlide(); setPhase("search"); bus.emit("fm:at", null);
 });
 async function startNew() {
   viewIs = null;
@@ -296,7 +296,7 @@ async function startNew() {
 }
 /* §13.3 where the reader was when Follow me was closed: opened again, it begins from there (while the app is open) */
 let stoppedAt = null;
-function stopNew() { if (fol.kept && fol.place) stoppedAt = { key: fol.place.key, li: fol.place.li, tok: fol.place.tok }; fol.stop(); fol = null; ear = null; cancelAnimationFrame(frame); frame = 0; softGlides(false); stopGlide(); restSearch(); body.classList.remove("fm-unsure"); }
+function stopNew() { if (fol.kept && fol.place) stoppedAt = { key: fol.place.key, li: fol.place.li, tok: fol.place.tok }; fol.stop(); fol = null; ear = null; cancelAnimationFrame(frame); frame = 0; unheld(); softGlides(false); stopGlide(); restSearch(); body.classList.remove("fm-unsure"); }
 function newSession(downMs) { ear.reset(); muted = openN = 0; if (nowS() - fol.lastT < downMs / 1000 + 1.5) fol.lost(downMs / 1000); }
 function hearNew(ev) {
   const res = new Array(ev.results.length);
@@ -323,14 +323,25 @@ function look(t) {
   if (playSince) return;
   const p = fol.at(); if (!p) return;
   const unsure = phase !== "follow" || !KEEP && p.out > 0.5; if (body.classList.contains("fm-unsure") !== unsure) body.classList.toggle("fm-unsure", unsure);
-  if (AWAY && p.heard) { const h = p.heard.key + ":" + p.heard.li; if (h !== hereAt) { hereAt = h; bus.emit("fm:at", { key: p.heard.key, idx: p.heard.li }); } }      // §13.5 the pankti last heard, at once: what is dimmed goes by it
+  if (AWAY) comesBack(p);
+  if (AWAY && p.heard) { const h = p.heard.key + ":" + p.heard.li; if (h !== hereAt) { hereAt = h; bus.emit("fm:at", { key: p.heard.key, idx: p.heard.li, held: held ? 1 : undefined }); } }      // §13.5 the pankti last heard, at once: what is dimmed goes by it
   const at = p.key + ":" + p.li + "." + p.tok; const same = at === shownAt && !p.moved; shownAt = at; if (!same) showNew(p); if (AWAY) wordLight(p);
   if (handOff && !handDown && Date.now() >= handUntil && inBand()) fmBack();      // the light is where the page would hold it: nothing to go back to
-  if (KEEP && !reduced() && !opening && !handHeld()) steady(p.key, p.li, p.tok, p.part, p.moved, AWAY ? p.heard : null);      // §13.6 the page at the reader's pace
+  if (held && !reduced() && !opening && !handHeld()) steady(held.key, held.li, held.tok, held.part, false, held.stay);
+  else if (KEEP && !reduced() && !opening && !handHeld()) steady(p.key, p.li, p.tok, p.part, p.moved, AWAY ? p.heard : null);      // §13.6 the page at the reader's pace
 }
+/* Kirtan (from t126; §13.3, §13.6): the pankti they come back to is held. Left for another and come back to, it is lit where it stands, the app shows it over the page (`fm:refrain`), and the page
+   itself waits at the pankti sung before it (`held`). The first time they come back the page goes there, as ever: it is held from when they leave it again */
+let held = null, last = null, refAt = "", refSaid = "";
+function comesBack(p) {
+  const R = fol.refrain ? fol.refrain() : null, k = R ? R.k : "", at = x => !!x && x.key === R.key && x.li === R.li, is = !!R && at(p) && at(p.heard || p); if (k !== refAt) { refAt = k; last = null; }
+  if (R && !is) last = { key: p.key, li: p.li, tok: p.tok, part: p.part, stay: p.heard }; held = is ? last : null;
+  const say = last ? k + (is ? " on" : "") : ""; if (say !== refSaid) { refSaid = say; bus.emit("fm:refrain", say ? { key: R.key, idx: R.li, on: is } : null); }
+}
+function unheld() { held = last = null; refAt = ""; if (refSaid) { refSaid = ""; bus.emit("fm:refrain", null); } }
 async function showNew(p) {
   const h = p.heard, line = p.key + ":" + p.li, said = []; for (let i = 0; i < p.tok; i++) said.push(i);
-  bus.emit("fm:at", { key: h.key, idx: h.li });             // §14.3 the pankti heard, not the one the light has run on to
+  bus.emit("fm:at", { key: h.key, idx: h.li, held: held ? 1 : undefined });             // §14.3 the pankti heard, not the one the light has run on to
   if (line !== lastAt || p.moved) {
     if (p.moved) { lockAt = line; headOk = false; } else if (line !== lockAt && p.out < 0.3) headOk = true;
     const moved = headOk && p.out < 0.3 && E.fmHead(p.key, p.li);   // the lit line: what the page is centred on, so Recenter never shows for the word just gone
@@ -338,7 +349,7 @@ async function showNew(p) {
     lastAt = line;
   }
   const q = pos = { key: p.key, li: p.li, tok: p.tok, said, arrive: p.moved, mode: "following", takes: Math.max(0.16, Math.min(1.3, p.takes)) };
-  if (p.moved && handOff && !onScreen(painted.line) && onScreen(lineEl(p.key, p.li))) handAway(false);      // they read on where they went: the page is with them again
+  if (p.moved && handOff && !held && !onScreen(painted.line) && onScreen(lineEl(p.key, p.li))) handAway(false);      // they read on where they went: the page is with them again
   if (handHeld()) { heldPos = q; paint(q); return; }         // the light goes on under the reader's hand; only the page waits
   await place(q);
 }
@@ -363,7 +374,7 @@ async function show(p) {
   await place(p);
 }
 async function place(p) {
-  const my = ++arriving;
+  const my = ++arriving; if (held) { paint(p); E.scheduleViewSave(); return; }      // the page stays with the pankti before
   if (!hasItem(p.key) || !lineEl(p.key, p.li)) {
     // the next Ang or Bani just past the stream's end: grow the stream
     if (opening) return;                            // an arrival is under way: it places the newest position
@@ -432,9 +443,9 @@ bus.on("fm:hold", v => { if (parked === !!v) return; parked = !!v; if (parked) {
    band again. From t111 it is the page that is looked at, not the finger: a thumb that slips, a swipe over the bars or from the screen's edge, a
    nudge of less than a row, or a scroll before there is a light takes nothing */
 let handOff = false, base = null;
-const light = () => painted.next || painted.line;
+const light = () => held ? tokEls(held.key, held.li)[held.tok] || lineEl(held.key, held.li) : painted.next || painted.line;
 function inBand() { const el = light(); if (!el || !el.isConnected) return false; const z = zone(), t = el.getBoundingClientRect().top; return t > z.top - 0.9 * z.lh && t < z.top + 2.4 * z.lh + lowered(); }
-function handStart() { const el = painted.line; base = AWAY && on && !playSince && !handOff && el && el.isConnected ? { el, top: el.getBoundingClientRect().top } : null; }
+function handStart() { const el = held ? lineEl(held.key, held.li) : painted.line; base = AWAY && on && !playSince && !handOff && el && el.isConnected ? { el, top: el.getBoundingClientRect().top } : null; }
 function handMoves() { if (!base || handOff || !on || playSince || !handDown && Date.now() >= handUntil) return; if (base.el.isConnected && Math.abs(base.el.getBoundingClientRect().top - base.top) < zone().lh) return; if (!inBand()) handAway(true); }
 function handAway(v) { if (handOff === v) return; handOff = v; base = null; flog(v ? "hand.off" : "hand.back", {}); bus.emit("fm:hand", v); }
 const onScreen = el => { if (!el || !el.isConnected) return false; const r = el.getBoundingClientRect(); return r.bottom > 60 && r.top < vh() - 100; };

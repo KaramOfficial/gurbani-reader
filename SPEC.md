@@ -1441,6 +1441,24 @@ words a place needs grow with how far it is from where the reader can be.*
   Made-up Shabads (`tools/followme/kirtan.mjs`): 79% (39%) slow, 71% (27%) quick. All
   his other logs, 73 readings, and the made-up readings of `card.mjs` and `catch.mjs`
   come out the same to the hundredth of a second.
+- *The pankti they come back to* (`refrain()`, from t126; Karam, Dec 30: "it will never be
+  two, right? For one shabd, right?"). While a Shabad is sung one pankti of it is held:
+  the refrain. Nothing says beforehand which it is, for it isn't always the Rahao. Each
+  pankti has a number: come back to after another was sung, it gains 1, and with every
+  other one sung it keeps 0.8 of it. The first one sung begins with 1, for Kirtan opens
+  with its refrain. One is held once it has 1 and is 0.5 ahead of every other; another
+  takes its place only when it is ahead of it by more than a time come back to, so two
+  panktis sung together don't take turns. Two words surely heard in a pankti make it sung.
+  Read on, or in another Shabad, none is held. It has no say in the place. Left once
+  since it is held, the pankti is where the *page* no longer goes (13.6): `fm:refrain`
+  {key, idx, on} tells the app, null that there is none, and `fm:at` then carries `held`.
+  The reader here does nothing with it (follower 3 has none). Made-up Kirtan
+  (`tools/followme/refrain.mjs`), 120 Shabads at 1.2 words a second, of the time after the first
+  coming back: the right one 84 to 95%, none yet 4 to 10%, another 0 to 6% (most where the
+  pankti before it is always sung with it); half of them held within 5 s of coming back.
+  Where another becomes the refrain midway the pin follows from the second or third time. His logs: 134 readings of Paath and
+  hukams, never one; his two Shabads sung, one each, and it stays. Every place in all of them is
+  the same as before to the hundredth of a second.
 - *One Shabad alone on the page* (from t125; Karam, Dec 30, on a hukam in ReadGurbani's
   Shabad view: "Should stay within the same shabad, shabad view is not supposed to hop
   around"). The page can hold some lines alone (`stream.only`, set by ReadGurbani, never
@@ -1448,7 +1466,7 @@ words a place needs grow with how far it is from where the reader can be.*
   and for Follow me, and nothing else in 13 knows of it: the follower is given those
   lines and no others, going on into their own beginning, as a Bani's rounds do. So
   nothing outside can be lit, offered or gone to, and all of Gurbani is not searched.
-  What is said that isn't in it (a mangal, Fateh) matches nothing, and the light
+  What is said that isn't in it (the mangal before it, Fateh) matches nothing, and the light
   waits. Every pankti of it is near, for two words heard there, and none is asked. The
   light never runs over its last pankti by itself: what comes next is theirs to say, and
   the title said again is what stands nearest. When the page takes another text
@@ -1565,6 +1583,12 @@ stand lower than six tenths of the screen: then the page goes on. Let go, it
 glides on no faster than it goes with the voice. Over an Ang's end that pankti was off the
 screen for 4 to 10 looks in a hundred, now in none, and the page's quickest
 move there is a third of what it was.
+**A refrain moves nothing** (follower 4, from t126; Karam, Dec 30, on Kirtan). Once the
+pankti come back to is held (13.3) and has been left, the page waits at the pankti sung
+before it while the refrain is sung: the light goes to it, wherever it stands, the hand
+(below) and Recenter go by the pankti the page waits at, and the next one sung is followed
+from there. The app that shows this follower keeps the refrain in sight (`fm:refrain`).
+The first time it is come back to the page goes there, as to any pankti.
 In follower 4 (from t110) a hand that scrolls takes the page (Karam,
 Dec 28: "as soon as you touch the screen it should snap out of auto scroll with
 recenter"): following and its light go on, `fm:hand` says so, and the page

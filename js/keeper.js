@@ -23,7 +23,7 @@
 
    follower.js finds the first place; this file has it from then on. */
 
-import { Follower, FL, sound, alike, fits, weight, apart, lineWords } from "./follower.js?v=t125";
+import { Follower, FL, sound, alike, fits, weight, apart, lineWords } from "./follower.js?v=t126";
 
 export const KL = {
   SKIP: 0.4, SPREAD: 0.5,      // words passed unheard: how fast the next ones fall off in likelihood; and how much wider when time has gone by in which more were due
@@ -249,10 +249,11 @@ export const SL = {
   SUNG: 0.05, AGAIN_S: 10, ON_S: 0.37,      // (from t123) sung, not read: how likely before anything tells; a phrase begun again is so much likelier of somebody who sings, a next pankti so much less
   SLOW: [1.4, 3], SLOW_S: [2.5, 0.33],      // …and so is every such turn at the first pace (words a second) or slower; less from the second on
   SURE_S: [0.02, 0.95], STAYS: 0.6,      // …at least and at most; and how much of it is left when Follow me is opened again
+  GIVES: 0.8, AHEAD: 0.5,     // (from t126) what a pankti come back to keeps of that with each other one sung, and how far one is ahead of the others before it is held
   SHABAD: 40,                 // panktis of a Shabad to look at each way, when no heading ends it sooner
 };
 export class Stayer extends Keeper {
-  clear() { super.clear(); this.guess = null; this.took = []; this.still = false; this.there = null; this.came1 = 1; this.known = null; this.sent = -1e9; this.hush = 0; this.lulls = this.d.lulls || []; this.shut = null; this.woke = -1e9; this.deaf = 0; this.runs = this.told = false; this.rush = 0; this.sung = Math.min(SL.STAYS, Math.max(SL.SUNG, this.lulls.sung || 0)); this.turn = null; this.beyond = 0; }
+  clear() { super.clear(); this.guess = null; this.took = []; this.still = false; this.there = null; this.came1 = 1; this.known = null; this.sent = -1e9; this.hush = 0; this.lulls = this.d.lulls || []; this.shut = null; this.woke = -1e9; this.deaf = 0; this.runs = this.told = false; this.rush = 0; this.sung = Math.min(SL.STAYS, Math.max(SL.SUNG, this.lulls.sung || 0)); this.turn = null; this.beyond = 0; this.visited = this.lastSung = null; this.backs = new Map(); this.held = null; }
   hear(done, open, t = this.d.now()) {
     const now = done.concat(open).filter(x => sound(x)), n = now.length - this.open.length; let k = 0; while (k < now.length && k < this.open.length && this.open[k].w === now[k]) k++;
     this.took = this.took.filter(x => t - x.t < SL.AGAIN).concat(this.open.slice(k).map(x => ({ t, f: x.f }))); this.came1 = Math.max(1, n);      // several words can come at once
@@ -362,6 +363,17 @@ export class Stayer extends Keeper {
     const o = this.sung / (1 - this.sung) * slow * (x.how === "again" ? SL.AGAIN_S : SL.ON_S); this.sung = Math.max(SL.SURE_S[0], Math.min(SL.SURE_S[1], o / (1 + o))); this.lulls.sung = this.sung; x.how = ""; x.n = 0; if (was !== this.sings()) this.log("sings", { on: this.sings(), at: this.name(w), pace: +x.at.toFixed(1) });
   }
   sings() { return this.kept && this.sung > 0.5; }
+  /* the pankti they come back to (from t126; Karam, Dec 30: "it will never be two, right? For one shabd, right?"). What each pankti of the Shabad has of that fades a little with every
+     other one sung, and one come back to gains 1; the first one sung begins with 1, for Kirtan opens with its refrain. The one clearly ahead of all others is held, till another is ahead of it by more than a time come
+     back to: no two ever are, and two sung together don't take turns */
+  comes(w, told, m, from) {
+    const p = this.place, k = p.key + ":" + p.li, B = this.backs; let v = this.visited; if (this.lastSung == null) { this.lastSung = from.key + ":" + from.li; B.set(this.lastSung, 1); } if (!v || v.k !== k) v = this.visited = { k, n: 0, w: null };
+    if (!told || m < SL.SURE || w.key !== p.key || w.li !== p.li || w === v.w) return; v.w = w; if (++v.n !== SL.WORDS || this.lastSung === k) return; this.lastSung = k;
+    const g = this.shabad(p.i), of = new Set(), S = this.S, one = this.alone(); if (!one) for (let i = g.a; i < g.b; i++) of.add(S[i].key + ":" + S[i].li); for (const [x, n] of B) if (one || of.has(x)) B.set(x, n * SL.GIVES); else B.delete(x);
+    const n = (B.has(k) ? B.get(k) + 1 : B.size ? 0 : 1); B.set(k, n); if (this.held && !B.has(this.held.k)) this.held = null; if (this.held && this.held.k === k || n < 1) return; if (this.held) { if (n <= B.get(this.held.k) + 1) return; } else for (const [x, z] of B) if (x !== k && n < z + SL.AHEAD) return;
+    this.held = { k, key: p.key, li: p.li }; this.log("refrain", { at: k, n: +n.toFixed(2) });
+  }
+  refrain() { return this.held && this.sings() ? this.held : null; }
   /* the Shabad word i is in: from its heading to the next one */
   shabad(i) { const S = this.S, g = S[i].seg, k = this.around1; if (k && k.S === S && i >= k.a && i < k.b) return k; let a = i, b = i + 1, n = 0; while (a > g.off && !(S[a - 1].hdr && !S[a].hdr) && n <= SL.SHABAD) { if (S[a].first) n++; a--; } n = 0; while (b < g.end && !(S[b].hdr && !S[b - 1].hdr) && n <= SL.SHABAD) { if (S[b].first) n++; b++; } return this.around1 = { S, a, b }; }
   /* the end of the pankti word i is in, in the light's measure */
@@ -411,6 +423,7 @@ export class Stayer extends Keeper {
     if (how === "on") this.show(w, t, false);
     else if (how === "caught up") { this.log("caught", { from: this.name(here), to: this.name(w), sure: +m.toFixed(2), n: this.there.n }); this.runs = true; this.rush = 0; this.light.u = Math.max(this.light.u, this.U[here.i] + 0.01); this.lull(w, t); this.place = w; this.obs = { t, u: this.said(w) }; this.gone = 0; }      // the light runs there, quicker than they read, and the page with it
     else if (how === "theirs") { this.log("turn", { from: this.name(here), to: this.name(w), sure: +m.toFixed(2), n: this.there.n }); this.show(w, t, true); }
+    if (grew && best >= 0) this.comes(w, this.fit(s.f, s.part)[this.id[w.i]] > 1, m, here);
     if (how && how !== "ask") { this.leaveAway(); this.odds = 0; }
     else if (how === "ask") { this.offered({ key: w.key, li: w.li, tok: w.tok, at: w.key + ":" + w.li, sure: +m.toFixed(2), t, here: true }); this.odds = 0; }
     else if (grew && s.out > 0.5) this.odds++;

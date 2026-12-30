@@ -10,6 +10,7 @@ export const runNew = (ev, end, near, _, see) => run(Follower, ev, end, near, se
 export const runKeep = (ev, end, near, _, see) => run(Keeper, ev, end, near, see);         // follower 3, from t100
 export const runStay = (ev, end, near, _, see) => run(Stayer, ev, end, near, see);         // follower 4, from t108
 class Fixed extends Keeper {} Fixed.prototype.join = Stayer.prototype.join;      // follower 3 with the light's place kept as the text moves on, and nothing else of 4
+export { Stayer };
 export const runFixed = (ev, end, near, _, see) => run(Fixed, ev, end, near, see), WAYS = { new: runNew, keep: runKeep, fixed: runFixed, stay: runStay };
 const LULLS = [];      // what the reader's silences have been, kept from one start to the next as the app keeps it
 async function run(Which, ev, end, near, see) {
