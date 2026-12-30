@@ -1467,6 +1467,22 @@ words a place needs grow with how far it is from where the reader can be.*
   Where another becomes the refrain midway the pin follows from the second or third time. His logs: 134 readings of Paath and
   hukams, never one; his two Shabads sung, one each, and it stays. Every place in all of them is
   the same as before to the hundredth of a second.
+- *Jaap in the middle of it* (`js/jaap.js`, `aside()`, from t128; Karam, Dec 30: "there are other
+  types of Jaap as well which show up sometimes during Kirtan": Waheguru; Dhann Guru Dhann Guru
+  Pyaare; Dhann Dhann Baba Ajit Singh Ji). While a Shabad is sung, the newest words may be of no
+  pankti at all. They are then heard as ever, and what the belief makes of them stands, but the
+  light does not go by them, no pankti is counted as come back to, and nothing elsewhere is
+  looked for or offered. Jaap is a name with respect words (Dhann once or twice, Sri, Guru,
+  Baba, Sahib, Dev, Ji) in any order and number, "with some little variations here and there";
+  never the bare name, which Gurbani is full of. Waheguru is one when it is said again, or with
+  such a word. Fateh (Waheguru with Khalsa, or with Fateh) is told apart from it and treated the
+  same. A single Dhann or Waheguru waits for the word after it. The Shabad wins: words it has
+  itself (Dhann with Guru or a name; Waheguru) are never taken for Jaap there. Only while it is
+  sung, so Paath and a hukam are as without it. Made-up Kirtan with 1 to 3 minutes of Jaap in it
+  (`tools/followme/jaap.mjs`): of 560,
+  the light went off its pankti in 95, by a pankti or two (173 without it), and never out of the
+  Shabad; the refrain held and the knowing of Kirtan stood in all, as before. With all of an Ang on
+  the page, places offered fell from 218 to 23 in 70. Every recorded reading replays as in t127.
 - *One Shabad alone on the page* (from t125; Karam, Dec 30, on a hukam in ReadGurbani's
   Shabad view: "Should stay within the same shabad, shabad view is not supposed to hop
   around"). The page can hold some lines alone (`stream.only`, set by ReadGurbani, never
