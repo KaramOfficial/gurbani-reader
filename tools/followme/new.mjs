@@ -24,6 +24,7 @@ async function run(Which, ev, end, near, see) {
     if (e.type === "start") { if (f.ears) f.ears(true, T); ear.reset(); if (down != null && f.lastT > down - 1.5) f.lost(T - down); down = null; }
     if (e.type === "speech") f.speech(T);
     if (e.type === "error" && f.ears) f.ears(false, T, true);
+    if (e.type === "tap" && f.offer) await f.take();      // they said yes to the place offered
     if (e.type === "end") { const o = f.open.map(s => s.w); if (o.length) f.hear(o, [], T); down = T; if (f.ears) f.ears(false, T); }
     if (e.type === "result") { const { done, open } = ear.take(e.results, e.index, T); f.hear(done, open, T); }
     const ms = performance.now() - a; spent.ms += ms; spent.n++; spent.max = Math.max(spent.max, ms); await breathe(); look(); if (see) see(T, f);

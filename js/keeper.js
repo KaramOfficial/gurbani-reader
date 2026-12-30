@@ -23,7 +23,7 @@
 
    follower.js finds the first place; this file has it from then on. */
 
-import { Follower, FL, sound, alike, fits, weight, apart } from "./follower.js?v=t122";
+import { Follower, FL, sound, alike, fits, weight, apart } from "./follower.js?v=t123";
 
 export const KL = {
   SKIP: 0.4, SPREAD: 0.5,      // words passed unheard: how fast the next ones fall off in likelihood; and how much wider when time has gone by in which more were due
@@ -246,9 +246,13 @@ export const SL = {
   NEAR: 6, RUN: 1.2, CATCH: [1.5, 0.8],      // words that come again up to so many panktis on are run to, in some s; and any other small way behind is made up at most so much quicker than they read, sooner the further
   ALIKE: 0.04, OTHER: 0.02, PAST: 2, ANG: 20,      // (from t119) places the words fit alike: each at least so much as the likeliest (less, and what was said before them tells them apart); and what each of the others keeps once one is taken
   OWN: 12, OWN_LINES: 2,      // …and anywhere in the text without being asked: so many words and panktis, one after another
+  SUNG: 0.05, AGAIN_S: 10, ON_S: 0.37,      // (from t123) sung, not read: how likely before anything tells; a phrase begun again is so much likelier of somebody who sings, a next pankti so much less
+  SLOW: [1.4, 3], SLOW_S: [2.5, 0.33],      // …and so is every such turn at the first pace (words a second) or slower; less from the second on
+  SURE_S: [0.02, 0.95], STAYS: 0.6,      // …at least and at most; and how much of it is left when Follow me is opened again
+  SHABAD: 40,                 // panktis of a Shabad to look at each way, when no heading ends it sooner
 };
 export class Stayer extends Keeper {
-  clear() { super.clear(); this.guess = null; this.took = []; this.still = false; this.there = null; this.came1 = 1; this.known = null; this.sent = -1e9; this.hush = 0; this.lulls = this.d.lulls || []; this.shut = null; this.woke = -1e9; this.deaf = 0; this.runs = this.told = false; this.rush = 0; }
+  clear() { super.clear(); this.guess = null; this.took = []; this.still = false; this.there = null; this.came1 = 1; this.known = null; this.sent = -1e9; this.hush = 0; this.lulls = this.d.lulls || []; this.shut = null; this.woke = -1e9; this.deaf = 0; this.runs = this.told = false; this.rush = 0; this.sung = Math.min(SL.STAYS, Math.max(SL.SUNG, this.lulls.sung || 0)); this.turn = null; this.beyond = 0; }
   hear(done, open, t = this.d.now()) {
     const now = done.concat(open).filter(x => sound(x)), n = now.length - this.open.length; let k = 0; while (k < now.length && k < this.open.length && this.open[k].w === now[k]) k++;
     this.took = this.took.filter(x => t - x.t < SL.AGAIN).concat(this.open.slice(k).map(x => ({ t, f: x.f }))); this.came1 = Math.max(1, n);      // several words can come at once
@@ -346,12 +350,28 @@ export class Stayer extends Keeper {
     const on = x => x.key === v.to.key && (a <= b ? x.li >= a && x.li <= b : x.li >= a || x.li <= b), hold = new Set(); for (const l of this.same) if (on(S[l[0]])) { const n = this.nearest(l); for (const i of l) if (i !== n) hold.add(i); }
     for (let i = 0; i < S.length; i++) if (on(S[i]) && !hold.has(i)) sum += w[i] = 0.6; return { S, w, sum: sum || 1 };
   }
+  /* the word before w was the one heard before this one: it was heard there too */
+  before(w, s) { const p = this.open[this.open.length - 2] || (this.open.length < 2 ? this.trail[this.trail.length - 2 + this.open.length] : null), x = this.S[w.i - 1]; return p && p.f && x && x.seg === w.seg && this.there.n < 2 && this.fit(p.f, false)[this.id[x.i]] > 1 ? 1 : 0; }
+  /* read, or sung? (from t123) Who reads goes on from pankti to pankti; who sings goes round in one Shabad: a phrase again and again, and back to the refrain. In his logs up to a sixth of the turns
+     went back when he read, and most of them when he sang. So each turn tells, by which way it went and how fast they are, and it is nothing but a likelihood: it needs no setting, and is over when they read on.
+     A turn: three words, one after another, that were said before, or the first three in another pankti; each surely where it is taken to be */
+  turns(w, m, told, t) {
+    if (!told || m < SL.SURE) return; const q = this.turn, S = this.S; if (!q || S[q.w.i] !== q.w || q.w.seg !== w.seg) { this.turn = { w, n: 0, how: "" }; return; }
+    const d = w.i - q.w.i; if (d < -2) this.turn = { w, n: 1, how: "again", till: q.w, t, u: this.U[w.i + 1] }; else if (d > 0) { if (q.how === "again" && w.i > q.till.i) q.how = ""; if (q.how) q.n++; else if (w.li !== q.w.li || w.key !== q.w.key) { q.how = "on"; q.n = 1; q.t = t; q.u = this.U[w.i + 1]; } q.w = w; }
+    const x = this.turn; if (!x.how || x.n < 3) return; const [a, b] = SL.SLOW, z = Math.max(0, Math.min(1, (b - (x.at = (this.U[x.w.i + 1] - x.u) / Math.max(0.2, t - x.t))) / (b - a))), slow = Math.exp(z * Math.log(SL.SLOW_S[0]) + (1 - z) * Math.log(SL.SLOW_S[1])), was = this.sings();
+    const o = this.sung / (1 - this.sung) * slow * (x.how === "again" ? SL.AGAIN_S : SL.ON_S); this.sung = Math.max(SL.SURE_S[0], Math.min(SL.SURE_S[1], o / (1 + o))); this.lulls.sung = this.sung; x.how = ""; x.n = 0; if (was !== this.sings()) this.log("sings", { on: this.sings(), at: this.name(w), pace: +x.at.toFixed(1) });
+  }
+  sings() { return this.kept && this.sung > 0.5; }
+  /* the Shabad word i is in: from its heading to the next one */
+  shabad(i) { const S = this.S, g = S[i].seg, k = this.around1; if (k && k.S === S && i >= k.a && i < k.b) return k; let a = i, b = i + 1, n = 0; while (a > g.off && !(S[a - 1].hdr && !S[a].hdr) && n <= SL.SHABAD) { if (S[a].first) n++; a--; } n = 0; while (b < g.end && !(S[b].hdr && !S[b - 1].hdr) && n <= SL.SHABAD) { if (S[b].first) n++; b++; } return this.around1 = { S, a, b }; }
+  /* the end of the pankti word i is in, in the light's measure */
+  ends1(i) { const S = this.S, x = S[i]; while (i + 1 < x.seg.end && S[i + 1].li === x.li && S[i + 1].key === x.key) i++; return this.U[i + 1] - 0.01; }
   /* panktis from word a to word b */
   lines(a, b) { let n = 0; for (let i = Math.min(a, b) + 1; i <= Math.max(a, b); i++) if (this.S[i].first) n++; return n; }
   keep(t, grew) {
     const s = this.now(); if (!s) return; const here = this.place, al = s.al, N = al.length, led = this.head && this.head.seg === here.seg ? this.head.u : -1e9;
     let best = -1, m = 0, run = 0; for (let i = 0; i < N; i++) { run += al[i]; if (i >= 5) run -= al[i - 5]; if (run > m) { m = run; best = i; } }
-    this.outside = s.out; let w = null, how = "";
+    this.outside = s.out; let w = null, how = ""; const sings = this.sings(), own = sings && this.shabad(here.i);
     if (best >= 0) {
       let at = best, v = -1; for (let i = Math.max(0, best - 4); i <= best; i++) if (al[i] > v) { v = al[i]; at = i; } w = this.S[at];
       const told = this.fit(s.f, s.part)[this.id[at]] > 1, h = this.there, d = h && h.w.seg === w.seg ? w.i - h.w.i : 99;
@@ -359,10 +379,12 @@ export class Stayer extends Keeper {
       const add = told ? 1 : 0, more = grew && told ? Math.min(this.came1, Math.max(0, d)) : 0;
       const tell = more || !(d >= -2 && d <= 6 + 2 * this.came1) ? this.tells(s, w, here) * Math.min(1, more || add) : 0;
       if (d >= -2 && d <= 6 + 2 * this.came1) { h.w = w; h.n += more; h.k += more; h.tell += tell; } else this.there = { w, from: w, n: add, k: add, tell };
+      if (grew) { this.turns(w, m, told, t); this.beyond = own && w.i >= own.b && told ? this.beyond + 1 : 0; }
       const r = this.there, dl = w.i - here.i, u = this.U[w.i + 1], k = this.known || (this.known = { w: here, t: this.obs.t }), reach = this.said(k.w) + SL.ROOM * this.pace * Math.min(SL.LONG, t - k.t) + SL.SLACK;
       if (w.seg !== here.seg) { if (told && m > KL.LEAVE && r.n >= SL.PAGE && this.turned(w)) how = "theirs"; }                    // another text is only ever theirs to open
       else if (dl <= 0 && dl >= -2 && w.li === here.li && w.key === here.key) { if (m > KL.GO) this.mark(here, t); }             // the place waits for it
-      else if (dl > 0 && (dl <= 6 || u <= led + 3)) { if (told && m > KL.GO) how = "on"; }
+      else if (sings && w.i >= own.a && w.i < own.b && !(dl > 0 && dl <= 6)) { if (told && m > SL.SURE && r.n + this.before(w, s) >= SL.WORDS) how = "theirs"; }      // sung: any pankti of the Shabad is near, ahead or back
+      else if (dl > 0 && (dl <= 6 || u <= led + 3)) { if (told && m > KL.GO && !(sings && w.i >= own.b && this.beyond < SL.KNOWN)) how = "on"; }      // …and the next Shabad is not one word away
       else if (told) {
         /* what their pace and the time explain is near; the rest is far, and back is always the rest */
         const rest = dl > 0 ? Math.max(0, u - reach) : this.said(here) - u, cost = Math.min(SL.OWN, Math.max(dl > 0 ? SL.WORDS : SL.BACK - Math.min(SL.TELL, r.tell), this.lines(here.i, w.i) / SL.PER, rest / SL.PAY));
@@ -416,11 +438,12 @@ export class Stayer extends Keeper {
      reader's words go missing oftener and a pankti is over in a second */
   run(t) {
     const h0 = this.head, o = this.obs, last = h0 && h0.t; if (this.still && h0) { h0.t = t; return; } super.run(t); if (!h0 || !o || !this.kept) { this.lamp = null; return; }
+    const wall = this.sings() ? this.ends1(this.place.i) : Infinity; h0.u = Math.min(h0.u, wall);      // sung (from t123): which pankti comes next is not known, and the light waits at the end of this one
     let h = this.lamp; if (!h || h.of !== this.head) h = this.lamp = { of: this.head, seg: this.head.seg, u: this.head.u, goes: 0, w: null };
     const dt = Math.max(0, Math.min(1, t - last)), v = this.pace, q = this.going(t), p = q, c = Math.max(0, Math.min(1, (SL.CALM[1] - v) / (SL.CALM[1] - SL.CALM[0]))); if (!this.gone || this.gone < h.gone) h.goes = 0; h.gone = this.gone; h.goes += dt * q ** (1 + (SL.EASE - 1) * c);
     const B = this.breaths.slice().sort((x, y) => x - y), long = B[Math.min(B.length - 1, Math.floor(B.length * SL.END))];
-    const to = goes => { let aim = o.u + Math.max(0, v * (this.late() + goes) - SL.HOLD * c); for (const u of this.lineEnds(o.u + 0.01, aim)) if (u < aim) { aim = Math.max(u - 0.01, aim - v * long); if (aim < u) break; } return aim; }, aim = to(h.goes);
-    const e = aim - h.u; if (this.runs && !this.rush) this.rush = Math.max(0, e) / SL.RUN; h.u = e > 0 ? Math.min(aim, h.u + dt * Math.max(this.runs ? this.rush : 0, v * (1 + Math.min(SL.CATCH[0], e * SL.CATCH[1])))) : h.u + v * dt * p * Math.max(0, 1 + e * 0.8);
+    const to = goes => { let aim = o.u + Math.max(0, v * (this.late() + goes) - SL.HOLD * c); for (const u of this.lineEnds(o.u + 0.01, aim)) if (u < aim) { aim = Math.max(u - 0.01, aim - v * long); if (aim < u) break; } return Math.min(aim, wall); }, aim = to(h.goes);
+    const e = aim - h.u; if (this.runs && !this.rush) this.rush = Math.max(0, e) / SL.RUN; h.u = e > 0 ? Math.min(aim, h.u + dt * Math.max(this.runs ? this.rush : 0, v * (1 + Math.min(SL.CATCH[0], e * SL.CATCH[1])))) : h.u + v * dt * p * Math.max(0, 1 + e * 0.8); if (h.u > wall) h.u = wall;
     /* the word they are at (from t122): what was heard, and only what the service is late by; it waits there for the next word, and passes quickly over the ones it missed. Never before the light, never back */
     const w = Math.min(h.u, to(Math.min(h.goes, SL.DUE / v))); if (h.w == null) h.w = w; else if (w > h.w) h.w = Math.min(w, h.w + v * dt * (1 + w - h.w));
   }

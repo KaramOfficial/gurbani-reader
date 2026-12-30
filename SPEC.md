@@ -1416,6 +1416,29 @@ words a place needs grow with how far it is from where the reader can be.*
   stood; readings under 4 words a second, 32 minutes of them, are the same to the
   hundredth of a second. What waking the mic gains no replay can tell: only his
   phone (`mic.wake` in the log, and how soon words come after it).
+- *Sung, not read* (from t123; Karam, Dec 29, two Shabads sung as Kirtan: "You see it
+  has issues. Can you figure something out"). Who reads goes on; who sings goes round
+  in one Shabad: a pankti again, its second half again and again, back to the refrain,
+  music between. The belief knew his pankti by the second word all along; what was
+  wrong was what it took to be shown there, and a light that went on over the
+  pankti's end to one he was not singing. **Which of the two it is, is one more
+  likelihood** (`sung`), learned from the turns he takes: three words said again
+  speak for singing, three in the next pankti for reading, and either more so
+  or less by how fast those words came (one a second or slower, up to two). In his
+  logs up to a sixth of the turns went back when he read, and two of three and more
+  when he sang. No setting, and no switch: the first or second repeat tells, and two or
+  three panktis read on end it. It starts from what it was when Follow me is opened
+  again. While it is likelier than not: (1) *the Shabad is the place*: from its heading
+  to the next one, 40 panktis at most, any pankti is near, ahead or back, for two words
+  heard there, and none of it is asked; (2) *the light waits at the pankti's end* for
+  what is sung next; (3) *the next Shabad is not one word away*: three words, one
+  after another (his ਤਿਸੁ ਗੁਰ ਕੈ, heard as ਜਿਸ, opened the Shabad after). Anything
+  outside the Shabad is asked, as ever. Measured on that log: the light on the pankti
+  he sang 92% of the time in the first Shabad (it was 20%) and 87% in the second (48%),
+  the refrain found in 1 to 3 s (14 s, or a tap), no offer (three, two of them tapped).
+  Made-up Shabads (`tools/followme/kirtan.mjs`): 79% (39%) slow, 71% (27%) quick. All
+  his other logs, 73 readings, and the made-up readings of `card.mjs` and `catch.mjs`
+  come out the same to the hundredth of a second.
 **The same pankti in several places** (from t119, follower 4). Karam, Dec 29,
 from a page far above, said the pankti Japji Sahib has four times and was taken
 to the last: "at any point it should look forward and land on the first match";
