@@ -994,6 +994,8 @@ the same matcher over the same index with the same answers; nothing here calls t
 Its Search listens by itself too (`searchHeard`, `showFound`, from t118), with
 Follow me's ear (13.3, `Ear`): the search and the list are this app's, and the
 mic here (7.6) is as it was.
+It says which place of another device is not worth offering (`placeless` in
+`sync.js`, from t124): there a completed Bani begins again. Nothing here sets it.
 
 ## 12. Favourites
 
