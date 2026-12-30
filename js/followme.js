@@ -11,21 +11,21 @@
    FOLLOWER says which). What only the new one needs is under "the new
    follower"; everything else serves both. */
 
-import { $, bus, rlog } from "./util.js?v=t129";
-import { BUILD, FOLLOWER, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t129";
-import { player } from "./audio.js?v=t129";
-import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t129";
-import { hasItem, lineEl, ensureItem, lineAtY, vh, stream, nextIn } from "./stream.js?v=t129";
-import { follow as camFollow, trackerReset, stopGlide, softGlides, steady, lowered, reduced, zone } from "./camera.js?v=t129";
-import * as E from "./engine.js?v=t129";
-import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t129";
-import { FollowCore, textKey } from "./followcore.js?v=t129";
-import { Follower, Ear } from "./follower.js?v=t129";
-import { Keeper, Stayer } from "./keeper.js?v=t129";
-import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t129";
-import { activeCtx } from "./store.js?v=t129";
-import { soundBegin, soundWord, soundEnd } from "./fmsound.js?v=t129";
-import { flog } from "./fmlog.js?v=t129";
+import { $, bus, rlog } from "./util.js?v=t130";
+import { BUILD, FOLLOWER, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t130";
+import { player } from "./audio.js?v=t130";
+import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t130";
+import { hasItem, lineEl, ensureItem, lineAtY, vh, stream, nextIn } from "./stream.js?v=t130";
+import { follow as camFollow, trackerReset, stopGlide, softGlides, steady, lowered, reduced, zone } from "./camera.js?v=t130";
+import * as E from "./engine.js?v=t130";
+import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t130";
+import { FollowCore, textKey } from "./followcore.js?v=t130";
+import { Follower, Ear } from "./follower.js?v=t130";
+import { Keeper, Stayer } from "./keeper.js?v=t130";
+import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t130";
+import { activeCtx } from "./store.js?v=t130";
+import { soundBegin, soundWord, soundEnd } from "./fmsound.js?v=t130";
+import { flog } from "./fmlog.js?v=t130";
 
 let SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 export const fmAvailable = !!SR;
@@ -445,7 +445,7 @@ bus.on("stream:changed", () => { if (on && pos && painted.line && !painted.line.
    the camera holds; once still for HOLD_MS it follows again, from wherever
    the voice is by then */
 function handHeld() { return handDown || handOff || parked || Date.now() < handUntil; }
-/* something lies over the page (an app's sheet, from t113: `fm:hold`): following goes on, the page waits as it does for a hand, and glides to the place when it is seen again */
+/* the page is not seen at all (another screen of an app over it, from t113: `fm:hold`): following goes on, the page waits as it does for a hand, and glides to the place when it is seen again */
 let parked = false;
 bus.on("fm:hold", v => { if (parked === !!v) return; parked = !!v; if (parked) { if (on) stopGlide(); } else if (on && !handHeld() && heldPos) { const p = heldPos; heldPos = null; if (p === pos) place(p); } });
 /* from t110 (follower 4): a hand that scrolls the light out of the reading band takes the page. Following goes on and keeps its place; the page comes
@@ -471,10 +471,12 @@ function touched() {
   clearTimeout(touched.t);
   touched.t = setTimeout(() => { if (on && !handHeld()) flog("hand.free", { follows: heldPos ? heldPos.key + ":" + heldPos.li : null }); if (on && !handHeld() && heldPos) { const p = heldPos; heldPos = null; if (p === pos) place(p); } }, HOLD_MS + 30);
 }
-window.addEventListener("touchstart", e => { handDown = true; touched(); if (e.touches && e.touches.length === 1) handStart(); else base = null; }, { passive: true });
-["touchend", "touchcancel"].forEach(ev => window.addEventListener(ev, e => { if (!e.touches.length) { handDown = false; touched(); } }, { passive: true }));
-window.addEventListener("touchmove", e => { if (!(e.target.closest && e.target.closest("#island, #sheet, #popup"))) touched(); }, { passive: true });
-window.addEventListener("wheel", e => { if (!(e.target.closest && e.target.closest("#sheet, #popup"))) { if (!handHeld()) handStart(); touched(); } }, { passive: true });
+/* from t130 (follower 4): a finger on what lies over the page (a sheet, a pop-up, the bars) is not on the page: it goes along under it */
+const over = e => AWAY && !!(e.target.closest && e.target.closest("#sheet, #scrim, #popup, #count, #float, #island, #top, #way, #fdList"));
+window.addEventListener("touchstart", e => { if (over(e)) return; handDown = true; touched(); if (e.touches && e.touches.length === 1) handStart(); else base = null; }, { passive: true });
+["touchend", "touchcancel"].forEach(ev => window.addEventListener(ev, e => { if (!e.touches.length && (handDown || !AWAY)) { handDown = false; touched(); } }, { passive: true }));
+window.addEventListener("touchmove", e => { if (!over(e) && !(e.target.closest && e.target.closest("#island, #sheet, #popup"))) touched(); }, { passive: true });
+window.addEventListener("wheel", e => { if (!over(e) && !(e.target.closest && e.target.closest("#sheet, #popup"))) { if (!handHeld()) handStart(); touched(); } }, { passive: true });
 window.addEventListener("scroll", handMoves, { passive: true });
 
 /* ---------- the island button ---------- */
