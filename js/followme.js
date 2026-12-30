@@ -11,21 +11,21 @@
    FOLLOWER says which). What only the new one needs is under "the new
    follower"; everything else serves both. */
 
-import { $, bus, rlog } from "./util.js?v=t124";
-import { BUILD, FOLLOWER, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t124";
-import { player } from "./audio.js?v=t124";
-import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t124";
-import { hasItem, lineEl, ensureItem, lineAtY, vh } from "./stream.js?v=t124";
-import { follow as camFollow, trackerReset, stopGlide, softGlides, steady, lowered, reduced, zone } from "./camera.js?v=t124";
-import * as E from "./engine.js?v=t124";
-import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t124";
-import { FollowCore, textKey } from "./followcore.js?v=t124";
-import { Follower, Ear } from "./follower.js?v=t124";
-import { Keeper, Stayer } from "./keeper.js?v=t124";
-import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t124";
-import { activeCtx } from "./store.js?v=t124";
-import { soundBegin, soundWord, soundEnd } from "./fmsound.js?v=t124";
-import { flog } from "./fmlog.js?v=t124";
+import { $, bus, rlog } from "./util.js?v=t125";
+import { BUILD, FOLLOWER, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t125";
+import { player } from "./audio.js?v=t125";
+import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t125";
+import { hasItem, lineEl, ensureItem, lineAtY, vh, stream, nextIn } from "./stream.js?v=t125";
+import { follow as camFollow, trackerReset, stopGlide, softGlides, steady, lowered, reduced, zone } from "./camera.js?v=t125";
+import * as E from "./engine.js?v=t125";
+import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t125";
+import { FollowCore, textKey } from "./followcore.js?v=t125";
+import { Follower, Ear } from "./follower.js?v=t125";
+import { Keeper, Stayer } from "./keeper.js?v=t125";
+import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t125";
+import { activeCtx } from "./store.js?v=t125";
+import { soundBegin, soundWord, soundEnd } from "./fmsound.js?v=t125";
+import { flog } from "./fmlog.js?v=t125";
 
 let SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 export const fmAvailable = !!SR;
@@ -269,12 +269,25 @@ function viewNow() {
   const n = performance.now(); if (viewIs && n - viewAt < 250) return viewIs; viewAt = n;
   const a = lineAtY(70), b = lineAtY(vh() - 110); return viewIs = a && b ? { from: { key: a.key, li: a.idx }, to: { key: b.key, li: b.idx } } : null;
 }
+/* §13.2 the text there is: all of Gurbani; or, when the page holds some lines alone (stream.only, from t125), those lines, going on into their own beginning */
+const NONE = { text: "", words: [] }; let cutOf = new Map(), cutBy = null;
+async function textOf(k) {
+  const it = await getItem(k).catch(() => null), P = AWAY && stream.only; if (!it || !P) return it; if (cutBy !== P) { cutBy = P; cutOf = new Map(); }
+  if (!cutOf.has(k)) { const p = P.find(x => x.key === k); cutOf.set(k, p ? { ...it, lines: it.lines.map((l, i) => i >= p.from && i <= p.to ? l : NONE) } : null); } return cutOf.get(k);
+}
+const alone = () => { const P = AWAY && stream.only; return P ? { parts: P, key: P[0].key, li: P[0].from } : null; }, holds = p => { const P = AWAY && stream.only; return !P || P.some(x => x.key === p.key && p.li >= x.from && p.li <= x.to); };
+/* the page is to hold another text (false), and holds it (true): the follower lets go of the old one, and begins on the new one as when it is opened */
+bus.on("fm:text", ready => {
+  if (!AWAY || !on || !fol) return; flog("text", { ready: ready ? 1 : 0, of: stream.only ? stream.only[0].key + ":" + stream.only[0].from : "all" });
+  if (ready) { muted = openN; fol.start(); return; }
+  if (fol.kept && fol.place) stoppedAt = { key: fol.place.key, li: fol.place.li, tok: fol.place.tok }; fol.stop(); offerPlace(null); clearPaint(); pos = heldPos = lastAt = null; hereAt = shownAt = ""; viewIs = null; handAway(false); stopGlide(); setPhase("search"); bus.emit("fm:at", null);
+});
 async function startNew() {
   viewIs = null;
   playMs = 0; playSince = 0; muted = openN = 0; hereAt = ""; shownAt = "";
   ear = new Ear(); softGlides(true); trackerReset();
   const away = openSearch(new URL(SEARCH_BASE, location.href).href, BUILD); if (!away) warmSearch();
-  const f = fol = new (KEEP ? FOLLOWER > 3 ? Stayer : Keeper : Follower)({ lulls, onOffer: offerPlace, search: t => searchAway(t, searchPlaces), getItem: k => getItem(k).catch(() => null), nextKey, near: nearPlace, view: viewNow, stopped: () => stoppedAt, now: nowS, onPhase: p => { if (p === "off") return; setPhase(p); if (p === "search") bus.emit("fm:at", null); }, log: flog });
+  const f = fol = new (KEEP ? FOLLOWER > 3 ? Stayer : Keeper : Follower)({ lulls, onOffer: offerPlace, search: t => alone() ? Promise.resolve([]) : searchAway(t, searchPlaces), getItem: textOf, nextKey: k => nextIn(k) || (AWAY && stream.only ? stream.only[0].key : null), alone, near: nearPlace, view: viewNow, stopped: () => stoppedAt && holds(stoppedAt) ? stoppedAt : null, now: nowS, onPhase: p => { if (p === "off") return; setPhase(p); if (p === "search") bus.emit("fm:at", null); }, log: flog });
   flog("start", { near: nearPlace(), view: E.viewedItemKey(), online: navigator.onLine, build: BUILD, follower: FOLLOWER, thread: away });
   startRecog();
   tickT = setInterval(() => { if (fol) fol.tick(); watchMic(); renewMic(); }, 1000);

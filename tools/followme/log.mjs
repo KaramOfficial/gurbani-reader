@@ -15,7 +15,8 @@ export function reading(file, nth) {
   return { ev, near: all[at].d.near || { key: "b:japji", li: 0 }, end: ev[ev.length - 1].t + 4 };
 }
 if (process.argv[1] && process.argv[1].endsWith("log.mjs")) {
-const [, , file, ways = "keep,stay", nth] = process.argv, { ev, near, end } = reading(file, nth), rows = ev.filter(e => e.type === "result").map(e => [e.t, 0, "heard " + (e.results[e.index].final ? "" : "… ") + e.results[e.index].text]);
+const [, , file, ways = "keep,stay", nth] = process.argv, { ev, near, end } = reading(file, nth); if (process.env.ONLY) near.only = process.env.ONLY.split(",").map(x => { const [, key, from, to] = /^(.+):(\d+)-(\d+)$/.exec(x); return { key, from: +from, to: +to }; });      // ONLY=a:703:18-36,a:704:0-10: with that Shabad alone on the page
+const rows = ev.filter(e => e.type === "result").map(e => [e.t, 0, "heard " + (e.results[e.index].final ? "" : "… ") + e.results[e.index].text]);
 const text = p => { const l = items[p.key] && items[p.key].lines[p.li]; return l ? l.text : ""; };
 for (const w of ways.split(",")) { const sh = await WAYS[w](ev, end, near); let p = null, back = 0, away = 0;
   for (const s of sh) { if (!s.key || p && p.key === s.key && p.li === s.li) continue; if (p && p.key === s.key && s.li < p.li) back++; if (p && p.key !== s.key) away++; rows.push([s.t, 1, w.padEnd(5) + s.key + ":" + s.li + "  " + text(s)]); p = s; }

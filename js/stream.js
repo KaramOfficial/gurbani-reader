@@ -15,11 +15,11 @@
      scrollTo during a fling fights the fling and the text jumps. Append
      only adds below and runs at once. */
 
-import { getItem, peekItem, nextKey, prevKey, parseKey, itemPlace, sungMark, emptyMark, FOOT } from "./data.js?v=t124";
-import { esc, paNum, rlog, bus, cleanText } from "./util.js?v=t124";
-import { toAscii } from "./ascii.js?v=t124";
-import { settings, isReview, GUR_ASCII } from "./store.js?v=t124";
-import { sourceBadge } from "./sources.js?v=t124";
+import { getItem, peekItem, nextKey, prevKey, parseKey, itemPlace, sungMark, emptyMark, FOOT } from "./data.js?v=t125";
+import { esc, paNum, rlog, bus, cleanText } from "./util.js?v=t125";
+import { toAscii } from "./ascii.js?v=t125";
+import { settings, isReview, GUR_ASCII } from "./store.js?v=t125";
+import { sourceBadge } from "./sources.js?v=t125";
 
 const MAX_ITEMS = 7;             // §3.3
 const LOAD_AHEAD_SCREENS = 2;    // append/prepend when this close to an edge
@@ -33,8 +33,12 @@ export const stream = {
   busyPrepend: false,
   layout: "lines",       // lines | para | print
   ended: { head: false, tail: false },
+  only: null,            // [{ key, from, to }]: these lines alone are the page, and all the text there is (13.3, from t125; ReadGurbani's Shabad view)
   programmatic: 0,       // timestamp of our last scrollTo, so scroll handlers can tell
 };
+/* what comes after an item, and before it, on this page */
+const inOnly = (k, d) => { const P = stream.only, i = P.findIndex(p => p.key === k); return i >= 0 && P[i + d] ? P[i + d].key : null; };
+export const nextIn = k => stream.only ? inOnly(k, 1) : nextKey(k), prevIn = k => stream.only ? inOnly(k, -1) : prevKey(k);
 
 export function initStream(root) {
   stream.root = root;
@@ -321,7 +325,7 @@ export async function open(key) {
   stream.mode = streamModeFor(key);
   stream.root.innerHTML = "";
   stream.sections = [];
-  stream.ended = { head: !prevKey(key), tail: !nextKey(key) };
+  stream.ended = { head: !prevIn(key), tail: !nextIn(key) };
   stream.busyAppend = stream.busyPrepend = false;
   const sec = makeSection(item, true);
   stream.sections.push(sec);
@@ -333,7 +337,7 @@ export async function open(key) {
 export async function append() {
   if (stream.busyAppend || stream.ended.tail || !stream.sections.length) return;
   const last = stream.sections[stream.sections.length - 1];
-  const nk = nextKey(last.key);
+  const nk = nextIn(last.key);
   if (!nk) { stream.ended.tail = true; return; }
   if (stream.mode === "solo") return;
   stream.busyAppend = true;
@@ -353,7 +357,7 @@ export async function append() {
 export async function prepend() {
   if (stream.busyPrepend || stream.ended.head || !stream.sections.length) return;
   const first = stream.sections[0];
-  const pk = prevKey(first.key);
+  const pk = prevIn(first.key);
   if (!pk) { stream.ended.head = true; return; }
   if (stream.mode === "solo") return;
   stream.busyPrepend = true;
@@ -361,7 +365,7 @@ export async function prepend() {
   try {
     const item = await getItem(pk);
     if (gen !== stream.gen || hasItem(pk)) return;
-    const sec = makeSection(item, !prevKey(pk));      // the stream's true start keeps its book head
+    const sec = makeSection(item, !prevIn(pk));      // the stream's true start keeps its book head
     // the old first section loses its book-head and gains a separator
     keepAnchor(() => {
       if (first.first) {
@@ -387,8 +391,8 @@ function firstVisibleRef() {
 export async function ensureItem(key) {
   if (hasItem(key)) return true;
   const first = stream.sections[0], last = stream.sections[stream.sections.length - 1];
-  if (last && nextKey(last.key) === key) { await append(); return hasItem(key); }
-  if (first && prevKey(first.key) === key) { await prepend(); return hasItem(key); }
+  if (last && nextIn(last.key) === key) { await append(); return hasItem(key); }
+  if (first && prevIn(first.key) === key) { await prepend(); return hasItem(key); }
   return false;
 }
 

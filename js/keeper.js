@@ -23,7 +23,7 @@
 
    follower.js finds the first place; this file has it from then on. */
 
-import { Follower, FL, sound, alike, fits, weight, apart } from "./follower.js?v=t124";
+import { Follower, FL, sound, alike, fits, weight, apart, lineWords } from "./follower.js?v=t125";
 
 export const KL = {
   SKIP: 0.4, SPREAD: 0.5,      // words passed unheard: how fast the next ones fall off in likelihood; and how much wider when time has gone by in which more were due
@@ -366,10 +366,24 @@ export class Stayer extends Keeper {
   shabad(i) { const S = this.S, g = S[i].seg, k = this.around1; if (k && k.S === S && i >= k.a && i < k.b) return k; let a = i, b = i + 1, n = 0; while (a > g.off && !(S[a - 1].hdr && !S[a].hdr) && n <= SL.SHABAD) { if (S[a].first) n++; a--; } n = 0; while (b < g.end && !(S[b].hdr && !S[b - 1].hdr) && n <= SL.SHABAD) { if (S[b].first) n++; b++; } return this.around1 = { S, a, b }; }
   /* the end of the pankti word i is in, in the light's measure */
   ends1(i) { const S = this.S, x = S[i]; while (i + 1 < x.seg.end && S[i + 1].li === x.li && S[i + 1].key === x.key) i++; return this.U[i + 1] - 0.01; }
+  /* …and the Shabad's, when it is alone: what comes after its last pankti, if anything, is theirs to say */
+  ends2(i) { const g = this.S[i].seg; while (i + 1 < g.end && !this.begins(i + 1)) i++; return this.U[i + 1] - 0.01; }
   /* panktis from word a to word b */
   lines(a, b) { let n = 0; for (let i = Math.min(a, b) + 1; i <= Math.max(a, b); i++) if (this.S[i].first) n++; return n; }
+  /* one Shabad alone on the page (from t125; Karam, Dec 30: "Should stay within the same shabad"). It is all the text there is, and goes on into its own beginning, as a Bani's rounds do: who has said its
+     last pankti says its title and first ones again. So nothing outside it is lit, offered or gone to, what is said of something else (a mangal, Fateh) is waited through, and every pankti of it is near */
+  alone() { return this.d.alone && this.d.alone() || null; }
+  begins(i) { const a = this.top, w = this.S[i]; return !!a && w.first && w.key === a.key && w.li === a.li; }      // its first word, said again
+  /* from word i to word j is over its end and on from its beginning */
+  over(i, j) { for (let z = i + 1; z <= j; z++) if (this.begins(z)) return true; return false; }
+  span() { const n = this.alone() && this.size; return n ? { ahead: n, refill: Math.ceil(n * 0.6), behind: n } : super.span(); }
+  async sees() { if (!(this.alone() && this.S.length)) return super.sees(); }      // all of it is looked at already
+  async stretch(key, li, back, ahead, enough) {
+    const a = this.alone(); if (!a) return super.stretch(key, li, back, ahead, enough); if (this.sized !== a.parts) { let n = 0, top = null; for (const p of a.parts) { const it = await this.d.getItem(p.key); if (it) it.lines.forEach((l, i) => { const z = lineWords(l, p.key, i).length; if (z && !n) top = { key: p.key, li: i }; n += z; }); } this.size = n; this.top = top; this.sized = a.parts; }
+    return super.stretch(key, li, back, Math.max(1, this.size));      // once around
+  }
   keep(t, grew) {
-    const s = this.now(); if (!s) return; const here = this.place, al = s.al, N = al.length, led = this.head && this.head.seg === here.seg ? this.head.u : -1e9;
+    const s = this.now(); if (!s) return; const here = this.place, al = s.al, N = al.length, led = this.head && this.head.seg === here.seg ? this.head.u : -1e9, alone = this.alone();
     let best = -1, m = 0, run = 0; for (let i = 0; i < N; i++) { run += al[i]; if (i >= 5) run -= al[i - 5]; if (run > m) { m = run; best = i; } }
     this.outside = s.out; let w = null, how = ""; const sings = this.sings(), own = sings && this.shabad(here.i);
     if (best >= 0) {
@@ -384,11 +398,13 @@ export class Stayer extends Keeper {
       if (w.seg !== here.seg) { if (told && m > KL.LEAVE && r.n >= SL.PAGE && this.turned(w)) how = "theirs"; }                    // another text is only ever theirs to open
       else if (dl <= 0 && dl >= -2 && w.li === here.li && w.key === here.key) { if (m > KL.GO) this.mark(here, t); }             // the place waits for it
       else if (sings && w.i >= own.a && w.i < own.b && !(dl > 0 && dl <= 6)) { if (told && m > SL.SURE && r.n + this.before(w, s) >= SL.WORDS) how = "theirs"; }      // sung: any pankti of the Shabad is near, ahead or back
+      else if (alone && dl > 0 && this.over(here.i, w.i)) { if (told && m > SL.SURE && r.n + this.before(w, s) >= SL.WORDS) how = "theirs"; }      // its end, and on from its title: the page goes back up, and one word is not enough for that
       else if (dl > 0 && (dl <= 6 || u <= led + 3)) { if (told && m > KL.GO && !(sings && w.i >= own.b && this.beyond < SL.KNOWN)) how = "on"; }      // …and the next Shabad is not one word away
       else if (told) {
         /* what their pace and the time explain is near; the rest is far, and back is always the rest */
         const rest = dl > 0 ? Math.max(0, u - reach) : this.said(here) - u, cost = Math.min(SL.OWN, Math.max(dl > 0 ? SL.WORDS : SL.BACK - Math.min(SL.TELL, r.tell), this.lines(here.i, w.i) / SL.PER, rest / SL.PAY));
-        if (m > (rest ? KL.LEAVE : SL.SURE)) how = r.n >= cost && (cost < SL.OWN || this.lines(r.from.i, w.i) >= SL.OWN_LINES) ? rest && !(dl > 0 && this.lines(here.i, w.i) <= SL.NEAR) ? "theirs" : "caught up" : rest && r.n >= SL.PAGE && this.turned(w) ? "theirs" : rest && r.n >= SL.ASK ? "ask" : "";
+        if (alone && rest) { if (m > SL.SURE && r.n + this.before(w, s) >= SL.WORDS) how = "theirs"; }
+        else if (m > (rest ? KL.LEAVE : SL.SURE)) how = r.n >= cost && (cost < SL.OWN || this.lines(r.from.i, w.i) >= SL.OWN_LINES) ? rest && !(dl > 0 && this.lines(here.i, w.i) <= SL.NEAR) ? "theirs" : "caught up" : rest && r.n >= SL.PAGE && this.turned(w) ? "theirs" : rest && r.n >= SL.ASK ? "ask" : "";
       }
     }
     if (how && how !== "ask") { if (this.there.k >= SL.KNOWN) this.known = { w, t }; Object.assign(this.there, { n: 0, tell: 0, from: w }); }
@@ -400,7 +416,7 @@ export class Stayer extends Keeper {
     else if (grew && s.out > 0.5) this.odds++;
     this.waiting = s.out > 0.5; this.sure = m; this.on = this.onward(al, t);
     if (grew) this.log("word", { w: s.w, at: this.name(w), sure: +m.toFixed(2), wait: +s.out.toFixed(2), n: this.odds || undefined, there: this.there ? this.there.n : undefined });
-    if (this.odds >= KL.ASK_AT && !this.away) this.look2(t);
+    if (this.odds >= KL.ASK_AT && !this.away && !alone) this.look2(t);
     this.tidy(t);
   }
   /* people go back: to the start of the pankti they are in, or of the one or two above, now and then to a word within them */
@@ -437,8 +453,8 @@ export class Stayer extends Keeper {
      never sure of more than was heard: a touch behind the voice, and slower as a silence grows. The faster they read the less of that, for a fast
      reader's words go missing oftener and a pankti is over in a second */
   run(t) {
-    const h0 = this.head, o = this.obs, last = h0 && h0.t; if (this.still && h0) { h0.t = t; return; } super.run(t); if (!h0 || !o || !this.kept) { this.lamp = null; return; }
-    const wall = this.sings() ? this.ends1(this.place.i) : Infinity; h0.u = Math.min(h0.u, wall);      // sung (from t123): which pankti comes next is not known, and the light waits at the end of this one
+    const h0 = this.head, o = this.obs, last = h0 && h0.t; if (this.still && h0) { h0.t = t; return; } super.run(t); if (!h0 || !o || !this.kept) { this.lamp = null; if (h0 && this.place && this.alone()) h0.u = Math.min(h0.u, this.ends2(this.place.i)); return; }
+    const wall = this.sings() ? this.ends1(this.place.i) : this.alone() ? this.ends2(this.place.i) : Infinity; h0.u = Math.min(h0.u, wall);      // sung (from t123): which pankti comes next is not known, and the light waits at the end of this one
     let h = this.lamp; if (!h || h.of !== this.head) h = this.lamp = { of: this.head, seg: this.head.seg, u: this.head.u, goes: 0, w: null };
     const dt = Math.max(0, Math.min(1, t - last)), v = this.pace, q = this.going(t), p = q, c = Math.max(0, Math.min(1, (SL.CALM[1] - v) / (SL.CALM[1] - SL.CALM[0]))); if (!this.gone || this.gone < h.gone) h.goes = 0; h.gone = this.gone; h.goes += dt * q ** (1 + (SL.EASE - 1) * c);
     const B = this.breaths.slice().sort((x, y) => x - y), long = B[Math.min(B.length - 1, Math.floor(B.length * SL.END))];

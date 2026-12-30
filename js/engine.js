@@ -15,18 +15,18 @@
       (spoken line still on screen) glides back, a real departure waits
       for Recenter (§6.3). */
 
-import { player } from "./audio.js?v=t124";
-import { getItem, peekItem, lineAt, wordAt, nextLitWord, emptyMark, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t124";
-import { stream, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t124";
-import { zone, placeLine, lineInZone, lineDirection, follow, anchorWord, trackerReset, stopGlide, isGliding } from "./camera.js?v=t124";
+import { player } from "./audio.js?v=t125";
+import { getItem, peekItem, lineAt, wordAt, nextLitWord, emptyMark, nextKey, prevKey, parseKey, angKey, baniKey, forgetItem } from "./data.js?v=t125";
+import { stream, nextIn, open as openStream, ensureItem, hasItem, lineEl, wordEl, lineTop, lineAtY, sectionAtY, maintain, setAnchorFn, vh, scrollToY, replaceItem } from "./stream.js?v=t125";
+import { zone, placeLine, lineInZone, lineDirection, follow, anchorWord, trackerReset, stopGlide, isGliding } from "./camera.js?v=t125";
 import {
   settings, activeCtx, setActiveCtx, getHead, setHead, headKey, ctxForItem, lastAngCtx,
   getView, setView, clearView, validCtxId, paathById, favById, addFav,
   folderLoops, REVIEW, reviewEntryOf, entryWords, markWord,
-} from "./store.js?v=t124";
-import { bus, rlog, cleanText, previewText } from "./util.js?v=t124";
-import { baniById, BANI_CHAIN } from "./config.js?v=t124";
-import { noteCtxSwitch, setCtxBack } from "./nav.js?v=t124";
+} from "./store.js?v=t125";
+import { bus, rlog, cleanText, previewText } from "./util.js?v=t125";
+import { baniById, BANI_CHAIN } from "./config.js?v=t125";
+import { noteCtxSwitch, setCtxBack } from "./nav.js?v=t125";
 
 export const app = {
   manualHold: false,
@@ -453,7 +453,7 @@ bus.on("audio:time", t => {
       prefetched = { item: key, seg: player.seg };
       if (player.nextIndex() >= 0) player.prefetchNextSeg();
       else {
-        const nk = stream.mode !== "solo" ? nextKey(key) : null;
+        const nk = stream.mode !== "solo" ? nextIn(key) : null;
         if (nk) getItem(nk).then(it => player.prefetch(it.segs)).catch(() => {});
       }
     }
@@ -476,7 +476,7 @@ bus.on("audio:pause", () => {
 bus.on("audio:play", () => { clearMark(); evaluate(); });
 bus.on("audio:ended", async key => {
   endPreview();
-  const nk = stream.mode !== "solo" ? nextKey(key) : null;
+  const nk = stream.mode !== "solo" ? nextIn(key) : null;
   if (!nk) { rlog("info", "audio.end", { key }); evaluate(); bus.emit("audio:stopped"); return; }
   try {
     const item = await getItem(nk);

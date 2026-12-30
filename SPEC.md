@@ -1441,6 +1441,26 @@ words a place needs grow with how far it is from where the reader can be.*
   Made-up Shabads (`tools/followme/kirtan.mjs`): 79% (39%) slow, 71% (27%) quick. All
   his other logs, 73 readings, and the made-up readings of `card.mjs` and `catch.mjs`
   come out the same to the hundredth of a second.
+- *One Shabad alone on the page* (from t125; Karam, Dec 30, on a hukam in ReadGurbani's
+  Shabad view: "Should stay within the same shabad, shabad view is not supposed to hop
+  around"). The page can hold some lines alone (`stream.only`, set by ReadGurbani, never
+  here). They are then all the text there is, for growing the page, for the audio's end
+  and for Follow me, and nothing else in 13 knows of it: the follower is given those
+  lines and no others, going on into their own beginning, as a Bani's rounds do. So
+  nothing outside can be lit, offered or gone to, and all of Gurbani is not searched.
+  What is said that isn't in it (a mangal, Fateh) matches nothing, and the light
+  waits. Every pankti of it is near, for two words heard there, and none is asked. The
+  light never runs over its last pankti by itself: what comes next is theirs to say, and
+  the title said again is what stands nearest. When the page takes another text
+  (`fm:text`) the follower lets go of the old one and begins on the new one, as when it
+  is opened. In his log it had run on to the next Shabad's title, nearly the same words
+  as this one's, and offered the right one three times; now it is at the title within two words
+  of it, and with him from there. Made-up hukams (`tools/followme/hukam.mjs`: mangals,
+  first panktis twice, all of it, last panktis twice, Fateh, title and first panktis
+  again), at one word a second: the light on the pankti said 74% of the time (43% with all
+  of Gurbani as the text), the title found again in 3 s as a rule (never, in 11 of 15),
+  no offer. With no such page every reading of his logs comes out the same to the
+  hundredth of a second.
 **The same pankti in several places** (from t119, follower 4). Karam, Dec 29,
 from a page far above, said the pankti Japji Sahib has four times and was taken
 to the last: "at any point it should look forward and land on the first match";

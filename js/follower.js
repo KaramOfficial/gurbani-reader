@@ -396,12 +396,13 @@ export class Follower {
     for (const g of this.segs) { let m = 0; for (let i = g.off; i < g.end; i++) m += s.al[i]; g.age = m < 1e-3 ? g.age + 1 : 0; if (g.age > (g.page ? 60 : 10) && !(this.place && this.place.seg === g)) drop = g.gone = true; }
     if (drop) { this.segs = this.segs.filter(g => !g.gone); this.join(); }
     const g = this.place && this.place.seg; if (!g) return;
-    if (g.next && g.words.length - this.place.k < FL.REFILL && !this.filling) this.fill(g);
+    if (g.next && g.words.length - this.place.k < this.span().refill && !this.filling) this.fill(g);
   }
+  span() { return { ahead: FL.AHEAD, refill: FL.REFILL, behind: 300 }; }      // words of text held: ahead, at least, and behind
   async fill(g) {
-    this.filling = true; const gen = this.gen, more = await this.stretch(g.next.key, g.next.li, 0, FL.AHEAD).catch(() => null);
+    this.filling = true; const gen = this.gen, more = await this.stretch(g.next.key, g.next.li, 0, this.span().ahead).catch(() => null);
     if (gen !== this.gen) return; this.filling = false; if (!more || !this.segs.includes(g)) return;
-    const cut = this.place && this.place.seg === g ? Math.max(0, this.place.k - 300) : 0;
+    const cut = this.place && this.place.seg === g ? Math.max(0, this.place.k - this.span().behind) : 0;
     g.words = g.words.slice(cut).concat(more.words); g.next = more.next; g.cut = cut; this.join();
     this.log("refill", { from: this.name(g.words[0]), to: this.name(g.words[g.words.length - 1]) });
   }
