@@ -11,21 +11,21 @@
    FOLLOWER says which). What only the new one needs is under "the new
    follower"; everything else serves both. */
 
-import { $, bus, rlog } from "./util.js?v=t130";
-import { BUILD, FOLLOWER, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t130";
-import { player } from "./audio.js?v=t130";
-import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t130";
-import { hasItem, lineEl, ensureItem, lineAtY, vh, stream, nextIn } from "./stream.js?v=t130";
-import { follow as camFollow, trackerReset, stopGlide, softGlides, steady, lowered, reduced, zone } from "./camera.js?v=t130";
-import * as E from "./engine.js?v=t130";
-import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t130";
-import { FollowCore, textKey } from "./followcore.js?v=t130";
-import { Follower, Ear } from "./follower.js?v=t130";
-import { Keeper, Stayer } from "./keeper.js?v=t130";
-import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t130";
-import { activeCtx } from "./store.js?v=t130";
-import { soundBegin, soundWord, soundEnd } from "./fmsound.js?v=t130";
-import { flog } from "./fmlog.js?v=t130";
+import { $, bus, rlog } from "./util.js?v=t131";
+import { BUILD, FOLLOWER, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t131";
+import { player } from "./audio.js?v=t131";
+import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t131";
+import { hasItem, lineEl, ensureItem, lineAtY, vh, stream, nextIn } from "./stream.js?v=t131";
+import { follow as camFollow, trackerReset, stopGlide, softGlides, steady, lowered, reduced, zone } from "./camera.js?v=t131";
+import * as E from "./engine.js?v=t131";
+import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t131";
+import { FollowCore, textKey } from "./followcore.js?v=t131";
+import { Follower, Ear } from "./follower.js?v=t131";
+import { Keeper, Stayer } from "./keeper.js?v=t131";
+import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t131";
+import { activeCtx } from "./store.js?v=t131";
+import { soundBegin, soundWord, soundEnd } from "./fmsound.js?v=t131";
+import { flog } from "./fmlog.js?v=t131";
 
 let SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 export const fmAvailable = !!SR;
@@ -327,8 +327,8 @@ function look(t) {
   if (AWAY && p.heard) { const h = p.heard.key + ":" + p.heard.li; if (h !== hereAt) { hereAt = h; bus.emit("fm:at", { key: p.heard.key, idx: p.heard.li, held: held ? 1 : undefined }); } }      // §13.5 the pankti last heard, at once: what is dimmed goes by it
   const at = p.key + ":" + p.li + "." + p.tok; const same = at === shownAt && !p.moved; shownAt = at; if (!same) showNew(p); if (AWAY) wordLight(p);
   if (handOff && !handDown && Date.now() >= handUntil && inBand()) fmBack();      // the light is where the page would hold it: nothing to go back to
-  if (held && !reduced() && !opening && !handHeld()) steady(held.key, held.li, held.tok, held.part, false, held.stay);
-  else if (KEEP && !reduced() && !opening && !handHeld()) steady(p.key, p.li, p.tok, p.part, p.moved, AWAY ? p.heard : null);      // §13.6 the page at the reader's pace
+  if (held && !reduced() && !opening && !handHeld()) steady(held.key, held.li, held.tok, held.part, false, held.stay, p.fast);
+  else if (KEEP && !reduced() && !opening && !handHeld()) steady(p.key, p.li, p.tok, p.part, p.moved, AWAY ? p.heard : null, p.fast);      // §13.6 the page at the reader's pace
 }
 /* Kirtan (from t126; §13.3, §13.6): the pankti they come back to is held. Left for another and come back to, it is lit where it stands, the app shows it over the page (`fm:refrain`), and the page
    itself waits at the pankti sung before it (`held`). The first time they come back the page goes there, as ever: it is held from when they leave it again. A refrain of two panktis (from t127) is one refrain:

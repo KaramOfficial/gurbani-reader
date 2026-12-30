@@ -1602,16 +1602,23 @@ screen (just under the band's top), so each row takes as long to pass as it
 takes to say, slow singing included, with no step from pankti to pankti; a
 turn or a place taken glides there a little faster. It never scrolls back for
 less than about two rows, it waits. Reduced motion keeps the step by pankti.
-**The pankti not read to its end yet stays on the screen** (follower 4, from t115; Karam,
-Dec 28: "the last pankti that has not even been dimmed yet ... scrolls too close to
-the top, or scrolls out as well"). A title's air or an Ang's separator is as high
-as three or four rows, and going over it at the reader's pace took the pankti
-before it off the top. So the page goes on only as far as keeps the beginning of the pankti last
-heard (13.5) in view, a third of the band's height from the top, unless the word being said would
-stand lower than six tenths of the screen: then the page goes on. Let go, it
-glides on no faster than it goes with the voice. Over an Ang's end that pankti was off the
-screen for 4 to 10 looks in a hundred, now in none, and the page's quickest
-move there is a third of what it was.
+**What was heard says where the page rests** (follower 4, from t131; Karam, Dec 30: "if dimmed
+pankti has not moved to next we still keep scrolling and take it to the top specially on
+normal speed reading as well", "stopping feels lagged"). The pankti last heard, the first
+one not dimmed (13.5), stands at its height until a word of the next one is heard; a longer
+one goes up by its rows as they are said, and its last row stays. The dims and the page
+move together. The light (13.3), which goes on at the reader's pace, no longer moves the
+page by itself: it only sees that the word being said never stands lower than three
+quarters of the screen, or six tenths for a fast reader (`calm()`, the same measure that
+says how a silence is taken), so a silence in fast reading is read on through as before.
+Once words are heard again some way on the page goes to them at three rows a second at most,
+for they are in view. On Karam's logs, before and after: the pankti not dimmed yet rose a
+row over its height (2.4 in one of ten), now not at all; after the last word of a slow
+reading the page ran on 3.9 s, now 0.6, at normal speed 3.0, now 1.3; fast reading keeps its
+run through a silence, with the word lower on the screen while it lasts. From t115 to t130
+the pankti was only kept from leaving the top. **The text already looked at is not taken in a
+second time** (from t131): a page that reached back over the beginning of the text held
+brought it in again from there, every word then counted twice, and a place could be lost.
 **A refrain moves nothing** (follower 4, from t126; Karam, Dec 30, on Kirtan). Once the
 pankti come back to is held (13.3) and has been left, the page waits at the pankti sung
 before it while the refrain is sung: the light goes to it, wherever it stands, the hand

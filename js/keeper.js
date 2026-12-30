@@ -23,8 +23,8 @@
 
    follower.js finds the first place; this file has it from then on. */
 
-import { Follower, FL, sound, alike, fits, weight, apart, lineWords } from "./follower.js?v=t130";
-import { Jaap } from "./jaap.js?v=t130";
+import { Follower, FL, sound, alike, fits, weight, apart, lineWords } from "./follower.js?v=t131";
+import { Jaap } from "./jaap.js?v=t131";
 
 export const KL = {
   SKIP: 0.4, SPREAD: 0.5,      // words passed unheard: how fast the next ones fall off in likelihood; and how much wider when time has gone by in which more were due
@@ -404,7 +404,11 @@ export class Stayer extends Keeper {
   /* from word i to word j is over its end and on from its beginning */
   over(i, j) { for (let z = i + 1; z <= j; z++) if (this.begins(z)) return true; return false; }
   span() { const n = this.alone() && this.size; return n ? { ahead: n, refill: Math.ceil(n * 0.6), behind: n } : super.span(); }
-  async sees() { if (!(this.alone() && this.S.length)) return super.sees(); }      // all of it is looked at already
+  async sees() {
+    if (this.alone() && this.S.length) return;      // all of it is looked at already
+    const v = this.phase === "follow" && this.d.view && this.d.view(); if (v && this.covers(v.to.key, v.to.li)) return;      // the page reaches back over the beginning of what is looked at: the same text a second time would halve what every word in it is worth (t131)
+    return super.sees();
+  }
   async stretch(key, li, back, ahead, enough) {
     const a = this.alone(); if (!a) return super.stretch(key, li, back, ahead, enough); if (this.sized !== a.parts) { let n = 0, top = null; for (const p of a.parts) { const it = await this.d.getItem(p.key); if (it) it.lines.forEach((l, i) => { const z = lineWords(l, p.key, i).length; if (z && !n) top = { key: p.key, li: i }; n += z; }); } this.size = n; this.top = top; this.sized = a.parts; }
     return super.stretch(key, li, back, Math.max(1, this.size));      // once around
@@ -490,16 +494,17 @@ export class Stayer extends Keeper {
     const h0 = this.head, o = this.obs, last = h0 && h0.t; if (this.still && h0) { h0.t = t; return; } super.run(t); if (!h0 || !o || !this.kept) { this.lamp = null; if (h0 && this.place && this.alone()) h0.u = Math.min(h0.u, this.ends2(this.place.i)); return; }
     const wall = this.sings() ? this.ends1(this.place.i) : this.alone() ? this.ends2(this.place.i) : Infinity; h0.u = Math.min(h0.u, wall);      // sung (from t123): which pankti comes next is not known, and the light waits at the end of this one
     let h = this.lamp; if (!h || h.of !== this.head) h = this.lamp = { of: this.head, seg: this.head.seg, u: this.head.u, goes: 0, w: null };
-    const dt = Math.max(0, Math.min(1, t - last)), v = this.pace, q = this.going(t), p = q, c = Math.max(0, Math.min(1, (SL.CALM[1] - v) / (SL.CALM[1] - SL.CALM[0]))); if (!this.gone || this.gone < h.gone) h.goes = 0; h.gone = this.gone; h.goes += dt * q ** (1 + (SL.EASE - 1) * c);
+    const dt = Math.max(0, Math.min(1, t - last)), v = this.pace, q = this.going(t), p = q, c = this.calm(); if (!this.gone || this.gone < h.gone) h.goes = 0; h.gone = this.gone; h.goes += dt * q ** (1 + (SL.EASE - 1) * c);
     const B = this.breaths.slice().sort((x, y) => x - y), long = B[Math.min(B.length - 1, Math.floor(B.length * SL.END))];
     const to = goes => { let aim = o.u + Math.max(0, v * (this.late() + goes) - SL.HOLD * c); for (const u of this.lineEnds(o.u + 0.01, aim)) if (u < aim) { aim = Math.max(u - 0.01, aim - v * long); if (aim < u) break; } return Math.min(aim, wall); }, aim = to(h.goes);
     const e = aim - h.u; if (this.runs && !this.rush) this.rush = Math.max(0, e) / SL.RUN; h.u = e > 0 ? Math.min(aim, h.u + dt * Math.max(this.runs ? this.rush : 0, v * (1 + Math.min(SL.CATCH[0], e * SL.CATCH[1])))) : h.u + v * dt * p * Math.max(0, 1 + e * 0.8); if (h.u > wall) h.u = wall;
     /* the word they are at (from t122): what was heard, and only what the service is late by; it waits there for the next word, and passes quickly over the ones it missed. Never before the light, never back */
     const w = Math.min(h.u, to(Math.min(h.goes, SL.DUE / v))); if (h.w == null) h.w = w; else if (w > h.w) h.w = Math.min(w, h.w + v * dt * (1 + w - h.w));
   }
+  calm() { return Math.max(0, Math.min(1, (SL.CALM[1] - this.pace) / (SL.CALM[1] - SL.CALM[0]))); }      // 1: read calmly, 0: fast
   get light() { return this.lamp || this.head; }
   at(t) {
-    const p = super.at(t), h = this.lamp; if (!p || !this.kept || !h || h.w == null) return p; const S = this.S, g = this.place.seg; let i = this.place.i; while (i + 1 < g.end && this.U[i + 1] <= h.w + 1e-6) i++; while (i > g.off && this.U[i] > h.w + 1e-6) i--; while (i > g.off && S[i].opt) i--;
+    const p = super.at(t), h = this.lamp; if (p) p.fast = 1 - this.calm(); if (!p || !this.kept || !h || h.w == null) return p; const S = this.S, g = this.place.seg; let i = this.place.i; while (i + 1 < g.end && this.U[i + 1] <= h.w + 1e-6) i++; while (i > g.off && this.U[i] > h.w + 1e-6) i--; while (i > g.off && S[i].opt) i--;
     p.word = S[i]; return p;
   }
   /* …but where words came again some way on: it runs there within some RUN s, and what is dimmed goes with it */

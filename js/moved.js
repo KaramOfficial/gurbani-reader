@@ -7,9 +7,9 @@
    (its words, or the pankti count a History session kept), never at a flag, so
    a place is moved once, whichever device or build it comes from. */
 
-import { baniById, baniDataUrl } from "./config.js?v=t130";
-import { textDataUrl } from "./texts.js?v=t130";
-import { previewText } from "./util.js?v=t130";
+import { baniById, baniDataUrl } from "./config.js?v=t131";
+import { textDataUrl } from "./texts.js?v=t131";
+import { previewText } from "./util.js?v=t131";
 
 export const MOVED = {
   "b:sohila": { by: 6, was: 80 },       // 27 Dec 2026: the two saloks before ਗੁਰ ਕਾ ਸਬਦੁ ਰਖਵਾਰੇ

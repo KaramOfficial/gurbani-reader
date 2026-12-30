@@ -10,8 +10,8 @@
    G2 shifts by one row when the spoken word's row reaches the section bottom;
    G0 (reset) places without a glide on loads. One glide at a time. */
 
-import { vh, scrollToY, lineHeightPx, lineEl, wordEl, lineTop, stream } from "./stream.js?v=t130";
-import { bus } from "./util.js?v=t130";
+import { vh, scrollToY, lineHeightPx, lineEl, wordEl, lineTop, stream } from "./stream.js?v=t131";
+import { bus } from "./util.js?v=t131";
 
 const calm = window.matchMedia ? matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
 let zoneCache = null;
@@ -62,34 +62,37 @@ function springTo(targetY, done) {
    takes to say. It never goes back for a small correction, it waits; only a
    place well above moves the page back. */
 const GO = 2.6, TO = 5;                          // how closely it keeps: along with the voice; to a place it was moved to
-let rows = null;
-bus.on("stream:shift", dy => { if (rows) rows.forEach(r => { r.y += dy; }); });
-["stream:changed", "stream:mounted"].forEach(ev => bus.on(ev, () => { rows = null; }));
+let rows = null, rows2 = null;      // of the pankti being said, and of the one last heard
+bus.on("stream:shift", dy => { [rows, rows2].forEach(R => R && R.forEach(r => { r.y += dy; })); });
+["stream:changed", "stream:mounted"].forEach(ev => bus.on(ev, () => { rows = rows2 = null; }));
 function rowsOf(el, key, idx) {
-  const n = performance.now(); if (rows && rows.el === el && rows.w === window.innerWidth && n - rows.at < 700) return rows;
+  const n = performance.now(); if (rows2 && rows2.el === el) [rows, rows2] = [rows2, rows]; if (rows && rows.el === el && rows.w === window.innerWidth && n - rows.on < 700) return rows; if (rows && rows.el !== el) rows2 = rows;
   const out = [], top = window.scrollY; el.querySelectorAll(":scope > .w, :scope > .p").forEach((s, i) => {
     const r = s.getBoundingClientRect(); if (!r.height) return; const y = r.top + top, l = out[out.length - 1];
     if (l && Math.abs(l.y - y) < r.height * 0.6) { l.to = i; l.x1 = r.right; l.at[i] = [r.left, r.right]; } else out.push({ y, h: r.height, from: i, to: i, x0: r.left, x1: r.right, at: { [i]: [r.left, r.right] } });
   });
   const nx = lineEl(key, idx + 1), last = out[out.length - 1]; if (last) { const y = nx ? lineTop(nx) + top : 0; last.next = y > last.y && y < last.y + 6 * lineHeightPx() ? y : last.y + lineHeightPx(); }
   for (let i = 0; i + 1 < out.length; i++) out[i].next = out[i + 1].y;
-  out.el = el; out.w = window.innerWidth; out.at = n; return rows = out;
+  out.el = el; out.w = window.innerWidth; out.on = n; return rows = out;
 }
-/* The pankti the last word was heard in may be left for the next one only once a word of that is heard, and it isn't dimmed until then (13.5). A
-   title's air or an Ang's separator after it is as high as three or four rows, and the page, going on at the reader's pace, took it off the
-   top. So the page goes only as far as keeps its beginning on the screen, with a little room over it, unless that would hold the word
-   being said low on the screen: then this gives way, and the page goes on. Let go, it glides there no faster than it goes with the voice. */
-const ROOM = 0.3, LOW = 0.6; let less = 0, lessAt = -1e9;      // room over it, in the band's height from the top; how low the word may stand, in screens
+/* What was heard says where the page rests (follower 4, from t131), as it says what is dimmed (13.5): the pankti the last word was heard in stands at
+   its height until a word of the next one is heard; a longer one goes up by its rows as they are said, and its last row stays. The light, which goes
+   on at the reader's pace, only sees to it that the word being said never stands low on the screen: so a silence in fast reading is read on through
+   (13.3), and at a stop the page is where it should be. With words heard again some way on the page goes there calmly: they are in view already. */
+const LOW = [0.75, 0.6], CALM = 3; let less = 0, was = null, bot = LOW[0];      // how low the word may stand, in screens: read calmly, where a silence is mostly a stop, and fast, where it is mostly read through; rows a second, at most, for a word that is in view
+bus.on("stream:shift", dy => { if (was) was.y += dy; }); bus.on("stream:changed", () => { was = null; });
 export const lowered = () => less;                             // how much lower than its usual height the word stands for that
-function seen(y, r, stay, now) {
-  const el = stay && lineEl(stay.key, stay.li), top = el ? lineTop(el) + window.scrollY - ROOM * zone().top : y;
-  const to = Math.min(y, Math.max(top, r.y - LOW * vh())); less = y - to; if (less > 1) lessAt = now; return Math.max(0, to);
+function rest(y, r, stay, now) {
+  const el = stay && lineEl(stay.key, stay.li), R = el ? rowsOf(el, stay.key, stay.li) : [], k = R.findIndex(x => stay.tok <= x.to), q = k < 0 ? R[R.length - 1] : R[k]; let top = y;
+  if (q) { const a = q.at[stay.tok] || [q.x0, q.x0]; top = q.y + (q === R[R.length - 1] ? 0 : (a[1] - q.x0) / Math.max(1, q.x1 - q.x0) * (q.next - q.y)) - zone().top - 0.8 * lineHeightPx(); }
+  const low = r.y - bot * vh(); let to = Math.min(y, Math.max(top, low)); if (was && now - was.t < 300 && to > was.y) to = Math.min(to, Math.max(low, was.y + CALM * lineHeightPx() * (now - was.t) / 1000));
+  was = el ? { y: to, t: now } : null; less = y - to; return Math.max(0, to);
 }
-/* tok: the word being said; part: how much of it is said, 0 … 1; moved: the place was put somewhere else; stay: the pankti that isn't read to its end yet, as far as anyone heard */
-export function steady(key, idx, tok, part, moved, stay = null) {
+/* tok: the word being said; part: how much of it is said, 0 … 1; moved: the place was put somewhere else; stay: the word last heard; fast: 0 … 1 */
+export function steady(key, idx, tok, part, moved, stay = null, fast = 0) {
   const el = lineEl(key, idx); if (!el) return false; const R = rowsOf(el, key, idx); if (!R.length) return false;
   const r = R.find(x => tok <= x.to) || R[R.length - 1], a = r.at[tok] || [r.x0, r.x0], w = Math.max(1, r.x1 - r.x0), f = Math.max(0, Math.min(1, (a[0] + (a[1] - a[0]) * part - r.x0) / w));
-  const t0 = performance.now(), lh = lineHeightPx(), max = Math.max(0, document.documentElement.scrollHeight - vh()), y = seen(Math.max(0, Math.min(max, r.y + f * (r.next - r.y) - zone().top - 0.8 * lh)), r, stay, t0), now = window.scrollY, dy = y - now, far = dy > 2.5 * lh && t0 - lessAt > 2000;
+  bot = LOW[0] + (LOW[1] - LOW[0]) * fast; const t0 = performance.now(), lh = lineHeightPx(), max = Math.max(0, document.documentElement.scrollHeight - vh()), y = rest(Math.max(0, Math.min(max, r.y + f * (r.next - r.y) - zone().top - 0.8 * lh)), r, stay, t0), now = window.scrollY, dy = y - now, far = stay ? r.y - now > bot * vh() + lh : dy > 2.5 * lh; if (stay && dy > 0) moved = false;      // a word in view: no hurry
   const g = glide && glide.steady ? glide : null;
   if (Math.abs(dy) > 1.5 * vh()) { if (!glide) glideTo(y); return true; }
   if (glide && !g) return true;                                              // another glide is on its way: this one takes over from where it ends
