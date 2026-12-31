@@ -1779,6 +1779,8 @@ following goes on from it, or from the word itself said again. What the service
 still sends of before the tap, and the word the app says, count for nothing.
 `fm:at` (the pankti last heard) is sent as soon as it changes, not with the
 light's next word: an app that dims what was read dims by it.
+`fmPut` (from t134) puts the reader at a word in the same way with no word said;
+ReadGurbani's held word uses it once its preview is over.
 
 13.12 **What is sung where it is not written** (from t63). The reader's
 data carries a word's sung form where it differs from what is written (2.1:

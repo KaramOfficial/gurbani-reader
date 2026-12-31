@@ -11,21 +11,21 @@
    FOLLOWER says which). What only the new one needs is under "the new
    follower"; everything else serves both. */
 
-import { $, bus, rlog } from "./util.js?v=t133";
-import { BUILD, FOLLOWER, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t133";
-import { player } from "./audio.js?v=t133";
-import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t133";
-import { hasItem, lineEl, ensureItem, lineAtY, vh, stream, nextIn } from "./stream.js?v=t133";
-import { follow as camFollow, trackerReset, stopGlide, softGlides, steady, lowered, reduced, zone } from "./camera.js?v=t133";
-import * as E from "./engine.js?v=t133";
-import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t133";
-import { FollowCore, textKey } from "./followcore.js?v=t133";
-import { Follower, Ear } from "./follower.js?v=t133";
-import { Keeper, Stayer } from "./keeper.js?v=t133";
-import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t133";
-import { activeCtx } from "./store.js?v=t133";
-import { soundBegin, soundWord, soundEnd } from "./fmsound.js?v=t133";
-import { flog } from "./fmlog.js?v=t133";
+import { $, bus, rlog } from "./util.js?v=t134";
+import { BUILD, FOLLOWER, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t134";
+import { player } from "./audio.js?v=t134";
+import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t134";
+import { hasItem, lineEl, ensureItem, lineAtY, vh, stream, nextIn } from "./stream.js?v=t134";
+import { follow as camFollow, trackerReset, stopGlide, softGlides, steady, lowered, reduced, zone } from "./camera.js?v=t134";
+import * as E from "./engine.js?v=t134";
+import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t134";
+import { FollowCore, textKey } from "./followcore.js?v=t134";
+import { Follower, Ear } from "./follower.js?v=t134";
+import { Keeper, Stayer } from "./keeper.js?v=t134";
+import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t134";
+import { activeCtx } from "./store.js?v=t134";
+import { soundBegin, soundWord, soundEnd } from "./fmsound.js?v=t134";
+import { flog } from "./fmlog.js?v=t134";
 
 let SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 export const fmAvailable = !!SR;
@@ -556,6 +556,7 @@ async function putPlace(key, li, wi) {
   hushUntil = Math.max(hushUntil, Date.now() + HUSH_AFTER); muted = openN; const f = fol;
   if (await f.put(key, li, tok) && f === fol) { handAway(false); E.fmHead(key, li); }
 }
+export const fmPut = (key, li, wi) => AWAY && on && fol ? putPlace(key, li, wi) : null;      // from t134: that alone, with no word said (ReadGurbani's hold)
 export function stopWord() { endClip(); }
 function endClip() {
   if (clip) { const c = clip; clip = null; try { c.onended = null; c.stop(); } catch {} }
