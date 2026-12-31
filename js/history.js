@@ -15,14 +15,14 @@
    8.7): each session once, the one under way as it stands, merged by its id, so readings from
    several devices come together without duplicates or losses. */
 
-import { bus, ls, rlog, previewText } from "./util.js?v=t138";
-import { player } from "./audio.js?v=t138";
-import { peekItem, lineAt, nextKey } from "./data.js?v=t138";
-import { lineAtY, stream } from "./stream.js?v=t138";
-import { zone } from "./camera.js?v=t138";
-import { activeCtx, ctxForItem, paathById, favById, isReview } from "./store.js?v=t138";
-import { flog } from "./fmlog.js?v=t138";
-import { moveSession } from "./moved.js?v=t138";
+import { bus, ls, rlog, previewText } from "./util.js?v=t139";
+import { player } from "./audio.js?v=t139";
+import { peekItem, lineAt, nextKey } from "./data.js?v=t139";
+import { lineAtY, stream } from "./stream.js?v=t139";
+import { zone } from "./camera.js?v=t139";
+import { activeCtx, ctxForItem, paathById, favById, isReview } from "./store.js?v=t139";
+import { flog } from "./fmlog.js?v=t139";
+import { moveSession } from "./moved.js?v=t139";
 
 /* ---------- the rules (§14.2, §14.3, §14.4) ---------- */
 export const HIST = {
@@ -339,6 +339,9 @@ export function sessions() {
   if (live && keepable(live)) out.unshift(live);
   return out;
 }
+/* (from t139) an app that keeps older sittings in a way of its own takes them out of the list by itself, once it has them: no removal, so the account and other devices keep theirs. It sets HIST.KEEP */
+export function dropSessions(ids) { rec.list = rec.list.filter(s => !ids.has(s.id)); persist(); }
+export const removed = () => rec.del;
 export function removeSession(id) {
   if (cur && cur.id === id) { const s = cur; cur = null; if (s.pub) rec.del[id] = Date.now(); persist(); bus.emit("history"); return { s: sealed(s), i: 0 }; }
   const i = rec.list.findIndex(s => s.id === id); if (i < 0) return null;

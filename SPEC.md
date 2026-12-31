@@ -1907,7 +1907,10 @@ records its start, its end (the last moment read), the **reading time**
 each way (listening to the audio, Follow me, reading by hand), the pankti it
 started at and the pankti it stopped at. A session is kept when it has at
 least a minute of reading or went through at least 8 panktis; a glance is
-not history. The newest 400 sessions are kept.
+not history. The newest 400 sessions are kept. An
+  app that keeps older ones in a way of its own (ReadGurbani, from t139) sets
+  `HIST.KEEP` aside and takes them out with `dropSessions`: no removal, so the
+  account and the other devices keep theirs. Nothing here does so.
 
 14.3 **What was read.** The reading line is sampled every 2 s: the pankti the
 audio is on while playing, else the line at the top of the reading
