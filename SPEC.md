@@ -1483,7 +1483,7 @@ words a place needs grow with how far it is from where the reader can be.*
   such a word. Fateh (Waheguru with Khalsa, or with Fateh) is told apart from it and treated the
   same. A single Dhann or Waheguru waits for the word after it. The Shabad wins: words it has
   itself (Dhann with Guru or a name; Waheguru) are never taken for Jaap there. Only while it is
-  sung, so Paath and a hukam are as without it. Made-up Kirtan with 1 to 3 minutes of Jaap in it
+  sung, or with one Shabad on the page (t132), so other Paath is as without it. Made-up Kirtan with 1 to 3 minutes of Jaap in it
   (`tools/followme/jaap.mjs`): of 560,
   the light went off its pankti in 95, by a pankti or two (173 without it), and never out of the
   Shabad; the refrain held and the knowing of Kirtan stood in all, as before. With all of an Ang on
@@ -1508,6 +1508,19 @@ words a place needs grow with how far it is from where the reader can be.*
   of Gurbani as the text), the title found again in 3 s as a rule (never, in 11 of 15),
   no offer. With no such page every reading of his logs comes out the same to the
   hundredth of a second.
+- *A hukam's own returns* (`customs()`, `led()`, from t132; Karam, Dec 30). A hukam says some of
+  it again too, slowly, and that alone made it look sung. But it does so by a set pattern: its first
+  pankti or two and its last few, twice at the most, and after its end the first few once more.
+  Kirtan has one pankti again and again. So it is the count that tells (`EDGE`), with one Shabad on
+  the page: a return within the pattern speaks for neither; one time more, or a return from anywhere
+  else, speaks for singing as before, and the more often one pankti has been said than the others,
+  the less a pankti read on speaks of reading. Fateh leaves a tenth of the odds of singing. And
+  Fateh or Jaap said there is heard as that when it is read too: the light stays where it is,
+  instead of going on by itself. Made-up hukams at 1 to 2.4 words a second: 6 of 180 were at some
+  time taken for Kirtan, 53 before. In made-up Kirtan the right pankti is pinned 88% of the time
+  (89 before), 85% where the refrain is two (88); begun in the middle with a refrain of two it is
+  known in some 53 s and not 32, and 7 of 40 were not known in the time played (1 before). His own
+  Kirtan, and every other reading of his logs, comes out the same.
 **The same pankti in several places** (from t119, follower 4). Karam, Dec 29,
 from a page far above, said the pankti Japji Sahib has four times and was taken
 to the last: "at any point it should look forward and land on the first match";
