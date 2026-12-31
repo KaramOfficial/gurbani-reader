@@ -7,7 +7,7 @@
    is told apart from both. What the Shabad being sung has itself (Dhann with Guru, Ang 968; Waheguru, Ang 1402) is that Shabad's, never Jaap.
 
    Words are met by their sound, as everywhere in the follower: the service spells them as it likes, and gets one wrong now and then. */
-import { sound, alike } from "./follower.js?v=t142";
+import { sound, alike } from "./follower.js?v=t143";
 
 const S = a => a.split(" ").map(sound), LISTS = ["ਸਤਿਨਾਮ ਸ੍ਰੀ ਬਾਬਾ ਮਾਤਾ ਦੇਵ ਸਾਹਿਬ ਜੀ ਮਹਾਰਾਜ ਪਿਆਰੇ", "ਨਾਨਕ ਅੰਗਦ ਅਮਰਦਾਸ ਰਾਮਦਾਸ ਅਰਜਨ ਹਰਿਗੋਬਿੰਦ ਹਰਿਰਾਇ ਹਰਿਕ੍ਰਿਸ਼ਨ ਤੇਗ ਬਹਾਦਰ ਗੋਬਿੰਦ ਗ੍ਰੰਥ ਅਜੀਤ ਜੁਝਾਰ ਜ਼ੋਰਾਵਰ ਗੁਜਰ ਕੌਰ ਦੀਪ ਸਿੰਘ"], LIKE = [
   ["D", 0.78, S("ਧੰਨ")], ["W", 0.66, S("ਵਾਹਿਗੁਰੂ")], ["K", 0.75, S("ਖਾਲਸਾ")], ["F", 0.8, S("ਫਤਿਹ")], ["G", 0.85, S("ਗੁਰੂ")], ["R", 0.8, S(LISTS[0])],

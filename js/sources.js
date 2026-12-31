@@ -3,7 +3,7 @@
    Library's foot); a text from any other source carries that source's name
    wherever it is offered (its Library button) and in the Menu's Source row. */
 
-import { baniById } from "./config.js?v=t142";
+import { baniById } from "./config.js?v=t143";
 
 export const SOURCES = {
   gursevak: {

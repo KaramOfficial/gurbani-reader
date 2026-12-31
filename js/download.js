@@ -9,10 +9,10 @@
 
    Loaded only when a download is asked for: none of this is on the boot path. */
 
-import { gridOf, decodeBuffer, wavFromFloat } from "./audio.js?v=t142";
-import { getItem, itemPlace } from "./data.js?v=t142";
-import { favById } from "./store.js?v=t142";
-import { rlog } from "./util.js?v=t142";
+import { gridOf, decodeBuffer, wavFromFloat } from "./audio.js?v=t143";
+import { getItem, itemPlace } from "./data.js?v=t143";
+import { favById } from "./store.js?v=t143";
+import { rlog } from "./util.js?v=t143";
 
 const V1 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
 const V2 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
@@ -111,7 +111,7 @@ function save(blob, name) {
 }
 
 let busy = false;
-/* entryId omitted → the whole folder. ui: { progress(text), done(text), fail(text) } */
+/* entryId omitted → the whole folder; several (a list, from t143) → those, in the folder's order, as one file. ui: { progress(text), done(text), fail(text) } */
 export async function downloadFav(folderId, entryId, ui) {
   if (busy) { ui.fail("A download is already being prepared."); return; }
   const f = favById(folderId); if (!f) return;
@@ -119,12 +119,13 @@ export async function downloadFav(folderId, entryId, ui) {
   try {
     ui.progress("Preparing the download…");
     const item = await getItem("f:" + folderId);
-    const segs = entryId ? item.segs.filter(s => s.eid === entryId) : item.segs;
+    const some = Array.isArray(entryId) ? entryId : entryId ? [entryId] : null, segs = some ? item.segs.filter(s => some.includes(s.eid)) : item.segs;
     if (!segs.length) { ui.fail("Nothing to download here yet."); return; }
     const { blob, ext } = await buildAudio(segs, (i, n) => { if (n > 1) ui.progress(`Preparing the download… ${i} of ${n}`); });
     let name = f.name;
-    if (entryId) {
-      const e = f.items.find(x => x.id === entryId);
+    if (some && some.length > 1) name += ` · ${some.length} panktis`;
+    else if (some) {
+      const e = f.items.find(x => x.id === some[0]);
       const places = e ? [...new Set(e.parts.map(p => itemPlace(p.key)))] : [];
       if (places.length) name += " · " + places.join(", ");
     }

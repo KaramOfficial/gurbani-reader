@@ -1066,7 +1066,9 @@ whole frames on the player's frame grid (4.1), starting one frame early
 (pre-roll, so it never starts after the first word), joined without
 decoding — fast, small, and the files' own sound. Only if the files differ
 in format (a fallback source) are they decoded once and joined as one WAV.
-The file is named after the folder (and the entry's Ang or Bani). The code
+The file is named after the folder (and the entry's Ang or Bani). Several
+entries at once (a list of ids, from t143; this app itself never asks for it)
+make one file, in the folder's order, named by how many. The code
 loads on the first download, never at boot. The self-check cuts a clip from
 Ang 225 and checks that the mp3 lasts the clip's length (+ at most the
 pre-roll).
