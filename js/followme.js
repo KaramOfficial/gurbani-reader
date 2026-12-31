@@ -11,21 +11,21 @@
    FOLLOWER says which). What only the new one needs is under "the new
    follower"; everything else serves both. */
 
-import { $, bus, rlog } from "./util.js?v=t141";
-import { BUILD, FOLLOWER, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t141";
-import { player } from "./audio.js?v=t141";
-import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t141";
-import { hasItem, lineEl, ensureItem, lineAtY, vh, stream, nextIn } from "./stream.js?v=t141";
-import { follow as camFollow, trackerReset, stopGlide, softGlides, steady, lowered, reduced, zone } from "./camera.js?v=t141";
-import * as E from "./engine.js?v=t141";
-import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t141";
-import { FollowCore, textKey } from "./followcore.js?v=t141";
-import { Follower, Ear } from "./follower.js?v=t141";
-import { Keeper, Stayer } from "./keeper.js?v=t141";
-import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t141";
-import { activeCtx } from "./store.js?v=t141";
-import { soundBegin, soundWord, soundEnd } from "./fmsound.js?v=t141";
-import { flog } from "./fmlog.js?v=t141";
+import { $, bus, rlog } from "./util.js?v=t142";
+import { BUILD, FOLLOWER, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t142";
+import { player } from "./audio.js?v=t142";
+import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t142";
+import { hasItem, lineEl, ensureItem, lineAtY, vh, stream, nextIn } from "./stream.js?v=t142";
+import { follow as camFollow, trackerReset, stopGlide, softGlides, steady, lowered, reduced, zone } from "./camera.js?v=t142";
+import * as E from "./engine.js?v=t142";
+import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t142";
+import { FollowCore, textKey } from "./followcore.js?v=t142";
+import { Follower, Ear } from "./follower.js?v=t142";
+import { Keeper, Stayer } from "./keeper.js?v=t142";
+import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t142";
+import { activeCtx } from "./store.js?v=t142";
+import { soundBegin, soundWord, soundEnd } from "./fmsound.js?v=t142";
+import { flog } from "./fmlog.js?v=t142";
 
 let SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 export const fmAvailable = !!SR;
@@ -317,7 +317,7 @@ function settle() { if (fol && fol.open.length) { const W = fol.open.map(s => s.
 let quote = null, quoteN = 0;
 function quoted(done, open) {
   const A = AWAY && fol && alone(); if (!A) { if (quote) unquote(); return; }
-  if (!quote && fol.sings()) { const my = ++quoteN; quote = { hears() {}, tick() {}, stop() {}, shows() {} }; import("./pramaan.js?v=t141").then(async m => {
+  if (!quote && fol.sings()) { const my = ++quoteN; quote = { hears() {}, tick() {}, stop() {}, shows() {} }; import("./pramaan.js?v=t142").then(async m => {
     if (my !== quoteN || !fol) return; const own = holds, q = new m.Pramaan({ search: t => searchAway(t, searchPlaces), getItem: k => getItem(k).catch(() => null), nextKey, near: nearPlace, now: nowS, log: flog, own: (key, li) => own({ key, li }),
       onShow: x => bus.emit("fm:pramaan", x ? { key: x.key, idx: x.li, more: x.more } : null) }); await q.start(); if (my === quoteN) quote = q; }).catch(e => { flog("pramaan.fail", { err: String(e && e.message || e) }); }); return; }
   if (quote) { const s = fol.now(); quote.hears(done, open, nowS(), s && !fol.asideWas ? s.out : fol.asideWas ? 0 : 1, fol.asideWas ? 0 : fol.sings() ? fol.sure : 1); }

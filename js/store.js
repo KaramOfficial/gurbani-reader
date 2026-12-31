@@ -20,10 +20,10 @@
    minute of writes. Every change is also written to IndexedDB (committed per
    transaction); at boot the newer of the two (by revision) wins. */
 
-import { ls, rlog, bus, latinNum, paNum } from "./util.js?v=t141";
-import { FONT_SIZES, SPEEDS, SPEEDS_ADV, BANIS, baniById } from "./config.js?v=t141";
-import { parseTextId, workById } from "./texts.js?v=t141";
-import { MOVED, textOf, shiftOf, shiftOfRange } from "./moved.js?v=t141";
+import { ls, rlog, bus, latinNum, paNum } from "./util.js?v=t142";
+import { FONT_SIZES, SPEEDS, SPEEDS_ADV, BANIS, baniById } from "./config.js?v=t142";
+import { parseTextId, workById } from "./texts.js?v=t142";
+import { MOVED, textOf, shiftOf, shiftOfRange } from "./moved.js?v=t142";
 
 /* ---------- settings ---------- */
 /* §1.7 the Gurbani text's fonts: [id, name]. The Ek Type faces beyond
@@ -192,6 +192,7 @@ export function cleanFolder(f) {
     if (!parts.length) return null;
     const c = { id: String(e.id || "e" + Math.random().toString(36).slice(2, 9)), parts, ts: +e.ts || 0, pv: e.pv ? String(e.pv) : "" };
     const ws = entryWords(e); if (ws.length) { c.w = ws[0]; if (ws.length > 1) c.ws = ws; }  // §12.9 the words marked
+    for (const k of ["done", "hard", "n"]) if (+e[k] > 0) c[k] = +e[k];      // §12.13 kept for the app that sets them
     return c;
   }).filter(Boolean);
   return { id: String(f.id), name: String(f.name || "ਮਨਪਸੰਦ"), used: +f.used || 0, loop: f.loop !== false, items };
@@ -305,6 +306,13 @@ export function reviewGroup(e, sort, now = Date.now()) {
   const date = day.getDate() + " " + MONTHS[day.getMonth()] + (day.getFullYear() !== today.getFullYear() ? " " + day.getFullYear() : "");
   if (ago < 7) return { id, name: WEEKDAYS[day.getDay()], sub: date };
   return { id, name: date, sub: "" };
+}
+/* §12.13 (from t142) what another app of the same account notes on saved entries: done, since when it is learned; hard, since when it was called so; n, how often it was asked
+   for again. 0 takes it off. Several at once are one change. Nothing here reads them: this app's lists are as without them */
+export function noteFavs(folderId, notes) {
+  const f = favById(folderId); if (!f) return false; let any = false;
+  for (const [id, o] of notes) { const e = f.items.find(x => x.id === id); if (e) for (const k of ["done", "hard", "n"]) if (k in o && (e[k] || 0) !== (+o[k] || 0)) { any = true; if (+o[k] > 0) e[k] = +o[k]; else delete e[k]; } }
+  if (any) saveFavs(folderId); return any;
 }
 /* the Review entry that is exactly this one pankti, if any */
 export function reviewEntryOf(key, idx) {

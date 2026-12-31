@@ -1169,6 +1169,13 @@ through in the order chosen (12.11). Built with the folder, so a day's
 label is as of the last change to Review. The self-check (11.4) checks the
 day and source groups.
 
+12.13 **Notes of another app on a saved entry** (from t142). The redesigned
+app keeps three numbers on Review's entries: done (since when learned),
+hard (since when called so) and n (how often asked for again). They are
+kept and synced here as the rest of the entry is, set through noteFavs
+(several at once are one change), and read by nothing in this app: its
+lists, order and groups are as without them.
+
 ## 13. Follow me (experimental, from t44)
 
 For reading Gurbani aloud from a gutka, another screen or memory, not from
