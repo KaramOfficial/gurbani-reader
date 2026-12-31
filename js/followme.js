@@ -11,21 +11,21 @@
    FOLLOWER says which). What only the new one needs is under "the new
    follower"; everything else serves both. */
 
-import { $, bus, rlog } from "./util.js?v=t140";
-import { BUILD, FOLLOWER, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t140";
-import { player } from "./audio.js?v=t140";
-import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t140";
-import { hasItem, lineEl, ensureItem, lineAtY, vh, stream, nextIn } from "./stream.js?v=t140";
-import { follow as camFollow, trackerReset, stopGlide, softGlides, steady, lowered, reduced, zone } from "./camera.js?v=t140";
-import * as E from "./engine.js?v=t140";
-import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t140";
-import { FollowCore, textKey } from "./followcore.js?v=t140";
-import { Follower, Ear } from "./follower.js?v=t140";
-import { Keeper, Stayer } from "./keeper.js?v=t140";
-import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t140";
-import { activeCtx } from "./store.js?v=t140";
-import { soundBegin, soundWord, soundEnd } from "./fmsound.js?v=t140";
-import { flog } from "./fmlog.js?v=t140";
+import { $, bus, rlog } from "./util.js?v=t141";
+import { BUILD, FOLLOWER, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t141";
+import { player } from "./audio.js?v=t141";
+import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t141";
+import { hasItem, lineEl, ensureItem, lineAtY, vh, stream, nextIn } from "./stream.js?v=t141";
+import { follow as camFollow, trackerReset, stopGlide, softGlides, steady, lowered, reduced, zone } from "./camera.js?v=t141";
+import * as E from "./engine.js?v=t141";
+import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t141";
+import { FollowCore, textKey } from "./followcore.js?v=t141";
+import { Follower, Ear } from "./follower.js?v=t141";
+import { Keeper, Stayer } from "./keeper.js?v=t141";
+import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t141";
+import { activeCtx } from "./store.js?v=t141";
+import { soundBegin, soundWord, soundEnd } from "./fmsound.js?v=t141";
+import { flog } from "./fmlog.js?v=t141";
 
 let SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 export const fmAvailable = !!SR;
@@ -280,7 +280,7 @@ const alone = () => { const P = AWAY && stream.only; return P ? { parts: P, key:
 bus.on("fm:text", ready => {
   if (!AWAY || !on || !fol) return; flog("text", { ready: ready ? 1 : 0, of: stream.only ? stream.only[0].key + ":" + stream.only[0].from : "all" });
   if (ready) { muted = openN; fol.start(); return; }
-  if (fol.kept && fol.place) stoppedAt = { key: fol.place.key, li: fol.place.li, tok: fol.place.tok }; fol.stop(); offerPlace(null); clearPaint(); pos = heldPos = lastAt = null; unheld(); hereAt = shownAt = ""; viewIs = null; handAway(false); stopGlide(); setPhase("search"); bus.emit("fm:at", null);
+  if (fol.kept && fol.place) stoppedAt = { key: fol.place.key, li: fol.place.li, tok: fol.place.tok }; fol.stop(); offerPlace(null); clearPaint(); pos = heldPos = lastAt = null; unheld(); unquote(); hereAt = shownAt = ""; viewIs = null; handAway(false); stopGlide(); setPhase("search"); bus.emit("fm:at", null);
 });
 async function startNew() {
   viewIs = null;
@@ -290,13 +290,13 @@ async function startNew() {
   const f = fol = new (KEEP ? FOLLOWER > 3 ? Stayer : Keeper : Follower)({ lulls, onOffer: offerPlace, search: t => alone() ? Promise.resolve([]) : searchAway(t, searchPlaces), getItem: textOf, nextKey: k => nextIn(k) || (AWAY && stream.only ? stream.only[0].key : null), alone, near: nearPlace, view: viewNow, stopped: () => stoppedAt && holds(stoppedAt) ? stoppedAt : null, now: nowS, onPhase: p => { if (p === "off") return; setPhase(p); if (p === "search") bus.emit("fm:at", null); }, log: (e, d) => { flog(e, d); if (e === "aside" || e === "sings" || e === "jaap") bus.emit("fm:" + e, d); } });      // from t133: an app may note a hukam by them, from t140 show what is sung (§13.3)
   flog("start", { near: nearPlace(), view: E.viewedItemKey(), online: navigator.onLine, build: BUILD, follower: FOLLOWER, thread: away });
   startRecog();
-  tickT = setInterval(() => { if (fol) fol.tick(); watchMic(); renewMic(); }, 1000);
+  tickT = setInterval(() => { if (fol) fol.tick(); if (quote) quote.tick(); watchMic(); renewMic(); }, 1000);
   frame = requestAnimationFrame(look);
   await f.start();
 }
 /* §13.3 where the reader was when Follow me was closed: opened again, it begins from there (while the app is open) */
 let stoppedAt = null;
-function stopNew() { if (fol.kept && fol.place) stoppedAt = { key: fol.place.key, li: fol.place.li, tok: fol.place.tok }; fol.stop(); fol = null; ear = null; cancelAnimationFrame(frame); frame = 0; unheld(); softGlides(false); stopGlide(); restSearch(); body.classList.remove("fm-unsure"); }
+function stopNew() { unquote(); if (fol.kept && fol.place) stoppedAt = { key: fol.place.key, li: fol.place.li, tok: fol.place.tok }; fol.stop(); fol = null; ear = null; cancelAnimationFrame(frame); frame = 0; unheld(); softGlides(false); stopGlide(); restSearch(); body.classList.remove("fm-unsure"); }
 function newSession(downMs) { ear.reset(); muted = openN = 0; if (nowS() - fol.lastT < downMs / 1000 + 1.5) fol.lost(downMs / 1000); }
 function hearNew(ev) {
   const res = new Array(ev.results.length);
@@ -306,12 +306,23 @@ function hearNew(ev) {
   // §13.7, §13.11 the app's own voice is not the reader: those words are left out, now and when they settle
   if (playSince || Date.now() < hushUntil) { muted = open.length; return; }
   if (muted) { const d = Math.min(muted, done.length); done = done.slice(d); muted -= d; open = open.slice(Math.min(muted, open.length)); if (!open.length && !done.length) return; }
-  const was = fol.lastT; fol.hear(done, open); if (fol.lastT !== was) beat();
+  const was = fol.lastT; fol.hear(done, open); quoted(done, open); if (fol.lastT !== was) beat();
 }
 /* §13.4 heard clearly somewhere else while the reader's place waits: ui.js offers it on the app's place card; never taken without a tap */
 const offerPlace = o => bus.emit("fm:offer", o ? { key: o.key, li: o.li, here: !!o.here, take: () => { if (fol) { flog("offer.tap", { at: o.at }); fol.take(); } } } : null);
 /* a guess with nothing more to come is as settled as it will be */
-function settle() { if (fol && fol.open.length) fol.hear(fol.open.map(s => s.w), []); }
+function settle() { if (fol && fol.open.length) { const W = fol.open.map(s => s.w); fol.hear(W, []); quoted(W, []); } }
+/* §13.15 a Pramaan (from t141): once a Shabad alone on the page is being sung, a second follower hears the same words with all of Gurbani as its text, and says which pankti of another Shabad is sung
+   (`fm:pramaan`). The place, the page and what is offered know nothing of it. It is fetched when it is first needed. Jaap and Fateh are none (jaap.js) */
+let quote = null, quoteN = 0;
+function quoted(done, open) {
+  const A = AWAY && fol && alone(); if (!A) { if (quote) unquote(); return; }
+  if (!quote && fol.sings()) { const my = ++quoteN; quote = { hears() {}, tick() {}, stop() {}, shows() {} }; import("./pramaan.js?v=t141").then(async m => {
+    if (my !== quoteN || !fol) return; const own = holds, q = new m.Pramaan({ search: t => searchAway(t, searchPlaces), getItem: k => getItem(k).catch(() => null), nextKey, near: nearPlace, now: nowS, log: flog, own: (key, li) => own({ key, li }),
+      onShow: x => bus.emit("fm:pramaan", x ? { key: x.key, idx: x.li, more: x.more } : null) }); await q.start(); if (my === quoteN) quote = q; }).catch(e => { flog("pramaan.fail", { err: String(e && e.message || e) }); }); return; }
+  if (quote) { const s = fol.now(); quote.hears(done, open, nowS(), s && !fol.asideWas ? s.out : fol.asideWas ? 0 : 1, fol.asideWas ? 0 : fol.sings() ? fol.sure : 1); }
+}
+function unquote() { quoteN++; if (quote) quote.stop(); quote = null; bus.emit("fm:pramaan", null); }
 /* each word heard shows at once as a beat of the pill's dot, before there is a place to show */
 const still = window.matchMedia ? matchMedia("(prefers-reduced-motion: reduce)") : { matches: false }; let beatAt = 0;
 function beat() {
@@ -554,7 +565,7 @@ function bufferOf(url) {
 async function putPlace(key, li, wi) {
   const tok = [...tokEls(key, li)].findIndex(s => s.dataset.w === String(wi)); if (tok < 0) return;
   hushUntil = Math.max(hushUntil, Date.now() + HUSH_AFTER); muted = openN; const f = fol;
-  if (await f.put(key, li, tok) && f === fol) { handAway(false); E.fmHead(key, li); }
+  unquote(); if (await f.put(key, li, tok) && f === fol) { handAway(false); E.fmHead(key, li); }
 }
 export const fmPut = (key, li, wi) => AWAY && on && fol ? putPlace(key, li, wi) : null;      // from t134: that alone, with no word said (ReadGurbani's hold)
 export function stopWord() { endClip(); }

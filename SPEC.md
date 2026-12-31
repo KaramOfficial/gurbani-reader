@@ -1888,6 +1888,24 @@ notice says whether the sound, the words or both came, and the Menu's row
 says it until the next one. It leaves the device only with the log row's
 **Send** (13.10), which hands over both files; **Clear** deletes both.
 
+13.15 **A Pramaan** (`js/pramaan.js`, from t141, follower 4). Karam, Dec 30, on Kirtan:
+"sometimes kirtan might have mangals played from other shabads"; "Pramaan can switch
+quickly from one shabad to another". With one Shabad alone on the page (`stream.only`)
+and that Shabad being sung (13.3), a second follower hears the same words with all of
+Gurbani as its text. It is the Follower of t96, unchanged, on the same search and its
+thread; what is looked for is the words since its last sure place, and the newest five
+by themselves. It weighs panktis by their words (one can stand on many Angs). A pankti
+0.95 sure, not of the Shabad on the page, while the reader's own follower has it 0.3
+likely or more that they are nowhere in it, is a Pramaan: `fm:pramaan` {key, idx, more}
+says so, more when another pankti of that text within two of it was sung just before;
+null when they are back in the Shabad: its own follower has them there, or this one has.
+Jaap and Fateh are none (13.3). It moves nothing, asks nothing and is no place, so the followers, the page and History
+are as without it. It is fetched the first time a Shabad is sung, and let go when the
+page takes another text, a word is tapped or Follow me closes. The reader here never
+has a Shabad alone, so it never runs here. Measured (`tools/followme/pramaan.mjs`): 150
+of 200 shown at 0.9 to 2.2 words a second, half within 5 s; one nobody sang once in 580 panktis (DESIGN 5q of
+ReadGurbani has the rest).
+
 ## 14. History (from t45)
 
 What you read, when, for how long, and how: kept as sessions on this device,
