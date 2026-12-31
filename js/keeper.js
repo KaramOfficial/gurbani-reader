@@ -23,8 +23,8 @@
 
    follower.js finds the first place; this file has it from then on. */
 
-import { Follower, FL, sound, alike, fits, weight, apart, lineWords } from "./follower.js?v=t135";
-import { Jaap } from "./jaap.js?v=t135";
+import { Follower, FL, sound, alike, fits, weight, apart, lineWords } from "./follower.js?v=t136";
+import { Jaap } from "./jaap.js?v=t136";
 
 export const KL = {
   SKIP: 0.4, SPREAD: 0.5,      // words passed unheard: how fast the next ones fall off in likelihood; and how much wider when time has gone by in which more were due
@@ -434,10 +434,10 @@ export class Stayer extends Keeper {
   }
   /* where in its pankti what is sung now was begun: at its first word, or after a main vishraam. Going on over a vishraam is still what was begun before it */
   starts(w, own) {
-    const { P, W, part } = this.song(own), q = W.indexOf(w), b = this.begun; if (q < 0) return; const here = b && b.w.li === w.li && b.w.key === w.key, p = P[part[q]].q;
-    if (here && !(w.i < b.w.i && q - p < 2)) { b.w = w; return; } const H = this.trail.concat(this.open), n = H.length - 1 - (q - p); let i = part[q];
-    if (!W[p].first && [n - 1, n - 2].some(z => H[z] && H[z].f && this.fit(H[z].f, false)[this.id[W[p - 1].i]] > 1)) while (!W[P[i].q].first) i--;      // the words before that vishraam were heard just before: it was begun there
-    this.begun = { w, tok: W[P[i].q].first ? 0 : W[P[i].q].tok };
+    const { P, W, part } = this.song(own), q = W.indexOf(w), b = this.begun; if (q < 0) return; const here = b && b.w.li === w.li && b.w.key === w.key; let i = part[q]; const p = P[i].q;
+    if (here && !(w.i < b.w.i && q - p < 2)) { b.w = w; return; } const H = this.trail.concat(this.open), n = H.length - 1 - (q - p);
+    if (P[i].half && [n - 1, n - 2].some(z => H[z] && H[z].f && this.fit(H[z].f, false)[this.id[W[p - 1].i]] > 1)) while (P[i].half) i--;      // the words before that vishraam were heard just before: it was begun there
+    this.begun = { w, tok: P[i].half ? W[P[i].q].tok : 0 };
   }
   since(p) { const b = this.begun; return this.sings() && b && b.w.li === p.li && b.w.key === p.key ? b.tok : 0; }
   refrain() { return this.held && this.sings() ? this.held : null; }
