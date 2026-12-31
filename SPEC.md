@@ -1496,7 +1496,12 @@ words a place needs grow with how far it is from where the reader can be.*
   Baba, Sahib, Dev, Ji) in any order and number, "with some little variations here and there";
   never the bare name, which Gurbani is full of. Waheguru is one when it is said again, or with
   such a word. Fateh (Waheguru with Khalsa, or with Fateh) is told apart from it and treated the
-  same. A single Dhann or Waheguru waits for the word after it. The Shabad wins: words it has
+  same. *Which one it is* (`say`, from t140) goes out as `fm:jaap` {t, end}: the name, heard whole and
+  with a Dhann before it, and the respect words gathered over its rounds, each in its place, for a
+  phone leaves one out here and there. With two words in it that are something else, or Gurbani that
+  goes on after the name (Ang 968), it says nothing. `tools/followme/says.mjs`: 84 names, each three
+  or four times as a phone hears singing: 54 to 60 named, none that was not sung. Nothing here
+  shows it. A single Dhann or Waheguru waits for the word after it. The Shabad wins: words it has
   itself (Dhann with Guru or a name; Waheguru) are never taken for Jaap there. Only while it is
   sung, or with one Shabad on the page (t132), so other Paath is as without it. Made-up Kirtan with 1 to 3 minutes of Jaap in it
   (`tools/followme/jaap.mjs`): of 560,
