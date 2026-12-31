@@ -1467,6 +1467,13 @@ words a place needs grow with how far it is from where the reader can be.*
   Where another becomes the refrain midway the pin follows from the second or third time. His logs: 134 readings of Paath and
   hukams, never one; his two Shabads sung, one each, and it stays. Every place in all of them is
   the same as before to the hundredth of a second.
+- *On into another reading* (`stream.onto`, from t133; Karam, Dec 30, of a Sehaj Paath's Bhog). An
+  app may say what the page goes on into where its text ends: ReadGurbani, Ang 1430 of a Sehaj
+  Paath into Japji Sahib. The page, the voice and Follow me ask it, through `nextIn`; `nextKey` and
+  what is saved don't. Unset, as here, nothing is different.
+- *What it takes the singing or reading for* goes out on the bus too (from t133): `fm:sings`
+  {on} and `fm:aside` {is: "fateh", "jaap" or "-"}, when it changes, as in the log. ReadGurbani
+  notes a hukam by them. Nothing here listens.
 - *Pinned by hand* (`stream.pins`, from t129; Karam, Dec 30: "someone inside shabad mode can pin
   a pankti"). The app may say which one or two panktis of the Shabad on the page (`stream.only`)
   are held. While it does, those are and none is found beside them, in Paath too. What the

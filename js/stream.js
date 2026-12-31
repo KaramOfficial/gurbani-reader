@@ -15,11 +15,11 @@
      scrollTo during a fling fights the fling and the text jumps. Append
      only adds below and runs at once. */
 
-import { getItem, peekItem, nextKey, prevKey, parseKey, itemPlace, sungMark, emptyMark, FOOT } from "./data.js?v=t132";
-import { esc, paNum, rlog, bus, cleanText } from "./util.js?v=t132";
-import { toAscii } from "./ascii.js?v=t132";
-import { settings, isReview, GUR_ASCII } from "./store.js?v=t132";
-import { sourceBadge } from "./sources.js?v=t132";
+import { getItem, peekItem, nextKey, prevKey, parseKey, itemPlace, sungMark, emptyMark, FOOT } from "./data.js?v=t133";
+import { esc, paNum, rlog, bus, cleanText } from "./util.js?v=t133";
+import { toAscii } from "./ascii.js?v=t133";
+import { settings, isReview, GUR_ASCII } from "./store.js?v=t133";
+import { sourceBadge } from "./sources.js?v=t133";
 
 const MAX_ITEMS = 7;             // §3.3
 const LOAD_AHEAD_SCREENS = 2;    // append/prepend when this close to an edge
@@ -34,12 +34,13 @@ export const stream = {
   layout: "lines",       // lines | para | print
   ended: { head: false, tail: false },
   only: null,            // [{ key, from, to }]: these lines alone are the page, and all the text there is (13.3, from t125; ReadGurbani's Shabad view)
+  onto: null,            // key → key or null: what this page goes on into where its text ends (from t133; ReadGurbani: a Sehaj Paath into Japji Sahib). Asked by the page, the voice and Follow me, never by what means the next Ang
   pins: null,            // [{ key, idx }], by hand (13.3)
   programmatic: 0,       // timestamp of our last scrollTo, so scroll handlers can tell
 };
 /* what comes after an item, and before it, on this page */
 const inOnly = (k, d) => { const P = stream.only, i = P.findIndex(p => p.key === k); return i >= 0 && P[i + d] ? P[i + d].key : null; };
-export const nextIn = k => stream.only ? inOnly(k, 1) : nextKey(k), prevIn = k => stream.only ? inOnly(k, -1) : prevKey(k);
+export const nextIn = k => stream.only ? inOnly(k, 1) : nextKey(k) || (stream.onto ? stream.onto(k) : null), prevIn = k => stream.only ? inOnly(k, -1) : prevKey(k);
 
 export function initStream(root) {
   stream.root = root;
