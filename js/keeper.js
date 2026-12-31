@@ -23,8 +23,8 @@
 
    follower.js finds the first place; this file has it from then on. */
 
-import { Follower, FL, sound, alike, fits, weight, apart, lineWords } from "./follower.js?v=t136";
-import { Jaap } from "./jaap.js?v=t136";
+import { Follower, FL, sound, alike, fits, weight, apart, lineWords } from "./follower.js?v=t137";
+import { Jaap } from "./jaap.js?v=t137";
 
 export const KL = {
   SKIP: 0.4, SPREAD: 0.5,      // words passed unheard: how fast the next ones fall off in likelihood; and how much wider when time has gone by in which more were due
@@ -266,7 +266,7 @@ export const SO = {
   SURE: 0.8, WORD: 0.6,          // how much of all that a pankti must have before the light goes there; and a place within the one it is in
 };
 export class Stayer extends Keeper {
-  clear() { super.clear(); this.jaap = new Jaap(); this.times = {}; this.asideWas = ""; this.ownOf = ""; this.guess = null; this.took = []; this.still = false; this.there = null; this.came1 = 1; this.known = null; this.sent = -1e9; this.hush = 0; this.lulls = this.d.lulls || []; this.shut = null; this.woke = -1e9; this.deaf = 0; this.runs = this.told = false; this.rush = 0; this.sung = Math.min(SL.STAYS, Math.max(SL.SUNG, this.lulls.sung || 0)); this.turn = null; this.beyond = 0; this.visited = this.lastSung = this.begun = null; this.backs = new Map(); this.held = this.mate = null; this.sungs = []; }
+  clear() { super.clear(); this.jaap = new Jaap(); this.sang = false; this.times = {}; this.asideWas = ""; this.ownOf = ""; this.guess = null; this.took = []; this.still = false; this.there = null; this.came1 = 1; this.known = null; this.sent = -1e9; this.hush = 0; this.lulls = this.d.lulls || []; this.shut = null; this.woke = -1e9; this.deaf = 0; this.runs = this.told = false; this.rush = 0; this.sung = Math.min(SL.STAYS, Math.max(SL.SUNG, this.lulls.sung || 0)); this.turn = null; this.beyond = 0; this.visited = this.lastSung = this.begun = null; this.backs = new Map(); this.held = this.mate = null; this.sungs = []; }
   hear(done, open, t = this.d.now()) {
     this.jaap.hear(done, open, t); const now = done.concat(open).filter(x => sound(x)), n = now.length - this.open.length; let k = 0; while (k < now.length && k < this.open.length && this.open[k].w === now[k]) k++;
     this.took = this.took.filter(x => t - x.t < SL.AGAIN).concat(this.open.slice(k).map(x => ({ t, f: x.f }))); this.came1 = Math.max(1, n);      // several words can come at once
@@ -376,10 +376,12 @@ export class Stayer extends Keeper {
   turns(w, m, told, t) {
     if (!told || m < SL.SURE) return; const q = this.turn, S = this.S; if (!q || S[q.w.i] !== q.w || q.w.seg !== w.seg) { this.turn = { w, n: 0, how: "" }; this.times[w.key + ":" + w.li] = this.times[w.key + ":" + w.li] || 1; return; }
     const d = w.i - q.w.i; if (d < -2) this.turn = { w, to: w, n: 1, how: "again", till: q.w, t, u: this.U[w.i + 1] }; else if (d > 0) { if (q.how === "again" && w.i > q.till.i) q.how = ""; if (q.how) q.n++; else if (w.li !== q.w.li || w.key !== q.w.key) { q.how = "on"; q.n = 1; q.t = t; q.u = this.U[w.i + 1]; } q.w = w; }
-    const x = this.turn; if (!x.how || x.n < 3) return; const y = x.how === "again" ? x.to : x.w, of = y.key + ":" + y.li; this.times[of] = (this.times[of] || 0) + 1; const [a, b] = SL.SLOW, z = Math.max(0, Math.min(1, (b - (x.at = (this.U[x.w.i + 1] - x.u) / Math.max(0.2, t - x.t))) / (b - a))), slow = Math.exp(z * Math.log(SL.SLOW_S[0]) + (1 - z) * Math.log(SL.SLOW_S[1])), was = this.sings();
-    const o = this.sung / (1 - this.sung) * (x.how !== "again" ? (slow * SL.ON_S) ** (1 / this.led()) : this.customs(x) ? 1 : slow * SL.AGAIN_S); this.sung = Math.max(SL.SURE_S[0], Math.min(SL.SURE_S[1], o / (1 + o))); this.lulls.sung = this.sung; x.how = ""; x.n = 0; if (was !== this.sings()) this.log("sings", { on: this.sings(), at: this.name(w), pace: +x.at.toFixed(1) });
+    const x = this.turn; if (!x.how || x.n < 3) return; const y = x.how === "again" ? x.to : x.w, of = y.key + ":" + y.li; this.times[of] = (this.times[of] || 0) + 1; const [a, b] = SL.SLOW, z = Math.max(0, Math.min(1, (b - (x.at = (this.U[x.w.i + 1] - x.u) / Math.max(0.2, t - x.t))) / (b - a))), slow = Math.exp(z * Math.log(SL.SLOW_S[0]) + (1 - z) * Math.log(SL.SLOW_S[1]));
+    const o = this.sung / (1 - this.sung) * (x.how !== "again" ? (slow * SL.ON_S) ** (1 / this.led()) : this.customs(x) ? 1 : slow * SL.AGAIN_S); this.sung = Math.max(SL.SURE_S[0], Math.min(SL.SURE_S[1], o / (1 + o))); this.lulls.sung = this.sung; x.how = ""; x.n = 0; this.sang1(w, x.at);
   }
   sings() { return this.kept && this.sung > 0.5; }
+  /* said whenever it changes (from t137): also when it is known from the start, from the singing just before, and when Fateh ends it */
+  sang1(w, pace) { const on = this.sings(); if (on !== this.sang) { this.sang = on; this.log("sings", { on, at: this.name(w), pace: pace == null ? undefined : +pace.toFixed(1) }); } }
   /* a hukam says some of it again too, and by a set pattern (Karam, Dec 30): its first pankti or two and its last few, twice at the most, and after its end the first few once more. A Shabad sung has one pankti again and again. So it is
      the count that tells, with one Shabad on the page: what a hukam has says nothing of singing, a time more than that, or a return from anywhere else, does */
   customs(x) {
@@ -500,7 +502,7 @@ export class Stayer extends Keeper {
     else if (how === "ask") { this.offered({ key: w.key, li: w.li, tok: w.tok, at: w.key + ":" + w.li, sure: +m.toFixed(2), t, here: true }); this.odds = 0; }
     else if (grew && s.out > 0.5 && !jaap) this.odds++;
     this.waiting = s.out > 0.5; this.sure = m; this.on = this.onward(al, t);
-    if (grew) this.log("word", { w: s.w, at: this.name(w), sure: +m.toFixed(2), wait: +s.out.toFixed(2), n: this.odds || undefined, there: this.there ? this.there.n : undefined });
+    if (grew) this.log("word", { w: s.w, at: this.name(w), sure: +m.toFixed(2), wait: +s.out.toFixed(2), n: this.odds || undefined, there: this.there ? this.there.n : undefined }); this.sang1(w);
     if (this.odds >= KL.ASK_AT && !this.away && !alone) this.look2(t);
     this.tidy(t);
   }

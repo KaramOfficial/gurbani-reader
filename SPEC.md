@@ -1470,6 +1470,8 @@ words a place needs grow with how far it is from where the reader can be.*
   pankti or after a main vishraam of the text; after one, any other can come. What was heard
   last is weighed over that Shabad alone. A word one part has takes the light there; one that
   several have moves nothing. Paath and a hukam are followed as before.
+  `fm:sings` {on} says each time that it becomes Kirtan or stops being it, also when that is known
+  from the start or Fateh ends it (from t137).
   Where another becomes the refrain midway the pin follows from the second or third time. His logs: 134 readings of Paath and
   hukams, never one; his two Shabads sung, one each, and it stays. Every place in all of them is
   the same as before to the hundredth of a second.
