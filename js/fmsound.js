@@ -9,8 +9,8 @@
    keeps the mic. Kept on this device, in pieces of a few seconds, until it is
    cleared or the next one is made; handed over only by the log row's Send. */
 
-import { ls, bus } from "./util.js?v=t143";
-import { flog } from "./fmlog.js?v=t143";
+import { ls, bus } from "./util.js?v=t144";
+import { flog } from "./fmlog.js?v=t144";
 
 const DB = "fm-sound", META = "fm-sound-v1", PIECE_MS = 4000, MOST_MS = 90 * 60000, BITS = 24000;
 const SILENT = -95, SILENT_S = 8, STARVED_S = 15;      // dB; s of nothing but silence; s without a word while a voice is heard

@@ -1955,7 +1955,10 @@ next one in the stream (2.3), **if the time spent could have read them**:
 each second of reading earns panktis at a pace for its way of reading (audio
 4 a second, Follow me 1, by hand 1 every 1.2 s, saved up to 60). A move
 further than that, or backwards, or to an unrelated place (a search hit,
-Go to Ang) is a **jump**: only where it lands counts. Each Ang or Bani keeps
+Go to Ang) is a **jump**: only where it lands counts. An item
+that carries `hist` ({ at: a number for each of its lines, n: how many there
+are }, from t144) is counted by those numbers: another app shows a long list
+in parts and has them count as one. This app sets none. Each Ang or Bani keeps
 the panktis read as merged ranges, so reading a stretch twice counts it
 once. From this a session shows the Angs it went through and how many
 panktis; a Bani shows the share of its panktis read, and counts as complete

@@ -15,14 +15,14 @@
    8.7): each session once, the one under way as it stands, merged by its id, so readings from
    several devices come together without duplicates or losses. */
 
-import { bus, ls, rlog, previewText } from "./util.js?v=t143";
-import { player } from "./audio.js?v=t143";
-import { peekItem, lineAt, nextKey } from "./data.js?v=t143";
-import { lineAtY, stream } from "./stream.js?v=t143";
-import { zone } from "./camera.js?v=t143";
-import { activeCtx, ctxForItem, paathById, favById, isReview } from "./store.js?v=t143";
-import { flog } from "./fmlog.js?v=t143";
-import { moveSession } from "./moved.js?v=t143";
+import { bus, ls, rlog, previewText } from "./util.js?v=t144";
+import { player } from "./audio.js?v=t144";
+import { peekItem, lineAt, nextKey } from "./data.js?v=t144";
+import { lineAtY, stream } from "./stream.js?v=t144";
+import { zone } from "./camera.js?v=t144";
+import { activeCtx, ctxForItem, paathById, favById, isReview } from "./store.js?v=t144";
+import { flog } from "./fmlog.js?v=t144";
+import { moveSession } from "./moved.js?v=t144";
 
 /* ---------- the rules (§14.2, §14.3, §14.4) ---------- */
 export const HIST = {
@@ -402,8 +402,8 @@ function nameOf(group) {
   return "";
 }
 function lineInfo(key, idx) {
-  const it = peekItem(key), l = it && it.lines[idx];
-  return { key, idx, n: it ? it.lines.length : 0, pv: l ? previewText(l.text, 6) : "" };
+  const it = peekItem(key), l = it && it.lines[idx], no = it && it.hist;      // §14.3 a list shown in parts numbers its panktis over all of them
+  return { key, idx: no ? no.at[idx] ?? idx : idx, n: no ? no.n : it ? it.lines.length : 0, pv: l ? previewText(l.text, 6) : "" };
 }
 function readingLine(mode) {
   if (mode === "audio") {
@@ -416,7 +416,7 @@ function readingLine(mode) {
   const ctx = at.key.startsWith("b:") ? "bani:" + at.key.slice(2) : at.key.startsWith("f:") ? "fav:" + at.key.slice(2) : ctxForItem(at.key, activeCtx());
   return { ...lineInfo(at.key, at.idx), ctx };
 }
-const size = key => { const it = peekItem(key); return it ? it.lines.length : 0; };
+const size = key => { const it = peekItem(key); return it ? it.hist ? it.hist.n : it.lines.length : 0; };
 const deps = { size, next: k => nextKey(k) };
 function tick() {
   if (OFF) return;
