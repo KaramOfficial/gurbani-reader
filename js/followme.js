@@ -11,21 +11,21 @@
    FOLLOWER says which). What only the new one needs is under "the new
    follower"; everything else serves both. */
 
-import { $, bus, rlog } from "./util.js?v=t134";
-import { BUILD, FOLLOWER, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t134";
-import { player } from "./audio.js?v=t134";
-import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t134";
-import { hasItem, lineEl, ensureItem, lineAtY, vh, stream, nextIn } from "./stream.js?v=t134";
-import { follow as camFollow, trackerReset, stopGlide, softGlides, steady, lowered, reduced, zone } from "./camera.js?v=t134";
-import * as E from "./engine.js?v=t134";
-import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t134";
-import { FollowCore, textKey } from "./followcore.js?v=t134";
-import { Follower, Ear } from "./follower.js?v=t134";
-import { Keeper, Stayer } from "./keeper.js?v=t134";
-import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t134";
-import { activeCtx } from "./store.js?v=t134";
-import { soundBegin, soundWord, soundEnd } from "./fmsound.js?v=t134";
-import { flog } from "./fmlog.js?v=t134";
+import { $, bus, rlog } from "./util.js?v=t135";
+import { BUILD, FOLLOWER, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t135";
+import { player } from "./audio.js?v=t135";
+import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t135";
+import { hasItem, lineEl, ensureItem, lineAtY, vh, stream, nextIn } from "./stream.js?v=t135";
+import { follow as camFollow, trackerReset, stopGlide, softGlides, steady, lowered, reduced, zone } from "./camera.js?v=t135";
+import * as E from "./engine.js?v=t135";
+import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t135";
+import { FollowCore, textKey } from "./followcore.js?v=t135";
+import { Follower, Ear } from "./follower.js?v=t135";
+import { Keeper, Stayer } from "./keeper.js?v=t135";
+import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t135";
+import { activeCtx } from "./store.js?v=t135";
+import { soundBegin, soundWord, soundEnd } from "./fmsound.js?v=t135";
+import { flog } from "./fmlog.js?v=t135";
 
 let SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 export const fmAvailable = !!SR;
@@ -338,7 +338,7 @@ function comesBack(p) {
   if (stream.pins && stream.only) { pinned(p, stream.pins); return; } if (byHand) unheld();
   const R = fol.refrain ? fol.refrain() : null, k = R ? R.k : "", M = R && R.mate, on = (x, a) => !!x && !!a && x.key === a.key && x.li === a.li, by = a => on(p, a) && on(p.heard || p, a); if (k !== refAt) { refAt = k; last = null; }
   const now = by(R) ? R : by(M) ? M : null; if (R && !now) last = { key: p.key, li: p.li, tok: p.tok, part: p.part, stay: p.heard }; held = now ? last : null;
-  const say = last ? k + "+" + (M ? M.k : "") + (now ? " " + now.k : "") : ""; if (say !== refSaid) { refSaid = say; bus.emit("fm:refrain", say ? { key: R.key, idx: R.li, on: !!now, with: M ? { key: M.key, idx: M.li } : null, at: now ? { key: now.key, idx: now.li } : null } : null); }
+  const from = now && fol.since ? fol.since(now) : 0, say = last ? k + "+" + (M ? M.k : "") + (now ? " " + now.k + "." + from : "") : ""; if (say !== refSaid) { refSaid = say; bus.emit("fm:refrain", say ? { key: R.key, idx: R.li, on: !!now, with: M ? { key: M.key, idx: M.li } : null, at: now ? { key: now.key, idx: now.li, from } : null } : null); }
 }
 /* …and those pinned by hand (from t129; §13.3, §13.6): none is found beside them. The page waits till another is heard, unless the pinned one is come to in the text's own order */
 let byHand = false;
@@ -346,7 +346,7 @@ function pinned(p, P) {
   if (!byHand) { unheld(); byHand = true; } const h = p.heard || p, lit = P.find(x => x.key === p.key && x.idx === p.li) || null, said = P.find(x => x.key === h.key && x.idx === h.li) || null, now = said && (said === lit || held) ? said : null;
   const next = now && last && (last.key === now.key ? now.idx - last.li >= 0 && now.idx - last.li < 3 : nextIn(last.key) === now.key && now.idx < 2);
   if (!now || next || !last) { if (!lit || next) last = { key: p.key, li: p.li, tok: p.tok, part: p.part, stay: p.heard }; held = null; } else held = last;
-  const say = "hand" + (now ? " " + now.key + ":" + now.idx + (held ? "+" : "") : ""); if (say !== refSaid) { refSaid = say; bus.emit("fm:refrain", { hand: true, on: !!held, at: now }); }
+  const from = now && fol.since ? fol.since({ key: now.key, li: now.idx }) : 0, say = "hand" + (now ? " " + now.key + ":" + now.idx + "." + from + (held ? "+" : "") : ""); if (say !== refSaid) { refSaid = say; bus.emit("fm:refrain", { hand: true, on: !!held, at: now && { ...now, from } }); }
 }
 function unheld() { byHand = false; held = last = null; refAt = ""; if (refSaid) { refSaid = ""; bus.emit("fm:refrain", null); } }
 async function showNew(p) {

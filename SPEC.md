@@ -1456,7 +1456,8 @@ words a place needs grow with how far it is from where the reader can be.*
   times without it, and it is let go. So a verse sung twice over with the refrain between,
   or a verse's pankti that stands now after the refrain and now before it, makes no pair.
   Never three. For the page the two are one: on either it waits, and when the second joins
-  it stays where it is. `fm:refrain` then has `with`, and `at`, the one being sung.
+  it stays where it is. `fm:refrain` then has `with`, and `at`, the one being sung (from t135 with `from`, the word it was
+  begun at: 0, or the first after a main vishraam).
   Read on, or in another Shabad, none is held. It has no say in the place. Left once
   since it is held, the pankti is where the *page* no longer goes (13.6): `fm:refrain`
   {key, idx, on} tells the app, null that there is none, and `fm:at` then carries `held`.
@@ -1464,6 +1465,11 @@ words a place needs grow with how far it is from where the reader can be.*
   (`tools/followme/refrain.mjs`), 120 Shabads at 1.2 words a second, of the time after the first
   coming back: the right one 84 to 95%, none yet 4 to 10%, another 0 to 6% (most where the
   pankti before it is always sung with it); half of them held within 5 s of coming back.
+- **Which pankti is sung** (from t135). While it is Kirtan one weighing says which part of the
+  Shabad it is, in place of the cases for near, far and next panktis: a part begins with a
+  pankti or after a main vishraam of the text; after one, any other can come. What was heard
+  last is weighed over that Shabad alone. A word one part has takes the light there; one that
+  several have moves nothing. Paath and a hukam are followed as before.
   Where another becomes the refrain midway the pin follows from the second or third time. His logs: 134 readings of Paath and
   hukams, never one; his two Shabads sung, one each, and it stays. Every place in all of them is
   the same as before to the hundredth of a second.
