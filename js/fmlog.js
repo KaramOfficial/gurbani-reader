@@ -9,15 +9,15 @@
    row hands the last day's readings over as a file, copies all of it as plain
    text, or clears it. Each entry also goes to the browser console (§10). */
 
-import { ls, rlog } from "./util.js?v=t137";
-import { BUILD } from "./config.js?v=t137";
+import { ls, rlog, full } from "./util.js?v=t138";
+import { BUILD } from "./config.js?v=t138";
 
 const KEY = "fm-log-v1";
 export const FMLOG_MAX = 40000, LETTERS = 3e6;      // over an hour of Follow me; and no more than so many letters, some half of what a site may keep here: the reader's places are kept there too
 let buf = ls.get(KEY, []);
 if (!Array.isArray(buf)) buf = [];
 let saveT = 0;
-function persist() { clearTimeout(saveT); saveT = 0; ls.set(KEY, buf); }
+function persist() { clearTimeout(saveT); saveT = 0; if (!ls.set(KEY, buf, true) && full.make) full.make(KEY); }
 /* the whole log is written each time: wait for a moment the page is not busy */
 const quietly = window.requestIdleCallback ? f => window.requestIdleCallback(f, { timeout: 2000 }) : f => f();
 function saveSoon() { if (!saveT) saveT = setTimeout(() => quietly(persist), buf.length > 4000 ? 15000 : 4000); }
@@ -41,6 +41,8 @@ export function flog(ev, d) {
   rlog("info", "fm." + ev, d);
   saveSoon();
 }
+/* (from t138) half of it given up, the older one, for something that has to be kept; false when there is next to nothing left of it */
+export function easeFmLog() { if (buf.length < 50) return false; drop(Math.ceil(buf.length / 2)); letters = -1; clearTimeout(saveT); saveT = 0; ls.del(KEY); ls.set(KEY, buf, true); return true; }
 export const fmLogSize = () => buf.length;
 export const fmLogLast = () => buf.length ? buf[buf.length - 1][0] : 0;
 export function clearFmLog() { const old = buf; buf = []; said.length = 0; letters = -1; persist(); return old; }

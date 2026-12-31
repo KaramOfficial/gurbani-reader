@@ -1762,6 +1762,9 @@ were in the guess before it, `t` is the rest; in the file since t105, and from t
 in what is kept and in Copy too, which makes it a quarter as large and less. `tools/followme/log.mjs` reads
 both kinds.
 This is not the general log viewer removed in 10.
+  When the browser's storage is full (from t138) an app may give up the older half of this
+  log, and again, until what has to be kept fits (`full` in util.js, `easeFmLog`). ReadGurbani
+  does; the reader here sets nothing, and is as before.
 
 13.11 **Hear one word while following** (from t48.1). While Follow me is on,
 a single tap on a word plays that word alone from the app's recitation: from

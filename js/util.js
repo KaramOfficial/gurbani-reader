@@ -27,15 +27,20 @@ export function previewText(t, n = 5) {
 
 /* ---------- storage (every key namespaced; never throws) ---------- */
 export const PREFIX = "gurbani-reader:";
+/* (from t138) what a site may keep here is some five million letters, for all of its apps together. make(key): give something up, false when there is nothing more; lost(key): it could not be kept.
+   The reader here sets neither: what can't be kept is not, as before */
+export const full = { make: null, lost: null };
 export const ls = {
   get(key, fallback = null) {
     try { const v = localStorage.getItem(PREFIX + key); return v == null ? fallback : JSON.parse(v); }
     catch { return fallback; }
   },
   raw(key) { try { return localStorage.getItem(PREFIX + key); } catch { return null; } },
-  set(key, val) {
-    try { localStorage.setItem(PREFIX + key, JSON.stringify(val)); return true; }
-    catch { return false; }
+  set(key, val, alone) {
+    const v = JSON.stringify(val), put = () => { try { localStorage.setItem(PREFIX + key, v); return true; } catch { return false; } };
+    if (put()) return true; if (alone) return false;
+    for (let n = 0; full.make && n < 8 && full.make(key); n++) if (put()) return true;      // (from t138) no room left: an app that says what it can do without gives it up first
+    if (full.lost) full.lost(key); return false;
   },
   del(key) { try { localStorage.removeItem(PREFIX + key); } catch {} },
   keys() {
