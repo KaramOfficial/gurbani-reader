@@ -20,10 +20,10 @@
    minute of writes. Every change is also written to IndexedDB (committed per
    transaction); at boot the newer of the two (by revision) wins. */
 
-import { ls, rlog, bus, latinNum, paNum } from "./util.js?v=t145";
-import { FONT_SIZES, SPEEDS, SPEEDS_ADV, BANIS, baniById } from "./config.js?v=t145";
-import { parseTextId, workById } from "./texts.js?v=t145";
-import { MOVED, textOf, shiftOf, shiftOfRange } from "./moved.js?v=t145";
+import { ls, rlog, bus, latinNum, paNum } from "./util.js?v=t146";
+import { FONT_SIZES, SPEEDS, SPEEDS_ADV, BANIS, baniById } from "./config.js?v=t146";
+import { parseTextId, workById } from "./texts.js?v=t146";
+import { MOVED, textOf, shiftOf, shiftOfRange } from "./moved.js?v=t146";
 
 /* ---------- settings ---------- */
 /* §1.7 the Gurbani text's fonts: [id, name]. The Ek Type faces beyond

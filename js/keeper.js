@@ -23,8 +23,8 @@
 
    follower.js finds the first place; this file has it from then on. */
 
-import { Follower, FL, sound, alike, fits, weight, apart, lineWords } from "./follower.js?v=t145";
-import { Jaap } from "./jaap.js?v=t145";
+import { Follower, FL, sound, alike, fits, weight, apart, lineWords } from "./follower.js?v=t146";
+import { Jaap } from "./jaap.js?v=t146";
 
 export const KL = {
   SKIP: 0.4, SPREAD: 0.5,      // words passed unheard: how fast the next ones fall off in likelihood; and how much wider when time has gone by in which more were due
@@ -266,7 +266,7 @@ export const SO = {
   SURE: 0.8, WORD: 0.6,          // how much of all that a pankti must have before the light goes there; and a place within the one it is in
 };
 export class Stayer extends Keeper {
-  clear() { super.clear(); this.jaap = new Jaap(); this.sang = false; this.times = {}; this.asideWas = this.saysWas = ""; this.ownOf = ""; this.guess = null; this.took = []; this.still = false; this.there = null; this.came1 = 1; this.known = null; this.sent = -1e9; this.hush = 0; this.lulls = this.d.lulls || []; this.shut = null; this.woke = -1e9; this.deaf = 0; this.runs = this.told = false; this.rush = 0; this.sung = Math.min(SL.STAYS, Math.max(SL.SUNG, this.lulls.sung || 0)); this.turn = null; this.beyond = 0; this.visited = this.lastSung = this.begun = null; this.backs = new Map(); this.held = this.mate = null; this.sungs = []; }
+  clear() { super.clear(); this.jaap = new Jaap(); this.sang = false; this.times = {}; this.asideWas = this.saysWas = ""; this.ownOf = ""; this.guess = null; this.alt = null; this.altGood = 0; this.offerAlt = null; this.took = []; this.still = false; this.there = null; this.came1 = 1; this.known = null; this.sent = -1e9; this.hush = 0; this.lulls = this.d.lulls || []; this.shut = null; this.woke = -1e9; this.deaf = 0; this.runs = this.told = false; this.rush = 0; this.sung = Math.min(SL.STAYS, Math.max(SL.SUNG, this.lulls.sung || 0)); this.turn = null; this.beyond = 0; this.visited = this.lastSung = this.begun = null; this.backs = new Map(); this.held = this.mate = null; this.sungs = []; }
   hear(done, open, t = this.d.now()) {
     this.jaap.hear(done, open, t); const now = done.concat(open).filter(x => sound(x)), n = now.length - this.open.length; let k = 0; while (k < now.length && k < this.open.length && this.open[k].w === now[k]) k++;
     this.took = this.took.filter(x => t - x.t < SL.AGAIN).concat(this.open.slice(k).map(x => ({ t, f: x.f }))); this.came1 = Math.max(1, n);      // several words can come at once
@@ -308,6 +308,8 @@ export class Stayer extends Keeper {
     if (u != null && q) { const d = this.U[q.i + 1] - u; if (d) { for (const x of [this.obs, this.head, this.lamp]) if (x) x.u += d; if (this.lamp && this.lamp.w != null) this.lamp.w += d; } }
     this.rounds();
     for (const k of ["there", "known"]) if (this[k] && this.S[this[k].w.i] !== this[k].w) this[k] = null; if (this.there && this.S[this.there.from.i] !== this.there.from) this.there.from = this.there.w;
+    if (this.alt) { this.alt = this.alt.filter(w => this.S[w.i] === w); if (!this.alt.length) this.alt = null; }
+    if (this.offerAlt) { this.offerAlt = this.offerAlt.filter(w => this.S[w.i] === w); if (!this.offerAlt.length) this.offerAlt = null; }
   }
   /* a Bani read again and again goes on into itself, and the text looked at then holds the same words more than once. They are one place: which round it
      is comes from where the reader was, never from what was heard, so what speaks for a word counts at its nearest copy. (Until t117 the next round took
@@ -467,12 +469,35 @@ export class Stayer extends Keeper {
     const a = this.alone(); if (!a) return super.stretch(key, li, back, ahead, enough); if (this.sized !== a.parts) { let n = 0, top = null; for (const p of a.parts) { const it = await this.d.getItem(p.key); if (it) it.lines.forEach((l, i) => { const z = lineWords(l, p.key, i).length; if (z && !n) top = { key: p.key, li: i }; n += z; }); } this.size = n; this.top = top; this.sized = a.parts; }
     return super.stretch(key, li, back, Math.max(1, this.size));      // once around
   }
+  /* while already following, identical copies of a pankti share the belief mass: pool them and choose the closest (or the one on screen) */
+  tied(s, at, m, here) {
+    const S = this.S, al = s.al, line = this.line(at); if (!line) return null;
+    const v = this.d.view && this.d.view(), near = v && !this.close(here, v) ? { key: v.from.key, li: v.from.key === v.to.key ? Math.round((v.from.li + v.to.li) / 2) : v.from.li } : here;
+    const hits = this.holding(line, near.key); if (hits.length < 2) return null;
+    const atMap = new Map();
+    for (const i of hits) {
+      const g = S[i].seg; let x = 0;
+      for (let z = Math.max(g.off, i - 3); z <= Math.min(g.end - 1, i + 1); z++) x += al[z];
+      const k = S[i].key + ":" + S[i].li, l = atMap.get(k); if (!l || x > l.m) atMap.set(k, { w: S[i], m: x });
+    }
+    const vals = [...atMap.values()], top = Math.max(0, ...vals.map(x => x.m)), L = vals.filter(x => x.m > SL.ALIKE * top); if (L.length < 2) return null;
+    let sum = 0, till = -1;
+    for (const x of L.slice().sort((a, b) => a.w.i - b.w.i)) {
+      const g = x.w.seg, lo = Math.max(till + 1, g.off, x.w.i - 3), hi = Math.min(g.end - 1, x.w.i + 1);
+      for (let z = lo; z <= hi; z++) sum += al[z];
+      if (hi > till) till = hi;
+    }
+    const dist = w => near === here && w.seg === here.seg ? this.lines(here.i, w.i) * (w.i < here.i ? SL.PAST : 1) : this.off(w, near);
+    L.sort((a, b) => dist(a.w) - dist(b.w) || b.w.i - a.w.i);
+    return { w: L[0].w, m: Math.min(1, Math.max(m, sum)), alt: L.slice(1).map(x => x.w), of: L.length };
+  }
   keep(t, grew) {
     const s = this.now(); if (!s) return; const here = this.place, al = s.al, N = al.length, led = this.head && this.head.seg === here.seg ? this.head.u : -1e9, alone = this.alone();
     let best = -1, m = 0, run = 0; for (let i = 0; i < N; i++) { run += al[i]; if (i >= 5) run -= al[i - 5]; if (run > m) { m = run; best = i; } }
-    this.outside = s.out; let w = null, how = ""; const sings = this.sings(), own = (sings || alone) && this.shabad(here.i), jaap = own ? this.aside(own) : "", song = sings && this.singing(own);
+    this.outside = s.out; let w = null, how = "", tied = null; const sings = this.sings(), own = (sings || alone) && this.shabad(here.i), jaap = own ? this.aside(own) : "", song = sings && this.singing(own);
     if (best >= 0) {
       let at = best, v = -1; for (let i = Math.max(0, best - 4); i <= best; i++) if (al[i] > v) { v = al[i]; at = i; } w = this.S[at];
+      if (!song) { tied = this.tied(s, at, m, here); if (tied) { w = tied.w; at = w.i; m = tied.m; } }
       const told = this.fit(s.f, s.part)[this.id[at]] > 1, h = this.there, d = h && h.w.seg === w.seg ? w.i - h.w.i : 99;
       /* the words heard there one after another, away from the light: n; and since the last quiet: k */
       const add = told ? 1 : 0, more = grew && told ? Math.min(this.came1, Math.max(0, d)) : 0;
@@ -488,21 +513,23 @@ export class Stayer extends Keeper {
       else if (told) {
         /* what their pace and the time explain is near; the rest is far, and back is always the rest */
         const rest = dl > 0 ? Math.max(0, u - reach) : this.said(here) - u, cost = Math.min(SL.OWN, Math.max(dl > 0 ? SL.WORDS : SL.BACK - Math.min(SL.TELL, r.tell), this.lines(here.i, w.i) / SL.PER, rest / SL.PAY));
-        if (alone && rest) { if (m > SL.SURE && r.n + this.before(w, s) >= SL.WORDS) how = "theirs"; }
+        const fromAlt = !tied && this.alt && this.alt.some(x => x.seg === w.seg && w.i > x.i && w.i - x.i <= 12);
+        if (alone && rest || fromAlt) { if (m > SL.SURE && r.n + this.before(w, s) >= SL.WORDS) how = "theirs"; }
         else if (m > (rest ? KL.LEAVE : SL.SURE)) how = r.n >= cost && (cost < SL.OWN || this.lines(r.from.i, w.i) >= SL.OWN_LINES) ? rest && !(dl > 0 && this.lines(here.i, w.i) <= SL.NEAR) ? "theirs" : "caught up" : rest && r.n >= SL.PAGE && this.turned(w) ? "theirs" : rest && r.n >= SL.ASK ? "ask" : "";
       }
     }
     if (jaap) { how = ""; this.odds = 0; if (this.away) this.leaveAway(); }      // sung, and no pankti's words: the light waits where it is, and they are looked for nowhere
     if (how && how !== "ask") { if (this.there.k >= SL.KNOWN) this.known = { w, t }; Object.assign(this.there, { n: 0, tell: 0, from: w }); }
-    if (how === "on") this.show(w, t, false);
-    else if (how === "caught up") { this.log("caught", { from: this.name(here), to: this.name(w), sure: +m.toFixed(2), n: this.there.n }); this.runs = true; this.rush = 0; this.light.u = Math.max(this.light.u, this.U[here.i] + 0.01); this.lull(w, t); this.place = w; this.obs = { t, u: this.said(w) }; this.gone = 0; }      // the light runs there, quicker than they read, and the page with it
-    else if (how === "theirs") { this.log("turn", { from: this.name(here), to: this.name(w), sure: +m.toFixed(2), n: this.there.n }); this.show(w, t, true); }
+    if (how === "on") { this.show(w, t, false); if (tied) { this.alt = tied.alt; this.altGood = 0; } else if (this.alt && grew && ++this.altGood >= 2) { this.alt = null; this.altGood = 0; } }
+    else if (how === "caught up") { this.log("caught", { from: this.name(here), to: this.name(w), sure: +m.toFixed(2), n: this.there.n, of: tied ? tied.of : undefined }); this.alt = tied ? tied.alt : null; this.altGood = 0; this.runs = true; this.rush = 0; this.light.u = Math.max(this.light.u, this.U[here.i] + 0.01); this.lull(w, t); this.place = w; this.obs = { t, u: this.said(w) }; this.gone = 0; }      // the light runs there, quicker than they read, and the page with it
+    else if (how === "theirs") { this.log("turn", { from: this.name(here), to: this.name(w), sure: +m.toFixed(2), n: this.there.n, of: tied ? tied.of : undefined }); this.alt = tied ? tied.alt : null; this.altGood = 0; this.show(w, t, true); }
     if (grew && best >= 0 && !jaap) this.comes(w, this.fit(s.f, s.part)[this.id[w.i]] > 1, m, here);
-    if (how && how !== "ask") { this.leaveAway(); this.odds = 0; }
-    else if (how === "ask") { this.offered({ key: w.key, li: w.li, tok: w.tok, at: w.key + ":" + w.li, sure: +m.toFixed(2), t, here: true }); this.odds = 0; }
+    if (how && how !== "ask") { this.leaveAway(); this.odds = 0; this.offerAlt = null; }
+    else if (how === "ask") { this.offerAlt = tied ? tied.alt : null; this.offered({ key: w.key, li: w.li, tok: w.tok, at: w.key + ":" + w.li, sure: +m.toFixed(2), t, here: true }); this.odds = 0; }
     else if (grew && s.out > 0.5 && !jaap) this.odds++;
     this.waiting = s.out > 0.5; this.sure = m; this.on = this.onward(al, t);
-    if (grew) this.log("word", { w: s.w, at: this.name(w), sure: +m.toFixed(2), wait: +s.out.toFixed(2), n: this.odds || undefined, there: this.there ? this.there.n : undefined }); this.sang1(w);
+    if (tied && w.seg === this.place.seg && w.i >= this.place.i - 3 && this.U[w.i] < this.obs.u + this.pace * Math.min(12, t - this.obs.t) + 6) this.on = Math.max(this.on, m);
+    if (grew) this.log("word", { w: s.w, at: this.name(w), sure: +m.toFixed(2), wait: +s.out.toFixed(2), n: this.odds || undefined, there: this.there ? this.there.n : undefined, of: tied ? tied.of : undefined }); this.sang1(w);
     if (this.odds >= KL.ASK_AT && !this.away && !alone) this.look2(t);
     this.tidy(t);
   }
@@ -539,7 +566,7 @@ export class Stayer extends Keeper {
     }
     const t = this.d.now(); this.trail = []; this.open = []; this.tail = null; this.start0 = null; this.leaveAway(); this.place = w; if (this.segs.length > 1) { this.segs = [w.seg]; this.join(); w = this.place; }
     const al = new Float64Array(this.S.length); al[w.i] = 0.5; al[w.i > w.seg.off ? w.i - 1 : w.i] += 0.5; const s0 = () => ({ al: al.slice(), wait: new Float64Array(al.length), out: 0, c: 1 }); this.start0 = s0(); this.trail = [{ ...s0(), w: "", f: "", part: false }];
-    this.kept = true; this.sawAt = null; this.there = null; this.known = { w, t }; this.took = []; this.odds = 0; this.outside = 0; this.sure = 1; this.on = 1; this.waiting = false; this.lastT = t; this.quiet = false;
+    this.kept = true; this.sawAt = null; this.there = null; this.alt = null; this.altGood = 0; this.known = { w, t }; this.took = []; this.odds = 0; this.outside = 0; this.sure = 1; this.on = 1; this.waiting = false; this.lastT = t; this.quiet = false;
     this.show(w, t, true); this.gone = 0; this.still = this.told = true; this.head.u -= 0.01; this.lamp = null; this.setPhase("follow"); this.log("put", { at: this.name(w) }); return true;
   }
   /* the light they see (from t110). `head` is where they'd be reading on without a stop, and following is judged by it; the light goes with it but is
@@ -567,6 +594,6 @@ export class Stayer extends Keeper {
   tick(t = this.d.now()) { if (this.kept && this.offer && this.offer.here && t - this.offer.t > KL.OFFER_S) this.offered(null); super.tick(t); }
   async take() {
     const o = this.offer; if (!o || !o.here) return super.take(); const h = this.there, w = h && h.w.key === o.key && Math.abs(h.w.li - o.li) < 3 ? h.w : this.S.find(x => x.key === o.key && x.li === o.li && x.tok === o.tok); this.offered(null); if (!w) return null;
-    const t = this.d.now(); this.show(w, t, true); this.known = { w, t }; this.odds = 0; this.on = 1; this.log("offer.taken", { at: this.name(w) }); return { key: w.key, li: w.li };
+    const t = this.d.now(); this.alt = this.offerAlt || null; this.offerAlt = null; this.altGood = 0; this.show(w, t, true); this.known = { w, t }; this.odds = 0; this.on = 1; this.log("offer.taken", { at: this.name(w) }); return { key: w.key, li: w.li };
   }
 }

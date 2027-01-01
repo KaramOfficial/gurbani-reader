@@ -15,14 +15,14 @@
    8.7): each session once, the one under way as it stands, merged by its id, so readings from
    several devices come together without duplicates or losses. */
 
-import { bus, ls, rlog, previewText } from "./util.js?v=t145";
-import { player } from "./audio.js?v=t145";
-import { peekItem, lineAt, nextKey } from "./data.js?v=t145";
-import { lineAtY, stream } from "./stream.js?v=t145";
-import { zone } from "./camera.js?v=t145";
-import { activeCtx, ctxForItem, paathById, favById, isReview } from "./store.js?v=t145";
-import { flog } from "./fmlog.js?v=t145";
-import { moveSession } from "./moved.js?v=t145";
+import { bus, ls, rlog, previewText } from "./util.js?v=t146";
+import { player } from "./audio.js?v=t146";
+import { peekItem, lineAt, nextKey } from "./data.js?v=t146";
+import { lineAtY, stream } from "./stream.js?v=t146";
+import { zone } from "./camera.js?v=t146";
+import { activeCtx, ctxForItem, paathById, favById, isReview } from "./store.js?v=t146";
+import { flog } from "./fmlog.js?v=t146";
+import { moveSession } from "./moved.js?v=t146";
 
 /* ---------- the rules (§14.2, §14.3, §14.4) ---------- */
 export const HIST = {

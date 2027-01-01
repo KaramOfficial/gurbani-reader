@@ -2,7 +2,7 @@
 
    One more follower listens beside the reader's own, to the same words, with all of Gurbani as its text (follower.js, unchanged). Where that one surely is and the reader's own is not, what is
    sung is a Pramaan. It weighs its place by the whole pankti, for the same pankti can stand on several Angs. Pure, like the followers: no page, so it runs in the replay too. */
-import { Follower } from "./follower.js?v=t145";
+import { Follower } from "./follower.js?v=t146";
 
 export const PR = {
   SURE: 0.95,           // of all it could be, this pankti

@@ -1569,7 +1569,12 @@ words choose among neighbors quickest that way; where all are away from it they 
 held as one, 0.98 here, 0.02 at each of the others. The next words then settle it as
 ever, ahead or back; only one word alone does not take the light from one of them
 to another. Reading into one from the lines before is following, not a guess: no
-other place is asked for. Until t120 it was the first ahead or else the last
+other place is asked for. From t146, while already following, identical copies
+inside the active text are likewise pooled and resolved to the closest copy
+(or the one scrolled onto the screen), so a repeated refrain heard after noise
+or silence is offered, followed or caught up to instead of stalling on split
+probability; continuing on from another copy's following pankti settles onto
+that copy within two words. Until t120 it was the first ahead or else the last
 behind, and with several on the page whichever fitted best. Panktis that only open or close alike are told
 apart by their next words, as before. `copies.mjs` asks every such pankti of six
 Banis from all over the text, with a goal's rounds and without: the closest in 180 of 181 with
