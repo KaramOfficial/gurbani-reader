@@ -1915,6 +1915,23 @@ has a Shabad alone, so it never runs here. Measured (`tools/followme/pramaan.mjs
 of 200 shown at 0.9 to 2.2 words a second, half within 5 s; one nobody sang once in 580 panktis (DESIGN 5q of
 ReadGurbani has the rest).
 
+13.16 **Pause-cue audio hooks** (`js/followme.js`, from t145). For an app that prompts
+the reader with the next pankti's recitation when they pause on a pankti in Follow me
+(ReadGurbani): `fm:heard` goes out on the bus whenever Follow me hears a new or revised
+word (carrying `t`, `phase`, `kept`, `key`, `idx`, `flow`, `aside`, `sings`), `fm:mic`
+when the microphone comes up or goes down (`live`, `online`, `fails`), and `fm:put`
+when a word is tapped or held (`key`, `idx`). `fmLive()` reports whether the mic is
+live. `warmAudio()` unlocks the shared Web Audio context inside the Follow me tap
+gesture (run automatically for follower 4), `warmLine(key, li)` quietly decodes a
+pankti's segment(s) into the existing two-file cache, and `sayLine(key, li, { gain,
+onStart, onEnd, hush })` plays the pankti's `[start, end]` span gaplessly across one
+or more segments (including folder clips) through that same voice — with no toast, no
+move of the place or head, and no change to the main player. It hushes the mic only
+once playback actually starts (and for 0.9 s after; shortened if stopped early), and
+cancels cleanly if Follow me stops, the audio plays, a word is tapped, or `stopWord()`
+is called. An in-flight `sayWord` is cancelled the same way. Neither follower 3 nor
+follower 4's matching changes, and the reader itself behaves as before.
+
 ## 14. History (from t45)
 
 What you read, when, for how long, and how: kept as sessions on this device,
