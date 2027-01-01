@@ -1465,8 +1465,7 @@ words a place needs grow with how far it is from where the reader can be.*
   times without it, and it is let go. So a verse sung twice over with the refrain between,
   or a verse's pankti that stands now after the refrain and now before it, makes no pair.
   Never three. For the page the two are one: on either it waits, and when the second joins
-  it stays where it is. `fm:refrain` then has `with`, and `at`, the one being sung (from t135 with `from`, the word it was
-  begun at: 0, or the first after a main vishraam).
+  it stays where it is. `fm:refrain` then has `with`, and `at`, the one being sung.
   Read on, or in another Shabad, none is held. It has no say in the place. Left once
   since it is held, the pankti is where the *page* no longer goes (13.6): `fm:refrain`
   {key, idx, on} tells the app, null that there is none, and `fm:at` then carries `held`.
@@ -1474,13 +1473,6 @@ words a place needs grow with how far it is from where the reader can be.*
   (`tools/followme/refrain.mjs`), 120 Shabads at 1.2 words a second, of the time after the first
   coming back: the right one 84 to 95%, none yet 4 to 10%, another 0 to 6% (most where the
   pankti before it is always sung with it); half of them held within 5 s of coming back.
-- **Which pankti is sung** (from t135). While it is Kirtan one weighing says which part of the
-  Shabad it is, in place of the cases for near, far and next panktis: a part begins with a
-  pankti or after a main vishraam of the text; after one, any other can come. What was heard
-  last is weighed over that Shabad alone. A word one part has takes the light there; one that
-  several have moves nothing. Paath and a hukam are followed as before.
-  `fm:sings` {on} says each time that it becomes Kirtan or stops being it, also when that is known
-  from the start or Fateh ends it (from t137).
   Where another becomes the refrain midway the pin follows from the second or third time. His logs: 134 readings of Paath and
   hukams, never one; his two Shabads sung, one each, and it stays. Every place in all of them is
   the same as before to the hundredth of a second.
@@ -1505,14 +1497,9 @@ words a place needs grow with how far it is from where the reader can be.*
   Baba, Sahib, Dev, Ji) in any order and number, "with some little variations here and there";
   never the bare name, which Gurbani is full of. Waheguru is one when it is said again, or with
   such a word. Fateh (Waheguru with Khalsa, or with Fateh) is told apart from it and treated the
-  same. *Which one it is* (`say`, from t140) goes out as `fm:jaap` {t, end}: the name, heard whole and
-  with a Dhann before it, and the respect words gathered over its rounds, each in its place, for a
-  phone leaves one out here and there. With two words in it that are something else, or Gurbani that
-  goes on after the name (Ang 968), it says nothing. `tools/followme/says.mjs`: 84 names, each three
-  or four times as a phone hears singing: 54 to 60 named, none that was not sung. Nothing here
-  shows it. A single Dhann or Waheguru waits for the word after it. The Shabad wins: words it has
+  same. A single Dhann or Waheguru waits for the word after it. The Shabad wins: words it has
   itself (Dhann with Guru or a name; Waheguru) are never taken for Jaap there. Only while it is
-  sung, or with one Shabad on the page (t132), so other Paath is as without it. Made-up Kirtan with 1 to 3 minutes of Jaap in it
+  sung, so Paath and a hukam are as without it. Made-up Kirtan with 1 to 3 minutes of Jaap in it
   (`tools/followme/jaap.mjs`): of 560,
   the light went off its pankti in 95, by a pankti or two (173 without it), and never out of the
   Shabad; the refrain held and the knowing of Kirtan stood in all, as before. With all of an Ang on
@@ -1537,19 +1524,6 @@ words a place needs grow with how far it is from where the reader can be.*
   of Gurbani as the text), the title found again in 3 s as a rule (never, in 11 of 15),
   no offer. With no such page every reading of his logs comes out the same to the
   hundredth of a second.
-- *A hukam's own returns* (`customs()`, `led()`, from t132; Karam, Dec 30). A hukam says some of
-  it again too, slowly, and that alone made it look sung. But it does so by a set pattern: its first
-  pankti or two and its last few, twice at the most, and after its end the first few once more.
-  Kirtan has one pankti again and again. So it is the count that tells (`EDGE`), with one Shabad on
-  the page: a return within the pattern speaks for neither; one time more, or a return from anywhere
-  else, speaks for singing as before, and the more often one pankti has been said than the others,
-  the less a pankti read on speaks of reading. Fateh leaves a tenth of the odds of singing. And
-  Fateh or Jaap said there is heard as that when it is read too: the light stays where it is,
-  instead of going on by itself. Made-up hukams at 1 to 2.4 words a second: 6 of 180 were at some
-  time taken for Kirtan, 53 before. In made-up Kirtan the right pankti is pinned 88% of the time
-  (89 before), 85% where the refrain is two (88); begun in the middle with a refrain of two it is
-  known in some 53 s and not 32, and 7 of 40 were not known in the time played (1 before). His own
-  Kirtan, and every other reading of his logs, comes out the same.
 **The same pankti in several places** (from t119, follower 4). Karam, Dec 29,
 from a page far above, said the pankti Japji Sahib has four times and was taken
 to the last: "at any point it should look forward and land on the first match";
@@ -1569,12 +1543,7 @@ words choose among neighbors quickest that way; where all are away from it they 
 held as one, 0.98 here, 0.02 at each of the others. The next words then settle it as
 ever, ahead or back; only one word alone does not take the light from one of them
 to another. Reading into one from the lines before is following, not a guess: no
-other place is asked for. From t146, while already following, identical copies
-inside the active text are likewise pooled and resolved to the closest copy
-(or the one scrolled onto the screen), so a repeated refrain heard after noise
-or silence is offered, followed or caught up to instead of stalling on split
-probability; continuing on from another copy's following pankti settles onto
-that copy within two words. Until t120 it was the first ahead or else the last
+other place is asked for. Until t120 it was the first ahead or else the last
 behind, and with several on the page whichever fitted best. Panktis that only open or close alike are told
 apart by their next words, as before. `copies.mjs` asks every such pankti of six
 Banis from all over the text, with a goal's rounds and without: the closest in 180 of 181 with
@@ -1809,8 +1778,6 @@ following goes on from it, or from the word itself said again. What the service
 still sends of before the tap, and the word the app says, count for nothing.
 `fm:at` (the pankti last heard) is sent as soon as it changes, not with the
 light's next word: an app that dims what was read dims by it.
-`fmPut` (from t134) puts the reader at a word in the same way with no word said;
-ReadGurbani's held word uses it once its preview is over.
 
 13.12 **What is sung where it is not written** (from t63). The reader's
 data carries a word's sung form where it differs from what is written (2.1:
@@ -1901,43 +1868,6 @@ it, end the recording and leave the mic to the speech service. At the end a
 notice says whether the sound, the words or both came, and the Menu's row
 says it until the next one. It leaves the device only with the log row's
 **Send** (13.10), which hands over both files; **Clear** deletes both.
-
-13.15 **A Pramaan** (`js/pramaan.js`, from t141, follower 4). Karam, Dec 30, on Kirtan:
-"sometimes kirtan might have mangals played from other shabads"; "Pramaan can switch
-quickly from one shabad to another". With one Shabad alone on the page (`stream.only`)
-and that Shabad being sung (13.3), a second follower hears the same words with all of
-Gurbani as its text. It is the Follower of t96, unchanged, on the same search and its
-thread; what is looked for is the words since its last sure place, and the newest five
-by themselves. It weighs panktis by their words (one can stand on many Angs). A pankti
-0.95 sure, not of the Shabad on the page, while the reader's own follower has it 0.3
-likely or more that they are nowhere in it, is a Pramaan: `fm:pramaan` {key, idx, more}
-says so, more when another pankti of that text within two of it was sung just before;
-null when they are back in the Shabad: its own follower has them there, or this one has.
-Jaap and Fateh are none (13.3). It moves nothing, asks nothing and is no place, so the followers, the page and History
-are as without it. It is fetched the first time a Shabad is sung, and let go when the
-page takes another text, a word is tapped or Follow me closes. The reader here never
-has a Shabad alone, so it never runs here. Measured (`tools/followme/pramaan.mjs`): 150
-of 200 shown at 0.9 to 2.2 words a second, half within 5 s; one nobody sang once in 580 panktis (DESIGN 5q of
-ReadGurbani has the rest).
-
-13.16 **Pause-cue audio hooks** (`js/followme.js`, from t145; extended t147). For an app that prompts
-the reader with the next pankti's recitation when they pause on a pankti in Follow me
-(ReadGurbani): `fm:heard` goes out on the bus whenever Follow me receives unmuted
-speech results (`changed`, `done`, or `open` non-empty — carrying `t`, `phase`, `kept`,
-`key`, `idx`, `left` remaining words in that pankti, `pace`, `final`, `changed`, `flow`,
-`aside`, `sings`), `fm:speech` when the browser's speech detector starts or ends speech
-outside hush (`on`, `t`), `fm:mic` when the microphone comes up or goes down (`live`,
-`online`, `fails`), and `fm:put` when a word is tapped or held (`key`, `idx`). `fmLive()`
-reports whether the mic is live. `warmAudio()` unlocks the shared Web Audio context
-inside the Follow me tap gesture (run automatically for follower 4), `warmLine(key, li)`
-quietly decodes a pankti's segment(s) into the existing two-file cache, and `sayLine(key,
-li, { gain, onStart, onEnd, hush })` plays the pankti's `[start, end]` span gaplessly
-across one or more segments (including folder clips) through that same voice — with no
-toast, no move of the place or head, and no change to the main player. It hushes the mic
-only once playback actually starts (and for 0.9 s after; shortened if stopped early), and
-cancels cleanly if Follow me stops, the audio plays, a word is tapped, or `stopWord()`
-is called. An in-flight `sayWord` is cancelled the same way. Neither follower 3 nor
-follower 4's matching changes, and the reader itself behaves as before.
 
 ## 14. History (from t45)
 
