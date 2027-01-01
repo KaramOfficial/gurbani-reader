@@ -1869,14 +1869,15 @@ notice says whether the sound, the words or both came, and the Menu's row
 says it until the next one. It leaves the device only with the log row's
 **Send** (13.10), which hands over both files; **Clear** deletes both.
 
-13.15 **Pause-cue hooks** (`js/followme.js`, from t149). Opt-in hooks for an app that prompts
+13.15 **Pause-cue hooks** (`js/followme.js`, from t149; extended t150). Opt-in hooks for an app that prompts
 the reader with the next pankti's recitation on a pause in Follow me (ReadGurbani):
 `fm:head` goes out on the bus whenever the follower's confirmation head (`fol.place` /
 `fol.obs`) moves (`t`, `key`, `idx`, `tok`, `left`, `total`, `pace`, `flow`, `sings`,
 `aside`, `put`), `fm:words` whenever unmuted transcribed words arrive while following
-(`t`, `done`, `open`, `final`, `moved`, `waiting`), `fm:mic` when the microphone goes up
+(`t`, `done`, `open`, `final`, `moved`, `waiting`, `sure`), `fm:mic` when the microphone goes up
 or down (`live`, `online`, `fails`), and `fm:put` when a word is tapped (`key`, `idx`).
-`fmLive()` reports whether the mic is live. `warmAudio()` unlocks the shared Web Audio
+`fmLive()` reports whether the mic is live and `fmHeadState()` returns the last emitted
+head payload (so a mid-session opt-in can seed itself). `warmAudio()` unlocks the shared Web Audio
 context on demand (opt-in — never called automatically in `start()`), `warmLine(key, li)`
 quietly decodes a pankti's segment(s) into the existing two-file cache once `actx` is warm,
 and `sayLine(key, li, { gain, onStart, onEnd, hush })` plays the pankti's `[start, end]`
