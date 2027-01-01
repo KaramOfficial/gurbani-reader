@@ -1869,6 +1869,24 @@ notice says whether the sound, the words or both came, and the Menu's row
 says it until the next one. It leaves the device only with the log row's
 **Send** (13.10), which hands over both files; **Clear** deletes both.
 
+13.15 **Pause-cue hooks** (`js/followme.js`, from t149). Opt-in hooks for an app that prompts
+the reader with the next pankti's recitation on a pause in Follow me (ReadGurbani):
+`fm:head` goes out on the bus whenever the follower's confirmation head (`fol.place` /
+`fol.obs`) moves (`t`, `key`, `idx`, `tok`, `left`, `total`, `pace`, `flow`, `sings`,
+`aside`, `put`), `fm:words` whenever unmuted transcribed words arrive while following
+(`t`, `done`, `open`, `final`, `moved`, `waiting`), `fm:mic` when the microphone goes up
+or down (`live`, `online`, `fails`), and `fm:put` when a word is tapped (`key`, `idx`).
+`fmLive()` reports whether the mic is live. `warmAudio()` unlocks the shared Web Audio
+context on demand (opt-in — never called automatically in `start()`), `warmLine(key, li)`
+quietly decodes a pankti's segment(s) into the existing two-file cache once `actx` is warm,
+and `sayLine(key, li, { gain, onStart, onEnd, hush })` plays the pankti's `[start, end]`
+span gaplessly across one or more segments through that same voice — with no toast, no move
+of the place or head, and no change to the main player. It hushes the mic only once
+playback actually starts (for its duration + 0.9 s; shortened if stopped early), and
+cancels cleanly if Follow me stops, the audio plays, a word is tapped, or `stopWord()` is
+called. An in-flight `sayWord` is cancelled the same way. Neither follower 3 nor follower 4
+matching changes, and the reader itself behaves as before.
+
 ## 14. History (from t45)
 
 What you read, when, for how long, and how: kept as sessions on this device,

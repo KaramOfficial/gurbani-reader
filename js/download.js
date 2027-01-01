@@ -9,10 +9,10 @@
 
    Loaded only when a download is asked for: none of this is on the boot path. */
 
-import { gridOf, decodeBuffer, wavFromFloat } from "./audio.js?v=t148";
-import { getItem, itemPlace } from "./data.js?v=t148";
-import { favById } from "./store.js?v=t148";
-import { rlog } from "./util.js?v=t148";
+import { gridOf, decodeBuffer, wavFromFloat } from "./audio.js?v=t149";
+import { getItem, itemPlace } from "./data.js?v=t149";
+import { favById } from "./store.js?v=t149";
+import { rlog } from "./util.js?v=t149";
 
 const V1 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
 const V2 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];

@@ -11,21 +11,21 @@
    FOLLOWER says which). What only the new one needs is under "the new
    follower"; everything else serves both. */
 
-import { $, bus, rlog } from "./util.js?v=t148";
-import { BUILD, FOLLOWER, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t148";
-import { player } from "./audio.js?v=t148";
-import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t148";
-import { hasItem, lineEl, ensureItem, lineAtY, vh, stream, nextIn } from "./stream.js?v=t148";
-import { follow as camFollow, trackerReset, stopGlide, softGlides, steady, lowered, reduced, zone } from "./camera.js?v=t148";
-import * as E from "./engine.js?v=t148";
-import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t148";
-import { FollowCore, textKey } from "./followcore.js?v=t148";
-import { Follower, Ear } from "./follower.js?v=t148";
-import { Keeper, Stayer } from "./keeper.js?v=t148";
-import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t148";
-import { activeCtx } from "./store.js?v=t148";
-import { soundBegin, soundWord, soundEnd } from "./fmsound.js?v=t148";
-import { flog } from "./fmlog.js?v=t148";
+import { $, bus, rlog } from "./util.js?v=t149";
+import { BUILD, FOLLOWER, NEW_FOLLOW as NEW, SEARCH_BASE } from "./config.js?v=t149";
+import { player } from "./audio.js?v=t149";
+import { getItem, peekItem, nextKey, emptyMark } from "./data.js?v=t149";
+import { hasItem, lineEl, ensureItem, lineAtY, vh, stream, nextIn } from "./stream.js?v=t149";
+import { follow as camFollow, trackerReset, stopGlide, softGlides, steady, lowered, reduced, zone } from "./camera.js?v=t149";
+import * as E from "./engine.js?v=t149";
+import { searchPlaces, warmSearch, searchMicStop } from "./search.js?v=t149";
+import { FollowCore, textKey } from "./followcore.js?v=t149";
+import { Follower, Ear } from "./follower.js?v=t149";
+import { Keeper, Stayer } from "./keeper.js?v=t149";
+import { openSearch, searchAway, restSearch } from "./fmsearch.js?v=t149";
+import { activeCtx } from "./store.js?v=t149";
+import { soundBegin, soundWord, soundEnd } from "./fmsound.js?v=t149";
+import { flog } from "./fmlog.js?v=t149";
 
 let SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 export const fmAvailable = !!SR;
@@ -173,9 +173,9 @@ function renewMic() {
 /* the follower's clock: wall time minus the time the mic was down and the
    time the app's own audio played (13.7) */
 function listenNow() { const n = Date.now(); return n - downMs - (downSince ? n - downSince : 0) - playMs - (playSince ? n - playSince : 0); }
-function micDown() { if (!downSince) downSince = Date.now(); live = false; ears(false); }
+function micDown() { if (!downSince) downSince = Date.now(); live = false; ears(false); bus.emit("fm:mic", { live: false, online: navigator.onLine !== false, fails }); }
 const ears = (v, failed) => { if (fol && fol.ears) fol.ears(v, nowS(), failed); };      // follower 4 (13.3): a time nobody listened is not the reader's pause
-function micUp() { if (downSince) { downMs += Date.now() - downSince; downSince = 0; } live = true; ears(true); paintBtn(); }
+function micUp() { if (downSince) { downMs += Date.now() - downSince; downSince = 0; } live = true; ears(true); paintBtn(); bus.emit("fm:mic", { live: true, online: navigator.onLine !== false, fails }); }
 function startRecog() {
   fails = 0; downMs = 0; downSince = Date.now(); playMs = 0; playSince = 0;
   openRecog();
@@ -280,11 +280,11 @@ const alone = () => { const P = AWAY && stream.only; return P ? { parts: P, key:
 bus.on("fm:text", ready => {
   if (!AWAY || !on || !fol) return; flog("text", { ready: ready ? 1 : 0, of: stream.only ? stream.only[0].key + ":" + stream.only[0].from : "all" });
   if (ready) { muted = openN; fol.start(); return; }
-  if (fol.kept && fol.place) stoppedAt = { key: fol.place.key, li: fol.place.li, tok: fol.place.tok }; fol.stop(); offerPlace(null); clearPaint(); pos = heldPos = lastAt = null; unheld(); hereAt = shownAt = ""; viewIs = null; handAway(false); stopGlide(); setPhase("search"); bus.emit("fm:at", null);
+  if (fol.kept && fol.place) stoppedAt = { key: fol.place.key, li: fol.place.li, tok: fol.place.tok }; fol.stop(); offerPlace(null); clearPaint(); pos = heldPos = lastAt = null; unheld(); hereAt = shownAt = headKey = ""; headObs = -1; viewIs = null; handAway(false); stopGlide(); setPhase("search"); bus.emit("fm:at", null);
 });
 async function startNew() {
   viewIs = null;
-  playMs = 0; playSince = 0; muted = openN = 0; hereAt = ""; shownAt = "";
+  playMs = 0; playSince = 0; muted = openN = 0; hereAt = ""; shownAt = ""; headKey = ""; headObs = -1;
   ear = new Ear(); softGlides(true); trackerReset();
   const away = openSearch(new URL(SEARCH_BASE, location.href).href, BUILD); if (!away) warmSearch();
   const f = fol = new (KEEP ? FOLLOWER > 3 ? Stayer : Keeper : Follower)({ lulls, onOffer: offerPlace, search: t => alone() ? Promise.resolve([]) : searchAway(t, searchPlaces), getItem: textOf, nextKey: k => nextIn(k) || (AWAY && stream.only ? stream.only[0].key : null), alone, near: nearPlace, view: viewNow, stopped: () => stoppedAt && holds(stoppedAt) ? stoppedAt : null, now: nowS, onPhase: p => { if (p === "off") return; setPhase(p); if (p === "search") bus.emit("fm:at", null); }, log: (e, d) => { flog(e, d); if (e === "aside" || e === "sings") bus.emit("fm:" + e, d); } });      // from t133: an app may note a hukam by them (§13.3)
@@ -295,23 +295,52 @@ async function startNew() {
   await f.start();
 }
 /* §13.3 where the reader was when Follow me was closed: opened again, it begins from there (while the app is open) */
-let stoppedAt = null;
-function stopNew() { if (fol.kept && fol.place) stoppedAt = { key: fol.place.key, li: fol.place.li, tok: fol.place.tok }; fol.stop(); fol = null; ear = null; cancelAnimationFrame(frame); frame = 0; unheld(); softGlides(false); stopGlide(); restSearch(); body.classList.remove("fm-unsure"); }
+let stoppedAt = null, headKey = "", headObs = -1;
+function stopNew() { if (fol.kept && fol.place) stoppedAt = { key: fol.place.key, li: fol.place.li, tok: fol.place.tok }; fol.stop(); fol = null; ear = null; headKey = ""; headObs = -1; cancelAnimationFrame(frame); frame = 0; unheld(); softGlides(false); stopGlide(); restSearch(); body.classList.remove("fm-unsure"); }
 function newSession(downMs) { ear.reset(); muted = openN = 0; if (nowS() - fol.lastT < downMs / 1000 + 1.5) fol.lost(downMs / 1000); }
+function lineSpan(f) {
+  const p = f && f.place, S = f && f.S; if (!p || !S) return { left: 0, total: 0 };
+  let left = 0, total = 0;
+  for (let i = p.seg.off; i < p.seg.end; i++) {
+    const w = S[i];
+    if (w.key === p.key && w.li === p.li && !w.opt) { total++; if (i > p.i) left++; }
+  }
+  return { left, total };
+}
+function emitHead(put = false) {
+  if (!AWAY || !fol || !fol.kept || !fol.place) return false;
+  const p = fol.place, hk = p.key + ":" + p.li + "." + p.tok, ot = fol.obs ? fol.obs.t : -1;
+  if (hk === headKey && ot === headObs) return false;
+  headKey = hk; headObs = ot;
+  const { left, total } = lineSpan(fol);
+  bus.emit("fm:head", {
+    t: Date.now(), key: p.key, idx: p.li, tok: p.tok,
+    left, total, pace: fol.pace || 0,
+    flow: fol.flow ? fol.flow() : 0,
+    sings: !!(fol.sings && fol.sings()),
+    aside: fol.asideWas || "", put
+  });
+  return true;
+}
 function hearNew(ev) {
   const res = new Array(ev.results.length);
-  for (let i = ev.resultIndex; i < ev.results.length; i++) { const x = ev.results[i], t = x[0].transcript.trim(); res[i] = { text: t, final: x.isFinal, conf: x[0].confidence }; if (t) flog("res", { i, t, f: x.isFinal ? 1 : undefined, c: x[0].confidence ? +x[0].confidence.toFixed(2) : undefined }); }      // §13.10 all of it, so a reading can be played to the follower again
+  let anyFinal = false;
+  for (let i = ev.resultIndex; i < ev.results.length; i++) { const x = ev.results[i], t = x[0].transcript.trim(); res[i] = { text: t, final: x.isFinal, conf: x[0].confidence }; if (t) { if (x.isFinal) anyFinal = true; flog("res", { i, t, f: x.isFinal ? 1 : undefined, c: x[0].confidence ? +x[0].confidence.toFixed(2) : undefined }); } }      // §13.10 all of it, so a reading can be played to the follower again
   let { done, open } = ear.take(res, ev.resultIndex, nowS());
   openN = open.length;
   // §13.7, §13.11 the app's own voice is not the reader: those words are left out, now and when they settle
   if (playSince || Date.now() < hushUntil) { muted = open.length; return; }
   if (muted) { const d = Math.min(muted, done.length); done = done.slice(d); muted -= d; open = open.slice(Math.min(muted, open.length)); if (!open.length && !done.length) return; }
   const was = fol.lastT; fol.hear(done, open); if (fol.lastT !== was) beat();
+  const moved = emitHead(false);
+  if (AWAY && fol.kept && (done.length || open.length)) {
+    bus.emit("fm:words", { t: Date.now(), done: done.length, open: open.length, final: anyFinal && !open.length, moved, waiting: !!fol.waiting });
+  }
 }
 /* §13.4 heard clearly somewhere else while the reader's place waits: ui.js offers it on the app's place card; never taken without a tap */
-const offerPlace = o => bus.emit("fm:offer", o ? { key: o.key, li: o.li, here: !!o.here, take: () => { if (fol) { flog("offer.tap", { at: o.at }); fol.take(); } } } : null);
+const offerPlace = o => bus.emit("fm:offer", o ? { key: o.key, li: o.li, here: !!o.here, take: () => { if (fol) { flog("offer.tap", { at: o.at }); Promise.resolve(fol.take()).then(() => { if (fol) emitHead(false); }); } } } : null);
 /* a guess with nothing more to come is as settled as it will be */
-function settle() { if (fol && fol.open.length) fol.hear(fol.open.map(s => s.w), []); }
+function settle() { if (fol && fol.open.length) { fol.hear(fol.open.map(s => s.w), []); emitHead(false); } }
 /* each word heard shows at once as a beat of the pill's dot, before there is a place to show */
 const still = window.matchMedia ? matchMedia("(prefers-reduced-motion: reduce)") : { matches: false }; let beatAt = 0;
 function beat() {
@@ -523,7 +552,7 @@ window.addEventListener("offline", () => { if (on) flog("net.offline", {}); });
    highlight and the screen stay where they are, and the app's audio head
    is untouched. While it plays (and a moment after), words the mic hears
    are the app's own voice, not the reader's, so they are not followed. */
-let actx = null, clip = null, tapEl = null, hushUntil = 0;
+let actx = null, clip = null, clips = [], clipSeq = 0, clipEnd = null, cueHush = false, tapEl = null, hushUntil = 0;
 const POST = 0.22, HUSH_AFTER = 900;                  // a word's timing can end early: a fuller tail, never into the next word
 /* where a tapped word stops: at the next sung word's start (the next line's
    first, after a line's last; empty markers are not sung), or POST after its
@@ -554,12 +583,84 @@ function bufferOf(url) {
 async function putPlace(key, li, wi) {
   const tok = [...tokEls(key, li)].findIndex(s => s.dataset.w === String(wi)); if (tok < 0) return;
   hushUntil = Math.max(hushUntil, Date.now() + HUSH_AFTER); muted = openN; const f = fol;
-  if (await f.put(key, li, tok) && f === fol) { handAway(false); E.fmHead(key, li); }
+  bus.emit("fm:put", { key, idx: li });
+  if (await f.put(key, li, tok) && f === fol) { handAway(false); E.fmHead(key, li); emitHead(true); }
+}
+export const fmLive = () => live;
+export function warmAudio() {
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return false;
+  try { if (!actx) actx = new Ctx(); if (actx.state === "suspended") actx.resume().catch(() => {}); return true; } catch { return false; }
 }
 export function stopWord() { endClip(); }
 function endClip() {
+  clipSeq++;
+  const ended = clipEnd; clipEnd = null;
+  if (cueHush) { cueHush = false; if (hushUntil > Date.now() + HUSH_AFTER) hushUntil = Date.now() + HUSH_AFTER; }
+  while (clips.length) { const c = clips.pop(); try { c.onended = null; c.stop(); } catch {} }
   if (clip) { const c = clip; clip = null; try { c.onended = null; c.stop(); } catch {} }
   if (tapEl) { tapEl.classList.remove("fm-tap"); tapEl = null; }
+  if (ended) ended("cancel");
+}
+function lineSlices(item, li) {
+  const l = item && item.lines && item.lines[li];
+  if (!item || item.kind === "text" || !l || !item.segs || !item.segs.length || !(l.end > l.start)) return [];
+  const a = l.start, b = l.end, out = [];
+  for (const sg of item.segs) {
+    const lo = Math.max(a, sg.start), hi = Math.min(b, sg.start + sg.dur);
+    if (hi - lo > 0.02) out.push({ urls: sg.urls || [], off: Math.max(0, (sg.from || 0) + (lo - sg.start)), dur: hi - lo });
+  }
+  return out;
+}
+/* quietly decode a pankti's segment(s) ahead of time, only when the app has opted in (warmAudio) */
+export async function warmLine(key, li) {
+  if (!on || !actx || (navigator.connection && navigator.connection.saveData)) return;
+  const item = peekItem(key) || await getItem(key).catch(() => null);
+  for (const sl of lineSlices(item, li)) if (sl.urls[0] && !decoded.has(sl.urls[0])) bufferOf(sl.urls[0]);
+}
+/* §13.15 play one pankti's audio across its segment(s), without moving the place,
+   touching the main player, or showing a toast; hushes the mic while it sounds */
+export async function sayLine(key, li, { gain = 1, onStart = null, onEnd = null, hush = true } = {}) {
+  const vol = Math.max(0, Math.min(1, gain));
+  if (!on || playSince || !player.paused || !(vol > 0)) return false;
+  const item = peekItem(key) || await getItem(key).catch(() => null);
+  const slices = lineSlices(item, li);
+  if (!slices.length) return false;
+  if (!warmAudio() || !actx) return false;
+  if (actx.state === "suspended") await Promise.race([actx.resume().catch(() => {}), new Promise(r => setTimeout(r, 150))]);
+  if (!on || playSince || !player.paused || actx.state !== "running") return false;
+  endClip();
+  const mySeq = clipSeq;
+  const parts = [];
+  for (const sl of slices) {
+    let buf = null;
+    for (const url of sl.urls) { buf = await bufferOf(url); if (buf) break; }
+    if (mySeq !== clipSeq || !on || playSince || !player.paused || actx.state !== "running") return false;
+    if (!buf) return false;
+    const len = Math.min(sl.dur, buf.duration - sl.off);
+    if (len > 0.02) parts.push({ buf, off: sl.off, len });
+  }
+  const total = parts.reduce((n, p) => n + p.len, 0);
+  if (!parts.length || !(total > 0.02)) return false;
+  const g = actx.createGain(), t0 = actx.currentTime + 0.005;
+  const fIn = Math.max(0.002, Math.min(FADE_IN, total * 0.4)), fOut = Math.max(0.002, Math.min(FADE_OUT, total * 0.4));
+  const cIn = vol === 1 ? inCurve : Float32Array.from(inCurve, v => v * vol);
+  const cOut = vol === 1 ? outCurve : Float32Array.from(outCurve, v => v * vol);
+  g.gain.value = 0; g.connect(actx.destination);
+  g.gain.setValueCurveAtTime(cIn, t0, fIn);
+  g.gain.setValueCurveAtTime(cOut, t0 + total - fOut, fOut);
+  let cursor = t0;
+  const started = parts.map(p => { const s = actx.createBufferSource(); s.buffer = p.buf; s.connect(g); s.start(cursor, p.off, p.len); cursor += p.len; return s; });
+  clips = started; clipEnd = onEnd || null;
+  if (hush) { cueHush = true; hushUntil = Math.max(hushUntil, Date.now() + total * 1000 + HUSH_AFTER); muted = openN; }
+  started[started.length - 1].onended = () => {
+    if (mySeq !== clipSeq) return;
+    clips = []; cueHush = false;
+    const done = clipEnd; clipEnd = null;
+    if (done) done("done");
+  };
+  if (onStart) onStart(total);
+  return true;
 }
 /* §13.11 one word alone, while following; §7.2 also while reading by hand (free) */
 export async function sayWord(key, li, wi, el, { free = false } = {}) {
@@ -576,12 +677,13 @@ export async function sayWord(key, li, wi, el, { free = false } = {}) {
   for (const sg of item.segs) if (sg.start <= w.start + 1e-3) seg = sg;
   const off = (seg.from || 0) + (w.start - seg.start), dur = wordStop(item, li, wi) - w.start;
   endClip();
+  const mySeq = clipSeq;
   tapEl = el || null; if (tapEl) tapEl.classList.add("fm-tap");
   const mine = tapEl;
   flog("tap", { at: key + ":" + li + "." + wi, word: (line.text || "").split(/\s+/)[wi] || "", t: Math.round(w.start * 100) / 100, dur: Math.round(dur * 100) / 100 });
   let buf = null;
   for (const url of seg.urls || []) { buf = await bufferOf(url); if (buf) break; }
-  if ((!on && !free) || tapEl !== mine || !player.paused) { if (tapEl === mine) endClip(); return; }   // stopped, another word tapped, or the audio started meanwhile
+  if (mySeq !== clipSeq || (!on && !free) || tapEl !== mine || !player.paused) { if (tapEl === mine) endClip(); return; }   // stopped, another word tapped, or the audio started meanwhile
   if (!buf) { endClip(); bus.emit("toast", "Couldn't load that word's audio — check your connection."); return; }
   const src = actx.createBufferSource();
   const from = Math.max(0, off), len = Math.min(dur, buf.duration - from);

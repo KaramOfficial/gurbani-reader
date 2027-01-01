@@ -23,8 +23,8 @@
 
    follower.js finds the first place; this file has it from then on. */
 
-import { Follower, FL, sound, alike, fits, weight, apart, lineWords } from "./follower.js?v=t148";
-import { Jaap } from "./jaap.js?v=t148";
+import { Follower, FL, sound, alike, fits, weight, apart, lineWords } from "./follower.js?v=t149";
+import { Jaap } from "./jaap.js?v=t149";
 
 export const KL = {
   SKIP: 0.4, SPREAD: 0.5,      // words passed unheard: how fast the next ones fall off in likelihood; and how much wider when time has gone by in which more were due
